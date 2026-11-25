@@ -2232,7 +2232,34 @@ KisStudioStartPage::KisStudioStartPage(KisMainWindow *mainWindow)
     outer->setContentsMargins(KisModernStyle::space4 * 3, KisModernStyle::space4 * 3, KisModernStyle::space4 * 3, KisModernStyle::space4 * 2);
     outer->setSpacing(KisModernStyle::space4 * 2);
 
-    // the images open now, first: an unsaved one is in no list of files
+    // an update on its way, and then ready to restart into: first, centered, while there is one
+    if (KisMainWindow *window = d->mainWindow) {
+        QAction *check = window->actionCollection()->action(QStringLiteral("skissa_check_updates"));
+        QAction *ready = window->actionCollection()->action(QStringLiteral("skissa_restart_to_update"));
+        if (check && ready) {
+            auto *update = new FootLink(QString(), FootLink::Update, [ready]() { ready->trigger(); }, this);
+            auto show = [update, check, ready]() {
+                const bool busy = check->property("skissaBusy").toBool();
+                update->setText(ready->isVisible() ? ready->text() : check->text());
+                update->setEnabled(ready->isVisible());
+                update->setCursor(ready->isVisible() ? Qt::PointingHandCursor : Qt::ArrowCursor);
+                update->setVisible(ready->isVisible() || busy);
+                const QVariant progress = check->property("skissaProgress");
+                update->setProgress(busy && !ready->isVisible() && progress.isValid() ? progress.toReal() : -1);
+                update->updateGeometry();
+            };
+            connect(check, &QAction::changed, update, show);
+            connect(ready, &QAction::changed, update, show);
+            show();
+            auto *updateRow = new QHBoxLayout();
+            updateRow->addStretch(1);
+            updateRow->addWidget(update);
+            updateRow->addStretch(1);
+            outer->addLayout(updateRow);
+        }
+    }
+
+    // the images open now: an unsaved one is in no list of files
     d->openPill = new Pill(this);
     d->openTiles = new QHBoxLayout(d->openPill);
     d->openTiles->setContentsMargins(KisModernStyle::space3, KisModernStyle::space3, KisModernStyle::space3, KisModernStyle::space3);
@@ -2320,28 +2347,6 @@ KisStudioStartPage::KisStudioStartPage(KisMainWindow *mainWindow)
     auto *home = new FootLink(KisProfile::name(), FootLink::Home, QUrl(KisProfile::homepage()), this);
     home->setValue(KisSkissaUpdater::version());
     foot->addWidget(home);
-    // an update on its way, and then ready to restart into
-    if (KisMainWindow *window = d->mainWindow) {
-        QAction *check = window->actionCollection()->action(QStringLiteral("skissa_check_updates"));
-        QAction *ready = window->actionCollection()->action(QStringLiteral("skissa_restart_to_update"));
-        if (check && ready) {
-            auto *update = new FootLink(QString(), FootLink::Update, [ready]() { ready->trigger(); }, this);
-            auto show = [update, check, ready]() {
-                const bool busy = check->property("skissaBusy").toBool();
-                update->setText(ready->isVisible() ? ready->text() : check->text());
-                update->setEnabled(ready->isVisible());
-                update->setCursor(ready->isVisible() ? Qt::PointingHandCursor : Qt::ArrowCursor);
-                update->setVisible(ready->isVisible() || busy);
-                const QVariant progress = check->property("skissaProgress");
-                update->setProgress(busy && !ready->isVisible() && progress.isValid() ? progress.toReal() : -1);
-                update->updateGeometry();
-            };
-            connect(check, &QAction::changed, update, show);
-            connect(ready, &QAction::changed, update, show);
-            show();
-            foot->addWidget(update);
-        }
-    }
     foot->addWidget(new FootLink(i18nc("@action:button on the start page", "Report a problem"), FootLink::Issue,
                                  QUrl(KisProfile::homepage() + QStringLiteral("/issues")), this));
     foot->addStretch(1);
