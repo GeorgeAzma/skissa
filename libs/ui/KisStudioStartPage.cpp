@@ -2085,10 +2085,22 @@ public:
         update();
     }
 
+    /// How far something under way is, 0 to 1, filling the link as a bar; below 0 none
+    void setProgress(qreal progress)
+    {
+        if (qFuzzyCompare(progress + 2, m_progress + 2)) return;
+        const bool sized = (progress >= 0) != (m_progress >= 0);
+        m_progress = progress;
+        if (sized) updateGeometry();
+        update();
+    }
+
     QSize sizeHint() const override
     {
         const int value = m_value.isEmpty() ? 0 : fontMetrics().horizontalAdvance(QLatin1Char(' ') + m_value);
-        return QSize(fontMetrics().horizontalAdvance(text()) + value + 14 + 2 * KisModernStyle::space2 + KisModernStyle::space1,
+        // a bar long enough that its filling reads as movement
+        const int least = m_progress >= 0 ? 16 * KisModernStyle::space4 : 0;
+        return QSize(qMax(least, fontMetrics().horizontalAdvance(text()) + value + 14 + 2 * KisModernStyle::space2 + KisModernStyle::space1),
                      fontMetrics().height() + 2 * KisModernStyle::space1);
     }
 
@@ -2098,7 +2110,15 @@ protected:
         QPainter painter(this);
         painter.setRenderHint(QPainter::Antialiasing, true);
         const QColor ink = palette().color(QPalette::WindowText);
-        if (underMouse()) {
+        if (m_progress >= 0) {
+            const QRectF track = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
+            const QPainterPath shape = KisModernStyle::squircle(track, KisModernStyle::cornerRadius);
+            painter.fillPath(shape, withAlpha(ink, 0.07));
+            painter.save();
+            painter.setClipRect(QRectF(track.left(), track.top(), track.width() * qMin(m_progress, 1.0), track.height()));
+            painter.fillPath(shape, withAlpha(ink, 0.2));
+            painter.restore();
+        } else if (underMouse()) {
             painter.setPen(Qt::NoPen);
             painter.setBrush(withAlpha(ink, 0.08));
             painter.drawPath(KisModernStyle::squircle(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), KisModernStyle::cornerRadius));
@@ -2153,6 +2173,7 @@ protected:
 private:
     Mark m_mark;
     QString m_value;
+    qreal m_progress {-1};
 };
 
 /// A new image of \p pixels at \p pixelsPerPoint, one layer, otherwise as the last image made
@@ -2311,6 +2332,8 @@ KisStudioStartPage::KisStudioStartPage(KisMainWindow *mainWindow)
                 update->setEnabled(ready->isVisible());
                 update->setCursor(ready->isVisible() ? Qt::PointingHandCursor : Qt::ArrowCursor);
                 update->setVisible(ready->isVisible() || busy);
+                const QVariant progress = check->property("skissaProgress");
+                update->setProgress(busy && !ready->isVisible() && progress.isValid() ? progress.toReal() : -1);
                 update->updateGeometry();
             };
             connect(check, &QAction::changed, update, show);

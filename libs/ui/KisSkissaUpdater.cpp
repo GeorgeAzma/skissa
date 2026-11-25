@@ -436,12 +436,21 @@ private:
         if (percent == shownPercent) return;
         shownPercent = percent;
         const QString text = i18nc("@action, %1 a version, %2 a percentage", "Downloading Skissa %1 · %2%", found, percent);
+        showBusy(text, percent / 100.0);
+        // the start page shows it as a bar, not as a tip under the pointer
+        KisMainWindow *window = KisPart::instance()->currentMainwindow();
+        if (telling && window && window->activeView()) tell(text);
+    }
+
+    /// Update Skissa as \p text, and \p progress (0 to 1) for what shows it as a bar
+    void showBusy(const QString &text, qreal progress)
+    {
         Q_FOREACH (QPointer<QAction> action, checkActions) {
             if (!action) continue;
             action->setProperty("skissaBusy", true);
+            action->setProperty("skissaProgress", progress);
             action->setText(text);
         }
-        if (telling) tell(text);
     }
 
     /// Update Skissa says so again once the download is over, either way
@@ -452,6 +461,7 @@ private:
         Q_FOREACH (QPointer<QAction> action, checkActions) {
             if (!action) continue;
             action->setProperty("skissaBusy", false);
+            action->setProperty("skissaProgress", QVariant());
             action->setText(i18nc("@action", "Update Skissa"));
         }
     }
@@ -534,6 +544,7 @@ private:
     void verify(const QString &digest)
     {
         state = Unpacking;
+        showBusy(i18nc("@action, %1 a version", "Getting Skissa %1 ready…", found), 1.0);
         const QString path = download.fileName();
         auto *done = new QFutureWatcher<QByteArray>(this);
         connect(done, &QFutureWatcher<QByteArray>::finished, this, [this, done, digest, path]() {
