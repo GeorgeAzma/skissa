@@ -1177,8 +1177,8 @@ void LayerBox::quietenMode()
     QComboBox *mode = m_wdgLayerBox->cmbComposite;
     QPalette palette = m_wdgLayerBox->listLayers->viewport()->palette();
     for (QPalette::ColorRole role : {QPalette::ButtonText, QPalette::Text, QPalette::WindowText}) {
-        // the quiet ink every value uses: see-through ink over glass read faint on light themes
-        palette.setColor(role, KisModernStyle::secondaryInk(palette.color(role)));
+        // halfway to the quiet ink: on the current row's highlight the quiet ink itself read too faint
+        palette.setColor(role, KisModernStyle::mix(KisModernStyle::secondaryInk(palette.color(role)), palette.color(role), 0.5));
     }
     mode->setPalette(palette);
 }
@@ -1274,6 +1274,12 @@ bool LayerBox::eventFilter(QObject *watched, QEvent *event)
         // a press on the mode is a press on the row: dragged sideways it is the opacity, as anywhere on the row;
         // only a click opens the modes (a drag in them picked a mode by accident)
         const QEvent::Type type = event->type();
+        // a right-click on the mode is a right-click on the row: the layer's menu
+        if (type == QEvent::ContextMenu) {
+            const QModelIndex current = view->currentIndex();
+            if (current.isValid()) slotContextMenuRequested(static_cast<QContextMenuEvent *>(event)->globalPos(), current.sibling(current.row(), NodeView::DEFAULT_COL));
+            return true;
+        }
         if (type != QEvent::MouseButtonPress && type != QEvent::MouseMove && type != QEvent::MouseButtonRelease
             && type != QEvent::MouseButtonDblClick) {
             return QWidget::eventFilter(watched, event);
@@ -1896,25 +1902,9 @@ void LayerBox::slotRenameCurrentNode()
 
 void LayerBox::slotColorLabelChanged(int label)
 {
-    KisNodeList selectedNodes = m_nodeManager->selectedNodes();
-
-    Q_FOREACH(KisNodeSP selectedNode, selectedNodes) {
-        //Always apply label to selected nodes..
+    // only the layers picked: a group's label spreading to its layers couldn't be taken back with the group's
+    Q_FOREACH (KisNodeSP selectedNode, m_nodeManager->selectedNodes()) {
         selectedNode->setColorLabelIndex(label);
-
-        //Apply label only to unlabelled children..
-        KisNodeList children = selectedNode->childNodes(QStringList(), KoProperties());
-
-        auto applyLabelFunc =
-                [label](KisNodeSP child) {
-            if (child->colorLabelIndex() == 0) {
-                child->setColorLabelIndex(label);
-            }
-        };
-
-        Q_FOREACH(KisNodeSP child, children) {
-            KisLayerUtils::recursiveApplyNodes(child, applyLabelFunc);
-        }
     }
 }
 

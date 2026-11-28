@@ -915,7 +915,7 @@ void KisStudioLayout::updateToolChip()
         {QStringLiteral("KisToolSelectElliptical"), i18nc("the elliptical selection tool, short", "Ellipse")},
         {QStringLiteral("KisToolSelectPolygonal"), i18nc("the polygonal selection tool, short", "Polygon")},
         {QStringLiteral("KisToolSelectOutline"), i18nc("the freehand selection tool, short", "Lasso")},
-        {QStringLiteral("KisToolSelectContiguous"), i18nc("the contiguous selection tool, short", "Magic wand")},
+        {QStringLiteral("KisToolSelectContiguous"), i18nc("the contiguous selection tool, short: selects what a fill there would fill", "Fill area")},
         {QStringLiteral("KisToolSelectSimilar"), i18nc("the similar color selection tool, short", "Same color")},
         {QStringLiteral("KisToolSelectPath"), i18nc("the bezier curve selection tool, short", "Curve")},
         {QStringLiteral("KisToolSelectMagnetic"), i18nc("the magnetic selection tool, short", "Magnetic")},

@@ -50,6 +50,7 @@ typedef KisBaseNode::Property* OptionalProperty;
 #include <kis_base_node.h>
 #include <KisModernStyle.h>
 #include <KisStudioLayerStyles.h>
+#include <KisLanczos.h>
 #include <KisViewManager.h>
 #include <kis_layer.h>
 
@@ -70,6 +71,8 @@ public:
 
     QRect thumbnailGeometry;
     int thumbnailSize {-1};
+    /// Thumbnails brought down from their large reading, by the large one's key and the size made
+    QHash<QPair<qint64, int>, QImage> thumbnails;
     int rowHeight {-1};
 
     QList<QModelIndex> shiftClickedIndexes;
@@ -271,14 +274,19 @@ void NodeDelegate::paint(QPainter *p, const QStyleOptionViewItem &cell, const QM
         QStyle *style = option.widget ? option.widget->style() : QApplication::style();
         option.font.setBold(false);
 
-        // a rounded, translucent highlight (glass shows through it) spanning the row and its eye
-        if (index.column() != NodeView::SELECTED_COL && (option.state & (QStyle::State_Selected | QStyle::State_MouseOver))) {
+        // a rounded, translucent highlight (glass shows through it) spanning the row and its eye; a color label
+        // tints the same shape under it, so hovering or picking the row never hides the label
+        const QModelIndex main = index.sibling(index.row(), NodeView::DEFAULT_COL);
+        const bool dropped = d->isDropTarget(main) && d->dropLabel >= 0;
+        QColor label = KisNodeViewColorScheme().colorFromLabelIndex(dropped ? d->dropLabel : main.data(KisNodeModel::ColorLabelIndexRole).toInt());
+        const bool labelled = label.alpha() > 0;
+        if (index.column() != NodeView::SELECTED_COL && (labelled || (option.state & (QStyle::State_Selected | QStyle::State_MouseOver)))) {
             QColor tint = option.palette.color(QPalette::Text);
-            tint.setAlphaF((option.state & QStyle::State_Selected) ? (option.state & QStyle::State_MouseOver ? 0.2 : 0.16) : 0.07);
+            tint.setAlphaF((option.state & QStyle::State_Selected) ? (option.state & QStyle::State_MouseOver ? 0.2 : 0.16)
+                           : (option.state & QStyle::State_MouseOver) ? 0.07 : 0.0);
             p->save();
             p->setRenderHint(QPainter::Antialiasing, true);
             p->setPen(Qt::NoPen);
-            p->setBrush(tint);
             // one shape over both cells, each drawing its own end of it
             const bool eye = index.column() == NodeView::VISIBILITY_COL;
             const bool leftToRight = option.direction != Qt::RightToLeft;
@@ -301,7 +309,12 @@ void NodeDelegate::paint(QPainter *p, const QStyleOptionViewItem &cell, const QM
                 shape.adjust(0, 0, beyond, 0);
             }
             p->setClipRect(cell);
-            p->drawPath(KisModernStyle::squircle(shape, 6));
+            const QPainterPath path = KisModernStyle::squircle(shape, 6);
+            if (labelled) {
+                label.setAlphaF(0.42);
+                p->fillPath(path, label);
+            }
+            if (tint.alpha() > 0) p->fillPath(path, tint);
             p->restore();
         }
 
@@ -316,7 +329,6 @@ void NodeDelegate::paint(QPainter *p, const QStyleOptionViewItem &cell, const QM
             drawVisibilityIcon(p, option, index); // TODO hide when dragging
         } else {
             p->setFont(option.font);
-            drawColorLabel(p, option, index);
             drawThumbnail(p, option, index);
             drawText(p, option, index); // BUG: Creating group moves things around (RTL-layout alignment)
             drawIcons(p, option, index);
@@ -386,22 +398,6 @@ void NodeDelegate::drawBranches(QPainter *p, const QStyleOptionViewItem &option,
     }
 }
 
-void NodeDelegate::drawColorLabel(QPainter *p, const QStyleOptionViewItem &option, const QModelIndex &index) const
-{
-    KisNodeViewColorScheme scm;
-    const bool dropped = d->isDropTarget(index) && d->dropLabel >= 0;
-    const int label = dropped ? d->dropLabel : index.data(KisNodeModel::ColorLabelIndexRole).toInt();
-    QColor color = scm.colorFromLabelIndex(label);
-    if (color.alpha() <= 0) return;
-
-    QColor bgColor = qApp->palette().color(QPalette::Base);
-    color = KisPaintingTweaks::blendColors(color, bgColor, 0.3);
-
-    QRect optionRect = (option.state & QStyle::State_Selected) ? iconsRect(option, index) : option.rect;
-
-    p->fillRect(optionRect, color);
-}
-
 void NodeDelegate::setDropPreview(const QModelIndex &index, const QColor &paint, int label)
 {
     d->dropIndex = index;
@@ -436,7 +432,21 @@ void NodeDelegate::drawThumbnail(QPainter *p, const QStyleOptionViewItem &option
 
     const qreal oldOpacity = p->opacity(); // remember previous opacity
 
-    QImage img = index.data(int(KisNodeModel::BeginThumbnailRole) + thumbSizeHighRes).value<QImage>();
+    // read at four times the size and brought down with Lanczos: a thumbnail read at its own size takes one
+    // pixel in many, and thin lines (line art) broke up or vanished
+    const QImage large = index.data(int(KisNodeModel::BeginThumbnailRole) + 4 * thumbSizeHighRes).value<QImage>();
+    QImage img;
+    if (!large.isNull()) {
+        const QPair<qint64, int> key(large.cacheKey(), thumbSizeHighRes);
+        auto cached = d->thumbnails.constFind(key);
+        if (cached != d->thumbnails.constEnd()) {
+            img = cached.value();
+        } else {
+            img = KisLanczos::scaled(large, QSize(thumbSizeHighRes, thumbSizeHighRes), Qt::KeepAspectRatio);
+            if (d->thumbnails.size() > 256) d->thumbnails.clear();
+            d->thumbnails.insert(key, img);
+        }
+    }
     img.setDevicePixelRatio(devicePixelRatio);
     if (!(option.state & QStyle::State_Enabled)) {
         p->setOpacity(0.35);
@@ -690,6 +700,8 @@ QList<OptionalProperty> NodeDelegate::Private::rightmostProperties(const KisBase
     KisBaseNode::PropertyList::const_iterator it = props.constBegin();
     KisBaseNode::PropertyList::const_iterator end = props.constEnd();
     for (; it != end; ++it) {
+        // the styles show as their own marks after the name
+        if (it->id == KisLayerPropertiesIcons::layerStyle.id()) continue;
         if (!it->isMutable &&
                 it->id != KisLayerPropertiesIcons::layerError.id() &&
                 it->id != KisLayerPropertiesIcons::layerColorSpaceMismatch.id() &&

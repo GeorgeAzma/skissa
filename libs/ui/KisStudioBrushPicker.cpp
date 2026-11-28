@@ -13,6 +13,7 @@
 #include <QPainter>
 #include <QPainterPath>
 #include <QRegularExpression>
+#include <QFileInfo>
 #include <QSet>
 #include <QTimer>
 
@@ -159,6 +160,7 @@ std::shared_ptr<Catalog> loadCatalog()
         brush.engine = index.data(Qt::UserRole + KisAbstractResourceModel::MetaData).toMap().value(QStringLiteral("paintopid")).toString();
         brush.index = index;
         brush.file = index.data(Qt::UserRole + KisAbstractResourceModel::Filename).toString();
+        if (KisStudioBrushPicker::isReplaced(brush.file)) continue;
         catalog->ids << brush.name;
         catalog->brushes.insert(brush.name, brush);
     }
@@ -448,6 +450,18 @@ QImage KisStudioBrushPicker::strokePicture(const QString &presetName)
 {
     // in black, for the light paper the canvas ring lays it on
     return KisPresetStrokeThumbnails::isEnabled() ? strokeOf(*catalog(), presetName, Qt::black) : QImage();
+}
+
+bool KisStudioBrushPicker::isReplaced(const QString &file)
+{
+    // the originals packaging/skissa-brushes.py copies without changing them
+    static const QSet<QString> originals{
+        QStringLiteral("b)_Basic-1.kpp"), QStringLiteral("b)_Basic-2_Opacity.kpp"), QStringLiteral("b)_Basic-3_Flow.kpp"),
+        QStringLiteral("b)_Basic-5_Size_default.kpp"), QStringLiteral("b)_Airbrush_Soft.kpp"), QStringLiteral("k)_Blender_Basic.kpp"),
+        QStringLiteral("k)_Blender_Blur.kpp"), QStringLiteral("t)_Shapes_Fill.kpp"), QStringLiteral("v)_Clone_Tool.kpp"),
+        QStringLiteral("rbr) Charred.kpp"), QStringLiteral("c)_Pencil_1_Sketch_(mypaint).myb"),
+    };
+    return originals.contains(QFileInfo(file).fileName());
 }
 
 QString KisStudioBrushPicker::title(const QString &presetName)

@@ -11,7 +11,6 @@
 #include <kis_image.h>
 #include <kis_pixel_selection.h>
 #include <kis_selection.h>
-#include <kis_sequential_iterator.h>
 #include <kis_spontaneous_job.h>
 
 namespace {
@@ -51,15 +50,26 @@ public:
             QImage image(read.size(), QImage::Format_ARGB32_Premultiplied);
             image.fill(Qt::transparent);
             bool soft = false;
-            KisSequentialConstIterator it(source, read);
-            while (it.nextPixel()) {
-                const quint8 selected = *it.rawDataConst();
-                if (selected == 0 || selected == MAX_SELECTED) continue;
-                soft = true;
-                // clear where nearly selected, deepest where it is about to end
-                const qreal veil = 0.55 * (MAX_SELECTED - selected) / qreal(MAX_SELECTED);
-                image.setPixel(it.x() - read.x(), it.y() - read.y(),
-                               qPremultiply(qRgba(m_color.red(), m_color.green(), m_color.blue(), qRound(255 * veil))));
+            const int w = read.width();
+            const int h = read.height();
+            QByteArray values(w * h, 0);
+            source->readBytes(reinterpret_cast<quint8 *>(values.data()), read);
+            auto at = [&](int x, int y) -> int {
+                return x < 0 || y < 0 || x >= w || y >= h ? 0 : quint8(values[y * w + x]);
+            };
+            for (int y = 0; y < h; y++) {
+                for (int x = 0; x < w; x++) {
+                    const int selected = at(x, y);
+                    if (selected == 0 || selected == MAX_SELECTED) continue;
+                    // a smoothed hard edge jumps most of the way to a neighbour; a soft one fades over pixels
+                    const int jump = qMax(qMax(qAbs(selected - at(x - 1, y)), qAbs(selected - at(x + 1, y))),
+                                          qMax(qAbs(selected - at(x, y - 1)), qAbs(selected - at(x, y + 1))));
+                    if (jump >= 100) continue;
+                    soft = true;
+                    // clear where nearly selected, deepest where it is about to end
+                    const qreal veil = 0.55 * (MAX_SELECTED - selected) / qreal(MAX_SELECTED);
+                    image.setPixel(x, y, qPremultiply(qRgba(m_color.red(), m_color.green(), m_color.blue(), qRound(255 * veil))));
+                }
             }
             if (soft) band = image;
         }

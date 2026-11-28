@@ -78,6 +78,10 @@ protected:
         else model.tagResources(m_tag, {m_resource->resourceId()});
         m_in = !m_in;
         update();
+        // taken out, the brush is usually gone from the list the menu came from: the menu goes too
+        if (!m_in) {
+            if (QMenu *menu = qobject_cast<QMenu *>(parentWidget())) menu->close();
+        }
     }
 
     void mousePressEvent(QMouseEvent *event) override

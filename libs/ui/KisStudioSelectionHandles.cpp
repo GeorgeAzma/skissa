@@ -59,7 +59,7 @@ class Grips : public QObject
 {
 public:
     QPointer<KisViewManager> viewManager;
-    KisStudioSelectionAdjust *adjust {nullptr};
+    QPointer<KisStudioSelectionAdjust> adjust;
     QPointer<KisStudioCanvasHandles> handles;
     QPointF growFrom;
     QPointF softFrom;
@@ -67,6 +67,16 @@ public:
     int soft {0};
     bool dragging {false};
     QTimer later;
+
+    ~Grips() override
+    {
+        // the handles may outlive these grips: nothing of theirs calls back here once gone
+        if (!handles) return;
+        handles->ended = nullptr;
+        handles->moved = nullptr;
+        handles->released = nullptr;
+        handles->end();
+    }
 
     void show()
     {
@@ -80,12 +90,15 @@ public:
         if (!handles) {
             handles = KisStudioCanvasHandles::start(viewManager->canvasBase());
             if (!handles) return;
-            handles->ended = [this]() {
+            QPointer<Grips> self(this);
+            handles->ended = [this, self]() {
+                if (!self) return;
                 handles = nullptr;
-                if (dragging) adjust->end();
+                if (dragging && adjust) adjust->end();
                 dragging = false;
             };
-            handles->moved = [this](int index, const QPointF &at, Qt::KeyboardModifiers) {
+            handles->moved = [this, self](int index, const QPointF &at, Qt::KeyboardModifiers) {
+                if (!self || !handles || !adjust) return;
                 if (!dragging) {
                     dragging = true;
                     grow = 0;
@@ -99,7 +112,8 @@ public:
                 handles->setHandles({{index == 0 ? QPointF(growFrom.x() + grow, growFrom.y()) : growFrom, QColor(Qt::white)},
                                      {index == 1 ? QPointF(softFrom.x(), softFrom.y() + soft) : softFrom, QColor(), true}});
             };
-            handles->released = [this](int) {
+            handles->released = [this, self](int) {
+                if (!self || !adjust) return;
                 adjust->end();
                 dragging = false;
                 later.start();

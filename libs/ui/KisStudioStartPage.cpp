@@ -2092,7 +2092,25 @@ public:
         const bool sized = (progress >= 0) != (m_progress >= 0);
         m_progress = progress;
         if (sized) updateGeometry();
-        update();
+        // the filling glides to each new amount rather than stepping
+        if (!m_glide) {
+            m_glide = new QVariantAnimation(this);
+            m_glide->setEasingCurve(KisModernStyle::motionCurve());
+            m_glide->setDuration(KisModernStyle::changeDuration * 2);
+            connect(m_glide, &QVariantAnimation::valueChanged, this, [this](const QVariant &value) {
+                m_shown = value.toReal();
+                update();
+            });
+        }
+        m_glide->stop();
+        if (progress < 0 || sized) {
+            m_shown = qMax(progress, 0.0);
+            update();
+            return;
+        }
+        m_glide->setStartValue(m_shown);
+        m_glide->setEndValue(qMin(progress, 1.0));
+        m_glide->start();
     }
 
     QSize sizeHint() const override
@@ -2111,13 +2129,18 @@ protected:
         painter.setRenderHint(QPainter::Antialiasing, true);
         const QColor ink = palette().color(QPalette::WindowText);
         if (m_progress >= 0) {
+            // a round track, the part done a round pill in it, and the words centered over both
             const QRectF track = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
-            const QPainterPath shape = KisModernStyle::squircle(track, KisModernStyle::cornerRadius);
-            painter.fillPath(shape, withAlpha(ink, 0.07));
-            painter.save();
-            painter.setClipRect(QRectF(track.left(), track.top(), track.width() * qMin(m_progress, 1.0), track.height()));
-            painter.fillPath(shape, withAlpha(ink, 0.2));
-            painter.restore();
+            const qreal round = track.height() / 2;
+            painter.setPen(Qt::NoPen);
+            painter.setBrush(withAlpha(ink, 0.06));
+            painter.drawPath(KisModernStyle::squircle(track, round));
+            const QRectF done(track.left(), track.top(), qMax(track.height(), track.width() * m_shown), track.height());
+            painter.setBrush(withAlpha(ink, 0.16));
+            if (m_shown > 0) painter.drawPath(KisModernStyle::squircle(done, round));
+            painter.setPen(ink);
+            painter.drawText(track, Qt::AlignCenter, text());
+            return;
         } else if (underMouse()) {
             painter.setPen(Qt::NoPen);
             painter.setBrush(withAlpha(ink, 0.08));
@@ -2174,6 +2197,8 @@ private:
     Mark m_mark;
     QString m_value;
     qreal m_progress {-1};
+    qreal m_shown {0};
+    QVariantAnimation *m_glide {nullptr};
 };
 
 /// A new image of \p pixels at \p pixelsPerPoint, one layer, otherwise as the last image made
@@ -2229,8 +2254,15 @@ KisStudioStartPage::KisStudioStartPage(KisMainWindow *mainWindow)
     setAutoFillBackground(false);
 
     auto *outer = new QVBoxLayout(this);
-    outer->setContentsMargins(KisModernStyle::space4 * 3, KisModernStyle::space4 * 3, KisModernStyle::space4 * 3, KisModernStyle::space4 * 2);
+    outer->setContentsMargins(KisModernStyle::space4 * 3, KisModernStyle::space4 * 3, KisModernStyle::space4 * 3, KisModernStyle::space4);
     outer->setSpacing(KisModernStyle::space4 * 2);
+
+    // the update's bar sits close over what follows it; the rest keeps the page's spacing
+    auto *head = new QVBoxLayout();
+    head->setSpacing(KisModernStyle::space3);
+    outer->addLayout(head);
+    auto *body = new QVBoxLayout();
+    body->setSpacing(KisModernStyle::space4 * 2);
 
     // an update on its way, and then ready to restart into: first, centered, while there is one
     if (KisMainWindow *window = d->mainWindow) {
@@ -2255,7 +2287,7 @@ KisStudioStartPage::KisStudioStartPage(KisMainWindow *mainWindow)
             updateRow->addStretch(1);
             updateRow->addWidget(update);
             updateRow->addStretch(1);
-            outer->addLayout(updateRow);
+            head->addLayout(updateRow);
         }
     }
 
@@ -2269,7 +2301,7 @@ KisStudioStartPage::KisStudioStartPage(KisMainWindow *mainWindow)
     openRow->addStretch(1);
     openRow->addWidget(d->openPill);
     openRow->addStretch(1);
-    outer->addLayout(openRow);
+    body->addLayout(openRow);
 
     // New and Open, centered
     auto *pill = new Pill(this);
@@ -2289,7 +2321,8 @@ KisStudioStartPage::KisStudioStartPage(KisMainWindow *mainWindow)
     pillRow->addStretch(1);
     pillRow->addWidget(pill);
     pillRow->addStretch(1);
-    outer->addLayout(pillRow);
+    body->addLayout(pillRow);
+    head->addLayout(body);
 
     // the recent images, no wider than reads well
     d->gallery = new Gallery(this);
@@ -2350,7 +2383,6 @@ KisStudioStartPage::KisStudioStartPage(KisMainWindow *mainWindow)
     foot->addWidget(new FootLink(i18nc("@action:button on the start page", "Report a problem"), FootLink::Issue,
                                  QUrl(KisProfile::homepage() + QStringLiteral("/issues")), this));
     foot->addStretch(1);
-    outer->addSpacing(KisModernStyle::space4 * 2);
     outer->addLayout(foot);
 
     Pictures::instance()->watch(this, [this]() { update(); });

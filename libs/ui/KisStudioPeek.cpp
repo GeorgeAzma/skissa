@@ -4,7 +4,6 @@
  *  SPDX-License-Identifier: GPL-2.0-or-later
  */
 #include "KisStudioPeek.h"
-#include <KisLanczos.h>
 
 #include <QAction>
 #include <QApplication>
@@ -13,6 +12,9 @@
 #include <QPainter>
 #include <QPointer>
 #include <QTimer>
+#include <QPainterPath>
+
+#include "KisStudioGlass.h"
 #include <QWidget>
 
 #include <KisModernStyle.h>
@@ -103,11 +105,15 @@ public:
     {
         setAttribute(Qt::WA_TransparentForMouseEvents);
         setObjectName(QStringLiteral("studio_squint"));
-        // follows the view and the picture while it is on
-        m_watch.setInterval(120);
+        // moves with the view at once, drawn from the picture it has; the picture itself is read again now and then
+        m_watch.setInterval(16);
         connect(&m_watch, &QTimer::timeout, this, [this]() {
             if (!m_canvas) return;
-            if (m_dirty || m_canvas->coordinatesConverter()->imageToWidgetTransform() != m_transform || size() != parentWidget()->size()) refresh();
+            const QTransform now = m_canvas->coordinatesConverter()->imageToWidgetTransform();
+            if (now != m_shownTransform) update();
+            if (m_sinceRead.elapsed() < 150) return;
+            const bool moved = now != m_transform || size() != parentWidget()->size();
+            if (m_dirty || moved) refresh();
         });
         connect(canvas->image().data(), &KisImage::sigImageUpdated, this, [this]() { m_dirty = true; });
     }
@@ -115,6 +121,7 @@ public:
     void refresh()
     {
         m_dirty = false;
+        m_sinceRead.restart();
         setGeometry(parentWidget()->rect());
         const KisCoordinatesConverter *converter = m_canvas->coordinatesConverter();
         m_transform = converter->imageToWidgetTransform();
@@ -123,9 +130,9 @@ public:
         if (m_rect.isEmpty()) {
             m_picture = QImage();
         } else {
-            // about a sixtieth of the view across: big shapes and values, no detail
+            // a fifth of the view across: big shapes and values, little detail
             const QRectF shown = m_transform.mapRect(QRectF(m_rect));
-            const int across = qMax(8, int(qMax(shown.width(), shown.height()) / 6));
+            const int across = qMax(8, int(qMax(shown.width(), shown.height()) / 5));
             m_picture = image->projection()->createThumbnailUncached(across, across, m_rect).convertToFormat(QImage::Format_ARGB32_Premultiplied);
             blur(m_picture, 2);
         }
@@ -134,6 +141,10 @@ public:
 
     void start()
     {
+        KisConfig config(true);
+        const QColor a = config.checkersColor1();
+        const QColor b = config.checkersColor2();
+        m_checkers = QColor((a.red() + b.red()) / 2, (a.green() + b.green()) / 2, (a.blue() + b.blue()) / 2);
         refresh();
         show();
         // under the panels and the pill, over the picture
@@ -147,19 +158,31 @@ protected:
         if (m_picture.isNull()) return;
         QPainter painter(this);
         painter.setRenderHint(QPainter::SmoothPixmapTransform);
-        painter.setTransform(m_transform);
+        // the glass panels are drawn by the canvas under this: their places are left as they are
+        QPainterPath open;
+        open.addRect(rect());
+        Q_FOREACH (const KisStudioGlass::Surface &surface, KisStudioGlass::surfacesOver(parentWidget())) {
+            QPainterPath pane;
+            pane.addRoundedRect(surface.rect, surface.radius, surface.radius);
+            open = open.subtracted(pane);
+        }
+        painter.setClipPath(open);
+        // where the view is now, not where it was when the picture was read: it stays on the image while panning
+        m_shownTransform = m_canvas ? m_canvas->coordinatesConverter()->imageToWidgetTransform() : m_transform;
+        painter.setTransform(m_shownTransform);
         // see-through parts as the checkers look from afar, so nothing sharp shows through
-        KisConfig config(true);
-        const QColor a = config.checkersColor1();
-        const QColor b = config.checkersColor2();
-        painter.fillRect(QRectF(m_rect), QColor((a.red() + b.red()) / 2, (a.green() + b.green()) / 2, (a.blue() + b.blue()) / 2));
-        KisLanczos::draw(painter, QRectF(m_rect), m_picture);
+        painter.fillRect(QRectF(m_rect), m_checkers);
+        // blurred already: a smooth stretch is enough, where Lanczos at this size made every frame slow
+        painter.drawImage(QRectF(m_rect), m_picture);
     }
 
 private:
     QPointer<KisCanvas2> m_canvas;
     QTimer m_watch;
     QTransform m_transform;
+    QTransform m_shownTransform;
+    QElapsedTimer m_sinceRead;
+    QColor m_checkers;
     QRect m_rect;
     QImage m_picture;
     bool m_dirty {false};

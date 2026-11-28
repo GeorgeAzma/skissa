@@ -62,6 +62,7 @@ public:
 
 protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
+    void changeEvent(QEvent *event) override;
     void dragEnterEvent(QDragEnterEvent *event) override;
     void dragMoveEvent(QDragMoveEvent *event) override;
     void dragLeaveEvent(QDragLeaveEvent *event) override;
@@ -81,6 +82,8 @@ protected:
 
 private:
     void rebuild();
+    /// A rebuild for a new theme is on its way
+    bool m_rebuildingForTheme {false};
     void updatePlus();
     int gapAt(const QPoint &pos) const;
     /// A gap before the item at \p index

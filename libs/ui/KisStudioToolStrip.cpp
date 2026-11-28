@@ -1330,8 +1330,13 @@ void KisStudioToolStrip::setOptionWidgets(const QList<QPointer<QWidget>> &widget
             if (widget->findChild<QWidget *>(QStringLiteral("gbPatternTransform"))) {
                 QPointer<QComboBox> by = fill;
                 auto noPattern = [by]() { return by && by->currentIndex() != 3; };
+                // the shape tool keeps Krita's form inside its own panel: only the form goes, never the panel
+                QWidget *form = widget.data();
+                for (QWidget *w = fill; w && w != widget.data(); w = w->parentWidget()) {
+                    if (w->parentWidget() == widget.data() && widget->objectName() == QLatin1String("superellipseOptions")) form = w;
+                }
                 QVector<TuckedWhile *> tucked;
-                for (QWidget *part : {static_cast<QWidget *>(widget.data()), static_cast<QWidget *>(headerOf(widget))}) {
+                for (QWidget *part : {form, form == widget.data() ? static_cast<QWidget *>(headerOf(widget)) : nullptr}) {
                     if (part) tucked << new TuckedWhile(part, noPattern);
                 }
                 connect(fill, QOverload<int>::of(&QComboBox::currentIndexChanged), widget, [tucked]() {

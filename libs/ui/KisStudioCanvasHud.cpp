@@ -415,8 +415,9 @@ KisStudioCanvasHud::KisStudioCanvasHud(KisMainWindow *mainWindow)
     if (QAction *mirror = d->action("mirror_canvas")) KisStudioPeek::springBack(mirror);
     KisStudioGestures::install(mainWindow);
     // the picture blurred, to judge big shapes and values; a key only
-    auto *squint = new QAction(i18nc("@action", "Squint"), mainWindow);
+    auto *squint = new QAction(KisIconUtils::loadIcon(QStringLiteral("studio_squint")), i18nc("@action", "Squint"), mainWindow);
     squint->setObjectName(QStringLiteral("studio_squint"));
+    squint->setToolTip(i18nc("@info:tooltip the squint button", "Blurred, to judge shapes and values"));
     squint->setCheckable(true);
     squint->setShortcutContext(Qt::WindowShortcut);
     KisStudioShortcuts::restore(squint);
@@ -441,6 +442,12 @@ KisStudioCanvasHud::KisStudioCanvasHud(KisMainWindow *mainWindow)
     d->value->setDefaultAction(valueView);
     d->value->setToolButtonStyle(Qt::ToolButtonIconOnly);
     layout->addWidget(d->value);
+    // the squint beside it: both are a look at the picture that goes when let go
+    QToolButton *squintButton = hudButton(this);
+    squintButton->setObjectName(QStringLiteral("studio_hud_squint"));
+    squintButton->setDefaultAction(squint);
+    squintButton->setToolButtonStyle(Qt::ToolButtonIconOnly);
+    layout->addWidget(squintButton);
 
     // shown only while the canvas is rotated; a click resets the rotation
     d->rotation = hudButton(this);

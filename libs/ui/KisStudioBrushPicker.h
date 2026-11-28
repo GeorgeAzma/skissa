@@ -39,6 +39,8 @@ public:
     static QImage strokePicture(const QString &presetName);
     /// Strips the bundled presets' sorting prefix: "d) Ink-2 Fineliner" -> "Ink-2 Fineliner"
     static QString title(const QString &presetName);
+    /// Whether the preset in \p file is one of Krita's that Skissa ships under a short name: listed once, as Skissa's
+    static bool isReplaced(const QString &file);
     /// Whether the active tool paints with the current brush preset
     static bool paintToolActive();
     /// The user's pinned brushes, in their order

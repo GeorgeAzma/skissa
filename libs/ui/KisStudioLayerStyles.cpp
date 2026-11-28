@@ -139,6 +139,10 @@ public:
                            ->cloneWithResourcesSnapshot(KisGlobalResourcesInterface::instance(), m_resources);
         }
         m_style = m_before->clone().dynamicCast<KisPSDLayerStyle>();
+        if (!layer->layerStyle()) {
+            // a first style starts small: Photoshop's sizes (21 px) swamp most drawings
+            for (const Kind &kind : kinds()) kind.of(m_style.data())->setSize(5);
+        }
         // a new style of its own: the same one would be taken for the old one when saved
         m_style->setUuid(QUuid::createUuid());
         m_content = contentOf(layer);

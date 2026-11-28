@@ -1302,6 +1302,19 @@ void KisStudioToolRail::startDrag(int index, const QPixmap &pixmap)
     }
 }
 
+void KisStudioToolRail::changeEvent(QEvent *event)
+{
+    QWidget::changeEvent(event);
+    // icons are drawn for the theme they were loaded in: a new theme loads them again
+    if ((event->type() == QEvent::PaletteChange || event->type() == QEvent::ApplicationPaletteChange) && !m_rebuildingForTheme) {
+        m_rebuildingForTheme = true;
+        QTimer::singleShot(0, this, [this]() {
+            m_rebuildingForTheme = false;
+            rebuild();
+        });
+    }
+}
+
 void KisStudioToolRail::rebuild()
 {
     while (QLayoutItem *item = d->itemsLayout->takeAt(0)) {

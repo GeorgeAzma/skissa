@@ -298,6 +298,7 @@ private:
 
     Heartbeat *heartbeatOf(QWidget *top)
     {
+        if (!top) return nullptr;
         QPointer<Heartbeat> &heartbeat = m_beats[top];
         if (!heartbeat) heartbeat = new Heartbeat(top);
         return heartbeat;
@@ -330,7 +331,7 @@ private:
         };
         if (settling) {
             for (auto it = m_beats.constBegin(); it != m_beats.constEnd(); ++it) {
-                if (it.value() && it.key()->isVisible()) take(it.key());
+                if (it.value() && it.key() && it.key()->isVisible()) take(it.key());
             }
         }
         for (const QPointer<QWidget> &window : qAsConst(m_waiting)) take(window.data());
@@ -421,7 +422,7 @@ private:
         if (settling) {
             // Present settling windows even if nothing changed, using the heartbeat.
             for (auto it = m_beats.constBegin(); it != m_beats.constEnd(); ++it) {
-                if (it.value() && it.key()->isVisible() && !m_waiting.contains(it.key())) show(it.key(), it.value());
+                if (it.value() && it.key() && it.key()->isVisible() && !m_waiting.contains(it.key())) show(it.key(), it.value());
             }
         }
         deliver();

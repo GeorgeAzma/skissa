@@ -327,6 +327,8 @@ QString KisStudioShortcuts::itemMimeType()
 
 QString KisStudioShortcuts::badgeText(const QKeySequence &sequence)
 {
+    if (sequence == QKeySequence(Qt::Key_Back)) return i18nc("a shortcut: the mouse's back side button", "Mouse back");
+    if (sequence == QKeySequence(Qt::Key_Forward)) return i18nc("a shortcut: the mouse's forward side button", "Mouse forward");
     return KisModernStyle::keyCapText(sequence);
 }
 
@@ -418,12 +420,41 @@ KisStudioShortcuts::KeyPress KisStudioShortcuts::recordKey(const QKeyEvent *even
     return KeyPress::Shortcut;
 }
 
+namespace {
+/// A mouse's side button runs what has the Back or Forward key: Qt's shortcuts hold keys only
+class SideButtons : public QObject
+{
+public:
+    using QObject::QObject;
+
+    bool eventFilter(QObject *watched, QEvent *event) override
+    {
+        if (event->type() != QEvent::MouseButtonPress && event->type() != QEvent::MouseButtonDblClick) return false;
+        const Qt::MouseButton button = static_cast<QMouseEvent *>(event)->button();
+        if (button != Qt::XButton1 && button != Qt::XButton2) return false;
+        // a card recording a shortcut takes the button itself
+        QWidget *widget = qobject_cast<QWidget *>(watched);
+        if (!widget || qobject_cast<KisStudioItemCard *>(widget->window())) return false;
+        KisMainWindow *window = KisPart::instance()->currentMainwindow();
+        if (!window) return false;
+        const QKeySequence sequence(button == Qt::XButton1 ? Qt::Key_Back : Qt::Key_Forward);
+        Q_FOREACH (QAction *action, KisStudioShortcuts::allActions(window)) {
+            if (!action->isEnabled() || !action->shortcuts().contains(sequence)) continue;
+            action->trigger();
+            return true;
+        }
+        return false;
+    }
+};
+}
+
 void KisStudioShortcuts::enableMenuEditing()
 {
     static MenuShortcutEditor *editor = nullptr;
     if (editor) return;
     editor = new MenuShortcutEditor(qApp);
     qApp->installEventFilter(editor);
+    qApp->installEventFilter(new SideButtons(qApp));
     // Tells the style to draw "+" on menu entries that can take a shortcut
     qApp->setProperty("kisMenuShortcutsEditable", true);
 }
@@ -773,6 +804,15 @@ void KisStudioItemCard::finishRecording(bool assign, const QKeySequence &sequenc
 
 bool KisStudioItemCard::event(QEvent *event)
 {
+    // a mouse's side buttons are taken as the Back and Forward keys, which a shortcut can hold
+    if (d->recording && event->type() == QEvent::MouseButtonPress) {
+        const Qt::MouseButton button = static_cast<QMouseEvent *>(event)->button();
+        if (button == Qt::XButton1 || button == Qt::XButton2) {
+            QKeyEvent key(QEvent::KeyPress, button == Qt::XButton1 ? Qt::Key_Back : Qt::Key_Forward, Qt::NoModifier);
+            keyPressEvent(&key);
+            return true;
+        }
+    }
     // the keys go to the card, not to the window's shortcuts (Backspace fills the layer)
     if (event->type() == QEvent::ShortcutOverride) {
         const int key = static_cast<QKeyEvent *>(event)->key();

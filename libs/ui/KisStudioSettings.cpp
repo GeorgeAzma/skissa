@@ -37,6 +37,7 @@
 #include <QMimeData>
 #include <QPainter>
 #include <QPointer>
+#include <memory>
 #include <QPushButton>
 #include <QScreen>
 #include <QScrollArea>
@@ -121,11 +122,11 @@ struct Busy {
     ~Busy() { cardsBusy--; }
 };
 
-/// Whether a dialog opened by a card (e.g. a color dialog) is up; rebuilding would cancel it
+/// Whether a dialog or popup opened by a card (a color dialog, a color field's picker) is up; rebuilding would close it
 bool cardDialogOpen()
 {
     Q_FOREACH (QWidget *top, QApplication::topLevelWidgets()) {
-        if (!qobject_cast<QDialog *>(top) || !top->isVisible()) continue;
+        if (!top->isVisible() || (!qobject_cast<QDialog *>(top) && !top->inherits("KisStudioPopup"))) continue;
         for (QWidget *w = top->parentWidget(); w; w = w->parentWidget()) {
             if (w->objectName() == QLatin1String("studioSettingsCard")) return true;
         }
@@ -1292,6 +1293,45 @@ private:
     int m_hovered {-1};
 };
 
+/// One command of a list: its icon and name across the card's width, lit under the pointer
+class CommandRow : public QAbstractButton
+{
+public:
+    CommandRow(const QIcon &icon, const QString &text, std::function<void()> run, QWidget *parent)
+        : QAbstractButton(parent)
+    {
+        setIcon(icon);
+        setText(text);
+        setCursor(Qt::PointingHandCursor);
+        setAttribute(Qt::WA_Hover);
+        setFocusPolicy(Qt::NoFocus);
+        setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+        connect(this, &QAbstractButton::clicked, this, [run]() { run(); });
+    }
+
+    QSize sizeHint() const override
+    {
+        return QSize(fontMetrics().horizontalAdvance(text()) + 16 + 3 * KisModernStyle::space2, fontMetrics().height() + 2 * KisModernStyle::space2);
+    }
+
+protected:
+    void paintEvent(QPaintEvent *) override
+    {
+        QPainter painter(this);
+        painter.setRenderHint(QPainter::Antialiasing, true);
+        const QColor ink = palette().color(QPalette::WindowText);
+        if (underMouse()) {
+            QColor fill = ink;
+            fill.setAlphaF(isDown() ? 0.12 : 0.07);
+            painter.fillPath(KisModernStyle::squircle(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), KisModernStyle::tileRadius), fill);
+        }
+        const QRect mark(KisModernStyle::space2, (height() - 16) / 2, 16, 16);
+        if (!icon().isNull()) icon().paint(&painter, mark);
+        painter.setPen(ink);
+        painter.drawText(QRect(mark.right() + 1 + KisModernStyle::space2, 0, width(), height()), Qt::AlignLeft | Qt::AlignVCenter, text());
+    }
+};
+
 QVector<CardDef> makeCards()
 {
     QVector<CardDef> cards;
@@ -1323,11 +1363,32 @@ QVector<CardDef> makeCards()
             // The theme in use, as the parameters it is made of; regenerating it is costly, so sliders apply on release
             Number lightness(i18nc("theme", "Lightness"), 100, 0, QStringLiteral("%"));
             lightness.onRelease = true;
-            b.number(QStringLiteral("[StudioTheme] Lightness"), lightness);
+            QWidget *lightRow = b.number(QStringLiteral("[StudioTheme] Lightness"), lightness);
             b.color(QStringLiteral("[StudioTheme] Tint"), false, i18nc("theme", "Tint"));
             Number amount(i18nc("theme", "Tint strength"), 100, 0, QStringLiteral("%"));
             amount.onRelease = true;
-            b.number(QStringLiteral("[StudioTheme] TintAmount"), amount);
+            QWidget *amountRow = b.number(QStringLiteral("[StudioTheme] TintAmount"), amount);
+            // a right click puts a value back as the theme in use had it when picked, not as the first theme ships
+            auto picked = std::make_shared<QString>();
+            auto defaults = [lightRow, amountRow, picked]() {
+                const QString id = KisStudioTheme::currentTheme();
+                if (id == *picked) return;
+                *picked = id;
+                auto set = [](QWidget *row, qreal value) {
+                    if (!row) return;
+                    Q_FOREACH (QWidget *control, row->findChildren<QWidget *>()) {
+                        if (control->property("kisDefaultValue").isValid()) control->setProperty("kisDefaultValue", value);
+                    }
+                };
+                Q_FOREACH (const KisStudioTheme::Theme &theme, KisStudioTheme::themes()) {
+                    if (theme.id != id) continue;
+                    const KisStudioTheme::Params params = KisStudioTheme::paramsOf(theme);
+                    set(lightRow, params.lightness * 100);
+                    set(amountRow, params.tintAmount * 100);
+                }
+            };
+            defaults();
+            b.follow(defaults);
             b.toggle(QStringLiteral("[StudioTheme] UseAccent"), i18nc("theme", "Accent color"));
             b.showWhen(b.color(QStringLiteral("[StudioTheme] Accent"), false, i18nc("theme", "Accent")), b.isOn(QStringLiteral("[StudioTheme] UseAccent")));
         });
@@ -1834,27 +1895,36 @@ QVector<CardDef> makeCards()
                     if (action && action->isEnabled()) action->trigger();
                 };
             };
-            QVector<QPair<QString, std::function<void()>>> list;
-            list << qMakePair(i18nc("@action:button every command, in Find", "All commands"), std::function<void()>([window]() {
+            // one command a line, with its picture; the help menu's groups kept apart by a little space
+            auto *list = new QVBoxLayout();
+            list->setSpacing(0);
+            auto add = [&b, list](const QIcon &icon, const QString &text, std::function<void()> run) {
+                list->addWidget(new CommandRow(icon, text, run, b.card));
+            };
+            add(KisIconUtils::loadIcon(QStringLiteral("studio_find")), i18nc("@action:button every command, in Find", "All commands"), [window]() {
                 if (KisStudioFind *find = window ? window->studioFind() : nullptr) find->open(QStringLiteral(">"));
-            }));
-            if (window->actionCollection()->action(QStringLiteral("studio_gestures"))) {
-                list << qMakePair(i18nc("@action:button", "Gestures"), std::function<void()>(run(QStringLiteral("studio_gestures"))));
+            });
+            if (QAction *gestures = window->actionCollection()->action(QStringLiteral("studio_gestures"))) {
+                add(gestures->icon(), i18nc("@action:button", "Gestures"), run(QStringLiteral("studio_gestures")));
             }
-            b.buttons(list);
             Q_FOREACH (QAction *top, window->menuBar()->actions()) {
                 if (!top->menu() || top->menu()->objectName() != QLatin1String("help")) continue;
-                QVector<QPair<QString, std::function<void()>>> more;
+                bool gap = true;
                 Q_FOREACH (QAction *action, top->menu()->actions()) {
-                    if (action->isSeparator() || !action->isVisible() || action->menu()) continue;
+                    if (action->isSeparator()) {
+                        gap = true;
+                        continue;
+                    }
+                    if (!action->isVisible() || action->menu()) continue;
+                    if (gap) list->addSpacing(KisModernStyle::space2);
+                    gap = false;
                     QPointer<QAction> target = action;
-                    more << qMakePair(action->text().remove(QLatin1Char('&')), std::function<void()>([target]() {
+                    add(action->icon(), action->text().remove(QLatin1Char('&')), [target]() {
                         if (target && target->isEnabled()) target->trigger();
-                    }));
+                    });
                 }
-                // a few to a row, so the card stays as narrow as the others
-                for (int i = 0; i < more.size(); i += 2) b.buttons(more.mid(i, 2));
             }
+            b.layout->addLayout(list);
         });
 
     // Drop settings this build doesn't have (e.g. another platform's)

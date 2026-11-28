@@ -337,7 +337,7 @@ struct Entry {
 QHash<QString, QStringList> aliasTable()
 {
     const QVector<QPair<const char *, QString>> table = {
-        {"tool:KisToolSelectContiguous", i18nc("@info find aliases, comma separated", "magic wand, wand")},
+        {"tool:KisToolSelectContiguous", i18nc("@info find aliases, comma separated", "magic wand, wand, contiguous, flood select, select color area")},
         {"tool:KisToolSelectOutline", i18nc("@info find aliases, comma separated", "lasso, lasso tool, freehand selection, snap selection, quick selection, polygonal lasso, polygon selection")},
         {"tool:KisToolSelectPolygonal", i18nc("@info find aliases, comma separated", "polygonal lasso")},
         {"tool:KisToolSelectMagnetic", i18nc("@info find aliases, comma separated", "magnetic lasso")},
@@ -1114,6 +1114,7 @@ void KisStudioFind::rebuildIndex()
             const QString name = index.data(Qt::UserRole + KisAbstractResourceModel::Name).toString();
             const QString md5 = index.data(Qt::UserRole + KisAbstractResourceModel::MD5).toString();
             const int resourceId = index.data(Qt::UserRole + KisAbstractResourceModel::Id).toInt();
+            if (KisStudioBrushPicker::isReplaced(index.data(Qt::UserRole + KisAbstractResourceModel::Filename).toString())) continue;
             const QString title = KisStudioBrushPicker::title(name);
             d->entries.append({QStringLiteral("brush:") + name, Kind::Brush, title, QString(),
                                index.data(Qt::UserRole + KisAbstractResourceModel::Tags).toStringList().join(QLatin1Char(' ')),
