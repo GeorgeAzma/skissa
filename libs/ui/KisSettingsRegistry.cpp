@@ -479,6 +479,7 @@ QVector<Setting> describeAll()
         };
         all << surround;
         all << color(QStringLiteral("StudioSurroundColor"), QColor(24, 24, 24), i18nc("setting", "Color around the image"), R::Fork);
+        all << color(QStringLiteral("StudioSurroundGlowBase"), QColor(0, 0, 0), i18nc("setting", "Color under the glow around the image"), R::Fork);
         Setting glow = number(QStringLiteral("StudioSurroundGlow"), 1.0, 0, 2.0, i18nc("setting", "Glow around the image"), R::Fork);
         glow.read = []() { return KisStudioGlass::glow(); };
         glow.write = [](const QVariant &value) { KisStudioGlass::setGlow(value.toReal()); };

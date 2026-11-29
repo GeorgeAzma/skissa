@@ -21,6 +21,7 @@ KisStudioLayout::KisStudioLayout(KisMainWindow *mainWindow)
     KisSettingsTransfer::takePendingKritaTags();
     KisSettingsTransfer::startWithoutTags();
     KisSettingsTransfer::useSkissaBrushes();
+    KisSettingsTransfer::hideNicheBrushes();
     // the day's backup once the window has settled
     QTimer::singleShot(20000, this, []() { KisSettingsTransfer::backUpDaily(); });
 

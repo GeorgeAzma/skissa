@@ -54,6 +54,8 @@ private:
     /// While adding: where the brushes listed come from (recent, another tag, all), as chips over the list
     void showSources(bool shown);
     void pickSource(int index);
+    /// Lists the hidden brushes instead of the others
+    void showHidden(bool shown);
     void placeSources();
     /// The list's search (Krita's tag filter widget)
     QWidget *searchField() const;
@@ -77,6 +79,9 @@ private:
     /// Each chip's tag; Recent is the first chip when there are recent brushes, All the last (no tag)
     QVector<KisTagSP> m_sourceTags;
     bool m_hasRecent {false};
+    /// The chip of hidden brushes (Krita's inactive ones), last when there are any; -1 without
+    int m_hiddenChip {-1};
+    bool m_showingHidden {false};
     QWidget *m_dropLine {nullptr};
     /// The brush pressed: while adding, the click toggles it on release
     int m_pressedRow {-1};

@@ -15,6 +15,7 @@
 #include <QHBoxLayout>
 #include <QPainter>
 #include <QPainterPath>
+#include <QtMath>
 #include <QScrollArea>
 #include <QToolButton>
 #include <QVBoxLayout>
@@ -727,11 +728,57 @@ void KisStudioToolStrip::clear()
     }
 }
 
+namespace {
+/// A faint line between groups on the bar, as between groups of tools on the rail
+class StripDivider : public QWidget
+{
+public:
+    explicit StripDivider(QWidget *parent) : QWidget(parent)
+    {
+        setFixedWidth(KisModernStyle::space3 + 1);
+        setAttribute(Qt::WA_TransparentForMouseEvents);
+    }
+
+protected:
+    void paintEvent(QPaintEvent *) override
+    {
+        if (!betweenShown()) return;
+        QPainter painter(this);
+        QColor ink = palette().color(QPalette::WindowText);
+        ink.setAlphaF(0.16);
+        const qreal x = width() / 2.0;
+        const qreal half = qMin<qreal>(10, height() / 2.0 - KisModernStyle::space1);
+        painter.setRenderHint(QPainter::Antialiasing, false);
+        painter.fillRect(QRectF(qFloor(x), height() / 2.0 - half, 1, half * 2), ink);
+    }
+
+private:
+    /// Parts come and go with what the tool shows: a line only between two shown ones, and one line per gap
+    bool betweenShown() const
+    {
+        QLayout *layout = parentWidget() ? parentWidget()->layout() : nullptr;
+        if (!layout) return false;
+        const int at = layout->indexOf(const_cast<StripDivider *>(this));
+        auto shownFrom = [layout](int i, int step, bool overLines) -> QWidget * {
+            for (; i >= 0 && i < layout->count(); i += step) {
+                QWidget *w = layout->itemAt(i)->widget();
+                if (w && !w->isHidden() && !(overLines && dynamic_cast<StripDivider *>(w))) return w;
+            }
+            return nullptr;
+        };
+        // of lines with nothing shown between them, the first draws
+        QWidget *before = shownFrom(at - 1, -1, false);
+        return before && !dynamic_cast<StripDivider *>(before) && shownFrom(at + 1, 1, true);
+    }
+};
+}
+
 void KisStudioToolStrip::addGap()
 {
-    if (m_layout->count() > 0) {
-        m_layout->addSpacing(10);
-    }
+    if (m_layout->count() == 0) return;
+    QLayoutItem *last = m_layout->itemAt(m_layout->count() - 1);
+    if (last && dynamic_cast<StripDivider *>(last->widget())) return;
+    m_layout->addWidget(new StripDivider(this));
 }
 
 QToolButton *KisStudioToolStrip::addButton(const QIcon &icon, const QString &toolTip)

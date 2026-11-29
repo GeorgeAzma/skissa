@@ -15,6 +15,9 @@
 #include <kis_display_color_converter.h>
 #include <kis_image.h>
 #include <kis_paint_device.h>
+#include <kis_filter_strategy.h>
+#include <kis_transform_worker.h>
+#include <KoUpdater.h>
 
 #include "overviewwidget.h"
 
@@ -61,7 +64,8 @@ void OverviewLive::start()
     // a pixel around it, as the downscale spreads; made from a little more, so its edge pixels aren't half empty
     const QRect target = QRectF(changed.x() * sx, changed.y() * sy, changed.width() * sx, changed.height() * sy)
                              .toAlignedRect().adjusted(-1, -1, 1, 1) & whole;
-    const QRect sampled = target.adjusted(-2, -2, 2, 2) & whole;
+    // Lanczos reaches three pixels out: a part made from less would differ at its edge from the whole picture
+    const QRect sampled = target.adjusted(-4, -4, 4, 4) & whole;
     m_dirty = QRect();
     if (target.isEmpty()) return;
 
@@ -70,8 +74,22 @@ void OverviewLive::start()
     KisPaintDeviceSP projection = image->projection();
     QPointer<OverviewLive> self(this);
     KisImageWSP made(image);
-    QThreadPool::globalInstance()->start([self, made, projection, bounds, thumbnail, target, sampled, config]() {
-        KisPaintDeviceSP part = projection->createThumbnailDeviceOversampled(thumbnail.width(), thumbnail.height(), 2.0, bounds, sampled);
+    const bool pixelArt = m_widget->isPixelArt();
+    QThreadPool::globalInstance()->start([self, made, projection, bounds, thumbnail, target, sampled, config, pixelArt]() {
+        // made as Krita makes the whole picture (KisImageThumbnailStrokeStrategy), so the two match when it lands
+        QSize oversampled = thumbnail * 2;
+        if (oversampled.width() > bounds.width() || oversampled.height() > bounds.height()) {
+            oversampled.scale(bounds.size(), Qt::KeepAspectRatio);
+        }
+        const qreal xscale = qreal(thumbnail.width()) / oversampled.width();
+        const qreal yscale = qreal(thumbnail.height()) / oversampled.height();
+        const QRect read = QRectF(sampled.x() / xscale, sampled.y() / yscale, sampled.width() / xscale, sampled.height() / yscale)
+                               .toAlignedRect() & QRect(QPoint(), oversampled);
+        KisPaintDeviceSP part = projection->createThumbnailDeviceOversampled(oversampled.width(), oversampled.height(), 1, bounds, read);
+        KoDummyUpdaterHolder updaterHolder;
+        KisTransformWorker worker(part, xscale, yscale, 0.0, 0.0, 0.0, 0.0, 0.0, updaterHolder.updater(),
+                                  KisFilterStrategyRegistry::instance()->value(pixelArt ? QStringLiteral("Box") : QStringLiteral("Lanczos3")));
+        worker.run();
         const QImage picture = part->convertToQImage(config.profile, target, config.intent, config.conversionFlags);
         QMetaObject::invokeMethod(qApp, [self, made, picture, target, thumbnail]() {
             if (!self) return;

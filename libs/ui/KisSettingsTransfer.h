@@ -85,6 +85,9 @@ KRITAUI_EXPORT void backUpDaily();
 KRITAUI_EXPORT void startWithoutTags();
 /// Once per profile: Skissa's brush set is the one listed, the other brushes put away (the user's own kept)
 KRITAUI_EXPORT void useSkissaBrushes();
+/// Once: hides Krita's brushes made for one picture (stamps, texture fills, screentones, experiments), so
+/// searching finds painting brushes; the brushes to add bring them back
+KRITAUI_EXPORT void hideNicheBrushes();
 
 } // namespace KisSettingsTransfer
 

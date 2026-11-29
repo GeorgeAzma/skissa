@@ -365,6 +365,8 @@ public:
     std::function<void()> reachChanged;
     /// It turned, lying flat along the top or bottom edge, or standing along a side
     std::function<void(bool flat)> flatChanged;
+    /// A right click on its grip
+    std::function<void()> gripRightClicked;
 
     explicit RailOverlay(QWidget *canvasArea)
         : QWidget(canvasArea)
@@ -375,6 +377,7 @@ public:
         layout->setSpacing(KisModernStyle::space2);
         layout->setSizeConstraint(QLayout::SetFixedSize);
         m_grip = new DragGrip(this);
+        m_grip->rightClicked = [this]() { if (gripRightClicked) gripRightClicked(); };
         layout->addWidget(m_grip);
         m_glide = new KisStudioGlide(this);
         canvasArea->installEventFilter(this);
@@ -475,7 +478,13 @@ protected:
             event->accept();
             return;
         }
-        QWidget::mousePressEvent(event);
+        // the rail's own: passed on, the canvas under it took a right drag as turning the view
+        event->accept();
+    }
+
+    void contextMenuEvent(QContextMenuEvent *event) override
+    {
+        event->accept();
     }
 
     void mouseMoveEvent(QMouseEvent *event) override

@@ -8,11 +8,16 @@
 #include <QMouseEvent>
 #include <QPainter>
 #include <QRegularExpression>
+#include <QKeyEvent>
+#include <QLineEdit>
 #include <QWidgetAction>
 
 #include <klocalizedstring.h>
 
 #include <KisModernStyle.h>
+#include <KisResourceModel.h>
+#include <KisResourceOrder.h>
+#include <KisResourceTypes.h>
 #include <KisTag.h>
 #include <KisTagModel.h>
 #include <KisTagResourceModel.h>
@@ -102,6 +107,103 @@ private:
     bool m_in {false};
 };
 
+/// The resource's picture and name; a double-click renames it in place
+class NameRow : public QLineEdit
+{
+public:
+    NameRow(KoResourceSP resource, const QString &name, QWidget *parent)
+        : QLineEdit(name, parent)
+        , m_resource(resource)
+        , m_shown(name)
+    {
+        setFrame(false);
+        setReadOnly(true);
+        setFocusPolicy(Qt::NoFocus);
+        setAttribute(Qt::WA_TranslucentBackground);
+        QPalette palette = this->palette();
+        palette.setColor(QPalette::Base, Qt::transparent);
+        setPalette(palette);
+        setFixedHeight(32);
+        setMinimumWidth(qMax(180, fontMetrics().horizontalAdvance(name) + 64));
+        setTextMargins(KisModernStyle::space1, 0, 0, 0);
+        addAction(QIcon(QPixmap::fromImage(resource->image())), QLineEdit::LeadingPosition);
+        setCursorPosition(0);
+        connect(this, &QLineEdit::editingFinished, this, [this]() { finish(); });
+    }
+
+protected:
+    void mouseDoubleClickEvent(QMouseEvent *event) override
+    {
+        if (event->button() != Qt::LeftButton || !isReadOnly()) {
+            QLineEdit::mouseDoubleClickEvent(event);
+            return;
+        }
+        setReadOnly(false);
+        setFocusPolicy(Qt::StrongFocus);
+        setFocus(Qt::MouseFocusReason);
+        selectAll();
+    }
+
+    void mousePressEvent(QMouseEvent *event) override
+    {
+        // a single press is nothing, as on the menu's title
+        if (isReadOnly()) event->accept();
+        else QLineEdit::mousePressEvent(event);
+    }
+
+    void keyPressEvent(QKeyEvent *event) override
+    {
+        if (!isReadOnly() && event->key() == Qt::Key_Escape) {
+            setText(m_shown);
+            setReadOnly(true);
+            event->accept();
+            return;
+        }
+        QLineEdit::keyPressEvent(event);
+    }
+
+private:
+    void finish()
+    {
+        if (isReadOnly()) return;
+        setReadOnly(true);
+        const QString typed = text().trimmed();
+        if (typed.isEmpty() || typed == m_shown) {
+            setText(m_shown);
+            return;
+        }
+        const QString type = m_resource->resourceType().first;
+        const QString before = m_resource->filename();
+        KisResourceModel model(type);
+        if (!model.renameResource(m_resource, typed)) {
+            setText(m_shown);
+            return;
+        }
+        m_shown = typed;
+        // renaming saves a new version under another file name: it keeps its places in the lists
+        const QString after = m_resource->filename();
+        if (after != before) {
+            QStringList urls = KisResourceOrder::tags(type);
+            urls << KisAllTagsModel::urlAll();
+            Q_FOREACH (const QString &url, urls) {
+                QStringList files = KisResourceOrder::inTag(type, url);
+                const int at = files.indexOf(before);
+                if (at < 0) continue;
+                files[at] = after;
+                KisResourceOrder::setInTag(type, url, files);
+            }
+            QStringList away = KisResourceOrder::putAway(type);
+            if (away.removeAll(before)) {
+                away << after;
+                KisResourceOrder::setPutAway(type, away);
+            }
+        }
+    }
+
+    KoResourceSP m_resource;
+    QString m_shown;
+};
+
 bool isSpecial(const KisTagSP &tag)
 {
     return tag.isNull() || !tag->valid() || tag->id() < 0;
@@ -114,8 +216,8 @@ KisResourceTagMenu::KisResourceTagMenu(KoResourceSP resource, KisTagChooserWidge
     // as the brush card names it: without the sorting prefix of Krita's own brushes ("b) ")
     QString name = resource->name().replace(QLatin1Char('_'), QLatin1Char(' '));
     name.remove(QRegularExpression(QStringLiteral("^[a-z]\\)\\s+")));
-    QAction *label = new QAction(name, this);
-    label->setIcon(QIcon(QPixmap::fromImage(resource->image())));
+    auto *label = new QWidgetAction(this);
+    label->setDefaultWidget(new NameRow(resource, name, this));
     addAction(label);
     addSeparator();
 
@@ -148,6 +250,18 @@ KisResourceTagMenu::KisResourceTagMenu(KoResourceSP resource, KisTagChooserWidge
     newTag->setIcon(QIcon());
     connect(newTag, SIGNAL(triggered(QString, KoResourceSP)), tagChooser, SLOT(addTag(QString, KoResourceSP)));
     addAction(newTag);
+
+    // out of every list and search (Krita's inactive), back from Hidden among the brushes to add
+    if (type == ResourceType::PaintOpPresets) {
+        addSeparator();
+        QAction *hide = addAction(i18nc("@action a brush: out of every list and search", "Hide"));
+        const int id = resource->resourceId();
+        connect(hide, &QAction::triggered, this, [type, id]() {
+            KisResourceModel model(type);
+            const QModelIndex index = model.indexForResourceId(id);
+            if (index.isValid()) model.setResourceInactive(index);
+        });
+    }
 }
 
 #include "KisResourceTagMenu.moc"

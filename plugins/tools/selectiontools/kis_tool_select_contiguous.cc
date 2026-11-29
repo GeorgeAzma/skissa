@@ -51,6 +51,7 @@
 #include <KisCursorOverrideLock.h>
 
 #include "kis_command_utils.h"
+#include <KisColorDrop.h>
 
 KisToolSelectContiguous::KisToolSelectContiguous(KoCanvasBase *canvas)
     : KisToolSelect(
@@ -173,6 +174,8 @@ void KisToolSelectContiguous::selectAt(const QPoint &pos, SelectionAction action
     int threshold = m_threshold;
     int opacitySpread = m_opacitySpread;
     int closeGap = m_closeGap;
+    // Auto, as the fill's: closing gaps as wide as the lines here are
+    if (closeGap == 0) closeGap = KisColorDrop::autoGap(currentImage()->projection(), pos, rc);
     bool useSelectionAsBoundary = m_useSelectionAsBoundary;
     bool antiAlias = antiAliasSelection();
     int grow = growSelection();
@@ -423,6 +426,7 @@ QWidget* KisToolSelectContiguous::createOptionWidget()
     sliderCloseGap->setPrefix(i18nc("The 'close gap' spinbox prefix in contiguous selection tool options", "Close Gap: "));
     sliderCloseGap->setRange(0, 32);
     sliderCloseGap->setSuffix(i18n(" px"));
+    sliderCloseGap->setSpecialValueText(i18nc("selection gap closing: sized from the lines", "Close Gap: Auto"));
 
     // Construct the option widget
     KisOptionCollectionWidgetWithHeader *sectionSelectionExtent =

@@ -494,7 +494,7 @@ void KisOpenGLCanvasRenderer::paintCanvasOnly(const QRect &canvasImageDirtyRect,
                 const QRect ambient = ambientChange(canvasImageDirtyRect);
                 if (!ambient.isEmpty()) {
                     d->glass.renderAmbient(d->canvasFBO.data(), d->canvasBridge->internalTextureFormat(), devicePixelRatioF(), surfaceToImage(),
-                                           colorToDisplaySpace(borderColor()), widgetToSurface(ambient).toAlignedRect());
+                                           colorToDisplaySpace(KisStudioGlass::ambientBase()), widgetToSurface(ambient).toAlignedRect());
                 }
             } else {
                 d->glass.dropAmbient();
@@ -535,7 +535,7 @@ QRect KisOpenGLCanvasRenderer::ambientChange(const QRect &canvasImageDirtyRect)
         return QRect();
     }
     const QRect whole(QPoint(), d->pixelAlignedWidgetSize.toSize());
-    if (!d->glass.hasAmbient(d->viewportDevicePixelSize, devicePixelRatioF(), surfaceToImage(), colorToDisplaySpace(borderColor()))) {
+    if (!d->glass.hasAmbient(d->viewportDevicePixelSize, devicePixelRatioF(), surfaceToImage(), colorToDisplaySpace(KisStudioGlass::ambientBase()))) {
         return whole;
     }
     // the glow is cast only by the image near its edges: a change deep inside it leaves the glow as it is,

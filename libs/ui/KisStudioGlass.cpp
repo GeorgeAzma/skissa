@@ -1838,6 +1838,16 @@ void KisStudioGlass::setOpacity(qreal opacity)
     Panels::instance().repaintAll();
 }
 
+QColor KisStudioGlass::ambientBase()
+{
+    static QColor base = []() {
+        auto read = []() { return KisConfig(true).readEntry<QColor>(QStringLiteral("StudioSurroundGlowBase"), QColor(Qt::black)); };
+        QObject::connect(KisConfigNotifier::instance(), &KisConfigNotifier::configChanged, [read]() { base = read(); });
+        return read();
+    }();
+    return base;
+}
+
 bool KisStudioGlass::ambientSurround()
 {
     return ambientSetting();

@@ -715,6 +715,26 @@ void useSkissaBrushes()
     KisSettingsRegistry::instance()->scheduleSync();
 }
 
+void hideNicheBrushes()
+{
+    KConfigGroup group = KSharedConfig::openConfig()->group(QString());
+    if (group.readEntry("StudioNicheBrushesHidden", false)) return;
+    const QRegularExpression niche(QStringLiteral("^(z\\)_Stamp_|y\\)_|w\\)_Texture_|v\\)_Experimental_|v\\)_Sketching-|v\\)_Texture_)"));
+    KisResourceModel model(ResourceType::PaintOpPresets);
+    QList<QPersistentModelIndex> niches;
+    for (int row = 0; row < model.rowCount(); row++) {
+        const QModelIndex index = model.index(row, 0);
+        if (niche.match(index.data(Qt::UserRole + KisAbstractResourceModel::Filename).toString()).hasMatch()) {
+            niches << QPersistentModelIndex(index);
+        }
+    }
+    Q_FOREACH (const QPersistentModelIndex &index, niches) {
+        if (index.isValid()) model.setResourceInactive(index);
+    }
+    group.writeEntry("StudioNicheBrushesHidden", true);
+    KisSettingsRegistry::instance()->scheduleSync();
+}
+
 namespace
 {
 const QString backupFolderKey = QStringLiteral("StudioBackupFolder");

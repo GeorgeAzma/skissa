@@ -1406,7 +1406,7 @@ QVector<CardDef> makeCards()
             b.showWhen(b.number(QStringLiteral("StudioGlassGrain"), {i18nc("glass: the frost's grain", "Grain"), 100, 0, QStringLiteral("%")}), on);
         });
     add(QStringLiteral("appearance"), QStringLiteral("surround"), i18nc("settings card", "Around the image"),
-        {QStringLiteral("canvasBorderColor"), QStringLiteral("StudioSurroundGlow")},
+        {QStringLiteral("canvasBorderColor"), QStringLiteral("StudioSurroundGlow"), QStringLiteral("StudioSurroundGlowBase")},
         QStringLiteral("canvas border background color ambient glow strength light"), [](Builder &b) {
             auto *picker = new Tiles({{i18nc("around the image", "Glow"), [](QPainter &p, const QRectF &r) { paintSurround(p, r, Qt::black, true); }},
                                       {i18nc("around the image", "Color"), [](QPainter &p, const QRectF &r) {
@@ -1430,6 +1430,8 @@ QVector<CardDef> makeCards()
             });
             b.layout->addWidget(picker);
             b.showWhen(b.number(QStringLiteral("StudioSurroundGlow"), {i18nc("around the image: how strongly the image lights it", "Strength"), 100, 0, QStringLiteral("%")}),
+                       [current]() { return current() == 0; });
+            b.showWhen(b.color(QStringLiteral("StudioSurroundGlowBase"), false, i18nc("around the image: the color the glow lights", "Background")),
                        [current]() { return current() == 0; });
             b.showWhen(b.color(QStringLiteral("canvasBorderColor"), false, i18nc("around the image", "Color")), [current]() { return current() == 1; });
         });

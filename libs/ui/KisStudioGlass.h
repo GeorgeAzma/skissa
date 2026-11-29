@@ -75,6 +75,8 @@ public:
 
     /// Whether the image casts an ambient glow on the canvas around it (only with a black border color).
     static bool ambientSurround();
+    /// What the glow's light is added to (black unless chosen)
+    static QColor ambientBase();
     static constexpr qreal ambientSigma = 110; ///< widget pixels
     /// At a Glow of 1
     static constexpr qreal ambientStrength = 0.4;

@@ -531,6 +531,19 @@ void KisStudioLayout::createBrushRail()
         commitArrangement();
     };
     rail->tapped = [this]() { setToolRailTucked(!d->toolRailTucked); };
+    // right-click resets: back standing at the top of the left side
+    rail->gripRightClicked = [this, rail]() {
+        d->toolRailSpot = QPointF();
+        writeSpot(toolRailSpotKey, QPointF());
+        rail->setFlat(false);
+        if (d->toolRailFlat) {
+            d->toolRailFlat = false;
+            KisSettingsRegistry::writeLater(toolRailFlatKey, false);
+        }
+        rail->setPlace(true, QPointF());
+        setToolRailSide(true);
+        commitArrangement();
+    };
     // the panels on its side go beside it
     rail->reachChanged = [this]() {
         Q_FOREACH (KisStudioPanelColumn *column, d->columns()) column->place();
@@ -915,7 +928,7 @@ void KisStudioLayout::updateToolChip()
         {QStringLiteral("KisToolSelectElliptical"), i18nc("the elliptical selection tool, short", "Ellipse")},
         {QStringLiteral("KisToolSelectPolygonal"), i18nc("the polygonal selection tool, short", "Polygon")},
         {QStringLiteral("KisToolSelectOutline"), i18nc("the freehand selection tool, short", "Lasso")},
-        {QStringLiteral("KisToolSelectContiguous"), i18nc("the contiguous selection tool, short: selects what a fill there would fill", "Fill area")},
+        {QStringLiteral("KisToolSelectContiguous"), i18nc("the contiguous selection tool, short: selects the area clicked, as a fill would fill it", "Area")},
         {QStringLiteral("KisToolSelectSimilar"), i18nc("the similar color selection tool, short", "Same color")},
         {QStringLiteral("KisToolSelectPath"), i18nc("the bezier curve selection tool, short", "Curve")},
         {QStringLiteral("KisToolSelectMagnetic"), i18nc("the magnetic selection tool, short", "Magnetic")},

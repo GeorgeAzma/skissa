@@ -30,6 +30,7 @@
 #include <QProcess>
 #include <QProcessEnvironment>
 #include <QSettings>
+#include <cmath>
 #include <QStandardPaths>
 #include <QString>
 #include <QThread>
@@ -429,8 +430,12 @@ extern "C" MAIN_EXPORT int MAIN_FN(int argc, char **argv)
         }
 #endif
 #if defined(Q_OS_WIN) && defined(HAVE_HIGH_DPI_SCALE_FACTOR_ROUNDING_POLICY)
-        // Skissa: the screen's own scale, never rounded (150% to 200% made everything a third too large)
-        if (kritarc.value("EnableHiDPIFractionalScaling", true).toBool()) {
+        // Skissa: 150% stays 150% (rounded, it made everything a third too large); 125% stays at 100% with
+        // its fonts sized by the screen's DPI, since text drawn at a quarter step comes out soft
+        const int appliedDpi = QSettings(QStringLiteral("HKEY_CURRENT_USER\\Control Panel\\Desktop\\WindowMetrics"),
+                                         QSettings::NativeFormat).value(QStringLiteral("AppliedDPI"), 96).toInt();
+        const qreal step = std::fmod(appliedDpi / 96.0, 1.0);
+        if (kritarc.value("EnableHiDPIFractionalScaling", step > 0.3).toBool()) {
             QGuiApplication::setHighDpiScaleFactorRoundingPolicy(Qt::HighDpiScaleFactorRoundingPolicy::PassThrough);
         }
 #endif

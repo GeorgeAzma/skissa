@@ -601,7 +601,8 @@ LayerBox::LayerBox()
     thumbnailSizeSlider->setMinimumHeight(20);
     thumbnailSizeSlider->setMinimumWidth(40);
     thumbnailSizeSlider->setTickInterval(5);
-    m_nodeModel->setPreferredThumnalSize(cfg.layerThumbnailSize() * m_wdgLayerBox->listLayers->devicePixelRatioF());
+    // four times the shown size: the rows bring it down with Lanczos (NodeDelegate::drawThumbnail), and this size is cached
+    m_nodeModel->setPreferredThumnalSize(4 * int(cfg.layerThumbnailSize() * m_wdgLayerBox->listLayers->devicePixelRatioF()));
 
     QWidgetAction *sliderAction= new QWidgetAction(this);
     sliderAction->setDefaultWidget(thumbnailSizeSlider);
@@ -1965,13 +1966,13 @@ void LayerBox::slotUpdateThumbnailIconSize()
     KisConfig cfg(false);
     cfg.setLayerThumbnailSize(thumbnailSizeSlider->value());
 
-    m_nodeModel->setPreferredThumnalSize(thumbnailSizeSlider->value() * m_wdgLayerBox->listLayers->devicePixelRatioF());
+    m_nodeModel->setPreferredThumnalSize(4 * int(thumbnailSizeSlider->value() * m_wdgLayerBox->listLayers->devicePixelRatioF()));
     m_wdgLayerBox->listLayers->slotConfigurationChanged();
 }
 
 void LayerBox::slotSyncThumbnailIconSize()
 {
-    m_nodeModel->setPreferredThumnalSize(thumbnailSizeSlider->value() * m_wdgLayerBox->listLayers->devicePixelRatioF());
+    m_nodeModel->setPreferredThumnalSize(4 * int(thumbnailSizeSlider->value() * m_wdgLayerBox->listLayers->devicePixelRatioF()));
 }
 
 void LayerBox::slotUpdateTreeIndentation()

@@ -126,18 +126,24 @@ int frameThickness(HWND hwnd, bool vertical)
     return frameMetric(hwnd, vertical ? SM_CYFRAME : SM_CXFRAME) + frameMetric(hwnd, paddedBorder);
 }
 
-/// Extends the frame into the client area (or undoes it) and has the system recompute the client area
-void applyFrame(HWND hwnd, bool extend)
+/// A 1 px glass edge keeps the system shadow on the borderless window. A maximized window has no shadow,
+/// and there the edge kept whatever was last drawn in its row
+void extendEdge(HWND hwnd, bool extend)
 {
-    // a 1 px glass edge keeps the system shadow on the borderless window
     struct Margins { int left, right, top, bottom; };
     using DwmExtendFn = HRESULT(WINAPI *)(HWND, const Margins *);
     static HMODULE dwm = LoadLibraryW(L"dwmapi.dll");
     static auto dwmExtend = dwm ? reinterpret_cast<DwmExtendFn>(reinterpret_cast<void *>(GetProcAddress(dwm, "DwmExtendFrameIntoClientArea"))) : nullptr;
     if (dwmExtend) {
-        const Margins margins = extend ? Margins{0, 0, 1, 0} : Margins{0, 0, 0, 0};
+        const Margins margins = extend && !IsZoomed(hwnd) ? Margins{0, 0, 1, 0} : Margins{0, 0, 0, 0};
         dwmExtend(hwnd, &margins);
     }
+}
+
+/// Extends the frame into the client area (or undoes it) and has the system recompute the client area
+void applyFrame(HWND hwnd, bool extend)
+{
+    extendEdge(hwnd, extend);
     SetWindowPos(hwnd, nullptr, 0, 0, 0, 0, SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
 }
 
@@ -186,6 +192,9 @@ bool KisStudioWindowFrame::eventFilter(QObject *watched, QEvent *event)
     // Qt recreates the native window for some changes; the new one needs the frame applied again
     if (watched == m_window && event->type() == QEvent::WinIdChange && m_enabled && m_window->internalWinId()) {
         applyFrame(reinterpret_cast<HWND>(m_window->internalWinId()), true);
+    }
+    if (watched == m_window && event->type() == QEvent::WindowStateChange && m_enabled && m_window->internalWinId()) {
+        extendEdge(reinterpret_cast<HWND>(m_window->internalWinId()), true);
     }
 #endif
     return QObject::eventFilter(watched, event);

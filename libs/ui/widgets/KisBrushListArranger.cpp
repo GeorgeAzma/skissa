@@ -234,6 +234,7 @@ void KisBrushListArranger::showSources(bool shown)
         m_sources->hide();
         static_cast<ScrollAreaMargins *>(static_cast<QAbstractScrollArea *>(view))->setViewportMargins(0, 0, 0, 0);
         m_chooser->tagFilterModel()->setOnly(QStringList(), false);
+        showHidden(false);
         return;
     }
     QVector<KisStudioChips::Chip> chips;
@@ -262,6 +263,16 @@ void KisBrushListArranger::showSources(bool shown)
     }
     chips.append({KisResourceOrder::allName(), QString()});
     m_sourceTags.append(KisTagSP());
+    m_hiddenChip = -1;
+    {
+        KisResourceModel hidden(ResourceType::PaintOpPresets);
+        hidden.setResourceFilter(KisResourceModel::ShowInactiveResources);
+        if (hidden.rowCount() > 0) {
+            m_hiddenChip = chips.size();
+            chips.append({i18nc("brushes taken out of every list", "Hidden"), QString()});
+            m_sourceTags.append(KisTagSP());
+        }
+    }
     m_sources->setChips(chips);
     m_sources->show();
     placeSources();
@@ -283,10 +294,18 @@ void KisBrushListArranger::pickSource(int index)
 {
     if (index < 0 || index >= m_sourceTags.size()) return;
     m_sources->setCurrent(index);
+    showHidden(index == m_hiddenChip);
     KisTagFilterResourceProxyModel *model = m_chooser->tagFilterModel();
     const bool recent = m_hasRecent && index == 0;
     model->setTagFilter(m_sourceTags[index]);
     model->setOnly(recent ? KisStudioBrushPicker::recentBrushes() : QStringList(), recent);
+}
+
+void KisBrushListArranger::showHidden(bool shown)
+{
+    if (m_showingHidden == shown) return;
+    m_showingHidden = shown;
+    m_chooser->tagFilterModel()->setResourceFilter(shown ? KisResourceModel::ShowInactiveResources : KisResourceModel::ShowActiveResources);
 }
 
 void KisBrushListArranger::stopAdding()
@@ -315,6 +334,23 @@ void KisBrushListArranger::toggle(const QModelIndex &index)
 {
     const int id = index.data(Qt::UserRole + KisAbstractResourceModel::Id).toInt();
     if (!isAdding() || id < 0) return;
+    if (m_showingHidden) {
+        // back in the lists, and in the tag being filled
+        KisResourceModel all(ResourceType::PaintOpPresets);
+        all.setResourceFilter(KisResourceModel::ShowAllResources);
+        const QModelIndex found = all.indexForResourceId(id);
+        if (!found.isValid() || !all.setResourceActive(found, true)) return;
+        if (m_adding->id() >= 0) {
+            if (KisTagResourceModel(ResourceType::PaintOpPresets).tagResources(m_adding, {id})) m_members.insert(id);
+        } else {
+            QStringList away = KisResourceOrder::putAway(ResourceType::PaintOpPresets);
+            if (away.removeAll(index.data(Qt::UserRole + KisAbstractResourceModel::Filename).toString())) {
+                KisResourceOrder::setPutAway(ResourceType::PaintOpPresets, away);
+            }
+            m_members.insert(id);
+        }
+        return;
+    }
     if (m_adding->id() < 0) {
         // All: put away, or back
         const QString file = index.data(Qt::UserRole + KisAbstractResourceModel::Filename).toString();
