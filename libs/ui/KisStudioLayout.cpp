@@ -461,8 +461,8 @@ void KisStudioLayout::enter()
     if (!d->brushMemory) {
         d->brushMemory = new KisStudioBrushMemory(mainWindow);
     }
-    if (!d->canvasRing) {
-        d->canvasRing = new KisStudioCanvasRing(mainWindow);
+    if (!d->penPanel) {
+        d->penPanel = new KisStudioPenPanel(mainWindow);
     }
     // preload the brushes (about a tenth of a second) ahead of the first right press or brush chip scroll
     QTimer::singleShot(3000, this, []() { KisStudioBrushPicker::yourBrushes(); });
@@ -754,7 +754,7 @@ void KisStudioLayout::leave()
         d->presetChip->setVisible(true);
     }
     delete d->brushMemory;
-    delete d->canvasRing;
+    delete d->penPanel;
     if (d->hud) {
         d->hud->setActive(false);
     }

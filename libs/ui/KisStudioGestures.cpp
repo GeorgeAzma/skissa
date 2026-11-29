@@ -317,6 +317,65 @@ QVector<Scene> scenes()
              }
              pointer(p, box.center(), pal, t > 0.1 && t < 0.9);
          }},
+        {i18nc("gesture: a click on paint picks the layer it is on", "Click paint to pick its layer"),
+         [red, blue, gold](QPainter &p, const QRectF &a, qreal t, const QPalette &pal) {
+             const QColor colors[] = {gold, blue, red};
+             const QRectF canvas(a.left() + 8, a.top() + 10, a.width() * 0.45, a.height() - 20);
+             p.setPen(Qt::NoPen);
+             p.setBrush(QColor(250, 248, 244));
+             p.drawRect(canvas);
+             QPointF centers[3];
+             for (int i = 0; i < 3; i++) {
+                 p.setBrush(colors[i]);
+                 centers[i] = canvas.topLeft() + QPointF(canvas.width() * (0.3 + 0.2 * i), canvas.height() * (0.35 + 0.15 * i));
+                 p.drawEllipse(centers[i], canvas.width() * 0.18, canvas.width() * 0.18);
+             }
+             // the first click picks the red one, the second the gold one
+             const int picked = t < 0.3 ? -1 : t < 0.7 ? 2 : 0;
+             const qreal left = canvas.right() + 10;
+             for (int i = 0; i < 3; i++) {
+                 const QRectF row(left - 3, a.top() + 11 + i * 24, a.right() - left - 5, 24);
+                 if (2 - i == picked) {
+                     p.setBrush(inkOf(pal, 0.16));
+                     p.drawPath(rounded(row, 4));
+                 }
+                 const QRectF thumb(left, a.top() + 14 + i * 24, 26, 18);
+                 p.setBrush(inkOf(pal, 0.1));
+                 p.drawPath(rounded(thumb, 3));
+                 p.setBrush(colors[2 - i]);
+                 p.drawEllipse(thumb.center(), 5, 5);
+                 p.setBrush(inkOf(pal, 0.25));
+                 p.drawRoundedRect(QRectF(thumb.right() + 6, thumb.center().y() - 2, a.right() - thumb.right() - 18, 4), 2, 2);
+             }
+             const QPointF first = centers[2] + QPointF(canvas.width() * 0.08, canvas.width() * 0.06);
+             const QPointF second = centers[0] - QPointF(canvas.width() * 0.08, canvas.width() * 0.04);
+             const QPointF at = t < 0.45 ? lerp(canvas.center(), first, eased(between(t, 0.05, 0.25))) : lerp(first, second, eased(between(t, 0.45, 0.62)));
+             pointer(p, at, pal, (t > 0.26 && t < 0.3) || (t > 0.66 && t < 0.7));
+         }},
+        {i18nc("gesture: a right drag around the overview turns the view, a right click straightens it", "Right-drag the overview to turn the view"),
+         [blue, gold](QPainter &p, const QRectF &a, qreal t, const QPalette &pal) {
+             const QRectF picture(a.center().x() - a.height() * 0.55, a.top() + 8, a.height() * 1.1, a.height() - 16);
+             p.setPen(Qt::NoPen);
+             p.setBrush(QColor(250, 248, 244));
+             p.drawRect(picture);
+             p.setBrush(gold);
+             p.drawEllipse(picture.center() + QPointF(-picture.width() * 0.15, -picture.height() * 0.1), picture.width() * 0.16, picture.width() * 0.16);
+             p.setBrush(blue);
+             p.drawRect(QRectF(picture.left(), picture.center().y() + picture.height() * 0.2, picture.width(), picture.height() * 0.3));
+             const qreal turned = t < 0.7 ? 35.0 * eased(between(t, 0.1, 0.55)) : 0.0;
+             const QSizeF frame(picture.width() * 0.5, picture.height() * 0.4);
+             p.save();
+             p.translate(picture.center());
+             p.rotate(turned);
+             p.setPen(QPen(pal.color(QPalette::Highlight), 1.5));
+             p.setBrush(Qt::NoBrush);
+             p.drawRect(QRectF(QPointF(-frame.width() / 2, -frame.height() / 2), frame));
+             p.restore();
+             const qreal radius = picture.width() * 0.42;
+             const qreal angle = qDegreesToRadians(-30.0 + (t < 0.7 ? turned : 0.0));
+             const QPointF at = picture.center() + QPointF(std::cos(angle), std::sin(angle)) * radius;
+             pointer(p, at, pal, (t > 0.1 && t < 0.55) || (t > 0.76 && t < 0.8), true);
+         }},
     };
 }
 

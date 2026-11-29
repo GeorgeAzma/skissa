@@ -36,6 +36,8 @@ Q_SIGNALS:
      * contents of the context menu and show it.
      */
     void contextMenuRequested(const QPoint &globalPos, const QModelIndex &index);
+    /// A right click on an eye: choosing layers by what they show
+    void eyeMenuRequested(const QPoint &globalPos);
     void selectionChanged(const QModelIndexList &);
     /// The selected layers were dropped outside the panel, where nothing took them
     void draggedOff();

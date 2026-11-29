@@ -125,7 +125,7 @@ struct KisStudioLayout::Private
     QPointer<QWidget> presetChip;
     QString presetChipToolTip;
     QPointer<KisStudioBrushMemory> brushMemory;
-    QPointer<KisStudioCanvasRing> canvasRing;
+    QPointer<KisStudioPenPanel> penPanel;
     QPointer<QToolButton> documentButton;
     QPointer<QAction> documentButtonAction;
     QPointer<KisStudioCanvasHud> hud;

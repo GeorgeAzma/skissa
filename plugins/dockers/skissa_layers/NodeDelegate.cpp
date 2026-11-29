@@ -52,6 +52,8 @@ typedef KisBaseNode::Property* OptionalProperty;
 #include <KisStudioLayerStyles.h>
 #include <KisLanczos.h>
 #include <KisViewManager.h>
+#include <kis_action.h>
+#include <kis_action_manager.h>
 #include <kis_layer.h>
 
 class NodeDelegate::Private
@@ -1389,8 +1391,23 @@ bool NodeDelegate::editorEvent(QEvent *event, QAbstractItemModel *model, const Q
                 if (!marksShown && !KisTouchMode::isActive() && clickedProperty->state.toBool()) return false;
 
                 Qt::KeyboardModifiers modifiers = mouseEvent->modifiers();
-                // Alt+click shows only this layer, as Shift+click does
-                if (modifiers == Qt::AltModifier) modifiers = Qt::ShiftModifier;
+                // Alt+click shows this layer alone for a while, as Isolate does: nothing in the file changes
+                if (modifiers == Qt::AltModifier) {
+                    if (event->type() != QEvent::MouseButtonPress) return true;
+                    KisMainWindow *window = KisPart::instance()->currentMainwindow();
+                    KisViewManager *viewManager = window ? window->viewManager() : nullptr;
+                    KisAction *isolate = viewManager && viewManager->actionManager()
+                        ? viewManager->actionManager()->actionByName(QStringLiteral("isolate_active_layer")) : nullptr;
+                    if (!isolate) return true;
+                    const bool same = d->view->currentIndex().row() == index.row() && d->view->currentIndex().parent() == index.parent();
+                    if (isolate->isChecked()) {
+                        isolate->trigger();
+                        if (same) return true;
+                    }
+                    changeSelectionAndCurrentIndex(index.sibling(index.row(), 0));
+                    if (!isolate->isChecked()) isolate->trigger();
+                    return true;
+                }
                 // the press and the rows its drag passes are one undo step
                 const bool drags = modifiers == Qt::NoModifier && event->type() == QEvent::MouseButtonPress;
                 if (drags) d->view->beginVisibilityStep();

@@ -26,6 +26,10 @@
 #include "KisIdleTasksManager.h"
 #include <KisDisplayConfig.h>
 #include "OverviewLive.h"
+#include "kis_canvas_controller.h"
+#include <KisModernStyle.h>
+#include <QContextMenuEvent>
+#include <QtMath>
 
 
 OverviewWidget::OverviewWidget(QWidget * parent)
@@ -168,8 +172,27 @@ void OverviewWidget::resizeEvent(QResizeEvent *event)
     }
 }
 
+qreal OverviewWidget::angleAround(const QPointF &pos)
+{
+    const QPointF d = pos - previewPolygon().boundingRect().center();
+    return qRadiansToDegrees(std::atan2(d.y(), d.x()));
+}
+
+void OverviewWidget::contextMenuEvent(QContextMenuEvent *event)
+{
+    event->accept();
+}
+
 void OverviewWidget::mousePressEvent(QMouseEvent* event)
 {
+    if (m_canvas && event->button() == Qt::RightButton) {
+        m_turning = true;
+        m_turned = false;
+        m_turnPress = event->pos();
+        m_turnAngle = angleAround(event->pos());
+        event->accept();
+        return;
+    }
     if (m_canvas) {
         QPointF previewPos = event->pos();
 
@@ -189,6 +212,19 @@ void OverviewWidget::mousePressEvent(QMouseEvent* event)
 
 void OverviewWidget::mouseMoveEvent(QMouseEvent* event)
 {
+    if (m_turning && m_canvas) {
+        if (!m_turned && (event->pos() - m_turnPress).manhattanLength() < KisModernStyle::dragDistance(event)) return;
+        m_turned = true;
+        const qreal angle = angleAround(event->pos());
+        qreal delta = angle - m_turnAngle;
+        if (delta > 180.0) delta -= 360.0;
+        if (delta < -180.0) delta += 360.0;
+        m_turnAngle = angle;
+        // the frame follows the pointer around: the canvas turns the other way
+        if (auto *controller = dynamic_cast<KisCanvasController *>(m_canvas->canvasController())) controller->rotateCanvas(-delta);
+        event->accept();
+        return;
+    }
     if (m_dragging) {
         QPointF previewPos = event->pos();
         const QPointF lastCanvasPos = previewToCanvasTransform().map(m_lastPos);
@@ -203,6 +239,14 @@ void OverviewWidget::mouseMoveEvent(QMouseEvent* event)
 
 void OverviewWidget::mouseReleaseEvent(QMouseEvent* event)
 {
+    if (m_turning && event->button() == Qt::RightButton) {
+        m_turning = false;
+        if (!m_turned && m_canvas) {
+            if (auto *controller = dynamic_cast<KisCanvasController *>(m_canvas->canvasController())) controller->resetCanvasRotation();
+        }
+        event->accept();
+        return;
+    }
     if (m_dragging) {
         m_dragging = false;
         Q_EMIT signalDraggingFinished();

@@ -24,6 +24,11 @@ void stop(KisImageSP image);
 bool isActive(KisImageSP image);
 /// Whether \p node is one of the layers shown alone, or inside one
 bool shows(KisImageSP image, KisNodeSP node);
+/**
+ * Two layers compared: each call shows one of \p two in place of the other (the upper one left out first), the
+ * other left out of the picture as a solo leaves layers out. Called with other layers, or none, it shows both again.
+ */
+void compare(KisImageSP image, const KisNodeList &two);
 /// \p copy, made of \p original for saving: drawn again whole, as the copy of a soloed picture shows only the solo
 void redrawForSaving(KisDocument *copy, KisImageSP original);
 }

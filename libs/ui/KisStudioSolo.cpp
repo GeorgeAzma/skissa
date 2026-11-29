@@ -130,6 +130,45 @@ void stop(KisImageSP image)
     });
 }
 
+void compare(KisImageSP image, const KisNodeList &two)
+{
+    // the pair compared in each image, and which of them is left out now
+    struct Comparing {
+        KisNodeWSP lower;
+        KisNodeWSP upper;
+        KisNodeWSP out;
+    };
+    static QHash<const KisImage *, Comparing> comparing;
+    if (!image) return;
+    auto setOut = [image](KisNodeWSP out, bool hidden) {
+        run(image, [out, hidden]() {
+            if (KisNodeSP strong = out.toStrongRef()) strong->projectionLeaf()->setTemporaryHiddenFromRendering(hidden);
+        });
+    };
+    Comparing now = comparing.value(image.data());
+    const bool same = two.size() == 2 && ((two[0].data() == now.lower.data() && two[1].data() == now.upper.data())
+                                         || (two[0].data() == now.upper.data() && two[1].data() == now.lower.data()));
+    if (!same) {
+        if (now.out) setOut(now.out, false);
+        comparing.remove(image.data());
+        if (two.size() != 2) return;
+        // which is above the other: the later one met going up through the layers
+        KisNodeSP upper;
+        KisLayerUtils::recursiveApplyNodes(image->root(), [&](KisNodeSP node) {
+            if (node == two[0] || node == two[1]) upper = node;
+        });
+        now.upper = upper;
+        now.lower = upper == two[0] ? two[1] : two[0];
+        now.out = nullptr;
+    }
+    // the upper one goes first, then they take turns
+    KisNodeWSP next = now.out.data() == now.upper.data() ? now.lower : now.upper;
+    if (now.out) setOut(now.out, false);
+    setOut(next, true);
+    now.out = next;
+    comparing.insert(image.data(), now);
+}
+
 bool isActive(KisImageSP image)
 {
     return image && hiddenOf().contains(image.data());

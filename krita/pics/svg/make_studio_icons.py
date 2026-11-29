@@ -310,6 +310,8 @@ ICONS = {
                + p('M5.8 6.5l.9 12.2a2 2 0 0 0 2 1.8h6.6a2 2 0 0 0 2-1.8l.9-12.2') + p('M10 10.5v6M14 10.5v6')),
     # a die: another throw of the same noise
     'dice': sq(4, 4, 16, 16, 3.4) + dot(8.6, 8.6, 1.35) + dot(12, 12, 1.35) + dot(15.4, 15.4, 1.35),
+    # a square becoming a circle: a layer turned into another kind
+    'convert': p('M3.5 9h6v6h-6Z') + p('M11.5 12h4.5M14 9.8l2.2 2.2-2.2 2.2') + c(19, 12, 2.5),
     'refresh': p('M20 12a8 8 0 0 1-14 5.3M4 12A8 8 0 0 1 18 6.7') + p('M18.2 3v3.9h-3.9M5.8 21v-3.9h3.9'),
     'undo': p('M9 14 4 9l5-5') + p('M4 9h10.5a5.5 5.5 0 0 1 0 11H11'),
     'filter': p('M3.5 4.5h17l-6.5 7.7v6.3l-4 2v-8.3Z'),

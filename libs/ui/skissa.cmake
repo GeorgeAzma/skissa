@@ -24,7 +24,7 @@ set(skissa_ui_SRCS
     KisStudioBrushPicker.cpp
     KisStudioBrushTweaks.cpp
     KisStudioCanvasHud.cpp
-    KisStudioCanvasRing.cpp
+    KisStudioPenPanel.cpp
     KisStudioColorPanel.cpp
     KisStudioControls.cpp
     KisStudioEffectOverlay.cpp
@@ -42,6 +42,7 @@ set(skissa_ui_SRCS
     KisStudioLayoutPanels.cpp
     KisStudioMakeBrush.cpp
     KisStudioMixing.cpp
+    KisStudioUnderLines.cpp
     KisStudioMotion.cpp
     KisStudioPanelPicker.cpp
     KisStudioHistoryPage.cpp
@@ -80,6 +81,7 @@ set(skissa_ui_SRCS
     input/KisLayerHover.cpp
     opengl/KisOpenGLGlass.cpp
     tool/KisStrokeShape.cpp
+    tool/KisStudioShapeEdit.cpp
     tool/strokes/KisCoarseFilterPreview.cpp
     widgets/KisBlendModePicker.cpp
     widgets/KisCurvePresetStrip.cpp

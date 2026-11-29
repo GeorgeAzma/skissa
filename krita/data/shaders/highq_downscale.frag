@@ -120,7 +120,7 @@ int axisTaps(float center, float scale, float radius, out float at[MAX_TAPS], ou
 }
 
 /**
- * The image made smaller, or up to twice as large, by a Lanczos-3 filter, as photo editors shrink images: sharper than mipmaps alone, with
+ * The image made smaller, or up to eight times as large, by a Lanczos-3 filter, as photo editors shrink images: sharper than mipmaps alone, with
  * faint rings by hard edges. It filters the finest mipmap level at most twice as large as the screen, so a pixel
  * reads at most about 7 x 7 fetches; the kernel is kept inside the texels a tile shares with its neighbors, or tiles
  * would show seams (from 25% down it is cut short there, and gets a little softer).
@@ -176,8 +176,8 @@ void main() {
     } else
 #endif /* DIRECT_LOD_FETCH */
 #ifdef HIGHQ_SCALING
-    // from 200% each pixel shows as a square (the canvas switches to nearest there)
-    if (viewportScale < 2.0 - eps) {
+    // from 800% each pixel shows as a square (the canvas switches to nearest there): that close, pixels are being placed
+    if (viewportScale < 8.0 - eps) {
         col = filterLanczos(texture0, v_textureCoordinate.st);
     } else
 #endif /* HIGHQ_SCALING */

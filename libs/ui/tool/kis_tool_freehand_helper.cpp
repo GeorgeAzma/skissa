@@ -889,6 +889,33 @@ void KisToolFreehandHelper::repaintAs(const QVector<KisPaintInformation> &points
     Q_EMIT sigStrokeEnded();
 }
 
+void KisToolFreehandHelper::paintPoints(const QVector<KisPaintInformation> &points, KisImageWSP image, KisNodeSP node)
+{
+    if (m_d->strokeId || points.size() < 2 || !image || !node || !m_d->resourceManager || !m_d->strokesFacade) return;
+    const qreal startAngle = KisAlgebra2D::directionBetweenPoints(points[0].pos(), points[1].pos(), 0.0);
+    initPaintImpl(startAngle, points.first(), m_d->resourceManager, image, node, m_d->strokesFacade, node);
+    m_d->stabilizerPollTimer.stop();
+    if (m_d->stabilizerDelayedPaintHelper.running()) {
+        m_d->stabilizerDelayedPaintHelper.cancel();
+    }
+    m_d->airbrushingTimer.stop();
+    m_d->usingStabilizer = false;
+
+    for (int i = 1; i < points.size(); i++) {
+        paintLine(points[i - 1], points[i]);
+    }
+
+    if (m_d->asyncUpdateHelper.isActive()) {
+        m_d->asyncUpdateHelper.endUpdateStream();
+    }
+    m_d->strokeInfos.clear();
+    m_d->strokesFacade->addJob(m_d->strokeId,
+       new KisAsynchronousStrokeUpdateHelper::UpdateData(true));
+    m_d->strokesFacade->endStroke(m_d->strokeId);
+    m_d->strokeId.clear();
+    m_d->infoBuilder->reset();
+}
+
 QString KisToolFreehandHelper::transactionText() const
 {
     return m_d->transactionText.toString();
@@ -908,6 +935,11 @@ bool KisToolFreehandHelper::hasLastStroke() const
 KisImageWSP KisToolFreehandHelper::lastStrokeImage() const
 {
     return m_d->piecesImage;
+}
+
+KisNodeSP KisToolFreehandHelper::lastStrokeNode() const
+{
+    return m_d->piecesNode;
 }
 
 QString KisToolFreehandHelper::smoothingKey() const

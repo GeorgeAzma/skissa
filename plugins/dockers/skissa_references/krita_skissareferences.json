@@ -1,0 +1,9 @@
+{
+    "Id": "Skissa References",
+    "Type": "Service",
+    "X-KDE-Library": "kritaskissareferences",
+    "X-KDE-ServiceTypes": [
+        "Krita/Dock"
+    ],
+    "X-Krita-Version": "28"
+}

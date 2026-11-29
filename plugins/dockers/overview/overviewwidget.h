@@ -53,6 +53,7 @@ protected:
     void mouseMoveEvent(QMouseEvent* event) override;
     void mouseReleaseEvent(QMouseEvent* event) override;
     void wheelEvent(QWheelEvent* event) override;
+    void contextMenuEvent(QContextMenuEvent *event) override;
 
 private:
     void recalculatePreviewDimensions();
@@ -86,6 +87,12 @@ private:
     QSize m_previewSize {QSize(100, 100)};
 
     bool m_dragging {false};
+    /// A right drag turns the view about the frame's middle; a right click straightens it
+    bool m_turning {false};
+    bool m_turned {false};
+    QPointF m_turnPress;
+    qreal m_turnAngle {0.0};
+    qreal angleAround(const QPointF &pos);
     QPointF m_lastPos {QPointF(0, 0)};
 
     QColor m_outlineColor;

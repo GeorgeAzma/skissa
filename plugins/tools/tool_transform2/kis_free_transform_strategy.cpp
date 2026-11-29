@@ -127,6 +127,24 @@ struct KisFreeTransformStrategy::Private
     };
     HandlePoints transformedHandles;
 
+    /// The pointer, in image pixels, and which of the side handles and the turning center are near it (bits 0-3 the
+    /// sides, 4 the center): only those show, so the box stays quiet over the picture
+    QPointF pointer;
+    int nearHandles {0};
+    int nearNow() const
+    {
+        // about the reach of a hand's aim, in screen pixels (flake is screen sized)
+        const qreal reach = 56;
+        const QPointF at = imageToFlake.map(pointer);
+        const QPointF points[] = {transformedHandles.topMiddle, transformedHandles.middleRight, transformedHandles.bottomMiddle,
+                                  transformedHandles.middleLeft, transformedHandles.rotationCenter};
+        int mask = 0;
+        for (int i = 0; i < 5; i++) {
+            if (QLineF(imageToFlake.map(points[i]), at).length() < reach) mask |= 1 << i;
+        }
+        return mask;
+    }
+
     QRectF bounds;
     QTransform boundsTransform; // Transforms bounds into original image space (rotates by boundsRotation)
 
@@ -290,6 +308,12 @@ void KisFreeTransformStrategy::setTransformFunction(const QPointF &mousePos, boo
 
     qreal handleRadius = KisTransformUtils::effectiveHandleGrabRadius(m_d->converter);
     const bool perspectiveAllowed = !m_d->transaction.shouldAvoidPerspectiveTransform();
+    m_d->pointer = mousePos;
+    const int near = m_d->nearNow();
+    if (near != m_d->nearHandles) {
+        m_d->nearHandles = near;
+        Q_EMIT requestCanvasUpdate();
+    }
     const QPolygonF box = m_d->boxQuad();
 
     // corners being placed for a flattening are dragged without keys
@@ -566,60 +590,60 @@ void KisFreeTransformStrategy::paint(QPainter &gc, const KoColorDisplayRendererI
         paintVanishingLines(m_d->boxQuad());
     }
 
-    // Draw Handles
-
-    QRectF handleRect =
-        KisTransformUtils::handleRect(KisTransformUtils::handleVisualRadius,
-                                      m_d->handlesTransform,
-                                      m_d->bounds, 0, 0);
-
-    qreal rX = 1;
-    qreal rY = 1;
-    QRectF rotationCenterRect =
-        KisTransformUtils::handleRect(KisTransformUtils::rotationHandleVisualRadius,
-                                      m_d->handlesTransform,
-                                      m_d->bounds,
-                                      &rX,
-                                      &rY);
-
-    QPainterPath handles;
-
-    handles.moveTo(m_d->bounds.topLeft());
-    handles.lineTo(m_d->bounds.topRight());
-    handles.lineTo(m_d->bounds.bottomRight());
-    handles.lineTo(m_d->bounds.bottomLeft());
-    handles.lineTo(m_d->bounds.topLeft());
-
-    handles.addRect(handleRect.translated(m_d->bounds.topLeft()));
-    handles.addRect(handleRect.translated(m_d->bounds.topRight()));
-    handles.addRect(handleRect.translated(m_d->bounds.bottomLeft()));
-    handles.addRect(handleRect.translated(m_d->bounds.bottomRight()));
-    handles.addRect(handleRect.translated(middleLeft(m_d->bounds)));
-    handles.addRect(handleRect.translated(middleRight(m_d->bounds)));
-    handles.addRect(handleRect.translated(topMiddle(m_d->bounds)));
-    handles.addRect(handleRect.translated(bottomMiddle(m_d->bounds)));
+    // Draw Handles: the box as a thin light line over a soft dark one, seen on any picture; round handles on its
+    // corners, and on its sides and its turning center only near the pointer
 
     QPointF rotationCenter = m_d->boundsTransform.inverted().map(m_d->currentArgs.originalCenter() + m_d->currentArgs.rotationCenterOffset());
-    QPointF dx(rX + 3, 0);
-    QPointF dy(0, rY + 3);
-    handles.addEllipse(rotationCenterRect.translated(rotationCenter));
-    handles.moveTo(rotationCenter - dx);
-    handles.lineTo(rotationCenter + dx);
-    handles.moveTo(rotationCenter - dy);
-    handles.lineTo(rotationCenter + dy);
+    const QTransform toScreen = m_d->handlesTransform * gc.transform();
+    const QPolygonF box = toScreen.map(QPolygonF(QVector<QPointF>{m_d->bounds.topLeft(), m_d->bounds.topRight(),
+                                                                  m_d->bounds.bottomRight(), m_d->bounds.bottomLeft()}));
+    const QPointF sides[] = {toScreen.map(topMiddle(m_d->bounds)), toScreen.map(middleRight(m_d->bounds)),
+                             toScreen.map(bottomMiddle(m_d->bounds)), toScreen.map(middleLeft(m_d->bounds))};
+    const bool centerMoved = !m_d->currentArgs.rotationCenterOffset().isNull();
 
     gc.save();
-
+    gc.resetTransform();
+    gc.setRenderHint(QPainter::Antialiasing, true);
     if (m_d->isTransforming) {
-        gc.setOpacity(0.1);
+        gc.setOpacity(0.25);
     }
 
-    //gc.setTransform(m_d->handlesTransform, true); <-- don't do like this!
-    QPainterPath mappedHandles = m_d->handlesTransform.map(handles);
+    const QColor shade(0, 0, 0, 90);
+    const QColor light(255, 255, 255, 235);
+    QPolygonF closed = box;
+    closed << box.first();
+    gc.setBrush(Qt::NoBrush);
+    gc.setPen(QPen(shade, 3, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    gc.drawPolyline(closed);
+    gc.setPen(QPen(light, 1, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    gc.drawPolyline(closed);
 
-    for (int i = 1; i >= 0; --i) {
-        gc.setPen(pen[i]);
-        gc.drawPath(mappedHandles);
+    auto handle = [&](const QPointF &at, qreal r) {
+        gc.setPen(QPen(shade, 3));
+        gc.setBrush(Qt::NoBrush);
+        gc.drawEllipse(at, r, r);
+        gc.setPen(QPen(QColor(60, 60, 60, 200), 1));
+        gc.setBrush(light);
+        gc.drawEllipse(at, r, r);
+    };
+    if (!m_d->isTransforming) {
+        for (const QPointF &corner : box) handle(corner, 4.5);
+        for (int i = 0; i < 4; i++) {
+            if (m_d->nearHandles & (1 << i)) handle(sides[i], 3.5);
+        }
+        if ((m_d->nearHandles & (1 << 4)) || centerMoved) {
+            // the point it turns about: a ring with a cross
+            const QPointF at = toScreen.map(rotationCenter);
+            gc.setPen(QPen(shade, 3));
+            gc.setBrush(Qt::NoBrush);
+            gc.drawEllipse(at, 5, 5);
+            gc.drawLine(at - QPointF(8, 0), at + QPointF(8, 0));
+            gc.drawLine(at - QPointF(0, 8), at + QPointF(0, 8));
+            gc.setPen(QPen(light, 1));
+            gc.drawEllipse(at, 5, 5);
+            gc.drawLine(at - QPointF(8, 0), at + QPointF(8, 0));
+            gc.drawLine(at - QPointF(0, 8), at + QPointF(0, 8));
+        }
     }
 
     gc.restore();

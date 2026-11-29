@@ -95,6 +95,9 @@
 
 #include "kis_selection.h"
 #include "kis_processing_applicator.h"
+#include "kis_command_ids.h"
+#include "commands/kis_node_opacity_command.h"
+#include "commands/kis_node_compositeop_command.h"
 #include "commands/kis_set_global_selection_command.h"
 #include "commands/kis_node_property_list_command.h"
 #include "kis_layer_properties_icons.h"
@@ -388,6 +391,17 @@ LayerBox::LayerBox()
     connect(m_wdgLayerBox->listLayers,
             SIGNAL(contextMenuRequested(QPoint,QModelIndex)),
             this, SLOT(slotContextMenuRequested(QPoint,QModelIndex)));
+    connect(m_wdgLayerBox->listLayers, &NodeView::eyeMenuRequested, this, [this](const QPoint &pos) {
+        if (!m_canvas) return;
+        auto *menu = new QMenu(this);
+        menu->setAttribute(Qt::WA_DeleteOnClose);
+        addMenuEntry(menu, "select_visible_layers", i18nc("@action:inmenu choose layers, from an eye", "Select visible"));
+        addMenuEntry(menu, "select_invisible_layers", i18nc("@action:inmenu choose layers, from an eye", "Select hidden"));
+        addMenuEntry(menu, "select_locked_layers", i18nc("@action:inmenu choose layers, from an eye", "Select locked"));
+        addMenuEntry(menu, "select_unlocked_layers", i18nc("@action:inmenu choose layers, from an eye", "Select unlocked"));
+        addMenuEntry(menu, "select_all_layers", i18nc("@action:inmenu choose layers, from an eye", "Select all"));
+        menu->popup(pos);
+    });
     connect(m_wdgLayerBox->listLayers,
             SIGNAL(collapsed(QModelIndex)), SLOT(slotCollapsed(QModelIndex)));
     connect(m_wdgLayerBox->listLayers,
@@ -1233,7 +1247,7 @@ void LayerBox::typeOpacity()
         bool ok = false;
         const double percent = QString(typed).remove(QLatin1Char('%')).trimmed().toDouble(&ok);
         if (!ok || !edited || !m_nodeManager) return;
-        m_nodeManager->setNodeOpacity(KisNodeSP(edited), convertOpacityToInt(qBound(0.0, percent, 100.0)));
+        setRowOpacity(KisNodeSP(edited), convertOpacityToInt(qBound(0.0, percent, 100.0)));
     });
     QPointer<NodeView> shown = view;
     if (editor) {
@@ -1370,7 +1384,7 @@ bool LayerBox::eventFilter(QObject *watched, QEvent *event)
             if (event->type() == QEvent::ContextMenu) {
                 if (!delegate->shownOpacityRect(main, row, view->layoutDirection()).contains(pos)) break;
                 KisNodeSP node = m_filteringModel ? m_filteringModel->nodeFromIndex(main) : KisNodeSP();
-                if (node && node->isEditable(false) && m_nodeManager) m_nodeManager->setNodeOpacity(node, OPACITY_OPAQUE_U8);
+                if (node && node->isEditable(false) && m_nodeManager) setRowOpacity(node, OPACITY_OPAQUE_U8);
             } else {
                 if (!delegate->opacityRect(main, row, view->layoutDirection()).contains(pos)) break;
                 typeOpacity();
@@ -1407,7 +1421,7 @@ bool LayerBox::eventFilter(QObject *watched, QEvent *event)
                 m_opacityScrub->hide();
                 view->viewport()->unsetCursor();
                 m_nodeOpacityCompressor.stop();
-                if (qRound(m_newOpacity) == 0 && m_opacityNode && m_canvas) {
+                if (qRound(m_newOpacity) == 0 && m_opacityNode && m_canvas && rowTargets(m_opacityNode).size() <= 1) {
                     // let go at nothing: hidden, keeping the opacity it had, however faint (the opacity steps undo
                     // each other, so hiding is the one step)
                     m_newOpacity = m_opacityOriginal;
@@ -1574,7 +1588,7 @@ void LayerBox::slotCompositeOpChanged(int index)
     if (m_restorePending) restorePreview(true);
 
     QString compositeOp = m_wdgLayerBox->cmbComposite->selectedCompositeOp().id();
-    m_nodeManager->nodeCompositeOpChanged(m_nodeManager->activeColorSpace()->compositeOp(compositeOp));
+    setRowCompositeOp(m_activeNode, compositeOp);
 }
 
 void LayerBox::slotPreviewBlendMode(const QString &id)
@@ -1642,7 +1656,47 @@ void LayerBox::restorePreview(bool wait)
 void LayerBox::slotOpacityChanged()
 {
     if (!m_canvas) return;
-    m_nodeManager->setNodeOpacity(m_changedOpacityNode, convertOpacityToInt(m_newOpacity));
+    setRowOpacity(m_changedOpacityNode, convertOpacityToInt(m_newOpacity));
+}
+
+KisNodeList LayerBox::rowTargets(KisNodeSP node) const
+{
+    if (!node || !m_nodeManager) return KisNodeList();
+    const KisNodeList chosen = m_nodeManager->selectedNodes();
+    return chosen.size() > 1 && chosen.contains(node) ? chosen : KisNodeList{node};
+}
+
+void LayerBox::setRowOpacity(KisNodeSP node, quint8 opacity)
+{
+    const KisNodeList nodes = rowTargets(node);
+    if (nodes.size() <= 1) {
+        if (node) m_nodeManager->setNodeOpacity(node, opacity);
+        return;
+    }
+    if (!m_image) return;
+    // one step for all of them, merged with the next as one layer's are, so a drag is one undo
+    KisProcessingApplicator applicator(m_image, nullptr, KisProcessingApplicator::NONE, KisImageSignalVector(),
+                                       kundo2_i18n("Change opacity"), nullptr, KisCommandUtils::ChangeNodeOpacityId);
+    for (KisNodeSP each : nodes) {
+        if (each->isEditable(false)) applicator.applyCommand(new KisNodeOpacityCommand(each, opacity));
+    }
+    applicator.end();
+}
+
+void LayerBox::setRowCompositeOp(KisNodeSP node, const QString &id)
+{
+    const KisNodeList nodes = rowTargets(node);
+    if (nodes.size() <= 1) {
+        m_nodeManager->nodeCompositeOpChanged(m_nodeManager->activeColorSpace()->compositeOp(id));
+        return;
+    }
+    if (!m_image) return;
+    KisProcessingApplicator applicator(m_image, nullptr, KisProcessingApplicator::NONE, KisImageSignalVector(),
+                                       kundo2_i18n("Change blend mode"), nullptr, KisCommandUtils::ChangeNodeCompositeOpId);
+    for (KisNodeSP each : nodes) {
+        if (each->isEditable(false)) applicator.applyCommand(new KisNodeCompositeOpCommand(each, id));
+    }
+    applicator.end();
 }
 
 void LayerBox::slotOpacitySliderMoved(qreal opacity)

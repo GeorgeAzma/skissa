@@ -2058,7 +2058,7 @@ protected:
 class FootLink : public QAbstractButton
 {
 public:
-    enum Mark { Heart, Home, Issue, Update };
+    enum Mark { Heart, Home, Issue, Update, Gesture };
 
     FootLink(const QString &text, Mark mark, const QUrl &url, QWidget *parent)
         : FootLink(text, mark, [url]() { QDesktopServices::openUrl(url); }, parent)
@@ -2164,6 +2164,11 @@ protected:
             if (m_mark == Home) {
                 // the app's own icon
                 qApp->windowIcon().paint(&painter, mark.adjusted(-1, -1, 1, 1).toRect());
+            } else if (m_mark == Gesture) {
+                // a press: a dot in a ring
+                painter.drawEllipse(mark.adjusted(1, 1, -1, -1));
+                painter.setBrush(shown);
+                painter.drawEllipse(mark.center(), 1.8, 1.8);
             } else if (m_mark == Update) {
                 // an arrow coming round
                 const QRectF ring = mark.adjusted(1.5, 1.5, -1.5, -1.5);
@@ -2380,6 +2385,11 @@ KisStudioStartPage::KisStudioStartPage(KisMainWindow *mainWindow)
     auto *home = new FootLink(KisProfile::name(), FootLink::Home, QUrl(KisProfile::homepage()), this);
     home->setValue(KisSkissaUpdater::version());
     foot->addWidget(home);
+    // what no button shows: drags, holds, right clicks
+    foot->addWidget(new FootLink(i18nc("@action:button on the start page: drawings of the drags, holds and right clicks", "Gestures"), FootLink::Gesture, []() {
+        KisMainWindow *window = KisPart::instance()->currentMainwindow();
+        if (QAction *gestures = window ? window->actionCollection()->action(QStringLiteral("studio_gestures")) : nullptr) gestures->trigger();
+    }, this));
     foot->addWidget(new FootLink(i18nc("@action:button on the start page", "Report a problem"), FootLink::Issue,
                                  QUrl(KisProfile::homepage() + QStringLiteral("/issues")), this));
     foot->addStretch(1);

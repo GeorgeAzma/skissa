@@ -28,6 +28,7 @@ class KoCanvasBase;
 
 class KisPaintingInformationBuilder;
 class KisToolFreehandHelper;
+class KisStudioShapeEdit;
 
 
 class KRITAUI_EXPORT KisToolFreehand : public KisToolPaint
@@ -147,6 +148,8 @@ private:
     QPointF m_shapeHoldPos;
     QTimer m_shapeHold;
     bool m_shapeSnapped {false};
+    /// A line or arc snapped to stays editable by handles until the next stroke
+    KisStudioShapeEdit *m_shapeEdit {nullptr};
 
     void sampleOnHold();
     /// A press held still samples the color under it instead of painting, until the pen lifts

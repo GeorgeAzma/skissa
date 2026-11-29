@@ -72,6 +72,8 @@ public:
     void cancelPaint();
     /// Drops the stroke so far, paints \p points in its place and ends it
     void repaintAs(const QVector<KisPaintInformation> &points);
+    /// Paints \p points as a stroke of its own on \p node, with the brush as it is now (a shape edited after its stroke)
+    void paintPoints(const QVector<KisPaintInformation> &points, KisImageWSP image, KisNodeSP node);
     /// The pen's last report in the stroke being painted, as it came, before any smoothing
     KisPaintInformation lastInput() const;
 
@@ -81,6 +83,8 @@ public:
     bool canReplayLastStroke() const;
     /// The image the last stroke was painted on
     KisImageWSP lastStrokeImage() const;
+    /// The layer the last stroke painted
+    KisNodeSP lastStrokeNode() const;
     /// The name of the step a stroke leaves in the history
     QString transactionText() const;
     /// When the last stroke began (its step's time() is no earlier)

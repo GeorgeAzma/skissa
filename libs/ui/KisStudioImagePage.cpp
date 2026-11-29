@@ -5,6 +5,8 @@
  */
 #include "KisStudioImagePage.h"
 
+#include "kis_node.h"
+
 #include <QAction>
 #include <QFileInfo>
 #include <QEvent>
@@ -239,12 +241,17 @@ void KisStudioImagePage::open(KisMainWindow *window, QMdiArea *area, QWidget *an
         command(change, "mirrorImageHorizontal", tile(popup, pictureIcon(shown.mirrored(true, false), dpr), i18nc("@action:button flip the image", "Flip")));
         command(change, "rotateImageCW90", tile(popup, pictureIcon(shown.transformed(QTransform().rotate(90)), dpr), i18nc("@action:button turn the image a quarter", "Turn")));
         command(change, "canvassize", tile(popup, KisIconUtils::loadIcon(QStringLiteral("studio_crop")), i18nc("@action:button", "Canvas size")));
+        if (image->root()->childCount() > 1 || (image->root()->firstChild() && image->root()->firstChild()->childCount() > 0)) {
+            command(change, "flatten_image", tile(popup, KisIconUtils::loadIcon(QStringLiteral("studio_merge_down")), i18nc("@action:button all layers into one", "Flatten")));
+        }
+        // crops to the selection, or without one to the current layer's paint (a pasted picture)
         KisSelectionSP selection = window->viewManager() ? window->viewManager()->selection() : nullptr;
-        const QRect bounds = selection ? selection->selectedExactRect() & image->bounds() : QRect();
-        if (!bounds.isEmpty()) {
+        KisNodeSP layer = window->viewManager() ? window->viewManager()->activeNode() : nullptr;
+        const QRect bounds = (selection ? selection->selectedExactRect() : layer ? layer->exactBounds() : QRect()) & image->bounds();
+        if (!bounds.isEmpty() && bounds != image->bounds()) {
             const qreal scale = qMin(1.0, picture * dpr / qMax(bounds.width(), bounds.height()));
             const QImage cropped = image->projection()->createThumbnailUncached(qMax(1, qRound(bounds.width() * scale)), qMax(1, qRound(bounds.height() * scale)), bounds);
-            command(change, "resizeimagetoselection", tile(popup, pictureIcon(cropped, dpr), i18nc("@action:button crop the image to the selection", "Crop")));
+            command(change, "resizeimagetolayer", tile(popup, pictureIcon(cropped, dpr), i18nc("@action:button crop the image to the selection", "Crop")));
         }
         change->addStretch(1);
     }

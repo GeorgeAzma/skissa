@@ -169,7 +169,7 @@ QVector<ToolSlot> toolSlots()
         {QStringLiteral("text"), i18nc("@info:tooltip tool slot", "Text"), QStringLiteral("studio_text"), BrushMode::None,
          {QStringLiteral("SvgTextTool")}},
         {QStringLiteral("guides"), i18nc("@info:tooltip tool slot", "Guides"), QStringLiteral("studio_guides"), BrushMode::None,
-         {QStringLiteral("KisAssistantTool"), QStringLiteral("ToolReferenceImages"), QStringLiteral("KritaShape/KisToolMeasure")}},
+         {QStringLiteral("KisAssistantTool"), QStringLiteral("KritaShape/KisToolMeasure")}},
     };
 }
 

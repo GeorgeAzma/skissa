@@ -1,0 +1,115 @@
+/*
+ *  SPDX-FileCopyrightText: 2026 GeorgeAzma <lumi.main.mail@gmail.com>
+ *
+ *  SPDX-License-Identifier: GPL-2.0-or-later
+ */
+#include "KisStudioUnderLines.h"
+
+#include <QCheckBox>
+#include <QFuture>
+#include <QtConcurrent>
+
+#include <klocalizedstring.h>
+
+#include "KisColorDrop.h"
+#include "KisMainWindow.h"
+#include "KisViewManager.h"
+#include "commands/kis_image_layer_add_command.h"
+#include "kis_canvas_resource_provider.h"
+#include "kis_image.h"
+#include "kis_node.h"
+#include "kis_selection.h"
+#include "kis_paintop_preset.h"
+#include "kis_processing_applicator.h"
+#include <brushengine/kis_paintop_settings.h>
+
+QString KisStudioUnderLines::settingName()
+{
+    return QStringLiteral("SkissaBehindLines");
+}
+
+namespace
+{
+/// Whether a layer is line art is read from a window of the picture around the pen: once for each layer and brush
+/// picked, and while the pen hovers, off the window's thread, so a stroke starts at once
+struct Decision {
+    const void *layer {nullptr};
+    const void *brush {nullptr};
+    QFuture<KisColorDrop::FillTarget> found;
+    /// The Colors layer used since, once added
+    KisNodeWSP target;
+    bool added {false};
+};
+
+Decision &decision()
+{
+    static Decision d;
+    return d;
+}
+
+bool behind(KisPaintOpPresetSP preset)
+{
+    return preset && preset->settings()->getBool(KisStudioUnderLines::settingName(), false);
+}
+} // namespace
+
+void KisStudioUnderLines::prepare(KisImageSP image, KisPaintOpPresetSP preset, KisNodeSP current, const QPoint &point)
+{
+    if (!image || !current || !behind(preset)) return;
+    Decision &d = decision();
+    if (d.layer == current.data() && d.brush == preset.data()) return;
+    d = Decision();
+    d.layer = current.data();
+    d.brush = preset.data();
+    d.found = QtConcurrent::run([image, current, point]() { return KisColorDrop::fillTarget(image, current, point); });
+}
+
+KisNodeSP KisStudioUnderLines::target(KisImageSP image, KisPaintOpPresetSP preset, KisNodeSP current, const QPoint &point)
+{
+    if (!image || !current || !behind(preset)) return nullptr;
+    prepare(image, preset, current, point);
+    Decision &d = decision();
+    if (d.added) {
+        KisNodeSP kept = d.target.toStrongRef();
+        // taken back (the layer's step undone): decided again
+        if (kept && kept->parent()) return kept;
+        d = Decision();
+        prepare(image, preset, current, point);
+    }
+    // hovering first nearly always decided it already; a press without hover waits for it here
+    const KisColorDrop::FillTarget found = d.found.result();
+    if (found.filled() == current) return nullptr;
+    if (found.newLayer && !d.added) {
+        KisProcessingApplicator applicator(image, nullptr, KisProcessingApplicator::NONE, KisImageSignalVector(),
+                                           kundo2_i18n("Add colors layer"));
+        applicator.applyCommand(new KisImageLayerAddCommand(image, found.newLayer, found.parent, found.above), KisStrokeJobData::SEQUENTIAL,
+                                KisStrokeJobData::EXCLUSIVE);
+        applicator.end();
+    }
+    d.added = true;
+    d.target = found.filled();
+    return found.filled();
+}
+
+QWidget *KisStudioUnderLines::chooser(KisMainWindow *mainWindow, QWidget *parent)
+{
+    KisViewManager *view = mainWindow ? mainWindow->viewManager() : nullptr;
+    KisCanvasResourceProvider *resources = view ? view->canvasResourceProvider() : nullptr;
+    if (!resources) return nullptr;
+    auto *box = new QCheckBox(i18nc("@option:check a brush paints the colors under line art, not the lines' layer", "Behind lines"), parent);
+    box->setToolTip(i18nc("@info:tooltip", "On line art, paints the colors layer under it"));
+    auto refresh = [box, resources]() {
+        const KisPaintOpPresetSP preset = resources->currentPreset();
+        QSignalBlocker blocker(box);
+        box->setChecked(preset && preset->settings()->getBool(settingName(), false));
+    };
+    refresh();
+    QObject::connect(box, &QCheckBox::toggled, box, [resources](bool on) {
+        const KisPaintOpPresetSP preset = resources->currentPreset();
+        if (preset) preset->settings()->setProperty(settingName(), on);
+    });
+    QObject::connect(resources->resourceManager(), &KoCanvasResourceProvider::canvasResourceChanged, box, [refresh](int key) {
+        if (key == KoCanvasResource::CurrentPaintOpPreset) refresh();
+    });
+    return box;
+}

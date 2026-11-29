@@ -93,7 +93,7 @@
 #include "KisStudioBrushMemory.h"
 #include "KisStudioBrushPicker.h"
 #include "KisStudioCanvasHud.h"
-#include "KisStudioCanvasRing.h"
+#include "KisStudioPenPanel.h"
 #include "KisStudioColorPanel.h"
 #include "KisStudioEffectOverlay.h"
 #include "KisStudioEffectsPicker.h"
@@ -269,6 +269,7 @@ inline QString railIconName(const QString &id)
         {QStringLiteral("HistogramDocker"), QStringLiteral("studio_histogram")},
         {QStringLiteral("LutDocker"), QStringLiteral("studio_lut")},
         {QStringLiteral("OverviewDocker"), QStringLiteral("studio_overview")},
+        {QStringLiteral("ReferencesDocker"), QStringLiteral("studio_reference")},
         {QStringLiteral("PatternDocker"), QStringLiteral("studio_patterns")},
         {QStringLiteral("Snapshot"), QStringLiteral("studio_snapshots")},
         {QStringLiteral("SvgSymbolCollectionDocker"), QStringLiteral("studio_symbols")},

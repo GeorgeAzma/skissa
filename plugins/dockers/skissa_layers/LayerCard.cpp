@@ -267,7 +267,6 @@ LayerCard::LayerCard(LayerBox *box, KisNodeSP node)
                 group ? i18nc("@info:tooltip a layer's command", "Ungroup") : i18nc("@info:tooltip a layer's command", "Group"),
                 d->action(group ? QStringLiteral("quick_ungroup") : QStringLiteral("create_quick_group")));
         addTile(QStringLiteral("studio_copy"), i18nc("@info:tooltip a layer's command", "Copy"), d->action(QStringLiteral("copy_layer_clipboard")));
-        addTile(QStringLiteral("studio_paste"), i18nc("@info:tooltip a layer's command", "Paste"), d->action(QStringLiteral("paste_layer_from_clipboard")));
         addTile(QStringLiteral("studio_delete"), i18nc("@info:tooltip a layer's command", "Delete"), box->m_removeAction);
         layout->addLayout(tiles);
 
@@ -373,20 +372,26 @@ LayerCard::LayerCard(LayerBox *box, KisNodeSP node)
         addRow(QStringLiteral("studio_find"), i18nc("@action:button in the layer list's card", "Find a layer"), nullptr, [this](QWidget *) {
             if (d->box) d->box->startFiltering(QString());
         });
-        addRow(QStringLiteral("studio_layers"), i18nc("@action:button in the layer list's card", "Select layers"), [this](QMenu *menu) {
-            LayerBox *box = d->box;
-            box->addMenuEntry(menu, "select_all_layers", i18nc("@action:inmenu select layers", "All"));
-            box->addMenuEntry(menu, "select_visible_layers", i18nc("@action:inmenu select layers", "Visible"));
-            box->addMenuEntry(menu, "select_invisible_layers", i18nc("@action:inmenu select layers", "Hidden"));
-            box->addMenuEntry(menu, "select_locked_layers", i18nc("@action:inmenu select layers", "Locked"));
-            box->addMenuEntry(menu, "select_unlocked_layers", i18nc("@action:inmenu select layers", "Unlocked"));
-        });
         // the list's own look, in the menu it has always been
         addRow(QStringLiteral("studio_settings"), i18nc("@action:button the layer list's look", "List"), nullptr, [this](QWidget *row) {
             if (d->box) d->box->m_configureMenu->popup(row->mapToGlobal(QPoint(row->width() + KisModernStyle::space1, 0)));
         });
     } else {
-        addRow(QStringLiteral("studio_select"), i18nc("@action:button a layer's command", "Select its pixels"), nullptr, trigger(QStringLiteral("selectopaque")));
+        addRow(QStringLiteral("studio_convert"), i18nc("@action:button a layer's menu: turn it into another kind", "Convert to"), [this](QMenu *convert) {
+            LayerBox *box = d->box;
+            box->addMenuEntry(convert, "convert_to_paint_layer", i18nc("@action:inmenu convert to", "Paint layer"), true);
+            box->addMenuEntry(convert, "convert_to_transparency_mask", i18nc("@action:inmenu convert to", "Transparency mask"), true);
+            box->addMenuEntry(convert, "convert_to_filter_mask", i18nc("@action:inmenu convert to", "Filter mask"), true);
+            box->addMenuEntry(convert, "convert_to_selection_mask", i18nc("@action:inmenu convert to", "Local selection"), true);
+            box->addMenuEntry(convert, "convert_to_file_layer", i18nc("@action:inmenu convert to", "File layer"), true);
+            box->addMenuEntry(convert, "convert_to_reference_image", i18nc("@action:inmenu convert to", "Reference image"), true);
+            box->addMenuEntry(convert, "convert_group_to_animated", i18nc("@action:inmenu convert to", "Animated layer"), true);
+            box->addMenuEntry(convert, "layercolorspaceconversion", i18nc("@action:inmenu", "Color space…"), true);
+            convert->addSeparator();
+            box->addMenuEntry(convert, "split_alpha_into_mask", i18nc("@action:inmenu", "Alpha into mask"), true);
+            box->addMenuEntry(convert, "split_alpha_write", i18nc("@action:inmenu", "Write as alpha"), true);
+            box->addMenuEntry(convert, "split_alpha_save_merged", i18nc("@action:inmenu", "Save merged…"), true);
+        });
     }
     if (node) addRow(QStringLiteral("studio_more"), i18nc("@action:button a layer's menu", "More"), [this](QMenu *menu) {
         LayerBox *box = d->box;
@@ -394,33 +399,11 @@ LayerCard::LayerCard(LayerBox *box, KisNodeSP node)
             if (layer->layerStyle()) box->addMenuEntry(menu, "copy_layer_style", i18nc("@action:inmenu", "Copy style"));
             if (KisClipboard::instance()->hasLayerStyles()) box->addMenuEntry(menu, "paste_layer_style", i18nc("@action:inmenu", "Paste style"));
         }
-        box->addMenuEntry(menu, "create_quick_clipping_group", i18nc("@action:inmenu", "Clipping group"));
         box->addMenuEntry(menu, "flatten_layer", i18nc("@action:inmenu", "Flatten layer"));
-        box->addMenuEntry(menu, "flatten_image", i18nc("@action:inmenu", "Flatten image"));
         if (d->node->inherits("KisCloneLayer")) box->addMenuEntry(menu, box->m_changeCloneSourceAction, i18nc("@action:inmenu", "Clone source…"));
-        QMenu *convert = menu->addMenu(i18nc("@title:menu", "Convert"));
-        box->addMenuEntry(convert, "convert_to_paint_layer", i18nc("@action:inmenu convert to", "To paint layer"), true);
-        box->addMenuEntry(convert, "convert_to_transparency_mask", i18nc("@action:inmenu convert to", "To transparency mask"), true);
-        box->addMenuEntry(convert, "convert_to_filter_mask", i18nc("@action:inmenu convert to", "To filter mask"), true);
-        box->addMenuEntry(convert, "convert_to_selection_mask", i18nc("@action:inmenu convert to", "To local selection"), true);
-        box->addMenuEntry(convert, "convert_to_file_layer", i18nc("@action:inmenu convert to", "To file layer"), true);
-        box->addMenuEntry(convert, "convert_to_reference_image", i18nc("@action:inmenu convert to", "To reference image"), true);
-        box->addMenuEntry(convert, "convert_group_to_animated", i18nc("@action:inmenu convert to", "To animated layer"), true);
-        box->addMenuEntry(convert, "layercolorspaceconversion", i18nc("@action:inmenu", "Color space…"), true);
-        convert->addSeparator();
-        box->addMenuEntry(convert, "split_alpha_into_mask", i18nc("@action:inmenu", "Alpha into mask"), true);
-        box->addMenuEntry(convert, "split_alpha_write", i18nc("@action:inmenu", "Write as alpha"), true);
-        box->addMenuEntry(convert, "split_alpha_save_merged", i18nc("@action:inmenu", "Save merged…"), true);
-        QMenu *select = menu->addMenu(i18nc("@title:menu choosing layers", "Select layers"));
-        box->addMenuEntry(select, "select_all_layers", i18nc("@action:inmenu select layers", "All"));
-        box->addMenuEntry(select, "select_visible_layers", i18nc("@action:inmenu select layers", "Visible"));
-        box->addMenuEntry(select, "select_invisible_layers", i18nc("@action:inmenu select layers", "Hidden"));
-        box->addMenuEntry(select, "select_locked_layers", i18nc("@action:inmenu select layers", "Locked"));
-        box->addMenuEntry(select, "select_unlocked_layers", i18nc("@action:inmenu select layers", "Unlocked"));
         menu->addSeparator();
         if (!d->node->inherits("KisTransformMask")) {
-            box->addMenuEntry(menu, "isolate_active_layer", i18nc("@action:inmenu", "Isolate layer"));
-            box->addMenuEntry(menu, "isolate_active_group", i18nc("@action:inmenu", "Isolate group"));
+            box->addMenuEntry(menu, "isolate_active_layer", i18nc("@action:inmenu", "Isolate"));
         }
         box->addMenuEntry(menu, "pin_to_timeline", i18nc("@action:inmenu", "Pin to timeline"));
     });

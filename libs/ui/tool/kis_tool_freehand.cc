@@ -11,6 +11,8 @@
  */
 
 #include "kis_tool_freehand.h"
+#include "KisStudioShapeEdit.h"
+#include "KisStudioUnderLines.h"
 
 #include "KisLastStrokeReplay.h"
 #include "KisModernStyle.h"
@@ -143,6 +145,7 @@ KisToolFreehand::KisToolFreehand(KoCanvasBase * canvas, const QCursor & cursor,
     m_shapeHold.setSingleShot(true);
     m_shapeHold.setInterval(KisModernStyle::holdInterval());
     connect(&m_shapeHold, &QTimer::timeout, this, &KisToolFreehand::snapToShape);
+    m_shapeEdit = new KisStudioShapeEdit(this);
     m_sampleHold.setSingleShot(true);
     m_sampleHold.setInterval(450);
     connect(&m_sampleHold, &QTimer::timeout, this, &KisToolFreehand::sampleOnHold);
@@ -170,6 +173,7 @@ KisToolFreehand::~KisToolFreehand()
 void KisToolFreehand::mouseMoveEvent(KoPointerEvent *event)
 {
     m_helper->cursorMoved(convertToPixelCoord(event));
+    if (mode() == HOVER_MODE) KisStudioUnderLines::prepare(image(), currentPaintOpPreset(), currentNode(), convertToPixelCoord(event).toPoint());
 
     if (temporaryStraightRulerActive()) {
         if (mode() == HOVER_MODE) {
@@ -271,6 +275,7 @@ void KisToolFreehand::deactivate()
             canvas2->paintingAssistantsDecoration()->setTemporaryConstraint(std::nullopt);
         }
     }
+    m_shapeEdit->forget();
     KisToolPaint::deactivate();
 }
 
@@ -363,11 +368,15 @@ void KisToolFreehand::reportStrokeEnded()
 
 void KisToolFreehand::initStroke(KoPointerEvent *event)
 {
+    const QPointF pixel = convertToPixelCoord(event);
+    // a brush that paints behind line art goes to the colors under it
+    KisNodeSP behind = KisStudioUnderLines::target(image(), currentPaintOpPreset(), currentNode(), pixel.toPoint());
     m_helper->initPaint(event,
-                        convertToPixelCoord(event),
+                        pixel,
                         image(),
                         currentNode(),
-                        image().data());
+                        image().data(),
+                        behind);
 }
 
 void KisToolFreehand::doStroke(KoPointerEvent *event)
@@ -394,6 +403,8 @@ void KisToolFreehand::beginPrimaryAction(KoPointerEvent *event)
 {
     // FIXME: workaround for the Duplicate Op
     trySampleByPaintOp(event, SampleFgImage);
+    // a new stroke: the last shape is done
+    m_shapeEdit->forget();
 
     lockTemporaryStraightRuler(event->point, event->modifiers());
 
@@ -530,8 +541,23 @@ void KisToolFreehand::snapToShape()
         info.setPressure(count ? sum / count : m_shapeInputs[nearest].pressure());
         points << info;
     }
+    // no tapers: the ends are drawn at least as hard as the stroke's steady middle (a pen eases on and off)
+    QVector<qreal> middle;
+    for (int i = 0; i < points.size(); i++) {
+        if (shape.along[i] > 0.25 && shape.along[i] < 0.75) middle << points[i].pressure();
+    }
+    if (!middle.isEmpty()) {
+        std::nth_element(middle.begin(), middle.begin() + middle.size() / 2, middle.end());
+        const qreal steady = middle[middle.size() / 2];
+        for (int i = 0; i < points.size(); i++) {
+            if (shape.along[i] <= 0.25 || shape.along[i] >= 0.75) points[i].setPressure(qMax(points[i].pressure(), steady));
+        }
+    }
     m_helper->repaintAs(points);
     m_shapeSnapped = true;
+    if (shape.kind == KisStrokeShape::Line || shape.kind == KisStrokeShape::Arc) {
+        m_shapeEdit->snapped(m_helper, canvas2, points, image(), m_helper->lastStrokeNode());
+    }
 }
 
 void KisToolFreehand::sampleOnHold()
@@ -560,6 +586,7 @@ void KisToolFreehand::endPrimaryAction(KoPointerEvent *event)
     CHECK_MODE_SANITY_OR_RETURN(KisTool::PAINT_MODE);
 
     endStroke();
+    if (m_shapeSnapped) m_shapeEdit->strokeEnded();
 
     if (m_assistant && static_cast<KisCanvas2*>(canvas())->paintingAssistantsDecoration()) {
         static_cast<KisCanvas2*>(canvas())->paintingAssistantsDecoration()->endStroke();

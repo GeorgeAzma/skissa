@@ -431,6 +431,10 @@ void NodeView::contextMenuEvent(QContextMenuEvent *e)
     d->endSolo();
     QTreeView::contextMenuEvent(e);
     QModelIndex i = indexAt(e->pos());
+    if (i.isValid() && i.column() == VISIBILITY_COL) {
+        Q_EMIT eyeMenuRequested(e->globalPos());
+        return;
+    }
     if (model())
         i = model()->buddy(i);
     showContextMenu(e->globalPos(), i);

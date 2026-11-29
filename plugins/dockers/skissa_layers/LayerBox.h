@@ -184,6 +184,10 @@ private:
     QPointer<KisNodeManager> m_nodeManager;
     Ui_WdgLayerBox* m_wdgLayerBox;
     qreal m_newOpacity {100};
+    /// The layers a change on \p node's row goes to: all those chosen when it is one of them
+    KisNodeList rowTargets(KisNodeSP node) const;
+    void setRowOpacity(KisNodeSP node, quint8 opacity);
+    void setRowCompositeOp(KisNodeSP node, const QString &id);
     KisNodeSP m_changedOpacityNode;
 
     KisAction *m_removeAction;

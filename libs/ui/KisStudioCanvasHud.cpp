@@ -48,6 +48,10 @@
 #include "KisStudioLayout.h"
 #include "KisView.h"
 #include "KisViewManager.h"
+#include "KisStudioSolo.h"
+#include "kis_node_manager.h"
+#include "kis_canvas_resource_provider.h"
+#include "kis_image.h"
 #include "canvas/kis_canvas2.h"
 #include "canvas/kis_canvas_controller.h"
 #include "canvas/kis_coordinates_converter.h"
@@ -427,6 +431,25 @@ KisStudioCanvasHud::KisStudioCanvasHud(KisMainWindow *mainWindow)
         KisStudioPeek::setSquint(view ? view->canvasBase() : nullptr, on);
     });
     KisStudioPeek::springBack(squint);
+    // two layers chosen: each tap shows one in place of the other; picking another layer ends it
+    auto *compare = new QAction(i18nc("@action show one of two chosen layers in place of the other, in turn", "Compare layers"), mainWindow);
+    compare->setObjectName(QStringLiteral("studio_compare_layers"));
+    compare->setShortcut(QKeySequence(Qt::ALT | Qt::Key_C));
+    compare->setShortcutContext(Qt::WindowShortcut);
+    KisStudioShortcuts::restore(compare);
+    mainWindow->actionCollection()->addAction(compare->objectName(), compare);
+    connect(compare, &QAction::triggered, this, [mainWindow]() {
+        KisView *view = mainWindow->activeView();
+        KisViewManager *manager = mainWindow->viewManager();
+        if (!view || !manager || !manager->nodeManager()) return;
+        KisStudioSolo::compare(view->image(), manager->nodeManager()->selectedNodes());
+    });
+    if (KisViewManager *manager = mainWindow->viewManager()) {
+        connect(manager->canvasResourceProvider(), &KisCanvasResourceProvider::sigNodeChanged, this, [mainWindow]() {
+            KisView *view = mainWindow->activeView();
+            if (view) KisStudioSolo::compare(view->image(), KisNodeList());
+        });
+    }
     // the whole picture, upright, in one key
     auto *fit = new QAction(i18nc("@action fit the image in the view and turn it upright", "Fit and straighten"), mainWindow);
     fit->setObjectName(QStringLiteral("studio_fit_view"));

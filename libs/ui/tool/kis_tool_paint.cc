@@ -23,6 +23,8 @@
 #include <QAction>
 #include <kis_debug.h>
 #include <QPoint>
+#include <QPainter>
+#include <QPainterPath>
 
 #include <klocalizedstring.h>
 #include <kactioncollection.h>
@@ -259,12 +261,41 @@ KisOptimizedBrushOutline KisToolPaint::tryFixBrushOutline(const KisOptimizedBrus
     return outline;
 }
 
+namespace {
+/// A little eraser by the brush outline while the brush erases (\p outline in the painter's coordinates)
+void paintEraserBadge(QPainter &gc, const QRectF &outline)
+{
+    gc.save();
+    // upright on the screen however the canvas is turned
+    const QRectF shown = gc.transform().mapRect(outline);
+    gc.resetTransform();
+    gc.setRenderHint(QPainter::Antialiasing, true);
+    gc.translate(shown.bottomRight() + QPointF(9, 9));
+    gc.rotate(-40);
+    QPainterPath body;
+    body.addRoundedRect(QRectF(-7, -3.5, 14, 7), 2, 2);
+    QPainterPath rubber;
+    rubber.addRoundedRect(QRectF(-7, -3.5, 5.5, 7), 2, 2);
+    // a dark rim so it reads on any picture
+    gc.setPen(QPen(QColor(0, 0, 0, 140), 2.4));
+    gc.setBrush(Qt::NoBrush);
+    gc.drawPath(body);
+    gc.setPen(Qt::NoPen);
+    gc.setBrush(QColor(250, 250, 250));
+    gc.drawPath(body);
+    gc.setBrush(QColor(236, 124, 146));
+    gc.drawPath(rubber.intersected(body));
+    gc.restore();
+}
+}
+
 void KisToolPaint::paint(QPainter &gc, const KoViewConverter &converter)
 {
     Q_UNUSED(converter);
 
     KisOptimizedBrushOutline path = tryFixBrushOutline(pixelToView(m_currentOutline));
     paintToolOutline(&gc, path);
+    if (!path.isEmpty() && isEraser()) paintEraserBadge(gc, path.boundingRect());
 
     m_colorSamplerHelper.paint(gc, converter);
 }
@@ -635,6 +666,11 @@ void KisToolPaint::requestUpdateOutline(const QPointF &outlineDocPoint, const Ko
 
         if (!outlineDocRect.isEmpty()) {
             outlineDocRect.adjust(-xoffset,-yoffset,xoffset,yoffset);
+            if (isEraser()) {
+                // the eraser badge beside it, on any side once the canvas is turned
+                const qreal badge = 22.0 / qMin(zoomX, zoomY);
+                outlineDocRect.adjust(-badge, -badge, badge, badge);
+            }
         }
 
         colorPreviewDocUpdateRect = m_colorSamplerHelper.colorPreviewDocRect(m_outlineDocPoint);

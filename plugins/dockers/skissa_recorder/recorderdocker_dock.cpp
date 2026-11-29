@@ -556,8 +556,6 @@ const QVector<VideoFormat> &videoFormats()
     static const QVector<VideoFormat> formats = {
         {QStringLiteral("MP4"), 0, i18nc("@info:tooltip video format", "Plays anywhere")},
         {QStringLiteral("GIF"), 1, i18nc("@info:tooltip video format", "Loops in chats. Big files")},
-        {QStringLiteral("WebM"), 3, i18nc("@info:tooltip video format", "Small, for the web")},
-        {i18nc("video format keeping every pixel", "Lossless"), 2, i18nc("@info:tooltip video format", "Every pixel kept, for editing")},
         {i18nc("time-lapse saved as pictures", "Frames"), framesProfile, i18nc("@info:tooltip time-lapse format", "Each frame a picture, in a folder")}};
     return formats;
 }
@@ -628,7 +626,6 @@ public:
     LengthValue *lengthValue = nullptr;
     ExportButton *exportButton = nullptr;
     QToolButton *menuButton = nullptr;
-    QAction *autoRecordAction = nullptr;
     QTimer framesTimer;
     QTimer showTimer;
     int frameCount = 0;
@@ -787,11 +784,8 @@ public:
     /// The time line once there is something to drag along; before that, what pressing record does
     void updateRows()
     {
-        const bool recording = recordButton->isChecked();
         timeLine->setVisible(frameCount > 1);
         recordLabel->setVisible(frameCount <= 1);
-        recordLabel->setText(recording ? i18nc("the time-lapse records a frame after each stroke", "Recording each stroke")
-                                       : i18nc("@action:button", "Record time-lapse"));
         result->setVisible(frameCount > 0);
         strokes->setText(i18ncp("time-lapse: the strokes recorded, then the video's length", "%1 stroke →", "%1 strokes →", frameCount));
     }
@@ -803,6 +797,8 @@ public:
         for (int i = 0; i < videoFormats().size(); i++) {
             if (videoFormats()[i].profile == profile) return i;
         }
+        // a format no longer offered (WebM, lossless) saves as MP4
+        RecorderExportConfig(false).setProfileIndex(videoFormats()[0].profile);
         return 0;
     }
 
@@ -994,15 +990,6 @@ public:
     void buildMenu()
     {
         auto *menu = new QMenu(menuButton);
-        autoRecordAction = menu->addAction(i18nc("@action:inmenu record every image from its start", "Record every image"));
-        autoRecordAction->setCheckable(true);
-        autoRecordAction->setChecked(recordAutomatically);
-        QObject::connect(autoRecordAction, &QAction::toggled, q, [this](bool on) {
-            RecorderConfig(false).setRecordAutomatically(on);
-            loadSettings();
-        });
-
-        menu->addSeparator();
         formatActions = new QActionGroup(menu);
         for (const VideoFormat &videoFormat : videoFormats()) {
             QAction *action = menu->addAction(videoFormat.name);
@@ -1025,9 +1012,7 @@ public:
         });
         menu->addAction(i18nc("@action:inmenu where time-lapse recordings are kept", "Keep recordings in…"), q,
                         SLOT(slotSelectSnapshotDirectory()));
-        menu->addAction(i18nc("@action:inmenu the full time-lapse export dialog", "Video options…"), q, SLOT(onExportOptionsClicked()));
         QObject::connect(menu, &QMenu::aboutToShow, q, [this]() {
-            autoRecordAction->setChecked(recordAutomatically);
             formatActions->actions()[formatIndex()]->setChecked(true);
         });
         menuButton->setMenu(menu);
@@ -1316,6 +1301,12 @@ bool RecorderDockerDock::onRecordButtonToggled(bool checked)
     }
 
     d->recordToggleAction->setChecked(checked);
+
+    // the dot is the one switch: on, every image is recorded from its start until it is turned off
+    if (d->recordAutomatically != checked) {
+        RecorderConfig(false).setRecordAutomatically(checked);
+        d->recordAutomatically = checked;
+    }
 
     if (!d->canvas)
         return false;

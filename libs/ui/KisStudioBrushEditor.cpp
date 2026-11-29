@@ -56,6 +56,7 @@
 #include "KisStudioBrushPicker.h"
 #include "KisStudioTools.h"
 #include "KisStudioMixing.h"
+#include "KisStudioUnderLines.h"
 #include "KisStudioPenPopup.h"
 #include "KisStudioSmoothing.h"
 #include "KisViewManager.h"
@@ -1240,6 +1241,7 @@ void KisStudioBrushEditor::showPart(int part)
     if (category == KisPaintOpOption::COLOR) {
         if (QWidget *blend = blends(d->mainWindow, options) ? blendRow(d->mainWindow, d->page) : nullptr) d->pageLayout->addWidget(blend);
         if (QWidget *mixing = KisStudioMixing::chooser(d->mainWindow, d->page)) d->pageLayout->addWidget(mixing);
+        if (QWidget *behind = KisStudioUnderLines::chooser(d->mainWindow, d->page)) d->pageLayout->addWidget(behind);
     }
 
     // the pictures first: the tip to shape, the patterns to pick
