@@ -252,22 +252,33 @@ class FitOnRightClick : public QObject
 public:
     using QObject::QObject;
 
+    // a right drag turns the view (the overview's own); a right click without one fits and straightens it
     bool eventFilter(QObject *, QEvent *event) override
     {
         if (event->type() == QEvent::ContextMenu) return true;
-        if (event->type() != QEvent::MouseButtonPress && event->type() != QEvent::MouseButtonRelease
-            && event->type() != QEvent::MouseButtonDblClick) {
+        if (event->type() != QEvent::MouseButtonPress && event->type() != QEvent::MouseButtonRelease && event->type() != QEvent::MouseMove) {
             return false;
         }
-        if (static_cast<QMouseEvent *>(event)->button() != Qt::RightButton) return false;
-        if (event->type() == QEvent::MouseButtonRelease) {
-            KisMainWindow *window = KisPart::instance()->currentMainwindow();
-            for (const char *name : {"zoom_to_fit", "reset_canvas_rotation"}) {
-                if (QAction *action = window ? window->actionCollection()->action(QLatin1String(name)) : nullptr) action->trigger();
+        auto *mouse = static_cast<QMouseEvent *>(event);
+        if (event->type() == QEvent::MouseButtonPress) {
+            if (mouse->button() == Qt::RightButton) {
+                m_pressAt = mouse->pos();
+                m_turned = false;
             }
+        } else if (event->type() == QEvent::MouseMove) {
+            if ((mouse->buttons() & Qt::RightButton) && (mouse->pos() - m_pressAt).manhattanLength() >= KisModernStyle::dragDistance(mouse)) {
+                m_turned = true;
+            }
+        } else if (mouse->button() == Qt::RightButton && !m_turned) {
+            KisMainWindow *window = KisPart::instance()->currentMainwindow();
+            if (QAction *action = window ? window->actionCollection()->action(QStringLiteral("zoom_to_fit")) : nullptr) action->trigger();
         }
-        return true;
+        return false;
     }
+
+private:
+    QPoint m_pressAt;
+    bool m_turned {false};
 };
 
 /// The time-lapse under the overview's picture, its frames shown over the picture while its line is dragged
