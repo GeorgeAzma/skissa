@@ -62,3 +62,5 @@ Append newest last. Skim before debugging something odd: most entries are traps 
 - Shrinking the whole interface by the screen's density (text, icons, buttons, panels, 0.74 on a 27-inch 1080p) was wrong: smaller text was hard to read, icons off their 24 px grid looked blurred, and it still felt big, wide and empty. What feels big is room without content (wide panels, empty areas), not the size of text and icons; keep those at their own sizes.
 - `KisModernStyle::selectedRow()` mixes from the palette's Base, which a glass popup makes see-through: a selected row there drew nothing. On glass, fill with the text color at low alpha (0.12 selected, 0.06 hover).
 - A painted widget in a popup must accept the mouse press (`mousePressEvent` → `accept()`): an ignored press leaves the release to the popup, and the click is lost.
+
+- `devinput.ps1` takes `-Mode` (click, move…), not `-Action`; piped to Out-Null the error is silent and nothing happens. A plain synthetic click opens and closes a combo box at once: post the press alone (wParam 1) to look at its list. A synthetic drag that leaves a list starts an OLE drag the app never leaves: test drops by hand.

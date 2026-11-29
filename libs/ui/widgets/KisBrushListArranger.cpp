@@ -32,6 +32,7 @@
 #include <KisTagResourceModel.h>
 #include <KoFileDialog.h>
 
+#include "KisBrushKinds.h"
 #include "KisStudioBrushPicker.h"
 #include "KisStudioItemCard.h"
 #include "KisStudioTools.h"
@@ -39,6 +40,8 @@
 
 namespace
 {
+
+const QString hiddenKey = QStringLiteral("skissa:hidden");
 
 bool isImportable(const QString &file)
 {
@@ -92,6 +95,14 @@ KisBrushListArranger::KisBrushListArranger(KisResourceItemChooser *chooser, QObj
             if (isAdding()) stopAdding();
             else startAdding();
         });
+        // under the tag list's fold: every brush by its kind, and the hidden ones
+        QVector<QPair<QString, QString>> extras = KisBrushKinds::kinds();
+        extras.append({hiddenKey, i18nc("brushes taken out of every list", "Hidden")});
+        m_tags->setExtras(extras);
+        connect(m_tags, &KisTagChooserWidget::sigCombinationChosen, this, &KisBrushListArranger::showCombination);
+        connect(m_tags, &KisTagChooserWidget::sigTagChosen, this, [this](const KisTagSP tag) {
+            if (tag) endCombination();
+        });
         // another tag picked while adding: adding is over
         connect(m_tags, &KisTagChooserWidget::sigTagChosen, this, [this](const KisTagSP tag) {
             if (isAdding() && (!tag || tag->url() != m_adding->url())) {
@@ -119,8 +130,154 @@ KisTagSP KisBrushListArranger::userTag() const
 
 int KisBrushListArranger::markOf(const QModelIndex &index) const
 {
-    if (!isAdding()) return -1;
-    return m_members.contains(index.data(Qt::UserRole + KisAbstractResourceModel::Id).toInt()) ? 1 : 0;
+    if (isAdding()) return m_members.contains(index.data(Qt::UserRole + KisAbstractResourceModel::Id).toInt()) ? 1 : 0;
+    if (m_marked.contains(index.data(Qt::UserRole + KisAbstractResourceModel::Name).toString())) return 2;
+    // hidden brushes among a kind's
+    if (m_combined && !index.data(Qt::UserRole + KisAbstractResourceModel::ResourceActive).toBool()) return 0;
+    return -1;
+}
+
+void KisBrushListArranger::showCombination(const QStringList &included, const QStringList &excluded)
+{
+    const QString type = ResourceType::PaintOpPresets;
+    KisResourceModel all(type);
+    all.setResourceFilter(KisResourceModel::ShowAllResources);
+    QSet<QString> hidden;
+    QSet<QString> everyone;
+    for (int row = 0; row < all.rowCount(); row++) {
+        const QModelIndex index = all.index(row, 0);
+        const QString name = index.data(Qt::UserRole + KisAbstractResourceModel::Name).toString();
+        everyone.insert(name);
+        if (!index.data(Qt::UserRole + KisAbstractResourceModel::ResourceActive).toBool()) hidden.insert(name);
+    }
+    auto brushesOf = [&](const QString &key) {
+        if (key.startsWith(QLatin1String("kind:"))) return KisBrushKinds::brushes(key);
+        if (key == hiddenKey) return hidden;
+        QSet<QString> names;
+        if (key == KisAllTagsModel::urlAll()) {
+            // the user's set: every brush not put away
+            const QStringList away = KisResourceOrder::putAway(type);
+            for (int row = 0; row < all.rowCount(); row++) {
+                const QModelIndex index = all.index(row, 0);
+                if (!away.contains(index.data(Qt::UserRole + KisAbstractResourceModel::Filename).toString())) {
+                    names.insert(index.data(Qt::UserRole + KisAbstractResourceModel::Name).toString());
+                }
+            }
+            return names;
+        }
+        const KisTagSP tag = KisTagModel(type).tagForUrl(key);
+        if (!tag) return names;
+        KisTagResourceModel inTag(type);
+        inTag.setResourceFilter(KisTagResourceModel::ShowAllResources);
+        inTag.setTagsFilter({tag});
+        for (int row = 0; row < inTag.rowCount(); row++) {
+            names.insert(inTag.data(inTag.index(row, 0), Qt::UserRole + KisAbstractResourceModel::Name).toString());
+        }
+        return names;
+    };
+    QSet<QString> shown = included.isEmpty() ? everyone : brushesOf(included.first());
+    for (int i = 1; i < included.size(); i++) shown &= brushesOf(included[i]);
+    Q_FOREACH (const QString &key, excluded) shown -= brushesOf(key);
+    // hidden brushes stay out of the user's tags; a kind has them all, and Hidden is them
+    bool hiddenToo = false;
+    Q_FOREACH (const QString &key, included) hiddenToo = hiddenToo || key.startsWith(QLatin1String("kind:")) || key == hiddenKey;
+    if (!hiddenToo) shown -= hidden;
+
+    m_combined = true;
+    m_marked.clear();
+    KisTagFilterResourceProxyModel *model = m_chooser->tagFilterModel();
+    model->setHidesPutAway(false);
+    m_showingHidden = false;
+    model->setResourceFilter(KisResourceModel::ShowAllResources);
+    model->setRanking(KisBrushKinds::byUsefulness(shown));
+    model->setOnly(QStringList(shown.begin(), shown.end()), true);
+    m_chooser->itemView()->viewport()->update();
+}
+
+void KisBrushListArranger::endCombination()
+{
+    if (!m_combined) return;
+    m_combined = false;
+    m_marked.clear();
+    KisTagFilterResourceProxyModel *model = m_chooser->tagFilterModel();
+    model->setOnly(QStringList(), false);
+    model->setRanking(QStringList());
+    model->setResourceFilter(KisResourceModel::ShowActiveResources);
+    model->setHidesPutAway(true);
+}
+
+QVector<int> KisBrushListArranger::carried(const QModelIndex &index) const
+{
+    QVector<int> ids;
+    const QString name = index.data(Qt::UserRole + KisAbstractResourceModel::Name).toString();
+    if (!m_marked.contains(name)) {
+        ids << index.data(Qt::UserRole + KisAbstractResourceModel::Id).toInt();
+        return ids;
+    }
+    QAbstractItemModel *model = m_chooser->itemView()->model();
+    for (int row = 0; model && row < model->rowCount(); row++) {
+        const QModelIndex at = model->index(row, 0);
+        if (m_marked.contains(at.data(Qt::UserRole + KisAbstractResourceModel::Name).toString())) {
+            ids << at.data(Qt::UserRole + KisAbstractResourceModel::Id).toInt();
+        }
+    }
+    return ids;
+}
+
+void KisBrushListArranger::tagBrushes(const QString &url, const QVector<int> &ids)
+{
+    const QString type = ResourceType::PaintOpPresets;
+    if (ids.isEmpty()) return;
+    if (url == hiddenKey) {
+        KisResourceModel model(type);
+        QList<QPersistentModelIndex> indexes;
+        for (int id : ids) indexes << QPersistentModelIndex(model.indexForResourceId(id));
+        Q_FOREACH (const QPersistentModelIndex &index, indexes) {
+            if (index.isValid()) model.setResourceInactive(index);
+        }
+        return;
+    }
+    const KisTagSP tag = KisTagModel(type).tagForUrl(url);
+    if (tag) KisTagResourceModel(type).tagResources(tag, ids);
+}
+
+void KisBrushListArranger::showDropTags(bool shown)
+{
+    if (!shown) {
+        m_carrying = false;
+        if (m_dropTags) m_dropTags->hide();
+        return;
+    }
+    m_carrying = true;
+    if (!m_dropTags) m_dropTags = new KisStudioChips(m_chooser->itemView());
+    // the user's tags in their order, folded ones too, then Hidden
+    KisTagModel tags(ResourceType::PaintOpPresets);
+    QVector<KisTagSP> theirs;
+    for (int row = 0; row < tags.rowCount(); row++) {
+        const KisTagSP tag = tags.tagForIndex(tags.index(row, 0));
+        if (tag && tag->id() >= 0 && tag->active()) theirs.append(tag);
+    }
+    const QStringList order = KisResourceOrder::tags(ResourceType::PaintOpPresets);
+    std::stable_sort(theirs.begin(), theirs.end(), [&order](const KisTagSP &a, const KisTagSP &b) {
+        const int left = order.indexOf(a->url());
+        const int right = order.indexOf(b->url());
+        return (left < 0 ? INT_MAX : left) < (right < 0 ? INT_MAX : right);
+    });
+    QVector<KisStudioChips::Chip> chips;
+    m_dropUrls.clear();
+    for (const KisTagSP &tag : theirs) {
+        chips.append({tag->name(), QString()});
+        m_dropUrls << tag->url();
+    }
+    chips.append({i18nc("brushes taken out of every list", "Hidden"), QString()});
+    m_dropUrls << hiddenKey;
+    m_dropTags->setChips(chips);
+    m_dropTags->setCurrent(-1);
+    const int side = KisModernStyle::space1;
+    const int width = m_chooser->itemView()->width() - 2 * side;
+    m_dropTags->setGeometry(side, side, width, m_dropTags->heightForWidth(width));
+    m_dropTags->show();
+    m_dropTags->raise();
 }
 
 void KisBrushListArranger::startAdding()
@@ -542,30 +699,61 @@ bool KisBrushListArranger::eventFilter(QObject *watched, QEvent *event)
     case QEvent::MouseButtonPress:
     case QEvent::MouseButtonDblClick: {
         auto *mouse = static_cast<QMouseEvent *>(event);
-        m_pressedRow = mouse->button() == Qt::LeftButton ? view->indexAt(mouse->pos()).row() : -1;
+        const QModelIndex pressed = view->indexAt(mouse->pos());
+        m_pressedRow = mouse->button() == Qt::LeftButton ? pressed.row() : -1;
         m_pressPos = mouse->pos();
         m_reordering = false;
+        m_marking = false;
         // adding: a click puts the brush in the tag or takes it out; it isn't picked
-        return isAdding() && mouse->button() == Qt::LeftButton;
+        if (isAdding()) return mouse->button() == Qt::LeftButton;
+        if (mouse->button() == Qt::LeftButton && pressed.isValid() && (mouse->modifiers() & (Qt::ControlModifier | Qt::ShiftModifier))) {
+            // marks brushes to carry together; Shift marks the ones between too
+            QAbstractItemModel *model = view->model();
+            const int from = mouse->modifiers() & Qt::ShiftModifier && m_markFrom >= 0 ? m_markFrom : pressed.row();
+            const QString name = pressed.data(Qt::UserRole + KisAbstractResourceModel::Name).toString();
+            if (from == pressed.row()) {
+                if (!m_marked.removeAll(name)) m_marked << name;
+            } else {
+                for (int row = qMin(from, pressed.row()); row <= qMax(from, pressed.row()) && row < model->rowCount(); row++) {
+                    const QString between = model->index(row, 0).data(Qt::UserRole + KisAbstractResourceModel::Name).toString();
+                    if (!m_marked.contains(between)) m_marked << between;
+                }
+            }
+            m_markFrom = pressed.row();
+            m_marking = true;
+            view->viewport()->update();
+            return true;
+        }
+        if (mouse->button() == Qt::LeftButton && !m_marked.isEmpty()
+            && !m_marked.contains(pressed.data(Qt::UserRole + KisAbstractResourceModel::Name).toString())) {
+            m_marked.clear();
+            view->viewport()->update();
+        }
+        return false;
     }
     case QEvent::MouseMove: {
         auto *mouse = static_cast<QMouseEvent *>(event);
         if (!(mouse->buttons() & Qt::LeftButton)) return false;
-        if (isAdding()) return true;
-        // a brush of the user's tag dragged within the list goes elsewhere in it; out of the list, it is carried off
-        // (to the tools, to pin it) as the list's own drag
-        if (m_pressedRow < 0 || !orderedTag()) return false;
+        if (isAdding() || m_marking) return true;
+        // a brush dragged within the list goes elsewhere in its tag, or onto a tag over the list; out of the list,
+        // it is carried off (to the tools, to pin it) as the list's own drag
+        if (m_pressedRow < 0) return false;
         const bool inside = view->viewport()->rect().contains(mouse->pos());
-        if (!m_reordering && inside && QLineF(mouse->pos(), m_pressPos).length() > KisModernStyle::dragDistance(mouse)) {
-            m_reordering = true;
+        if (!m_carrying && inside && QLineF(mouse->pos(), m_pressPos).length() > KisModernStyle::dragDistance(mouse)) {
+            m_reordering = bool(orderedTag());
+            showDropTags(true);
         }
-        if (m_reordering && !inside) {
+        if (m_carrying && !inside) {
             m_reordering = false;
             hideDropLine();
+            showDropTags(false);
             return false;
         }
-        if (m_reordering) {
-            showDropLine(mouse->pos());
+        if (m_carrying) {
+            const int chip = m_dropTags->chipAt(m_dropTags->mapFromGlobal(mouse->globalPos()));
+            m_dropTags->setCurrent(chip);
+            if (chip < 0 && m_reordering) showDropLine(mouse->pos());
+            else hideDropLine();
             return true;
         }
         return false;
@@ -574,6 +762,25 @@ bool KisBrushListArranger::eventFilter(QObject *watched, QEvent *event)
         auto *mouse = static_cast<QMouseEvent *>(event);
         const int pressed = m_pressedRow;
         m_pressedRow = -1;
+        if (m_marking) {
+            m_marking = false;
+            return true;
+        }
+        if (m_carrying) {
+            // dropped on a tag: the brush, or the marked ones, go in it
+            const int chip = m_dropTags->chipAt(m_dropTags->mapFromGlobal(mouse->globalPos()));
+            showDropTags(false);
+            QAbstractItemModel *model = view->model();
+            if (chip >= 0 && chip < m_dropUrls.size() && model && pressed >= 0 && pressed < model->rowCount()) {
+                m_reordering = false;
+                hideDropLine();
+                tagBrushes(m_dropUrls[chip], carried(model->index(pressed, 0)));
+                m_marked.clear();
+                view->viewport()->update();
+                return true;
+            }
+            if (!m_reordering) return true;
+        }
         if (m_reordering) {
             m_reordering = false;
             hideDropLine();
@@ -595,6 +802,12 @@ bool KisBrushListArranger::eventFilter(QObject *watched, QEvent *event)
             drag->acceptProposedAction();
             return true;
         }
+        // a tag dragged out of the tag list: onto the brush it goes to
+        if (drag->mimeData()->hasFormat(KisTagChooserWidget::tagMimeType())) {
+            if (view->indexAt(drag->pos()).isValid()) drag->acceptProposedAction();
+            else drag->ignore();
+            return true;
+        }
         // a brush from elsewhere goes into the tag shown, where the line is
         if (!draggedBrush(drag->mimeData()).isEmpty() && orderedTag() && !isAdding()) {
             drag->acceptProposedAction();
@@ -613,6 +826,15 @@ bool KisBrushListArranger::eventFilter(QObject *watched, QEvent *event)
         if (!files.isEmpty()) {
             drop->acceptProposedAction();
             importFiles(files);
+            return true;
+        }
+        if (drop->mimeData()->hasFormat(KisTagChooserWidget::tagMimeType())) {
+            const QModelIndex onto = view->indexAt(drop->pos());
+            if (!onto.isValid()) return true;
+            drop->acceptProposedAction();
+            tagBrushes(QString::fromUtf8(drop->mimeData()->data(KisTagChooserWidget::tagMimeType())), carried(onto));
+            m_marked.clear();
+            view->viewport()->update();
             return true;
         }
         const QString brush = draggedBrush(drop->mimeData());

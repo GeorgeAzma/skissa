@@ -88,6 +88,8 @@ KRITAUI_EXPORT void useSkissaBrushes();
 /// Once: hides Krita's brushes made for one picture (stamps, texture fills, screentones, experiments), so
 /// searching finds painting brushes; the brushes to add bring them back
 KRITAUI_EXPORT void hideNicheBrushes();
+/// The owner's pass over the shipped and imported brushes: better names, and the ones nobody needs hidden (once)
+KRITAUI_EXPORT void curateBrushes();
 
 } // namespace KisSettingsTransfer
 

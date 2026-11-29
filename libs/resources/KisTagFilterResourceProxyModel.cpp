@@ -54,6 +54,8 @@ struct KisTagFilterResourceProxyModel::Private
     /// Only these resources, by name, while onlyOn
     QSet<QString> only;
     bool onlyOn {false};
+    /// Where each name is in the ranking set from outside
+    QHash<QString, int> ranking;
 
     /// Whether \p fileName is left out of the list
     bool isAway(const QString &fileName) const
@@ -285,6 +287,13 @@ void KisTagFilterResourceProxyModel::setOnly(const QStringList &names, bool on)
     Q_EMIT afterFilterChanged();
 }
 
+void KisTagFilterResourceProxyModel::setRanking(const QStringList &names)
+{
+    d->ranking.clear();
+    for (int i = 0; i < names.size(); i++) d->ranking.insert(names[i], i);
+    invalidate();
+}
+
 void KisTagFilterResourceProxyModel::setHidesPutAway(bool hides)
 {
     if (d->hidesPutAway == hides) return;
@@ -471,6 +480,11 @@ bool KisTagFilterResourceProxyModel::filterAcceptsRow(int source_row, const QMod
 
 bool KisTagFilterResourceProxyModel::lessThan(const QModelIndex &source_left, const QModelIndex &source_right) const
 {
+    if (!d->ranking.isEmpty()) {
+        const int left = d->ranking.value(sourceModel()->data(source_left, Qt::UserRole + KisAbstractResourceModel::Name).toString(), INT_MAX);
+        const int right = d->ranking.value(sourceModel()->data(source_right, Qt::UserRole + KisAbstractResourceModel::Name).toString(), INT_MAX);
+        if (left != right) return left < right;
+    }
     // in the order the user dragged them into in this tag, the rest after by name
     if (!d->order.isEmpty()) {
         const int left = d->order.value(sourceModel()->data(source_left, Qt::UserRole + KisAbstractResourceModel::Filename).toString(), INT_MAX);

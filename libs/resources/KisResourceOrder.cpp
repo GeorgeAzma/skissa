@@ -9,6 +9,8 @@
 #include <KSharedConfig>
 #include <klocalizedstring.h>
 
+#include "KisTagModel.h"
+
 namespace
 {
 
@@ -105,6 +107,30 @@ QStringList KisResourceOrder::putAway(const QString &type)
 void KisResourceOrder::setPutAway(const QString &type, const QStringList &fileNames)
 {
     setInTag(type, putAwayUrl, fileNames);
+}
+
+QStringList KisResourceOrder::foldedTags(const QString &type)
+{
+    return inTag(type, QStringLiteral("skissa:folded-tags"));
+}
+
+void KisResourceOrder::setFoldedTags(const QString &type, const QStringList &urls)
+{
+    setInTag(type, QStringLiteral("skissa:folded-tags"), urls);
+}
+
+void KisResourceOrder::followRename(const QString &type, const QString &before, const QString &after)
+{
+    if (before == after) return;
+    QStringList urls = tags(type);
+    urls << KisAllTagsModel::urlAll() << putAwayUrl;
+    Q_FOREACH (const QString &url, urls) {
+        QStringList files = inTag(type, url);
+        const int at = files.indexOf(before);
+        if (at < 0) continue;
+        files[at] = after;
+        setInTag(type, url, files);
+    }
 }
 
 QString KisResourceOrder::allName()

@@ -193,13 +193,18 @@ void KisPresetDelegate::paint(QPainter *painter, const QStyleOptionViewItem &opt
         paintItem(painter, option, index);
         return;
     }
-    // adding to a tag: what is in it whole and checked, the rest faded
-    QStyleOptionViewItem plain = option;
-    plain.state &= ~QStyle::State_Selected;
-    painter->save();
-    if (!marked) painter->setOpacity(0.4);
-    paintItem(painter, plain, index);
-    painter->restore();
+    if (marked == 2) {
+        // marked to carry with others: as it is, with the check
+        paintItem(painter, option, index);
+    } else {
+        // adding to a tag: what is in it whole and checked, the rest faded
+        QStyleOptionViewItem plain = option;
+        plain.state &= ~QStyle::State_Selected;
+        painter->save();
+        if (!marked) painter->setOpacity(0.4);
+        paintItem(painter, plain, index);
+        painter->restore();
+    }
     if (marked) {
         painter->save();
         painter->setRenderHint(QPainter::Antialiasing, true);

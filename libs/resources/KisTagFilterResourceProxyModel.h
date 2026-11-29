@@ -86,6 +86,9 @@ public:
     /// Lists only the resources named \p names (searching still narrows them); an empty list with \p on false lists all
     void setOnly(const QStringList &names, bool on);
 
+    /// Sorts by this order of names before the user's order; empty: the user's order
+    void setRanking(const QStringList &names);
+
     /**
      * @brief currentTagFilter
      * @return return the current tag that's being used to filter.

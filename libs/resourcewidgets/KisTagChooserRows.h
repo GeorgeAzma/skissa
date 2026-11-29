@@ -8,7 +8,7 @@
 
 #include <QAbstractItemView>
 #include <QCursor>
-#include <QIdentityProxyModel>
+#include <QAbstractProxyModel>
 #include <QPainter>
 #include <QPainterPath>
 #include <QStyledItemDelegate>
@@ -38,6 +38,10 @@ public:
     std::function<bool(const QModelIndex &)> adding;
     /// The row being renamed: its field shows the name, so the row doesn't
     std::function<bool(const QModelIndex &)> renaming;
+    /// The fold's row: -1 not it, 0 closed, 1 open
+    std::function<int(const QModelIndex &)> fold;
+    /// A tag whose resources are left out of the ones shown
+    std::function<bool(const QModelIndex &)> excluded;
 
     using QStyledItemDelegate::QStyledItemDelegate;
 
@@ -80,10 +84,26 @@ public:
             painter->drawLine(plus - QPointF(0, 4), plus + QPointF(0, 4));
             text.setLeft(text.left() + 16);
         }
-        painter->setPen(add ? KisModernStyle::secondaryInk(ink) : ink);
+        const int folding = fold ? fold(index) : -1;
+        if (folding >= 0) {
+            // a chevron after it, pointing down while open
+            const QPointF tip(text.left() + QFontMetrics(font).horizontalAdvance(index.data(Qt::DisplayRole).toString()) + 10,
+                              option.rect.center().y() + 0.5);
+            painter->setPen(QPen(faded(0.6), 1.3, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+            painter->setBrush(Qt::NoBrush);
+            if (folding) painter->drawPolyline(QPolygonF({tip + QPointF(-3.5, -1.8), tip + QPointF(0, 1.8), tip + QPointF(3.5, -1.8)}));
+            else painter->drawPolyline(QPolygonF({tip + QPointF(-1.8, -3.5), tip + QPointF(1.8, 0), tip + QPointF(-1.8, 3.5)}));
+        }
+        const bool out = excluded && excluded(index);
+        painter->setPen(add || folding >= 0 || out ? KisModernStyle::secondaryInk(ink) : ink);
         if (!(renaming && renaming(index))) {
-            painter->drawText(text, Qt::AlignVCenter | Qt::AlignLeft,
-                              QFontMetrics(font).elidedText(index.data(Qt::DisplayRole).toString(), Qt::ElideRight, text.width()));
+            const QString name = QFontMetrics(font).elidedText(index.data(Qt::DisplayRole).toString(), Qt::ElideRight, text.width());
+            painter->drawText(text, Qt::AlignVCenter | Qt::AlignLeft, name);
+            if (out) {
+                // struck through: its resources are left out
+                const qreal y = option.rect.center().y() + 0.5;
+                painter->drawLine(QPointF(text.left() - 2, y), QPointF(text.left() + QFontMetrics(font).horizontalAdvance(name) + 2, y));
+            }
         }
 
         if ((pointed || KisTouchMode::isActive()) && deletable && deletable(index)) {
@@ -108,76 +128,232 @@ public:
     }
 };
 
-/// The tags, and a last "New tag…" row
-class KisNewTagRow : public QIdentityProxyModel
+/**
+ * The tags shown, the "New tag…" row, and a fold: the tags the user folded away and the extra rows (kinds of
+ * resources, made by whoever lists them) after it, while it is open. A row past them all names a choice of several
+ * tags while one is made: the list hides it, the closed box shows it.
+ */
+class KisNewTagRow : public QAbstractProxyModel
 {
 public:
-    using QIdentityProxyModel::QIdentityProxyModel;
+    enum Type { Source, NewTag, Fold, Extra, Combined };
 
-    int newTagRow() const
+    explicit KisNewTagRow(QObject *parent = nullptr)
+        : QAbstractProxyModel(parent)
     {
-        return sourceModel() ? sourceModel()->rowCount() : 0;
     }
 
-    /// The added row's index has no internal pointer; the tags' rows carry their source's
-    bool isNewTag(const QModelIndex &index) const
+    void setSourceModel(QAbstractItemModel *model) override
     {
-        return index.isValid() && index.model() == this && !index.internalPointer() && index.row() == newTagRow();
+        if (sourceModel()) disconnect(sourceModel(), nullptr, this, nullptr);
+        QAbstractProxyModel::setSourceModel(model);
+        if (model) {
+            connect(model, &QAbstractItemModel::modelAboutToBeReset, this, [this]() {
+                beginResetModel();
+                m_resetting = true;
+            });
+            connect(model, &QAbstractItemModel::modelReset, this, [this]() {
+                m_resetting = false;
+                layOut();
+                endResetModel();
+            });
+            connect(model, &QAbstractItemModel::rowsInserted, this, [this]() { rebuild(); });
+            connect(model, &QAbstractItemModel::rowsRemoved, this, [this]() { rebuild(); });
+            connect(model, &QAbstractItemModel::rowsMoved, this, [this]() { rebuild(); });
+            connect(model, &QAbstractItemModel::layoutChanged, this, [this]() { rebuild(); });
+            connect(model, &QAbstractItemModel::dataChanged, this, [this]() {
+                if (rowCount() > 0) Q_EMIT dataChanged(index(0, 0), index(rowCount() - 1, 0));
+            });
+        }
+        rebuild();
+    }
+
+    /// Rows after the fold: (key, name)
+    void setExtras(const QVector<QPair<QString, QString>> &extras)
+    {
+        m_extras = extras;
+        rebuild();
+    }
+    /// The urls of the tags folded away
+    void setFolded(const QStringList &urls)
+    {
+        if (m_folded == urls) return;
+        m_folded = urls;
+        rebuild();
+    }
+    bool isFolded(const QString &url) const { return m_folded.contains(url); }
+    void setOpen(bool open)
+    {
+        if (m_open == open) return;
+        m_open = open;
+        rebuild();
+    }
+    bool isOpen() const { return m_open; }
+    /// What the box shows for a choice of several; empty: none
+    void setCombined(const QString &text)
+    {
+        if (m_combined == text) return;
+        m_combined = text;
+        const QModelIndex row = index(combinedRow(), 0);
+        Q_EMIT dataChanged(row, row);
+    }
+
+    Type typeOf(const QModelIndex &index) const
+    {
+        return index.isValid() && index.row() < m_rows.size() ? m_rows[index.row()].first : Source;
+    }
+    int rowOf(Type type) const
+    {
+        for (int row = 0; row < m_rows.size(); row++) {
+            if (m_rows[row].first == type) return row;
+        }
+        return -1;
+    }
+    int newTagRow() const { return rowOf(NewTag); }
+    int foldRow() const { return rowOf(Fold); }
+    int combinedRow() const { return rowOf(Combined); }
+    bool isNewTag(const QModelIndex &index) const { return index.isValid() && typeOf(index) == NewTag; }
+    bool isFoldRow(const QModelIndex &index) const { return index.isValid() && typeOf(index) == Fold; }
+    /// Whether the row is in the fold (a folded tag or an extra)
+    bool isInFold(const QModelIndex &index) const
+    {
+        const int fold = foldRow();
+        return fold >= 0 && index.isValid() && index.row() > fold && typeOf(index) != Combined;
+    }
+    /// The tag's url or the extra's key; empty for the other rows
+    QString keyAt(const QModelIndex &index) const
+    {
+        if (!index.isValid() || index.row() >= m_rows.size()) return QString();
+        const auto &row = m_rows[index.row()];
+        if (row.first == Extra) return m_extras[row.second].first;
+        if (row.first != Source || !sourceModel()) return QString();
+        return sourceModel()->data(sourceModel()->index(row.second, 0), Qt::UserRole + KisAllTagsModel::Url).toString();
+    }
+    int rowOfKey(const QString &key) const
+    {
+        for (int row = 0; row < m_rows.size(); row++) {
+            if (keyAt(index(row, 0)) == key) return row;
+        }
+        return -1;
+    }
+    /// A tag's or extra's name, also while it is folded away
+    QString nameOfKey(const QString &key) const
+    {
+        for (const auto &extra : m_extras) {
+            if (extra.first == key) return extra.second;
+        }
+        const int count = sourceModel() ? sourceModel()->rowCount() : 0;
+        for (int row = 0; row < count; row++) {
+            const QModelIndex at = sourceModel()->index(row, 0);
+            if (sourceModel()->data(at, Qt::UserRole + KisAllTagsModel::Url).toString() != key) continue;
+            return key == KisAllTagsModel::urlAll() ? KisResourceOrder::allName() : sourceModel()->data(at, Qt::DisplayRole).toString();
+        }
+        return key;
     }
 
     int rowCount(const QModelIndex &parent = QModelIndex()) const override
     {
-        return parent.isValid() ? 0 : QIdentityProxyModel::rowCount(parent) + 1;
+        return parent.isValid() ? 0 : m_rows.size();
     }
-
+    int columnCount(const QModelIndex &parent = QModelIndex()) const override
+    {
+        return parent.isValid() ? 0 : 1;
+    }
     QModelIndex index(int row, int column, const QModelIndex &parent = QModelIndex()) const override
     {
-        if (!parent.isValid() && row == newTagRow() && column == 0) {
-            return createIndex(row, column);
-        }
-        return QIdentityProxyModel::index(row, column, parent);
+        if (parent.isValid() || row < 0 || row >= m_rows.size() || column != 0) return QModelIndex();
+        return createIndex(row, column);
     }
-
-    QModelIndex parent(const QModelIndex &child) const override
+    QModelIndex parent(const QModelIndex &) const override
     {
-        if (isNewTag(child)) {
-            return QModelIndex();
-        }
-        return QIdentityProxyModel::parent(child);
+        return QModelIndex();
     }
-
     QModelIndex mapToSource(const QModelIndex &proxyIndex) const override
     {
-        if (isNewTag(proxyIndex)) {
-            return QModelIndex();
+        if (!proxyIndex.isValid() || !sourceModel() || proxyIndex.row() >= m_rows.size()) return QModelIndex();
+        const auto &row = m_rows[proxyIndex.row()];
+        return row.first == Source ? sourceModel()->index(row.second, 0) : QModelIndex();
+    }
+    QModelIndex mapFromSource(const QModelIndex &sourceIndex) const override
+    {
+        if (!sourceIndex.isValid()) return QModelIndex();
+        for (int row = 0; row < m_rows.size(); row++) {
+            if (m_rows[row].first == Source && m_rows[row].second == sourceIndex.row()) return index(row, 0);
         }
-        return QIdentityProxyModel::mapToSource(proxyIndex);
+        return QModelIndex();
     }
 
     QVariant data(const QModelIndex &index, int role) const override
     {
-        if (isNewTag(index)) {
-            if (role == Qt::DisplayRole) return i18nc("@item:inlistbox", "New tag…");
-            return QVariant();
+        if (!index.isValid() || index.row() >= m_rows.size()) return QVariant();
+        const auto &row = m_rows[index.row()];
+        switch (row.first) {
+        case NewTag:
+            return role == Qt::DisplayRole ? QVariant(i18nc("@item:inlistbox", "New tag…")) : QVariant();
+        case Fold:
+            return role == Qt::DisplayRole ? QVariant(i18nc("@item:inlistbox the tags put away under a fold", "More")) : QVariant();
+        case Extra:
+            return role == Qt::DisplayRole ? QVariant(m_extras[row.second].second) : QVariant();
+        case Combined:
+            return role == Qt::DisplayRole ? QVariant(m_combined) : QVariant();
+        case Source:
+            break;
         }
         if (role == Qt::DisplayRole && isAll(index)) return KisResourceOrder::allName();
-        return QIdentityProxyModel::data(index, role);
+        return QAbstractProxyModel::data(index, role);
     }
 
     /// The row of all resources, which the user may name
     bool isAll(const QModelIndex &index) const
     {
-        return index.isValid() && !isNewTag(index)
-            && QIdentityProxyModel::data(index, Qt::UserRole + KisAllTagsModel::Url).toString() == KisAllTagsModel::urlAll();
+        return index.isValid() && typeOf(index) == Source && keyAt(index) == KisAllTagsModel::urlAll();
     }
 
     Qt::ItemFlags flags(const QModelIndex &index) const override
     {
-        if (isNewTag(index)) {
-            return Qt::ItemIsEnabled | Qt::ItemIsSelectable;
-        }
-        return QIdentityProxyModel::flags(index);
+        if (!index.isValid()) return Qt::NoItemFlags;
+        if (typeOf(index) == Combined && m_combined.isEmpty()) return Qt::NoItemFlags;
+        if (typeOf(index) != Source) return Qt::ItemIsEnabled | Qt::ItemIsSelectable;
+        return QAbstractProxyModel::flags(index);
     }
+
+private:
+    void rebuild()
+    {
+        if (m_resetting) return;
+        beginResetModel();
+        layOut();
+        endResetModel();
+    }
+
+    void layOut()
+    {
+        m_rows.clear();
+        QVector<int> folded;
+        const int count = sourceModel() ? sourceModel()->rowCount() : 0;
+        for (int row = 0; row < count; row++) {
+            const QString url = sourceModel()->data(sourceModel()->index(row, 0), Qt::UserRole + KisAllTagsModel::Url).toString();
+            if (m_folded.contains(url)) folded << row;
+            else m_rows.append({Source, row});
+        }
+        m_rows.append({NewTag, 0});
+        if (!folded.isEmpty() || !m_extras.isEmpty()) {
+            m_rows.append({Fold, 0});
+            if (m_open) {
+                for (int row : folded) m_rows.append({Source, row});
+                for (int extra = 0; extra < m_extras.size(); extra++) m_rows.append({Extra, extra});
+            }
+        }
+        // always there, hidden from the list: naming a choice of several doesn't lay the rows out again
+        m_rows.append({Combined, 0});
+    }
+
+    QVector<QPair<Type, int>> m_rows;
+    QVector<QPair<QString, QString>> m_extras;
+    QStringList m_folded;
+    QString m_combined;
+    bool m_open {false};
+    bool m_resetting {false};
 };
 
 

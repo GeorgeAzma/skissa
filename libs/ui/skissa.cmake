@@ -43,6 +43,7 @@ set(skissa_ui_SRCS
     KisStudioMakeBrush.cpp
     KisStudioMixing.cpp
     KisStudioUnderLines.cpp
+    KisBrushKinds.cpp
     KisStudioMotion.cpp
     KisStudioPanelPicker.cpp
     KisStudioHistoryPage.cpp

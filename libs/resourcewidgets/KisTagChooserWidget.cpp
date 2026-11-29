@@ -17,12 +17,15 @@
 #include <QAbstractItemView>
 #include <QComboBox>
 #include <QContextMenuEvent>
+#include <QDrag>
+#include <QMimeData>
 #include <QHBoxLayout>
 #include <QStyleOption>
 #include <KisModernStyle.h>
 #include <QSignalBlocker>
 #include <QKeyEvent>
 #include <QLineEdit>
+#include <QListView>
 #include <QMessageBox>
 #include <QMouseEvent>
 #include <QPainter>
@@ -71,6 +74,14 @@ public:
     QPointer<QWidget> dropLine;
     /// Puts things in the tag shown
     QToolButton *addButton {nullptr};
+    /// Several chosen together (tag urls and extras' keys); empty while one tag is
+    QStringList included;
+    QStringList excluded;
+    /// The key shown before the rows were laid out again
+    QString keptKey;
+    bool keptCombined {false};
+    /// The rows are being laid out again: the box's passing changes of row are not choices
+    bool relaying {false};
 };
 
 KisTagChooserWidget::KisTagChooserWidget(KisTagModel* model, QString resourceType, QWidget* parent)
@@ -95,14 +106,36 @@ KisTagChooserWidget::KisTagChooserWidget(KisTagModel* model, QString resourceTyp
     model->sort(KisAllTagsModel::Name);
     d->rows = new KisNewTagRow(this);
     d->rows->setSourceModel(model);
+    d->rows->setFolded(KisResourceOrder::foldedTags(resourceType));
     d->comboBox->setModel(d->rows);
+    // laid out again (a tag added, folded, the fold opened): the same one stays shown, quietly
+    connect(d->rows, &QAbstractItemModel::modelAboutToBeReset, this, [this]() {
+        d->relaying = true;
+        const int row = d->comboBox->currentIndex();
+        d->keptCombined = row >= 0 && row == d->rows->combinedRow();
+        d->keptKey = row >= 0 ? d->rows->keyAt(d->rows->index(row, 0)) : QString();
+    });
+    connect(d->rows, &QAbstractItemModel::modelReset, this, [this]() {
+        if (auto *list = qobject_cast<QListView *>(d->comboBox->view())) list->setRowHidden(d->rows->combinedRow(), true);
+        const int row = d->keptCombined ? d->rows->combinedRow() : d->rows->rowOfKey(d->keptKey);
+        if (row >= 0 && row != d->comboBox->currentIndex()) {
+            QSignalBlocker blocker(d->comboBox);
+            d->comboBox->setCurrentIndex(row);
+        }
+        d->relaying = false;
+    });
 
     d->model = model;
 
     // in the list, a delete button on the hovered tag; a right click renames
     auto *delegate = new KisTagItemDelegate(d->comboBox->view());
     delegate->deletable = [this](const QModelIndex &index) { return isUserTag(tagAt(index)); };
-    delegate->current = [this](const QModelIndex &index) { return index.row() == d->comboBox->currentIndex(); };
+    delegate->current = [this](const QModelIndex &index) {
+        if (!d->included.isEmpty()) return d->included.contains(d->rows->keyAt(index));
+        return index.row() == d->comboBox->currentIndex();
+    };
+    delegate->fold = [this](const QModelIndex &index) { return d->rows->isFoldRow(index) ? int(d->rows->isOpen()) : -1; };
+    delegate->excluded = [this](const QModelIndex &index) { return d->excluded.contains(d->rows->keyAt(index)); };
     delegate->adding = [this](const QModelIndex &index) { return d->rows->isNewTag(index); };
     delegate->renaming = [this](const QModelIndex &index) {
         const KisTagSP tag = d->editor ? tagAt(index) : KisTagSP();
@@ -111,6 +144,7 @@ KisTagChooserWidget::KisTagChooserWidget(KisTagModel* model, QString resourceTyp
     d->comboBox->view()->setItemDelegate(delegate);
     d->comboBox->view()->setMouseTracking(true);
     d->comboBox->view()->viewport()->installEventFilter(this);
+    if (auto *list = qobject_cast<QListView *>(d->comboBox->view())) list->setRowHidden(d->rows->combinedRow(), true);
 
     QHBoxLayout *layout = new QHBoxLayout(this);
     layout->setSpacing(0);
@@ -127,8 +161,10 @@ KisTagChooserWidget::KisTagChooserWidget(KisTagModel* model, QString resourceTyp
         d->comboBox->setMinimumWidth(qMin(220, d->comboBox->style()->sizeFromContents(QStyle::CT_ComboBox, &option, QSize(text, d->comboBox->height()), d->comboBox).width()));
     };
     connect(d->comboBox, QOverload<int>::of(&QComboBox::currentIndexChanged), this, fit);
+    connect(this, &KisTagChooserWidget::sigCombinationChosen, this, fit);
     // the name of the tag of all, given here or taken back by undo
     connect(KisResourceOrder::instance(), &KisResourceOrder::changed, this, [this, fit]() {
+        d->rows->setFolded(KisResourceOrder::foldedTags(d->resourceType));
         d->comboBox->update();
         fit();
     });
@@ -368,6 +404,15 @@ bool KisTagChooserWidget::eventFilter(QObject *watched, QEvent *event)
             view->viewport()->update();
             auto *mouse = static_cast<QMouseEvent *>(event);
             if (d->dragRow >= 0 && (mouse->buttons() & Qt::LeftButton)) {
+                // out of the list: carried to a resource, which it tags
+                if (!view->window()->geometry().contains(mouse->globalPos())) {
+                    const int row = d->dragRow;
+                    d->dragRow = -1;
+                    d->dragging = false;
+                    if (d->dropLine) d->dropLine->deleteLater();
+                    dragTagOut(row);
+                    return true;
+                }
                 if (!d->dragging && qAbs(mouse->pos().y() - d->dragStart.y()) > KisModernStyle::dragDistance(mouse)) {
                     d->dragging = true;
                 }
@@ -409,6 +454,37 @@ bool KisTagChooserWidget::eventFilter(QObject *watched, QEvent *event)
                 if (event->type() == QEvent::MouseButtonRelease) deleteTag(tag);
                 return true;
             }
+            if (mouse->button() != Qt::LeftButton) break;
+            if (d->rows->isFoldRow(index)) {
+                // opens or closes in place
+                if (event->type() == QEvent::MouseButtonRelease) {
+                    d->rows->setOpen(!d->rows->isOpen());
+                    // shown again whole: as wide as its longest row, as tall as its rows
+                    QTimer::singleShot(0, this, [this]() {
+                        d->comboBox->hidePopup();
+                        d->comboBox->showPopup();
+                    });
+                }
+                return true;
+            }
+            const QString key = d->rows->keyAt(index);
+            if (key.isEmpty()) break;
+            const Qt::KeyboardModifiers mods = mouse->modifiers();
+            if (mods & (Qt::ControlModifier | Qt::ShiftModifier | Qt::AltModifier)) {
+                // the list stays open to combine more
+                if (event->type() == QEvent::MouseButtonRelease) {
+                    combine(key, mods & Qt::AltModifier);
+                    view->viewport()->update();
+                }
+                return true;
+            }
+            if (d->rows->typeOf(index) == KisNewTagRow::Extra) {
+                if (event->type() == QEvent::MouseButtonRelease) {
+                    d->comboBox->hidePopup();
+                    choose({key});
+                }
+                return true;
+            }
             break;
         }
         default:
@@ -420,19 +496,14 @@ bool KisTagChooserWidget::eventFilter(QObject *watched, QEvent *event)
 
 int KisTagChooserWidget::dropRowAt(const QPoint &pos) const
 {
-    // before the row whose middle is below the pointer, among the user's tags
+    // before the row whose middle is below the pointer: among the tags, or under the fold
     QAbstractItemView *view = d->comboBox->view();
-    int first = -1, last = -1;
-    for (int row = 0; row < d->rows->newTagRow(); row++) {
-        if (!isUserTag(tagAt(d->rows->index(row, 0)))) continue;
-        if (first < 0) first = row;
-        last = row;
-    }
-    if (first < 0) return -1;
-    for (int row = first; row <= last; row++) {
+    const int combined = d->rows->combinedRow();
+    const int count = combined >= 0 ? combined : d->rows->rowCount();
+    for (int row = 0; row < count; row++) {
         if (pos.y() < view->visualRect(d->rows->index(row, 0)).center().y()) return row;
     }
-    return last + 1;
+    return count;
 }
 
 void KisTagChooserWidget::showDropLine(const QPoint &pos)
@@ -448,9 +519,9 @@ void KisTagChooserWidget::showDropLine(const QPoint &pos)
         palette.setColor(QPalette::Window, view->palette().color(QPalette::Text));
         d->dropLine->setPalette(palette);
     }
-    const QRect above = row > 0 ? view->visualRect(d->rows->index(row - 1, 0)) : QRect();
-    const QRect below = view->visualRect(d->rows->index(row, 0));
-    const int y = row < d->rows->newTagRow() ? below.top() : above.bottom() + 1;
+    const int combined = d->rows->combinedRow();
+    const int count = combined >= 0 ? combined : d->rows->rowCount();
+    const int y = row < count ? view->visualRect(d->rows->index(row, 0)).top() : view->visualRect(d->rows->index(count - 1, 0)).bottom() + 1;
     d->dropLine->setGeometry(8, y - 1, view->viewport()->width() - 16, 2);
     d->dropLine->show();
     d->dropLine->raise();
@@ -464,11 +535,14 @@ void KisTagChooserWidget::dropTag(const QPoint &pos)
     d->dragging = false;
     if (d->dropLine) d->dropLine->deleteLater();
     if (from < 0 || to < 0) return;
-    // the others in their order, and the moved one after as many of them as were above the line
-    QStringList urls;
+    const int fold = d->rows->foldRow();
+    const bool intoFold = fold >= 0 && to > fold;
+    // the tags in the list's order, the moved one after as many of them as were above the line; folded ones the
+    // closed fold hides keep their places after the others
+    QStringList shown;
     QString moved;
     int above = 0;
-    for (int row = 0; row < d->rows->newTagRow(); row++) {
+    for (int row = 0; row < d->rows->rowCount(); row++) {
         const KisTagSP tag = tagAt(d->rows->index(row, 0));
         if (!isUserTag(tag)) continue;
         if (row == from) {
@@ -476,17 +550,154 @@ void KisTagChooserWidget::dropTag(const QPoint &pos)
             continue;
         }
         if (row < to) above++;
-        urls << tag->url();
+        shown << tag->url();
     }
     if (moved.isEmpty()) return;
-    urls.insert(qBound(0, above, urls.size()), moved);
+    shown.insert(qBound(0, above, shown.size()), moved);
+    QStringList folded = KisResourceOrder::foldedTags(d->resourceType);
+    QStringList urls = shown;
+    Q_FOREACH (const QString &url, folded) {
+        if (!urls.contains(url)) urls << url;
+    }
+    folded.removeAll(moved);
+    if (intoFold) folded << moved;
     const KisTagSP current = currentlySelectedTag();
     KisResourceOrder::setTags(d->resourceType, urls);
+    KisResourceOrder::setFoldedTags(d->resourceType, folded);
     if (current) setCurrentItem(current->url());
+}
+
+void KisTagChooserWidget::dragTagOut(int row)
+{
+    const KisTagSP tag = tagAt(d->rows->index(row, 0));
+    if (!isUserTag(tag)) return;
+    d->comboBox->hidePopup();
+    // the tag's name on a chip, under the pointer
+    const QFont font = d->comboBox->font();
+    const QFontMetrics metrics(font);
+    const qreal ratio = devicePixelRatioF();
+    const QSize size(metrics.horizontalAdvance(tag->name()) + 2 * KisModernStyle::space3, metrics.height() + KisModernStyle::space2);
+    QPixmap chip(size * ratio);
+    chip.setDevicePixelRatio(ratio);
+    chip.fill(Qt::transparent);
+    {
+        QPainter painter(&chip);
+        painter.setRenderHint(QPainter::Antialiasing, true);
+        const QColor ink = palette().color(QPalette::Text);
+        const QColor paper = ink.lightnessF() > 0.5 ? QColor(30, 30, 30, 230) : QColor(250, 250, 250, 235);
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(paper);
+        painter.drawPath(KisModernStyle::squircle(QRectF(QPointF(), size), size.height() / 2.0));
+        painter.setPen(ink);
+        painter.setFont(font);
+        painter.drawText(QRect(QPoint(), size), Qt::AlignCenter, tag->name());
+    }
+    auto *mime = new QMimeData;
+    mime->setData(tagMimeType(), tag->url().toUtf8());
+    auto *drag = new QDrag(this);
+    drag->setMimeData(mime);
+    drag->setPixmap(chip);
+    drag->setHotSpot(QPoint(size.width() / 2, size.height() / 2));
+    drag->exec(Qt::CopyAction);
+}
+
+QString KisTagChooserWidget::tagMimeType()
+{
+    return QStringLiteral("application/x-skissa-tag");
+}
+
+void KisTagChooserWidget::setExtras(const QVector<QPair<QString, QString>> &extras)
+{
+    d->rows->setExtras(extras);
+}
+
+QStringList KisTagChooserWidget::included() const
+{
+    return d->included;
+}
+
+QStringList KisTagChooserWidget::excluded() const
+{
+    return d->excluded;
+}
+
+void KisTagChooserWidget::combine(const QString &key, bool leaveOut)
+{
+    QStringList in = d->included;
+    QStringList out = d->excluded;
+    if (in.isEmpty()) {
+        const KisTagSP tag = currentlySelectedTag();
+        if (tag) in << tag->url();
+    }
+    if (leaveOut) {
+        in.removeAll(key);
+        if (!out.removeAll(key)) out << key;
+    } else {
+        out.removeAll(key);
+        if (!in.removeAll(key)) in << key;
+    }
+    // leaving out with nothing else chosen: out of everything
+    if (in.isEmpty()) in << KisAllTagsModel::urlAll();
+    choose(in, out);
+}
+
+void KisTagChooserWidget::choose(const QStringList &included, const QStringList &excluded)
+{
+    const QString only = included.size() == 1 && excluded.isEmpty() ? included.first() : QString();
+    if (!only.isEmpty() && (only == KisAllTagsModel::urlAll() || d->model->tagForUrl(only))) {
+        d->included.clear();
+        d->excluded.clear();
+        d->rows->setCombined(QString());
+        setCurrentItem(only);
+        return;
+    }
+    d->included = included;
+    d->excluded = excluded;
+    QStringList names;
+    Q_FOREACH (const QString &key, included) names << d->rows->nameOfKey(key);
+    QString text = names.join(QStringLiteral(" + "));
+    Q_FOREACH (const QString &key, excluded) text += QStringLiteral(" − ") + d->rows->nameOfKey(key);
+    // what is chosen under the fold keeps it open
+    bool folded = false;
+    Q_FOREACH (const QString &key, included + excluded) {
+        folded = folded || key.startsWith(QLatin1String("kind:")) || d->rows->isFolded(key) || d->rows->rowOfKey(key) < 0;
+    }
+    if (folded) d->rows->setOpen(true);
+    d->rows->setCombined(text);
+    {
+        QSignalBlocker blocker(d->comboBox);
+        d->comboBox->setCurrentIndex(d->rows->combinedRow());
+    }
+    d->comboBox->update();
+    Q_EMIT sigTagChosen(KisTagSP());
+    Q_EMIT sigCombinationChosen(d->included, d->excluded);
 }
 
 void KisTagChooserWidget::tagChanged(int tagIndex)
 {
+    if (d->relaying) return;
+    const QModelIndex picked = d->rows->index(tagIndex, 0);
+    const KisNewTagRow::Type type = d->rows->typeOf(picked);
+    if (picked.isValid() && type == KisNewTagRow::Combined) return;
+    if (picked.isValid() && type == KisNewTagRow::Extra) {
+        choose({d->rows->keyAt(picked)});
+        return;
+    }
+    if (picked.isValid() && type == KisNewTagRow::Fold) {
+        QSignalBlocker blocker(d->comboBox);
+        d->comboBox->setCurrentIndex(d->lastTag.isValid() ? d->lastTag.row() : 0);
+        return;
+    }
+    if (picked.isValid() && type == KisNewTagRow::Source && !d->included.isEmpty()) {
+        // one tag again: the choice of several is over
+        const QString url = d->rows->keyAt(picked);
+        d->included.clear();
+        d->excluded.clear();
+        d->rows->setCombined(QString());
+        tagIndex = d->rows->rowOfKey(url);
+        QSignalBlocker blocker(d->comboBox);
+        d->comboBox->setCurrentIndex(tagIndex);
+    }
     if (tagIndex == d->rows->newTagRow()) {
         // not a tag: the one chosen before stays; picked from the list, the box becomes the field for the name
         {
@@ -502,8 +713,9 @@ void KisTagChooserWidget::tagChanged(int tagIndex)
     if (tagIndex >= 0) {
         d->lastTag = QPersistentModelIndex(d->comboBox->model()->index(tagIndex, d->comboBox->modelColumn(), d->comboBox->rootModelIndex()));
         KisTagSP tag = currentlySelectedTag();
+        if (!tag) return;
         KConfigGroup group =  KSharedConfig::openConfig()->group("SelectedTags");
-        group.writeEntry(d->resourceType, currentlySelectedTag()->url());
+        group.writeEntry(d->resourceType, tag->url());
         d->model->sort(KisAllTagsModel::Name);
         Q_EMIT sigTagChosen(tag);
     } else {
@@ -546,7 +758,7 @@ void KisTagChooserWidget::renameTag(KisTagSP tag, const QString& tagName)
         if (wasCurrent) {
             KisTagSP renamedTag = d->model->tagForUrl(tagName);
             KIS_SAFE_ASSERT_RECOVER_RETURN(renamedTag);
-            setCurrentIndex(d->model->indexForTag(renamedTag).row());
+            setCurrentItem(renamedTag->url());
         }
     }
 }
@@ -558,9 +770,8 @@ void KisTagChooserWidget::cacheSelectedTag()
 
 void KisTagChooserWidget::restoreTagFromCache()
 {
-    if (d->cachedTag) {
-        QModelIndex cachedIndex = d->model->indexForTag(d->cachedTag);
-        setCurrentIndex(cachedIndex.row());
+    if (d->cachedTag && d->included.isEmpty()) {
+        setCurrentItem(d->cachedTag->url());
         d->cachedTag = nullptr;
     }
 }
@@ -577,13 +788,10 @@ int KisTagChooserWidget::currentIndex() const
 
 void KisTagChooserWidget::setCurrentItem(const QString &tag)
 {
-    for (int i = 0; i < d->model->rowCount(); i++) {
-        QModelIndex index = d->model->index(i, 0);
-        QString currentRowTag = d->model->data(index, Qt::UserRole + KisAllTagsModel::Url).toString();
-        if (currentRowTag == tag) {
-            setCurrentIndex(i);
-        }
-    }
+    // a folded tag is under the fold, opened for it
+    if (d->rows->rowOfKey(tag) < 0 && d->rows->isFolded(tag)) d->rows->setOpen(true);
+    const int row = d->rows->rowOfKey(tag);
+    if (row >= 0) setCurrentIndex(row);
 }
 
 void KisTagChooserWidget::addTag(const QString &tag)
@@ -672,10 +880,7 @@ KisTagSP KisTagChooserWidget::currentlySelectedTag()
     if (row < 0) {
         return nullptr;
     }
-
-    QModelIndex index = d->model->index(row, 0);
-    KisTagSP tag =  d->model->tagForIndex(index);
-    return tag;
+    return tagAt(d->rows->index(row, 0));
 }
 
 void KisTagChooserWidget::setAddButton(const QString &toolTip, const std::function<void()> &add)

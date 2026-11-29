@@ -186,7 +186,7 @@ void KisStudioChips::paintEvent(QPaintEvent *)
         QColor ground = ink;
         if (m_switches) {
             // as a value row: the name, and the switch at the end
-            ground.setAlphaF(i == m_hovered ? 0.075 : 0.05);
+            ground.setAlphaF(i == m_pressed ? 0.12 : i == m_hovered ? 0.075 : 0.05);
             painter.fillPath(shape, ground);
             painter.setPen(ink);
             painter.drawText(box.adjusted(KisModernStyle::space2, 0, -KisModernStyle::space2, 0), Qt::AlignLeft | Qt::AlignVCenter, chip.text);
@@ -200,7 +200,8 @@ void KisStudioChips::paintEvent(QPaintEvent *)
             painter.drawEllipse(QPointF(chip.on ? track.right() - 7 : track.left() + 7, track.center().y()), 5, 5);
             continue;
         }
-        ground.setAlphaF(chip.on ? 0.14 : i == m_hovered ? 0.08 : 0.05);
+        // pressed, a little more of the ink: the press is felt before the release acts
+        ground.setAlphaF((chip.on ? 0.14 : i == m_hovered ? 0.08 : 0.05) + (i == m_pressed ? 0.07 : 0.0));
         painter.fillPath(shape, ground);
         if (i == m_current) {
             painter.setPen(QPen(accent, 1.5));
@@ -252,6 +253,8 @@ void KisStudioChips::mousePressEvent(QMouseEvent *event)
 {
     // taken here, so the release comes here too (not to a window being dragged by its background)
     event->setAccepted(at(event->pos()) >= 0);
+    m_pressed = event->button() == Qt::LeftButton ? at(event->pos()) : -1;
+    if (m_pressed >= 0) update();
 }
 
 void KisStudioChips::mouseMoveEvent(QMouseEvent *event)
@@ -267,6 +270,10 @@ void KisStudioChips::mouseMoveEvent(QMouseEvent *event)
 
 void KisStudioChips::mouseReleaseEvent(QMouseEvent *event)
 {
+    if (m_pressed >= 0) {
+        m_pressed = -1;
+        update();
+    }
     if (event->button() == Qt::LeftButton) {
         const int index = at(event->pos());
         if (index >= 0) Q_EMIT clicked(index);

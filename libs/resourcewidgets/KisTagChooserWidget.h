@@ -56,11 +56,23 @@ public:
     /// While adding, the + is a ✓ that ends it, with \p extra (if any) shown beside it
     void setAdding(bool adding, const QString &toolTip, QWidget *extra = nullptr);
 
+    /// Rows after the fold at the list's end, (key, name), chosen as tags are: kinds of resources
+    void setExtras(const QVector<QPair<QString, QString>> &extras);
+    /// What is shown when several are chosen: what is in all of \p included and none of \p excluded (tag urls and
+    /// extras' keys); one tag alone is chosen as before
+    void choose(const QStringList &included, const QStringList &excluded = QStringList());
+    QStringList included() const;
+    QStringList excluded() const;
+    /// A tag dragged out of the list carries its url as this type
+    static QString tagMimeType();
+
 Q_SIGNALS:
 
     /// \brief sigTagChosen is emitted when the selected tag in the combobox changes due to user interaction or by other means
     /// \param tag current tag
     void sigTagChosen(const KisTagSP tag);
+    /// Several tags or an extra are chosen; sigTagChosen came first with no tag
+    void sigCombinationChosen(const QStringList &included, const QStringList &excluded);
 
 public Q_SLOTS:
 
@@ -115,6 +127,10 @@ private:
     int dropRowAt(const QPoint &pos) const;
     void showDropLine(const QPoint &pos);
     void dropTag(const QPoint &pos);
+    /// The tag at \p row dragged out of the list
+    void dragTagOut(int row);
+    /// Ctrl or Shift: \p key joins what is chosen; Alt: its resources are left out
+    void combine(const QString &key, bool leaveOut);
 
 private:
     class Private;

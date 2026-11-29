@@ -50,6 +50,8 @@ public:
     void setSwitches(bool switches);
     /// The chip outlined as the one being edited; -1: none
     void setCurrent(int index);
+    /// The chip at \p pos, or -1
+    int chipAt(const QPoint &pos) const { return at(pos); }
 
     QSize sizeHint() const override;
     QSize minimumSizeHint() const override;
@@ -78,6 +80,8 @@ private:
     bool m_switches {false};
     bool m_tabs {false};
     int m_tile {0};
+    /// The chip under a press, drawn darker until the release
+    int m_pressed {-1};
     int m_columns {0};
     int m_current {-1};
     int m_hovered {-1};

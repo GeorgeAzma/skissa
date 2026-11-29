@@ -38,6 +38,11 @@ public:
     /// The file names of \p type's resources left out of the list of all of them; search and tags still find them
     static QStringList putAway(const QString &type);
     static void setPutAway(const QString &type, const QStringList &fileNames);
+    /// The urls of \p type's tags folded away at the end of the tag list
+    static QStringList foldedTags(const QString &type);
+    static void setFoldedTags(const QString &type, const QStringList &urls);
+    /// A resource renamed was saved under another file name: it keeps its places in every order
+    static void followRename(const QString &type, const QString &before, const QString &after);
 
     /// What the tag of all resources is called; renaming it to nothing gives back the default
     static QString allName();

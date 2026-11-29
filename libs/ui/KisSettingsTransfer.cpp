@@ -735,6 +735,74 @@ void hideNicheBrushes()
     KisSettingsRegistry::instance()->scheduleSync();
 }
 
+void curateBrushes()
+{
+    KConfigGroup group = KSharedConfig::openConfig()->group(QString());
+    if (group.readEntry("StudioBrushCuration", 0) >= 1) return;
+    // by name as Krita's lists show it (underscores as spaces); an empty new name keeps it
+    static const QVector<QPair<QString, QString>> renames = {
+        {"d) Ink-3 Gpen", "G-Pen"}, {"d) Ink-7 Brush Rough", "Brush Ink"}, {"c) Pencil-2", "Graphite"},
+        {"c) Pencil-4 Soft", "Soft Pencil"}, {"c) Pencil-6 Quick Shade", "Shade Pencil"},
+        {"f) Bristles-3 Large Smooth", "Big Bristles"}, {"f) Bristles-4 Glaze", "Glaze Bristles"},
+        {"f) Bristles-5 Flat", "Flat Bristles"}, {"f) Dry Roller", "Roller"}, {"g) Dry Bristles", "Dry Bristles"},
+        {"g) Dry Textured Creases", "Creases"}, {"h) Chalk Grainy", "Chalk"}, {"i) Wet Knife", "Wet Knife"},
+        {"i) Wet Textured Soft", "Wet Textured"}, {"i) Wet Bristles", "Wet Bristles"}, {"i) Wet Bristles Rough", "Rough Wet"},
+        {"i) Wet Circle", "Wet Circle"}, {"i) Wet Paint Details", "Fine Wet Paint"}, {"j) Watercolor Texture", "Watercolor"},
+        {"j) Watercolor Fringe", "Fringe"}, {"j) Waterpaint Hard Edges", "Hard Wash"}, {"k) Blender Rake", "Rake Blend"},
+        {"k) Blender Textured Soft", "Textured Blend"}, {"l) Adjust Dodge", "Dodge"}, {"l) Adjust Overlay Burn", "Burn"},
+        {"l) Adjust Multiply", "Shade"}, {"l) Adjust Color", "Recolor"}, {"x) Filter Sharpen", "Sharpen"},
+        {"rbl) Concept", "Concept Blend"}, {"rbl) Smoothgrit", "Grit Blend"}, {"rbl) Blur Noisy", "Noisy Blur"},
+        {"rbs) Bomullsmjuk", "Cotton"}, {"rbs) Havbris", "Sea Breeze"}, {"rpe) Soft Pencil", "Soft Graphite"},
+        {"rpe) Finpensel", "Fine Brush"}, {"rin) Sensei", "Brush Pen"}, {"rin) Velvety Ink", "Velvet Ink"},
+        {"rch) Softchalk", "Pastel"}, {"rkn) Smoothscape", "Palette Knife"}, {"rai) Supersoft", "Haze"},
+        {"rwa) Watercloud", "Clouds"}, {"rsm) Smoke", "Smoke"}, {"rfr) Hairy Edge", "Hair Edge"},
+        {"rfo) Leaves Shaded 1", "Leaves"}, {"rfo) Grassbrush Thin", "Grass"}, {"rsx) Stardust", "Stardust"},
+        {"rsp) Softnoise", "Noise"}, {"rst) Fabric", "Fabric"}, {"rbr) Drybreeze", "Drybreeze"},
+        {"rbr) Softbreeze", "Softbreeze"}, {"rbr) Elveleie", "Rusty"},
+    };
+    static const QStringList hidden = {
+        "g) Dry Brushing", "f) Bristles-1 Details", "i) Wet Smear", "t) Shapes Mecha", "t) Shapes Spikes", "t) Shapes Rounded",
+        "d) Ink-1 Precision", "d) Ink-2 Fineliner", "d) Ink-4 Pen Rough", "d) Ink-8 Sumi-e", "c) Pencil-1 Hard",
+        "c) Pencil-3 Large 4B", "c) Pencil-5 Tilted", "e) Marker Chisel Smooth", "e) Marker Details", "e) Marker Dry",
+        "f) Bristles-2 Flat Rough", "f) Charcoal Rock Soft", "g) Dry Bristles Eroded", "h) Chalk Details", "h) Chalk Soft",
+        "h) Charcoal Pencil Medium", "h) Charcoal Pencil Thin", "h) Charcoal pencil large", "i) Wet Paint",
+        "j) Waterpaint Soft Edges", "k) Blender Smear", "k) Blender Knife Edge", "k) Blender Pixelize", "l) Adjust Lighten",
+        "a) Eraser Circle", "a) Eraser Small", "a) Eraser Soft", "b) Basic-4 Flow Opacity", "b) Basic-5 Size Opacity",
+        "b) Basic-6 Details", "u) Pixel Art", "u) Pixel Art Dithering", "u) Pixel Art Fill", "x) Filter Blur",
+        "v) Distort Move", "v) Distort Grow", "v) Distort Shrink",
+    };
+    // Rakurri's set: only the ones renamed above stay
+    const QRegularExpression rakurri(QStringLiteral("^r[a-z]{2}\) "));
+    auto shown = [](const QString &name) { return QString(name).replace(QLatin1Char('_'), QLatin1Char(' ')); };
+    QHash<QString, QString> newName;
+    for (const auto &rename : renames) newName.insert(rename.first, rename.second);
+
+    const QString type = ResourceType::PaintOpPresets;
+    KisResourceModel model(type);
+    QList<QPersistentModelIndex> hide;
+    QVector<QPair<int, QString>> rename;
+    for (int row = 0; row < model.rowCount(); row++) {
+        const QModelIndex index = model.index(row, 0);
+        const QString name = shown(index.data(Qt::UserRole + KisAbstractResourceModel::Name).toString());
+        if (newName.contains(name)) {
+            if (newName[name] != name) rename.append({index.data(Qt::UserRole + KisAbstractResourceModel::Id).toInt(), newName[name]});
+        } else if (hidden.contains(name) || rakurri.match(name).hasMatch()) {
+            hide << QPersistentModelIndex(index);
+        }
+    }
+    Q_FOREACH (const QPersistentModelIndex &index, hide) {
+        if (index.isValid()) model.setResourceInactive(index);
+    }
+    for (const auto &item : rename) {
+        KoResourceSP resource = model.resourceForId(item.first);
+        if (!resource) continue;
+        const QString before = resource->filename();
+        if (model.renameResource(resource, item.second)) KisResourceOrder::followRename(type, before, resource->filename());
+    }
+    group.writeEntry("StudioBrushCuration", 1);
+    KisSettingsRegistry::instance()->scheduleSync();
+}
+
 namespace
 {
 const QString backupFolderKey = QStringLiteral("StudioBackupFolder");

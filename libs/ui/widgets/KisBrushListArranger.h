@@ -68,6 +68,16 @@ private:
     /// A brush brought from elsewhere (Find, the rail, another list): into the tag shown, where it was dropped
     bool dropBrush(const QString &name, const QPoint &pos);
     void showMenu(const QPoint &globalPos);
+    /// Several tags, a kind or the hidden brushes chosen: what the list shows, by usefulness
+    void showCombination(const QStringList &included, const QStringList &excluded);
+    /// One tag chosen again: the list as the tag has it
+    void endCombination();
+    /// The brushes a press on \p index carries: the marked ones when it is one of them
+    QVector<int> carried(const QModelIndex &index) const;
+    /// Puts the brushes \p ids in the tag \p url ("skissa:hidden" hides them)
+    void tagBrushes(const QString &url, const QVector<int> &ids);
+    /// While a brush is dragged, the user's tags over the list to drop it on
+    void showDropTags(bool shown);
 
     KisResourceItemChooser *m_chooser;
     QPointer<KisTagChooserWidget> m_tags;
@@ -88,6 +98,17 @@ private:
     QPoint m_pressPos;
     /// A brush is being dragged to another place in its tag
     bool m_reordering {false};
+    /// Several tags or a kind are shown; hidden brushes then show faded
+    bool m_combined {false};
+    /// The brushes marked with Ctrl or Shift, by name, and where Shift marks from
+    QStringList m_marked;
+    int m_markFrom {-1};
+    /// Pressed with Ctrl or Shift: the press marked, the release does nothing
+    bool m_marking {false};
+    /// A brush carried over the list: the tags to drop it on, and each chip's tag url
+    bool m_carrying {false};
+    KisStudioChips *m_dropTags {nullptr};
+    QStringList m_dropUrls;
 };
 
 #endif // KISBRUSHLISTARRANGER_H

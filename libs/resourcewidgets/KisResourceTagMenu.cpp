@@ -181,23 +181,7 @@ private:
         }
         m_shown = typed;
         // renaming saves a new version under another file name: it keeps its places in the lists
-        const QString after = m_resource->filename();
-        if (after != before) {
-            QStringList urls = KisResourceOrder::tags(type);
-            urls << KisAllTagsModel::urlAll();
-            Q_FOREACH (const QString &url, urls) {
-                QStringList files = KisResourceOrder::inTag(type, url);
-                const int at = files.indexOf(before);
-                if (at < 0) continue;
-                files[at] = after;
-                KisResourceOrder::setInTag(type, url, files);
-            }
-            QStringList away = KisResourceOrder::putAway(type);
-            if (away.removeAll(before)) {
-                away << after;
-                KisResourceOrder::setPutAway(type, away);
-            }
-        }
+        KisResourceOrder::followRename(type, before, m_resource->filename());
     }
 
     KoResourceSP m_resource;
