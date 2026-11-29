@@ -38,7 +38,7 @@
 
 namespace {
 
-int borderSize(psd_stroke_position position, int size)
+int borderSize(psd_stroke_position position, qreal size)
 {
     int border = 1;
 
@@ -50,7 +50,7 @@ int borderSize(psd_stroke_position position, int size)
     switch (position) {
     case psd_stroke_outside:
     case psd_stroke_inside:
-        border = size + 1;
+        border = qCeil(size) + 1;
         break;
     case psd_stroke_center:
         border = qCeil(0.5 * size) + 1;

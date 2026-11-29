@@ -71,7 +71,7 @@ struct SatinRectsData
         int yGrow = qAbs(offset.y());
         satinNeedRect = srcRect.adjusted(-xGrow, -yGrow, xGrow, yGrow);
 
-        blurNeedRect = blur_size ?
+        blurNeedRect = blur_size > 0 ?
             KisLsUtils::growRectFromRadius(satinNeedRect, blur_size) : satinNeedRect;
     }
 
@@ -84,7 +84,7 @@ struct SatinRectsData
         return blurNeedRect;
     }
 
-    qint32 blur_size;
+    qreal blur_size;
     QPoint offset;
 
     QRect srcRect;

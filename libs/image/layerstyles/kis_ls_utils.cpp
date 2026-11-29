@@ -93,10 +93,34 @@ namespace KisLsUtils
         }
     }
 
-    QRect growRectFromRadius(const QRect &rc, int radius)
+    QRect growRectFromRadius(const QRect &rc, qreal radius)
     {
         int halfSize = KisGaussianKernel::kernelSizeFromRadius(radius) / 2;
         return rc.adjusted(-halfSize, -halfSize, halfSize, halfSize);
+    }
+
+    void shiftByFraction(KisPixelSelectionSP selection, const QRect &rect, const QPointF &fraction)
+    {
+        if (rect.isEmpty() || fraction.isNull()) return;
+
+        const QRect read = rect.adjusted(-1, -1, 0, 0);
+        QVector<quint8> in(read.width() * read.height());
+        selection->readBytes(in.data(), read);
+        QVector<quint8> out(rect.width() * rect.height());
+
+        const qreal fx = fraction.x();
+        const qreal fy = fraction.y();
+        const qreal w00 = (1 - fx) * (1 - fy), w10 = fx * (1 - fy), w01 = (1 - fx) * fy, w11 = fx * fy;
+        const int stride = read.width();
+        for (int y = 0; y < rect.height(); y++) {
+            const quint8 *above = in.constData() + y * stride;
+            const quint8 *row = above + stride;
+            quint8 *dst = out.data() + y * rect.width();
+            for (int x = 0; x < rect.width(); x++) {
+                dst[x] = quint8(qRound(w00 * row[x + 1] + w10 * row[x] + w01 * above[x + 1] + w11 * above[x]));
+            }
+        }
+        selection->writeBytes(out.constData(), rect);
     }
 
     void applyGaussianWithTransaction(KisPixelSelectionSP selection,

@@ -6,6 +6,9 @@
 
 #include "kis_ls_drop_shadow_filter.h"
 
+#include <QtMath>
+#include <cmath>
+
 #include <cstdlib>
 
 
@@ -61,23 +64,35 @@ struct ShadowRectsData
                     const psd_layer_effects_shadow_base *shadow,
                     Direction direction)
     {
-        spread_size = (shadow->spread() * shadow->size() + 50) / 100;
+        spread_size = shadow->spread() * shadow->size() / 100;
+        // whole sizes and distances work as in Krita, so its files look the same
+        if (shadow->size() == std::floor(shadow->size())) spread_size = std::floor(spread_size + 0.5);
         blur_size = shadow->size() - spread_size;
-        offset = shadow->calculateOffset(context);
+        if (shadow->distance() == std::floor(shadow->distance())) {
+            offset = shadow->calculateOffset(context);
+        } else {
+            // thousandths of a pixel are rounding left by the angle's sine and cosine
+            const QPointF exact = shadow->exactOffset() * 1000;
+            const QPointF rounded(std::round(exact.x()) / 1000, std::round(exact.y()) / 1000);
+            offset = QPoint(qFloor(rounded.x()), qFloor(rounded.y()));
+            fraction = rounded - offset;
+        }
 
         // need rect calculation in reverse order
         dstRect = applyRect;
 
         const int directionCoeff = direction == NEED_RECT ? -1 : 1;
         srcRect = dstRect.translated(directionCoeff * offset);
+        // a part of a pixel spreads each pixel over its neighbor
+        if (!fraction.isNull()) srcRect = kisGrowRect(srcRect, 1);
 
         noiseNeedRect = shadow->noise() > 0 ?
             kisGrowRect(srcRect, KisLsUtils::noiseNeedBorder) : srcRect;
 
-        blurNeedRect = blur_size ?
+        blurNeedRect = blur_size > 0 ?
             KisLsUtils::growRectFromRadius(noiseNeedRect, blur_size) : noiseNeedRect;
 
-        spreadNeedRect = spread_size ?
+        spreadNeedRect = spread_size > 0 ?
             KisLsUtils::growRectFromRadius(blurNeedRect, spread_size) : blurNeedRect;
 
         // dbgKrita << ppVar(dstRect);
@@ -96,9 +111,10 @@ struct ShadowRectsData
         return spreadNeedRect;
     }
 
-    qint32 spread_size;
-    qint32 blur_size;
+    qreal spread_size;
+    qreal blur_size;
     QPoint offset;
+    QPointF fraction;
 
     QRect srcRect;
     QRect dstRect;
@@ -148,7 +164,7 @@ void KisLsDropShadowFilter::applyDropShadow(KisPaintDeviceSP srcDevice,
     /**
      * Spread and blur the selection
      */
-    if (d.spread_size) {
+    if (d.spread_size > 0) {
         KisLsUtils::applyGaussianWithTransaction(selection, d.blurNeedRect, d.spread_size);
 
         // TODO: find out why in libpsd we pass false here. If we do so,
@@ -158,7 +174,7 @@ void KisLsDropShadowFilter::applyDropShadow(KisPaintDeviceSP srcDevice,
 
     //selection->convertToQImage(0, QRect(0,0,300,300)).save("1_selection_spread.png");
 
-    if (d.blur_size) {
+    if (d.blur_size > 0) {
         KisLsUtils::applyGaussianWithTransaction(selection, d.noiseNeedRect, d.blur_size);
     }
     //selection->convertToQImage(0, QRect(0,0,300,300)).save("2_selection_blur.png");
@@ -201,6 +217,7 @@ void KisLsDropShadowFilter::applyDropShadow(KisPaintDeviceSP srcDevice,
     if (!d.offset.isNull()) {
         selection->moveTo(selection->offset() + d.offset);
     }
+    KisLsUtils::shiftByFraction(selection, d.dstRect, d.fraction);
 
     /**
      * Knock-out original outline of the device from the resulting shade

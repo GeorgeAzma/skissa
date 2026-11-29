@@ -32,7 +32,9 @@ namespace KisLsUtils
                                                         const QRect &srcRect);
 
     void findEdge(KisPixelSelectionSP selection, const QRect &applyRect, const bool edgeHidden);
-    QRect growRectFromRadius(const QRect &rc, int radius);
+    QRect growRectFromRadius(const QRect &rc, qreal radius);
+    /// Moves the selection within \p rect by \p fraction (each part in [0, 1)) of a pixel, reading one pixel up and left of it
+    void shiftByFraction(KisPixelSelectionSP selection, const QRect &rect, const QPointF &fraction);
     void applyGaussianWithTransaction(KisPixelSelectionSP selection,
                                       const QRect &applyRect,
                                       qreal radius);

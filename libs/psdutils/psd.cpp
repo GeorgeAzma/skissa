@@ -244,12 +244,13 @@ QPoint psd_layer_effects_shadow_base::calculateOffset(const psd_layer_effects_co
 {
     Q_UNUSED(context);
 
-    qint32 angle = this->m_angle;
+    return exactOffset().toPoint();
+}
 
-    qint32 distanceX = -qRound(this->m_distance * cos(kisDegreesToRadians(qreal(angle))));
-    qint32 distanceY = qRound(this->m_distance * sin(kisDegreesToRadians(qreal(angle))));
-
-    return QPoint(distanceX, distanceY);
+QPointF psd_layer_effects_shadow_base::exactOffset() const
+{
+    const qreal angle = kisDegreesToRadians(qreal(m_angle));
+    return QPointF(-m_distance * cos(angle), m_distance * sin(angle));
 }
 
 // key functions

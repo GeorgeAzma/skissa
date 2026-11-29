@@ -141,7 +141,10 @@ public:
         m_style = m_before->clone().dynamicCast<KisPSDLayerStyle>();
         if (!layer->layerStyle()) {
             // a first style starts small: Photoshop's sizes (21 px) swamp most drawings
-            for (const Kind &kind : kinds()) kind.of(m_style.data())->setSize(5);
+            for (const Kind &kind : kinds()) {
+                kind.of(m_style.data())->setSize(5);
+                kind.of(m_style.data())->setDistance(3);
+            }
         }
         // a new style of its own: the same one would be taken for the old one when saved
         m_style->setUuid(QUuid::createUuid());
@@ -166,10 +169,11 @@ public:
         }
         layout->addLayout(grid);
 
+        const KisStudioValueRow::Range pixels {0, 250, 1, i18nc("pixels", " px"), true};
         m_size = new KisStudioValueRow(i18nc("layer style", "Size"), this);
-        m_size->setRange({0, 250, 0, i18nc("pixels", " px"), true});
+        m_size->setRange(pixels);
         m_distance = new KisStudioValueRow(i18nc("layer style, how far a shadow falls", "Distance"), this);
-        m_distance->setRange({0, 250, 0, i18nc("pixels", " px"), true});
+        m_distance->setRange(pixels);
         m_opacity = new KisStudioValueRow(i18nc("layer style", "Opacity"), this);
         m_opacity->setRange({0, 100, 0, QStringLiteral("%")});
         for (KisStudioValueRow *row : {m_size, m_distance, m_opacity}) {
@@ -297,8 +301,8 @@ private:
     {
         psd_layer_effects_shadow_base *effect = current();
         if (m_updating || !effect) return;
-        effect->setSize(qRound(m_size->value()));
-        effect->setDistance(qRound(m_distance->value()));
+        effect->setSize(m_size->value());
+        effect->setDistance(m_distance->value());
         effect->setOpacity(qRound(m_opacity->value()));
         if (!effect->effectEnabled()) {
             effect->setEffectEnabled(true);

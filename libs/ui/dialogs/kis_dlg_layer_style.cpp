@@ -831,19 +831,19 @@ BevelAndEmboss::BevelAndEmboss(Contour *contour, Texture *texture, QWidget *pare
     ui.intDepth->setRange(0, 100);
     KisSpinBoxI18nHelper::setText(ui.intDepth, i18nc("{n} is the number value, % is the percent sign", "{n}%"));
 
-    ui.intSize->setRange(0, 250);
+    ui.intSize->setRange(0, 250, 1);
     ui.intSize->setSuffix(i18n(" px"));
     ui.intSize->setExponentRatio(2.0);
 
-    ui.intSoften->setRange(0, 18);
+    ui.intSoften->setRange(0, 18, 1);
     ui.intSoften->setSuffix(i18n(" px"));
 
     connect(ui.cmbStyle, SIGNAL(currentIndexChanged(int)), SIGNAL(configChanged()));
     connect(ui.cmbTechnique, SIGNAL(currentIndexChanged(int)), SIGNAL(configChanged()));
     connect(ui.intDepth, SIGNAL(valueChanged(int)), SIGNAL(configChanged()));
     connect(ui.cmbDirection, SIGNAL(currentIndexChanged(int)), SIGNAL(configChanged()));
-    connect(ui.intSize, SIGNAL(valueChanged(int)), SIGNAL(configChanged()));
-    connect(ui.intSoften, SIGNAL(valueChanged(int)), SIGNAL(configChanged()));
+    connect(ui.intSize, SIGNAL(valueChanged(double)), SIGNAL(configChanged()));
+    connect(ui.intSoften, SIGNAL(valueChanged(double)), SIGNAL(configChanged()));
 
     // Shading
     ui.intOpacity->setRange(0, 100);
@@ -1050,14 +1050,14 @@ DropShadow::DropShadow(Mode mode, QWidget *parent)
     ui.intOpacity->setRange(0, 100);
     KisSpinBoxI18nHelper::setText(ui.intOpacity, i18nc("{n} is the number value, % is the percent sign", "{n}%"));
 
-    ui.intDistance->setRange(0, 500);
+    ui.intDistance->setRange(0, 500, 1);
     ui.intDistance->setSuffix(i18n(" px"));
     ui.intDistance->setExponentRatio(3.0);
 
     ui.intSpread->setRange(0, 100);
     KisSpinBoxI18nHelper::setText(ui.intSpread, i18nc("{n} is the number value, % is the percent sign", "{n}%"));
 
-    ui.intSize->setRange(0, 250);
+    ui.intSize->setRange(0, 250, 1);
     ui.intSize->setSuffix(i18n(" px"));
     ui.intSize->setExponentRatio(2.0);
 
@@ -1073,9 +1073,9 @@ DropShadow::DropShadow(Mode mode, QWidget *parent)
     connect(ui.intOpacity, SIGNAL(valueChanged(int)), SIGNAL(configChanged()));
     connect(ui.bnColor, SIGNAL(changed(KoColor)), SIGNAL(configChanged()));
 
-    connect(ui.intDistance, SIGNAL(valueChanged(int)), SIGNAL(configChanged()));
+    connect(ui.intDistance, SIGNAL(valueChanged(double)), SIGNAL(configChanged()));
     connect(ui.intSpread, SIGNAL(valueChanged(int)), SIGNAL(configChanged()));
-    connect(ui.intSize, SIGNAL(valueChanged(int)), SIGNAL(configChanged()));
+    connect(ui.intSize, SIGNAL(valueChanged(double)), SIGNAL(configChanged()));
 
     connect(ui.cmbContour, SIGNAL(currentIndexChanged(int)), SIGNAL(configChanged()));
     connect(ui.chkAntiAliased, SIGNAL(toggled(bool)), SIGNAL(configChanged()));
@@ -1235,7 +1235,7 @@ InnerGlow::InnerGlow(Mode mode, KisCanvasResourceProvider *resourceProvider, QWi
     ui.intChoke->setRange(0, 100);
     KisSpinBoxI18nHelper::setText(ui.intChoke, i18nc("{n} is the number value, % is the percent sign", "{n}%"));
 
-    ui.intSize->setRange(0, 250);
+    ui.intSize->setRange(0, 250, 1);
     ui.intSize->setSuffix(i18n(" px"));
     ui.intSize->setExponentRatio(2.0);
 
@@ -1259,7 +1259,7 @@ InnerGlow::InnerGlow(Mode mode, KisCanvasResourceProvider *resourceProvider, QWi
     connect(ui.cmbTechnique, SIGNAL(currentIndexChanged(int)), SIGNAL(configChanged()));
     connect(ui.cmbSource, SIGNAL(currentIndexChanged(int)), SIGNAL(configChanged()));
     connect(ui.intChoke, SIGNAL(valueChanged(int)), SIGNAL(configChanged()));
-    connect(ui.intSize, SIGNAL(valueChanged(int)), SIGNAL(configChanged()));
+    connect(ui.intSize, SIGNAL(valueChanged(double)), SIGNAL(configChanged()));
 
     connect(ui.cmbContour, SIGNAL(currentIndexChanged(int)), SIGNAL(configChanged()));
     connect(ui.chkAntiAliased, SIGNAL(toggled(bool)), SIGNAL(configChanged()));
@@ -1414,10 +1414,10 @@ Satin::Satin(QWidget *parent)
     ui.intOpacity->setRange(0, 100);
     KisSpinBoxI18nHelper::setText(ui.intOpacity, i18nc("{n} is the number value, % is the percent sign", "{n}%"));
 
-    ui.intDistance->setRange(0, 250);
+    ui.intDistance->setRange(0, 250, 1);
     ui.intDistance->setSuffix(i18n(" px"));
 
-    ui.intSize->setRange(0, 250);
+    ui.intSize->setRange(0, 250, 1);
     ui.intSize->setSuffix(i18n(" px"));
     ui.intSize->setExponentRatio(2.0);
 
@@ -1426,8 +1426,8 @@ Satin::Satin(QWidget *parent)
     connect(ui.intOpacity, SIGNAL(valueChanged(int)), SIGNAL(configChanged()));
 
     connect(ui.angleSelector, SIGNAL(configChanged()), SIGNAL(configChanged()));
-    connect(ui.intDistance, SIGNAL(valueChanged(int)), SIGNAL(configChanged()));
-    connect(ui.intSize, SIGNAL(valueChanged(int)), SIGNAL(configChanged()));
+    connect(ui.intDistance, SIGNAL(valueChanged(double)), SIGNAL(configChanged()));
+    connect(ui.intSize, SIGNAL(valueChanged(double)), SIGNAL(configChanged()));
 
     connect(ui.cmbContour, SIGNAL(currentIndexChanged(int)), SIGNAL(configChanged()));
     connect(ui.chkAntiAliased, SIGNAL(toggled(bool)), SIGNAL(configChanged()));
@@ -1480,7 +1480,7 @@ Stroke::Stroke(KisCanvasResourceProvider *resourceProvider, QWidget *parent)
 {
     ui.setupUi(this);
 
-    ui.intSize->setRange(0, 250);
+    ui.intSize->setRange(0, 250, 1);
     ui.intSize->setSuffix(i18n(" px"));
     ui.intSize->setExponentRatio(2.0);
 
@@ -1497,7 +1497,7 @@ Stroke::Stroke(KisCanvasResourceProvider *resourceProvider, QWidget *parent)
 
     connect(ui.cmbFillType, SIGNAL(currentIndexChanged(int)), ui.fillStack, SLOT(setCurrentIndex(int)));
 
-    connect(ui.intSize, SIGNAL(valueChanged(int)), SIGNAL(configChanged()));
+    connect(ui.intSize, SIGNAL(valueChanged(double)), SIGNAL(configChanged()));
     connect(ui.cmbPosition, SIGNAL(currentIndexChanged(int)), SIGNAL(configChanged()));
     connect(ui.cmbCompositeOp, SIGNAL(currentIndexChanged(int)), SIGNAL(configChanged()));
     connect(ui.intOpacity, SIGNAL(valueChanged(int)), SIGNAL(configChanged()));

@@ -222,7 +222,7 @@ struct BevelEmbossRectCalculator
 
 private:
     QRect calcBevelChangeRect(const QRect &applyRect, const psd_layer_effects_bevel_emboss *config) {
-        const int size = config->size();
+        const int size = qRound(config->size());
         int limitingGrowSize = 0;
 
         switch (config->style()) {
@@ -251,7 +251,7 @@ private:
     }
 
     QRect calcBevelNeedRect(const QRect &applyRect, const psd_layer_effects_bevel_emboss *config) {
-        const int size = config->size();
+        const int size = qRound(config->size());
         int limitingGrowSize = size;
 
         return kisGrowRect(applyRect, limitingGrowSize);
@@ -275,7 +275,7 @@ void KisLsBevelEmbossFilter::applyBevelEmboss(KisPaintDeviceSP srcDevice,
 
     KisPixelSelectionSP selection = baseSelection->pixelSelection();
 
-    const int size = config->size();
+    const int size = qRound(config->size());
 
     int limitingGrowSize = 0;
     KisCachedSelection::Guard s2(*env->cachedSelection());

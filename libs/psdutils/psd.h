@@ -13,6 +13,7 @@
 #include "kritapsdutils_export.h"
 
 #include <QPair>
+#include <QPointF>
 #include <QString>
 #include <QVector>
 #include <cstdint>
@@ -252,6 +253,8 @@ public:
     virtual ~psd_layer_effects_shadow_base();
 
     QPoint calculateOffset(const psd_layer_effects_context *context) const;
+    /// The offset as it is, parts of a pixel included
+    QPointF exactOffset() const;
 
     void setEffectEnabled(bool value)
     {
@@ -293,7 +296,7 @@ public:
         return m_useGlobalLight;
     }
 
-    qint32 distance() const
+    qreal distance() const
     {
         return m_distance;
     }
@@ -303,7 +306,7 @@ public:
         return m_spread;
     }
 
-    qint32 size() const
+    qreal size() const
     {
         return m_size;
     }
@@ -399,7 +402,7 @@ public:
         m_useGlobalLight = value;
     }
 
-    void setDistance(qint32 value)
+    void setDistance(qreal value)
     {
         m_distance = value;
     }
@@ -409,7 +412,7 @@ public:
         m_spread = value;
     }
 
-    void setSize(qint32 value)
+    void setSize(qreal value)
     {
         m_size = value;
     }
@@ -488,9 +491,9 @@ private:
     qint32 m_opacity; // Opacity as a percent (0...100)
     qint32 m_angle; // Angle in degrees
     bool m_useGlobalLight; // Use this angle in all of the layer effects
-    qint32 m_distance; // Distance in pixels
+    qreal m_distance; // Distance in pixels
     qint32 m_spread; // Intensity as a percent
-    qint32 m_size; // Blur value in pixels
+    qreal m_size; // Blur value in pixels
 
     quint8 m_contourLookupTable[PSD_LOOKUP_TABLE_SIZE];
     bool m_antiAliased;
@@ -754,11 +757,11 @@ struct psd_layer_effects_bevel_emboss : public psd_layer_effects_shadow_base {
         m_direction = value;
     }
 
-    int soften() const
+    qreal soften() const
     {
         return m_soften;
     }
-    void setSoften(int value)
+    void setSoften(qreal value)
     {
         m_soften = value;
     }
@@ -968,7 +971,7 @@ private:
     psd_technique_type m_technique;
     int m_depth;
     psd_direction m_direction; // Up or down
-    int m_soften; // Blur value in pixels.
+    qreal m_soften; // Blur value in pixels.
 
     int m_altitude;
 
