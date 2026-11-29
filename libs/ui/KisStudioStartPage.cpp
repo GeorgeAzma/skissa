@@ -1554,6 +1554,17 @@ protected:
                 painter.setFont(strong);
                 painter.drawText(at, Qt::AlignCenter, label);
             }
+            if (hovered) {
+                // forgets it, as Forget on its right click does
+                const QRectF close = closeRect(placed);
+                painter.setPen(Qt::NoPen);
+                painter.setBrush(QColor(0, 0, 0, m_overClose ? 190 : 120));
+                painter.drawEllipse(close);
+                painter.setPen(QPen(Qt::white, 1.5, Qt::SolidLine, Qt::RoundCap));
+                const QPointF c = close.center();
+                painter.drawLine(c + QPointF(-3.5, -3.5), c + QPointF(3.5, 3.5));
+                painter.drawLine(c + QPointF(-3.5, 3.5), c + QPointF(3.5, -3.5));
+            }
             if (placed.hero) {
                 // its name and when it was changed, under it
                 const QRectF under(placed.rect.left() - 200, placed.rect.bottom() + KisModernStyle::space3, placed.rect.width() + 400, heroCaption());
@@ -1640,8 +1651,10 @@ protected:
         const int hovered = placedAt(event->pos());
         const bool clear = !m_filter.isEmpty() && m_clearRect.contains(event->pos());
         setCursor(hovered >= 0 || clear ? Qt::PointingHandCursor : Qt::ArrowCursor);
-        if (hovered != m_hovered) {
+        const bool overClose = onClose(hovered, event->pos());
+        if (hovered != m_hovered || overClose != m_overClose) {
             m_hovered = hovered;
+            m_overClose = overClose;
             update();
         }
     }
@@ -1649,12 +1662,15 @@ protected:
     void leaveEvent(QEvent *) override
     {
         m_hovered = -1;
+        m_overClose = false;
         update();
     }
 
     void mousePressEvent(QMouseEvent *event) override
     {
         m_pressed = event->button() == Qt::LeftButton ? placedAt(event->pos()) : -1;
+        m_pressedClose = onClose(m_pressed, event->pos());
+        if (m_pressedClose) m_pressed = -1;
         m_pressAt = event->pos();
         setFocus(Qt::MouseFocusReason);
     }
@@ -1667,6 +1683,11 @@ protected:
             return;
         }
         const int at = placedAt(event->pos());
+        if (m_pressedClose) {
+            m_pressedClose = false;
+            if (onClose(at, event->pos()) && forgotten) forgotten(m_items[arrangement().placed[at].item].path);
+            return;
+        }
         if (at >= 0 && at == m_pressed && opened) opened(m_items[arrangement().placed[at].item].path);
         m_pressed = -1;
     }
@@ -1699,6 +1720,18 @@ protected:
     }
 
 private:
+    struct Placed;
+    static QRectF closeRect(const Placed &placed)
+    {
+        const qreal side = 22;
+        return QRectF(placed.rect.right() - KisModernStyle::space2 - side, placed.rect.top() + KisModernStyle::space2, side, side);
+    }
+    bool onClose(int at, const QPoint &pos)
+    {
+        if (at < 0) return false;
+        return closeRect(arrangement().placed[at]).adjusted(-2, -2, 2, 2).contains(pos);
+    }
+
     struct Item {
         QString path;
         QString name;
@@ -1989,6 +2022,8 @@ private:
     QString m_filter;
     mutable QRect m_clearRect;
     int m_hovered {-1};
+    bool m_overClose {false};
+    bool m_pressedClose {false};
     int m_pressed {-1};
     QPoint m_pressAt;
 
