@@ -23,6 +23,7 @@
 
 #include <KisDocument.h>
 #include <KisMainWindow.h>
+#include <KisLanczos.h>
 #include <KisModernStyle.h>
 #include <KisRecentFilesManager.h>
 #include <KisView.h>
@@ -119,6 +120,22 @@ QString nameOf(KisDocument *document)
     return path.isEmpty() ? i18nc("a document that was never saved", "Untitled") : QFileInfo(path).fileName();
 }
 
+/// The name a tile shows: the file's without its extension, which the narrow label would cut the name for
+QString shortNameOf(const QString &fileName)
+{
+    const QString base = QFileInfo(fileName).completeBaseName();
+    return base.isEmpty() ? fileName : base;
+}
+
+/// The picture of \p image at most \p longest pixels long, Lanczos-sharp: Krita's thumbnail is sampled from twice the size
+QImage sharpThumbnail(KisImageSP image, int longest, const QRect &area)
+{
+    const QSize twice = area.size().scaled(2 * longest, 2 * longest, Qt::KeepAspectRatio).boundedTo(area.size());
+    if (twice.isEmpty()) return QImage();
+    const QImage sampled = image->projection()->createThumbnailUncached(twice.width(), twice.height(), area);
+    return KisLanczos::scaled(sampled, longest, longest, Qt::KeepAspectRatio);
+}
+
 QHBoxLayout *row(QVBoxLayout *column, int spacing)
 {
     auto *line = new QHBoxLayout();
@@ -176,9 +193,9 @@ void KisStudioImagePage::open(KisMainWindow *window, QMdiArea *area, QWidget *an
         shownPaths << document->path();
         QImage thumbnail;
         if (document->image()) {
-            thumbnail = document->image()->projection()->createThumbnail(qRound(picture * dpr), qRound(picture * dpr), Qt::KeepAspectRatio);
+            thumbnail = sharpThumbnail(document->image(), qRound(picture * dpr), document->image()->bounds());
         }
-        QString name = nameOf(document);
+        QString name = shortNameOf(nameOf(document));
         if (document->isModified()) name += QStringLiteral(" •");
         QToolButton *button = tile(popup, pictureIcon(thumbnail, dpr), name);
         button->setCheckable(true);
@@ -205,7 +222,7 @@ void KisStudioImagePage::open(KisMainWindow *window, QMdiArea *area, QWidget *an
         if (pictures >= mostPictures) break;
         const QString path = url.toLocalFile();
         if (shownPaths.contains(path) || (url.isLocalFile() && !QFileInfo::exists(path))) continue;
-        QToolButton *button = tile(popup, KisRecentFileIconCache::instance()->getOrQueueFileIcon(url), url.fileName(), path);
+        QToolButton *button = tile(popup, KisRecentFileIconCache::instance()->getOrQueueFileIcon(url), shortNameOf(url.fileName()), path);
         QObject::connect(button, &QAbstractButton::clicked, popup, [later, owner, url]() {
             later([owner, url]() {
                 if (owner) owner->slotFileOpenRecent(url);
@@ -237,10 +254,12 @@ void KisStudioImagePage::open(KisMainWindow *window, QMdiArea *area, QWidget *an
         command(change, "file_save_as", tile(popup, KisIconUtils::loadIcon(QStringLiteral("studio_save_as")), i18nc("@action:button", "Save as")));
         command(change, "file_export_file", tile(popup, KisIconUtils::loadIcon(QStringLiteral("studio_export")), i18nc("@action:button", "Export")));
         change->addSpacing(KisModernStyle::space4);
-        const QImage shown = image->projection()->createThumbnail(qRound(picture * dpr), qRound(picture * dpr), Qt::KeepAspectRatio);
+        const QImage shown = sharpThumbnail(image, qRound(picture * dpr), image->bounds());
         command(change, "mirrorImageHorizontal", tile(popup, pictureIcon(shown.mirrored(true, false), dpr), i18nc("@action:button flip the image", "Flip")));
         command(change, "rotateImageCW90", tile(popup, pictureIcon(shown.transformed(QTransform().rotate(90)), dpr), i18nc("@action:button turn the image a quarter", "Turn")));
-        command(change, "canvassize", tile(popup, KisIconUtils::loadIcon(QStringLiteral("studio_crop")), i18nc("@action:button", "Canvas size")));
+        QToolButton *canvas = tile(popup, KisIconUtils::loadIcon(QStringLiteral("studio_crop")), i18nc("@action:button the canvas size, short", "Canvas"));
+        canvas->setToolTip(i18nc("@info:tooltip", "Canvas size"));
+        command(change, "canvassize", canvas);
         if (image->root()->childCount() > 1 || (image->root()->firstChild() && image->root()->firstChild()->childCount() > 0)) {
             command(change, "flatten_image", tile(popup, KisIconUtils::loadIcon(QStringLiteral("studio_merge_down")), i18nc("@action:button all layers into one", "Flatten")));
         }
@@ -249,8 +268,7 @@ void KisStudioImagePage::open(KisMainWindow *window, QMdiArea *area, QWidget *an
         KisNodeSP layer = window->viewManager() ? window->viewManager()->activeNode() : nullptr;
         const QRect bounds = (selection ? selection->selectedExactRect() : layer ? layer->exactBounds() : QRect()) & image->bounds();
         if (!bounds.isEmpty() && bounds != image->bounds()) {
-            const qreal scale = qMin(1.0, picture * dpr / qMax(bounds.width(), bounds.height()));
-            const QImage cropped = image->projection()->createThumbnailUncached(qMax(1, qRound(bounds.width() * scale)), qMax(1, qRound(bounds.height() * scale)), bounds);
+            const QImage cropped = sharpThumbnail(image, qRound(picture * dpr), bounds);
             command(change, "resizeimagetolayer", tile(popup, pictureIcon(cropped, dpr), i18nc("@action:button crop the image to the selection", "Crop")));
         }
         change->addStretch(1);

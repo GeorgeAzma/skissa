@@ -1583,7 +1583,7 @@ void KisStudioToolRail::showCard(int index, bool touch)
                               QTimer::singleShot(0, this, [this, items]() { setItems(items); });
                           }});
     }
-    card->addCommand({KisIconUtils::loadIcon(QStringLiteral("edit-delete")),
+    card->addHeaderCommand({KisIconUtils::loadIcon(QStringLiteral("edit-delete")),
                       i18nc("@info:tooltip", "Remove"),
                       [this, index, key]() {
                           QStringList items = d->items;

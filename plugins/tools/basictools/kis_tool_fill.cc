@@ -813,7 +813,7 @@ QWidget* KisToolFill::createOptionWidget()
 
     m_buttonDragFillDoNotUse->setToolTip(i18nc("@info:tooltip", "Dragging fills nothing more"));
     m_buttonDragFillAny->setToolTip(i18nc("@info:tooltip", "Dragging fills every region it crosses"));
-    m_buttonDragFillSimilar->setToolTip(i18nc("@info:tooltip", "Dragging fills only regions like the first, like the inside of line art"));
+    m_buttonDragFillSimilar->setToolTip(i18nc("@info:tooltip", "Dragging fills only regions like the first one, such as inside line art"));
 
 
     // Construct the option widget

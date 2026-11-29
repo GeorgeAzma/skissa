@@ -107,6 +107,8 @@ public:
 
     void setChoices(const QVector<Choice> &choices);
     void addCommand(const Command &command);
+    /// A command shown as its icon alone at the header's end, as Remove is
+    void addHeaderCommand(const Command &command);
 
     /// Shows the card beside \p anchor, on whichever side faces the middle of the screen
     void popupBeside(QWidget *anchor);

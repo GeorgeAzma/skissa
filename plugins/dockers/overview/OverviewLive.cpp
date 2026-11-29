@@ -43,6 +43,9 @@ void OverviewLive::setCanvas(KisCanvas2 *canvas)
     // reported from the image's own threads: queued to this one
     m_updated = connect(canvas->image().data(), &KisImage::sigImageUpdated, this, [this](const QRect &rect) {
         m_dirty |= rect;
+        // a change over much of it (a layer's opacity), not dabs beside a stroke, which only add
+        const QRect over = rect & m_reading;
+        if (m_busy && qint64(over.width()) * over.height() * 4 >= qint64(m_reading.width()) * m_reading.height()) m_torn = true;
         m_compressor.start();
     });
 }
@@ -66,9 +69,14 @@ void OverviewLive::start()
                              .toAlignedRect().adjusted(-1, -1, 1, 1) & whole;
     // Lanczos reaches three pixels out: a part made from less would differ at its edge from the whole picture
     const QRect sampled = target.adjusted(-4, -4, 4, 4) & whole;
+    if (target.isEmpty()) {
+        m_dirty = QRect();
+        return;
+    }
+    // what the part reads, with Lanczos' reach, in image pixels
+    m_reading = QRectF(sampled.x() / sx, sampled.y() / sy, sampled.width() / sx, sampled.height() / sy).toAlignedRect().translated(bounds.topLeft());
     m_dirty = QRect();
-    if (target.isEmpty()) return;
-
+    m_torn = false;
     m_busy = true;
     const KisDisplayConfig config = m_canvas->displayColorConverter()->displayConfig();
     KisPaintDeviceSP projection = image->projection();
@@ -96,7 +104,9 @@ void OverviewLive::start()
             self->m_busy = false;
             QPixmap &pixmap = self->m_widget->m_pixmap;
             // made again meanwhile at another size, or of another image: Krita's update has it
-            if (pixmap.size() == thumbnail && self->m_widget->m_pixmapImage.data() == made.data() && !picture.isNull()) {
+            // a part read while the image changed under it may be half old and half new, a flicker: the next one
+            // replaces it, so it isn't shown
+            if (!self->m_torn && pixmap.size() == thumbnail && self->m_widget->m_pixmapImage.data() == made.data() && !picture.isNull()) {
                 QPainter painter(&pixmap);
                 painter.setCompositionMode(QPainter::CompositionMode_Source);
                 painter.drawImage(target.topLeft(), picture);

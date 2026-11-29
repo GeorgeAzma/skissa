@@ -37,6 +37,9 @@ private:
     /// What changed since the last part was made, in image pixels
     QRect m_dirty;
     bool m_busy {false};
+    /// The image pixels the part being made reads, and whether the image changed there meanwhile
+    QRect m_reading;
+    bool m_torn {false};
 };
 
 #endif // OVERVIEWLIVE_H

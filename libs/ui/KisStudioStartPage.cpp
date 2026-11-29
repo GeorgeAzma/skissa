@@ -2627,7 +2627,21 @@ void KisStudioStartPage::showOpenImages()
             }
         }
         if (kept.stale) {
-            kept.picture = document->generatePreview(QSize(200, 200)).toImage();
+            // sharp at the size the page shows the latest image, as large as a saved one's picture
+            kept.picture = QImage();
+            if (image) {
+                constexpr int longest = 1600;
+                const QRect bounds = image->bounds();
+                QImage whole;
+                if (qMax(bounds.width(), bounds.height()) <= 2 * longest) {
+                    whole = image->projection()->convertToQImage(nullptr, bounds);
+                } else {
+                    // a big one sampled to twice the size first: converting all of it takes gigabytes
+                    const QSize twice = bounds.size().scaled(2 * longest, 2 * longest, Qt::KeepAspectRatio);
+                    whole = image->projection()->createThumbnailUncached(twice.width(), twice.height(), bounds);
+                }
+                kept.picture = qMax(whole.width(), whole.height()) > longest ? KisLanczos::scaled(whole, longest, longest, Qt::KeepAspectRatio) : whole;
+            }
             kept.stale = false;
         }
         return kept.picture;

@@ -725,7 +725,7 @@ void KisStudioStrokePage::rebuild()
         const QStringList names = {i18nc("smoothing is off", "Off"), i18nc("@item:inlistbox Brush Smoothing", "Weighted"),
                                    i18nc("@item:inlistbox Brush Smoothing", "Stabilizer")};
         const QStringList tips = {i18nc("@info:tooltip", "Your line, exactly"), i18nc("@info:tooltip", "Trails behind the pen and evens out"),
-                                  i18nc("@info:tooltip", "Pulls the line along on a string. The steadiest")};
+                                  i18nc("@info:tooltip", "The steadiest, as if pulled along on a string")};
         for (int i = 0; i < 3; i++) {
             KisStudioChips::Chip chip;
             chip.text = names[i];

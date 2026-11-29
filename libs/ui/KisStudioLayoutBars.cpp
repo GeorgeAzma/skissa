@@ -331,7 +331,7 @@ void KisStudioLayout::showPanelCard(const QString &id, QWidget *anchor)
     // the card edits its shortcut and can take it off the rail
     auto *card = new KisStudioItemCard(d->mainWindow, KisIconUtils::loadIcon(railIconName(id)),
                                        dock->windowTitle(), dock->toggleViewAction());
-    card->addCommand({KisIconUtils::loadIcon(QStringLiteral("edit-delete")), i18nc("@info:tooltip", "Remove"),
+    card->addHeaderCommand({KisIconUtils::loadIcon(QStringLiteral("edit-delete")), i18nc("@info:tooltip", "Remove"),
                       [this, id]() { takeOffRail(id); }});
     card->popupBeside(anchor);
 }
@@ -938,9 +938,9 @@ void KisStudioLayout::updateToolChip()
     // a right click resets the smoothing, instead of showing the chip's card
     d->toolChip->setProperty("ownContextMenu", bool(KisStudioSmoothing::options(d->mainWindow)));
     if (KisStudioSmoothing::options(d->mainWindow)) {
-        d->toolChip->setToolTip(i18nc("@info:tooltip the brush chip: drag sideways for smoothing, click for the brush's settings", "Picture: brushes\nClick: brush settings\nDrag: smoothing\nRight-click: reset"));
+        d->toolChip->setToolTip(i18nc("@info:tooltip the brush chip: drag sideways for smoothing, click for the brush's settings", "Click picture: brushes\nClick name: settings\nDrag: smoothing\nRight-click: reset"));
     } else if (KisStudioStrokePage::applies(d->mainWindow)) {
-        d->toolChip->setToolTip(i18nc("@info:tooltip the brush chip: click its picture for the brushes", "Picture: brushes\nClick: brush settings"));
+        d->toolChip->setToolTip(i18nc("@info:tooltip the brush chip: click its picture for the brushes", "Click picture: brushes\nClick name: settings"));
     } else {
         d->toolChip->setToolTip(brush.isEmpty() ? i18nc("@info:tooltip", "Tool options") : i18nc("@info:tooltip tool chip: the tool, its options", "%1 options", toolName));
     }

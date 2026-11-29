@@ -10,11 +10,14 @@
 #include <QRegularExpression>
 #include <QKeyEvent>
 #include <QLineEdit>
+#include <QHBoxLayout>
 #include <QWidgetAction>
 
 #include <klocalizedstring.h>
 
 #include <KisModernStyle.h>
+#include <KisPopupSelfActivatingLineEdit.h>
+#include <kis_icon_utils.h>
 #include <KisResourceModel.h>
 #include <KisResourceOrder.h>
 #include <KisResourceTypes.h>
@@ -23,7 +26,7 @@
 #include <KisTagResourceModel.h>
 
 #include "KisTagChooserWidget.h"
-#include "TagActions.h"
+#include <QAbstractButton>
 
 namespace {
 
@@ -188,6 +191,68 @@ private:
     QString m_shown;
 };
 
+/// A + drawn as the tag rows draw theirs, in the same place
+class PlusButton : public QAbstractButton
+{
+public:
+    explicit PlusButton(QWidget *parent) : QAbstractButton(parent)
+    {
+        setAttribute(Qt::WA_Hover);
+        setFocusPolicy(Qt::NoFocus);
+        setFixedSize(28, 26);
+    }
+
+protected:
+    void paintEvent(QPaintEvent *) override
+    {
+        QPainter painter(this);
+        painter.setRenderHint(QPainter::Antialiasing, true);
+        const QColor ink = palette().color(QPalette::Text);
+        if (underMouse()) {
+            QColor hover = ink;
+            hover.setAlphaF(0.08);
+            painter.fillPath(KisModernStyle::squircle(QRectF(rect()), KisModernStyle::cornerRadius), hover);
+        }
+        const QPointF mark = QRectF(rect()).center();
+        painter.setPen(QPen(underMouse() ? ink : KisModernStyle::secondaryInk(ink), 1.5, Qt::SolidLine, Qt::RoundCap));
+        painter.drawLine(mark + QPointF(-4.5, 0), mark + QPointF(4.5, 0));
+        painter.drawLine(mark + QPointF(0, -4.5), mark + QPointF(0, 4.5));
+    }
+
+    bool event(QEvent *event) override
+    {
+        if (event->type() == QEvent::HoverEnter || event->type() == QEvent::HoverLeave) update();
+        return QAbstractButton::event(event);
+    }
+};
+
+/// A field for a new tag's name, lined up with the tag rows above it, its + where their marks are
+class NewTagRow : public QWidget
+{
+public:
+    NewTagRow(KoResourceSP resource, KisTagChooserWidget *tagChooser, QMenu *menu)
+        : QWidget(menu)
+    {
+        auto *layout = new QHBoxLayout(this);
+        layout->setContentsMargins(KisModernStyle::space1, 1, KisModernStyle::space1 + 1, 1);
+        layout->setSpacing(KisModernStyle::space1);
+        auto *field = new KisPopupSelfActivatingLineEdit(this);
+        field->setPlaceholderText(i18nc("@info:placeholder", "New tag"));
+        layout->addWidget(field, 1);
+        auto *plus = new PlusButton(this);
+        plus->setToolTip(i18nc("@info:tooltip", "Add"));
+        layout->addWidget(plus);
+        auto add = [field, resource, tagChooser, menu]() {
+            const QString name = field->text().trimmed();
+            if (name.isEmpty()) return;
+            menu->close();
+            if (tagChooser) tagChooser->addTag(name, resource);
+        };
+        connect(field, &QLineEdit::returnPressed, this, add);
+        connect(plus, &QAbstractButton::clicked, this, add);
+    }
+};
+
 bool isSpecial(const KisTagSP &tag)
 {
     return tag.isNull() || !tag->valid() || tag->id() < 0;
@@ -201,7 +266,8 @@ KisResourceTagMenu::KisResourceTagMenu(KoResourceSP resource, KisTagChooserWidge
     QString name = resource->name().replace(QLatin1Char('_'), QLatin1Char(' '));
     name.remove(QRegularExpression(QStringLiteral("^[a-z]\\)\\s+")));
     auto *label = new QWidgetAction(this);
-    label->setDefaultWidget(new NameRow(resource, name, this));
+    auto *nameRow = new NameRow(resource, name, this);
+    label->setDefaultWidget(nameRow);
     addAction(label);
     addSeparator();
 
@@ -229,18 +295,17 @@ KisResourceTagMenu::KisResourceTagMenu(KoResourceSP resource, KisTagChooserWidge
         addAction(row);
     }
 
-    NewTagResourceAction *newTag = new NewTagResourceAction(resource, this);
-    // its own button adds it
-    newTag->setIcon(QIcon());
-    connect(newTag, SIGNAL(triggered(QString, KoResourceSP)), tagChooser, SLOT(addTag(QString, KoResourceSP)));
+    auto *newTag = new QWidgetAction(this);
+    newTag->setDefaultWidget(new NewTagRow(resource, tagChooser, this));
     addAction(newTag);
 
-    // out of every list and search (Krita's inactive), back from Hidden among the brushes to add
+    // out of every list and search (Krita's inactive), back from Hidden among the brushes to add: the eye, as a layer's
     if (type == ResourceType::PaintOpPresets) {
-        addSeparator();
-        QAction *hide = addAction(i18nc("@action a brush: out of every list and search", "Hide"));
+        QAction *hide = new QAction(KisIconUtils::loadIcon(QStringLiteral("visible")), i18nc("@info:tooltip a brush: out of every list and search", "Hide"), this);
+        nameRow->addAction(hide, QLineEdit::TrailingPosition);
         const int id = resource->resourceId();
-        connect(hide, &QAction::triggered, this, [type, id]() {
+        connect(hide, &QAction::triggered, this, [this, type, id]() {
+            close();
             KisResourceModel model(type);
             const QModelIndex index = model.indexForResourceId(id);
             if (index.isValid()) model.setResourceInactive(index);

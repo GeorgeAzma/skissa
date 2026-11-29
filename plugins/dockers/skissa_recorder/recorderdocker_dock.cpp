@@ -13,7 +13,7 @@
 #include "recorder_config.h"
 #include "recorder_writer.h"
 #include "recorder_const.h"
-#include "recorder_snapshots_manager.h"
+#include "recorder_snapshots_scanner.h"
 #include "recorder_export.h"
 #include "recorder_export_settings.h"
 #include "recorder_export_config.h"
@@ -61,6 +61,7 @@
 #include <QToolButton>
 #include <QUrl>
 #include <QVBoxLayout>
+#include <QWidgetAction>
 #include <QtConcurrentRun>
 
 #include <algorithm>
@@ -555,8 +556,8 @@ const QVector<VideoFormat> &videoFormats()
 {
     static const QVector<VideoFormat> formats = {
         {QStringLiteral("MP4"), 0, i18nc("@info:tooltip video format", "Plays anywhere")},
-        {QStringLiteral("GIF"), 1, i18nc("@info:tooltip video format", "Loops in chats. Big files")},
-        {i18nc("time-lapse saved as pictures", "Frames"), framesProfile, i18nc("@info:tooltip time-lapse format", "Each frame a picture, in a folder")}};
+        {QStringLiteral("GIF"), 1, i18nc("@info:tooltip video format", "Loops in chats, in large files")},
+        {i18nc("time-lapse saved as pictures", "Frames"), framesProfile, i18nc("@info:tooltip time-lapse format", "Saves each frame as a picture in a folder")}};
     return formats;
 }
 
@@ -599,6 +600,99 @@ QStringList splitCommand(const QString &command)
     return args;
 }
 #endif
+
+/// A kept recording in the Recordings menu: its last frame, when, how big; a click shows it in its folder, the bin throws it away
+class RecordingRow : public QWidget
+{
+public:
+    RecordingRow(const SnapshotDirInfo &info, QMenu *menu)
+        : QWidget(menu)
+        , m_info(info)
+    {
+        setAttribute(Qt::WA_Hover);
+        setMouseTracking(true);
+        setFixedHeight(44);
+        setMinimumWidth(240);
+        QImageReader reader(info.thumbnail);
+        const QImage frame = reader.read();
+        if (!frame.isNull()) m_picture = KisLanczos::scaled(frame, QSize(56, 36) * devicePixelRatioF(), Qt::KeepAspectRatio);
+        m_picture.setDevicePixelRatio(devicePixelRatioF());
+        m_bin = new QToolButton(this);
+        m_bin->setAutoRaise(true);
+        m_bin->setFocusPolicy(Qt::NoFocus);
+        m_bin->setIcon(KisIconUtils::loadIcon(QStringLiteral("edit-delete")));
+        m_bin->setIconSize(QSize(16, 16));
+        m_bin->setFixedSize(28, 28);
+        m_bin->setToolTip(i18nc("@info:tooltip a kept time-lapse recording", "Delete"));
+        m_bin->hide();
+        QObject::connect(m_bin, &QToolButton::clicked, this, [this]() {
+            // the recycle bin keeps it, to be had back
+            if (!QFile::moveToTrash(m_info.path)) QDir(m_info.path).removeRecursively();
+            setEnabled(false);
+            hide();
+            if (QMenu *menu = qobject_cast<QMenu *>(parentWidget())) menu->adjustSize();
+        });
+    }
+
+protected:
+    void resizeEvent(QResizeEvent *) override
+    {
+        m_bin->move(width() - KisModernStyle::space1 - m_bin->width() - 2, (height() - m_bin->height()) / 2);
+    }
+
+    bool event(QEvent *event) override
+    {
+        if (event->type() == QEvent::HoverEnter || event->type() == QEvent::HoverLeave) {
+            m_bin->setVisible(event->type() == QEvent::HoverEnter);
+            update();
+        }
+        return QWidget::event(event);
+    }
+
+    void mousePressEvent(QMouseEvent *event) override
+    {
+        event->accept();
+    }
+
+    void mouseReleaseEvent(QMouseEvent *event) override
+    {
+        if (event->button() != Qt::LeftButton || !rect().contains(event->pos())) return;
+        QDesktopServices::openUrl(QUrl::fromLocalFile(m_info.path));
+        if (QMenu *menu = qobject_cast<QMenu *>(parentWidget())) menu->close();
+    }
+
+    void paintEvent(QPaintEvent *) override
+    {
+        QPainter painter(this);
+        painter.setRenderHint(QPainter::Antialiasing, true);
+        const QColor ink = palette().color(QPalette::Text);
+        const QRectF box = QRectF(rect()).adjusted(KisModernStyle::space1, 1, -KisModernStyle::space1, -1);
+        if (underMouse()) {
+            QColor hover = ink;
+            hover.setAlphaF(0.08);
+            painter.fillPath(KisModernStyle::squircle(box, KisModernStyle::cornerRadius), hover);
+        }
+        const QRectF picture(box.left() + KisModernStyle::space2, box.center().y() - 18, 56, 36);
+        if (!m_picture.isNull()) {
+            const QSizeF size = QSizeF(m_picture.size()) / m_picture.devicePixelRatio();
+            const QRectF shown(picture.center() - QPointF(size.width(), size.height()) / 2, size);
+            painter.save();
+            painter.setClipPath(KisModernStyle::squircle(shown, KisModernStyle::hairline + 1));
+            painter.drawImage(shown, m_picture);
+            painter.restore();
+        }
+        const QRectF text = box.adjusted(picture.right() - box.left() + KisModernStyle::space3, 0, -(underMouse() ? 36 : KisModernStyle::space2), 0);
+        painter.setPen(ink);
+        painter.drawText(text, Qt::AlignLeft | Qt::AlignVCenter, QLocale().toString(m_info.dateTime, QLocale::ShortFormat));
+        painter.setPen(KisModernStyle::secondaryInk(ink));
+        painter.drawText(text, Qt::AlignRight | Qt::AlignVCenter, QLocale().formattedDataSize(qint64(m_info.size), 1));
+    }
+
+private:
+    SnapshotDirInfo m_info;
+    QImage m_picture;
+    QToolButton *m_bin {nullptr};
+};
 
 } // namespace
 
@@ -1005,13 +1099,35 @@ public:
         menu->setToolTipsVisible(true);
 
         menu->addSeparator();
-        menu->addAction(i18nc("@action:inmenu the time-lapse recordings kept, to look through or delete", "Recordings…"), q, [this]() {
-            RecorderSnapshotsManager snapshotsManager(q);
-            snapshotsManager.execFor(snapshotDirectory);
-            refreshFrames();
+        // where they are kept, and each one kept: its last frame to know it by, how much room it takes
+        QMenu *recordings = menu->addMenu(i18nc("@title:menu the time-lapse recordings kept", "Recordings"));
+        recordings->setToolTipsVisible(true);
+        QObject::connect(recordings, &QMenu::aboutToShow, q, [this, recordings]() {
+            recordings->clear();
+            QAction *folder = recordings->addAction(KisIconUtils::loadIcon(QStringLiteral("folder")),
+                                                    QFontMetrics(recordings->font()).elidedText(QDir::toNativeSeparators(snapshotDirectory), Qt::ElideMiddle, 260),
+                                                    q, SLOT(slotSelectSnapshotDirectory()));
+            folder->setToolTip(i18nc("@info:tooltip the folder time-lapse recordings are kept in", "Keep them in another folder"));
+            auto *scanner = new RecorderSnapshotsScanner();
+            scanner->setup(snapshotDirectory);
+            QObject::connect(scanner, &QThread::finished, scanner, &QObject::deleteLater);
+            QObject::connect(scanner, &RecorderSnapshotsScanner::scanningFinished, recordings, [this, recordings](SnapshotDirInfoList found) {
+                std::sort(found.begin(), found.end(), [](const SnapshotDirInfo &a, const SnapshotDirInfo &b) { return a.dateTime > b.dateTime; });
+                bool first = true;
+                for (const SnapshotDirInfo &info : found) {
+                    // the image open now is still being recorded
+                    if (QDir(info.path) == QDir(outputDirectory)) continue;
+                    if (first) recordings->addSeparator();
+                    first = false;
+                    auto *row = new QWidgetAction(recordings);
+                    row->setDefaultWidget(new RecordingRow(info, recordings));
+                    recordings->addAction(row);
+                }
+                if (recordings->isVisible()) recordings->adjustSize();
+            });
+            QObject::connect(recordings, &QMenu::aboutToHide, scanner, [scanner]() { scanner->requestInterruption(); });
+            scanner->start();
         });
-        menu->addAction(i18nc("@action:inmenu where time-lapse recordings are kept", "Keep recordings in…"), q,
-                        SLOT(slotSelectSnapshotDirectory()));
         QObject::connect(menu, &QMenu::aboutToShow, q, [this]() {
             formatActions->actions()[formatIndex()]->setChecked(true);
         });

@@ -24,7 +24,6 @@ set(KRITA_RECORDERDOCKER_SOURCES
     ${KRITA_RECORDER_DIR}/recorder_format.cpp
     ${KRITA_RECORDER_DIR}/recorder_writer.cpp
     ${KRITA_RECORDER_DIR}/recorder_export.cpp
-    ${KRITA_RECORDER_DIR}/recorder_snapshots_manager.cpp
     ${KRITA_RECORDER_DIR}/recorder_snapshots_scanner.cpp
     ${KRITA_RECORDER_DIR}/recorder_directory_cleaner.cpp
     ${KRITA_RECORDER_DIR}/recorder_export_preprocessor.cpp
@@ -33,7 +32,6 @@ set(KRITA_RECORDERDOCKER_SOURCES
 
 set(KRITA_RECORDERDOCKER_UIS
     ${KRITA_RECORDER_DIR}/recorder_export.ui
-    ${KRITA_RECORDER_DIR}/recorder_snapshots_manager.ui
 )
 
 if(NOT ANDROID)

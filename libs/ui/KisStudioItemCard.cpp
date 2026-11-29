@@ -17,6 +17,7 @@
 #include <QHBoxLayout>
 #include <QKeyEvent>
 #include <QLabel>
+#include <QToolButton>
 #include <QMenu>
 #include <QMimeData>
 #include <QMouseEvent>
@@ -547,6 +548,7 @@ struct KisStudioItemCard::Private
     QLabel *note {nullptr};
     QHBoxLayout *choices {nullptr};
     QVBoxLayout *commands {nullptr};
+    QHBoxLayout *header {nullptr};
     bool recording {false};
     KisPopupCloser *closer {nullptr};
 };
@@ -588,6 +590,7 @@ KisStudioItemCard::KisStudioItemCard(KisMainWindow *mainWindow, const QIcon &ico
     });
     d->keyCap->cleared = [this]() { finishRecording(true); };
     header->addWidget(d->keyCap);
+    d->header = header;
     layout->addLayout(header);
 
     d->choices = new QHBoxLayout();
@@ -692,6 +695,22 @@ void KisStudioItemCard::addCommand(const Command &command)
         close();
     });
     d->commands->addWidget(row);
+}
+
+void KisStudioItemCard::addHeaderCommand(const Command &command)
+{
+    auto *button = new QToolButton(this);
+    button->setAutoRaise(true);
+    button->setFocusPolicy(Qt::NoFocus);
+    button->setIcon(command.icon);
+    button->setIconSize(QSize(18, 18));
+    button->setFixedSize(30, 30);
+    button->setToolTip(command.toolTip);
+    connect(button, &QToolButton::clicked, this, [this, run = command.run]() {
+        if (run) run();
+        close();
+    });
+    d->header->addWidget(button);
 }
 
 void KisStudioItemCard::popupBeside(QWidget *anchor)

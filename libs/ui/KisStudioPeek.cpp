@@ -12,13 +12,12 @@
 #include <QPainter>
 #include <QPointer>
 #include <QTimer>
-#include <QPainterPath>
 
-#include "KisStudioGlass.h"
-#include <QWidget>
+#include <QThreadPool>
 
 #include <KisModernStyle.h>
 #include <kis_canvas2.h>
+#include <kis_canvas_decoration.h>
 #include <kis_config.h>
 #include <kis_coordinates_converter.h>
 #include <kis_image.h>
@@ -96,47 +95,30 @@ void blur(QImage &image, int radius)
     }
 }
 
-class Squint : public QWidget
+/// The picture blurred, drawn by the canvas under every other decoration and under the glass, so it follows the view
+/// as the canvas does; the picture itself is read again on a worker thread now and then
+class Squint : public KisCanvasDecoration
 {
 public:
-    Squint(KisCanvas2 *canvas, QWidget *parent)
-        : QWidget(parent)
+    static QString id() { return QStringLiteral("studio_squint"); }
+
+    explicit Squint(KisCanvas2 *canvas)
+        : KisCanvasDecoration(id(), canvas->imageView())
         , m_canvas(canvas)
     {
-        setAttribute(Qt::WA_TransparentForMouseEvents);
-        setObjectName(QStringLiteral("studio_squint"));
-        // moves with the view at once, drawn from the picture it has; the picture itself is read again now and then
-        m_watch.setInterval(16);
-        connect(&m_watch, &QTimer::timeout, this, [this]() {
-            if (!m_canvas) return;
-            const QTransform now = m_canvas->coordinatesConverter()->imageToWidgetTransform();
-            if (now != m_shownTransform) update();
-            if (m_sinceRead.elapsed() < 150) return;
-            const bool moved = now != m_transform || size() != parentWidget()->size();
+        setPriority(-1000);
+        m_watch.setInterval(50);
+        QObject::connect(&m_watch, &QTimer::timeout, this, [this]() {
+            if (!m_canvas || m_busy) return;
+            if (m_sinceRead.elapsed() < 120) return;
+            const KisCoordinatesConverter *converter = m_canvas->coordinatesConverter();
+            const QRect rect = converter->widgetRectInImagePixels().toAlignedRect() & m_canvas->image()->bounds();
+            const qreal shownSize = converter->imageToWidgetTransform().mapRect(QRectF(rect)).size().width();
+            // read again when the image changed, or the view shows another part or at another size
+            const bool moved = rect != m_rect || qAbs(shownSize - m_shownSize) > 0.5;
             if (m_dirty || moved) refresh();
         });
-        connect(canvas->image().data(), &KisImage::sigImageUpdated, this, [this]() { m_dirty = true; });
-    }
-
-    void refresh()
-    {
-        m_dirty = false;
-        m_sinceRead.restart();
-        setGeometry(parentWidget()->rect());
-        const KisCoordinatesConverter *converter = m_canvas->coordinatesConverter();
-        m_transform = converter->imageToWidgetTransform();
-        KisImageSP image = m_canvas->image();
-        m_rect = converter->widgetRectInImagePixels().toAlignedRect() & image->bounds();
-        if (m_rect.isEmpty()) {
-            m_picture = QImage();
-        } else {
-            // a fifth of the view across: big shapes and values, little detail
-            const QRectF shown = m_transform.mapRect(QRectF(m_rect));
-            const int across = qMax(8, int(qMax(shown.width(), shown.height()) / 5));
-            m_picture = image->projection()->createThumbnailUncached(across, across, m_rect).convertToFormat(QImage::Format_ARGB32_Premultiplied);
-            blur(m_picture, 2);
-        }
-        update();
+        QObject::connect(canvas->image().data(), &KisImage::sigImageUpdated, this, [this]() { m_dirty = true; });
     }
 
     void start()
@@ -146,46 +128,82 @@ public:
         const QColor b = config.checkersColor2();
         m_checkers = QColor((a.red() + b.red()) / 2, (a.green() + b.green()) / 2, (a.blue() + b.blue()) / 2);
         refresh();
-        show();
-        // under the panels and the pill, over the picture
-        lower();
+        setVisible(true);
         m_watch.start();
     }
 
+    void stop()
+    {
+        m_watch.stop();
+        setVisible(false);
+        m_picture = QImage();
+        if (m_canvas) m_canvas->updateCanvas();
+    }
+
 protected:
-    void paintEvent(QPaintEvent *) override
+    void drawDecoration(QPainter &gc, const QRectF &, const KisCoordinatesConverter *converter, KisCanvas2 *) override
     {
         if (m_picture.isNull()) return;
-        QPainter painter(this);
-        painter.setRenderHint(QPainter::SmoothPixmapTransform);
-        // the glass panels are drawn by the canvas under this: their places are left as they are
-        QPainterPath open;
-        open.addRect(rect());
-        Q_FOREACH (const KisStudioGlass::Surface &surface, KisStudioGlass::surfacesOver(parentWidget())) {
-            QPainterPath pane;
-            pane.addRoundedRect(surface.rect, surface.radius, surface.radius);
-            open = open.subtracted(pane);
-        }
-        painter.setClipPath(open);
-        // where the view is now, not where it was when the picture was read: it stays on the image while panning
-        m_shownTransform = m_canvas ? m_canvas->coordinatesConverter()->imageToWidgetTransform() : m_transform;
-        painter.setTransform(m_shownTransform);
+        gc.save();
+        gc.setTransform(converter->imageToWidgetTransform());
+        gc.setRenderHint(QPainter::SmoothPixmapTransform, true);
         // see-through parts as the checkers look from afar, so nothing sharp shows through
-        painter.fillRect(QRectF(m_rect), m_checkers);
-        // blurred already: a smooth stretch is enough, where Lanczos at this size made every frame slow
-        painter.drawImage(QRectF(m_rect), m_picture);
+        gc.fillRect(QRectF(m_pictureRect), m_checkers);
+        // blurred already: the GPU's smooth stretch is enough
+        gc.drawImage(QRectF(m_pictureRect), m_picture);
+        gc.restore();
     }
 
 private:
+    void refresh()
+    {
+        if (!m_canvas || m_busy) return;
+        m_dirty = false;
+        m_sinceRead.restart();
+        const KisCoordinatesConverter *converter = m_canvas->coordinatesConverter();
+        KisImageSP image = m_canvas->image();
+        m_rect = converter->widgetRectInImagePixels().toAlignedRect() & image->bounds();
+        const QRectF shown = converter->imageToWidgetTransform().mapRect(QRectF(m_rect));
+        m_shownSize = shown.width();
+        if (m_rect.isEmpty()) {
+            m_picture = QImage();
+            m_canvas->updateCanvas();
+            return;
+        }
+        // a fifth of the view across: big shapes and values, little detail
+        const int across = qMax(8, int(qMax(shown.width(), shown.height()) / 5));
+        const QRect rect = m_rect;
+        KisPaintDeviceSP projection = image->projection();
+        m_busy = true;
+        QPointer<KisCanvas2> canvas = m_canvas;
+        QPointer<Squint> self(this);
+        QThreadPool::globalInstance()->start([self, canvas, projection, across, rect]() mutable {
+            QImage picture = projection->createThumbnailUncached(across, across, rect).convertToFormat(QImage::Format_ARGB32_Premultiplied);
+            blur(picture, 2);
+            QMetaObject::invokeMethod(qApp, [self, canvas, picture, rect]() {
+                if (!self) return;
+                Squint *squint = self.data();
+                squint->m_busy = false;
+                if (!squint->visible() || !canvas) return;
+                squint->m_picture = picture;
+                squint->m_pictureRect = rect;
+                canvas->updateCanvas();
+            }, Qt::QueuedConnection);
+        });
+    }
+
     QPointer<KisCanvas2> m_canvas;
     QTimer m_watch;
-    QTransform m_transform;
-    QTransform m_shownTransform;
     QElapsedTimer m_sinceRead;
     QColor m_checkers;
+    /// The part of the image the view shows, as last read, and how wide it was shown then
     QRect m_rect;
+    qreal m_shownSize {0};
+    /// The picture drawn and where in the image it is
     QImage m_picture;
+    QRect m_pictureRect;
     bool m_dirty {false};
+    bool m_busy {false};
 };
 } // namespace
 
@@ -201,13 +219,16 @@ void KisStudioPeek::springBack(QAction *action)
 
 void KisStudioPeek::setSquint(KisCanvas2 *canvas, bool on)
 {
-    QWidget *widget = canvas ? canvas->canvasWidget() : nullptr;
-    if (!widget) return;
-    Squint *squint = widget->findChild<Squint *>(QStringLiteral("studio_squint"), Qt::FindDirectChildrenOnly);
+    if (!canvas || !canvas->imageView()) return;
+    KisCanvasDecorationSP found = canvas->decoration(Squint::id());
+    auto *squint = static_cast<Squint *>(found.data());
     if (!on) {
-        delete squint;
+        if (squint) squint->stop();
         return;
     }
-    if (!squint) squint = new Squint(canvas, widget);
+    if (!squint) {
+        squint = new Squint(canvas);
+        canvas->addDecoration(KisCanvasDecorationSP(squint));
+    }
     squint->start();
 }

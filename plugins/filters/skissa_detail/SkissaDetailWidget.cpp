@@ -1494,7 +1494,7 @@ SkissaFewerWidget::SkissaFewerWidget(QWidget *parent, KisPaintDeviceSP dev)
         d->pixel->setRange(range);
         d->pixel->setDefaultValue(1);
     }
-    d->pixel->setToolTip(i18nc("@info:tooltip", "Above 1, pixel art"));
+    d->pixel->setToolTip(i18nc("@info:tooltip", "Above 1 is for pixel art"));
     connect(d->pixel, &KisStudioValueRow::valueChanged, this, [this](qreal value) {
         d->settings.pixel = qRound(value);
         d->tilesLater.start();
@@ -2894,7 +2894,7 @@ SkissaLightWidget::SkissaLightWidget(QWidget *parent, KisPaintDeviceSP dev)
     };
     d->threshold = add(i18nc("light effect: how bright a part must be to shine", "Threshold"), 0, 100, 0, percent, defaults.threshold * 100,
                        [this](qreal v) { d->settings.threshold = float(v / 100); });
-    d->threshold->setToolTip(i18nc("@info:tooltip", "Lower, more of the picture shines"));
+    d->threshold->setToolTip(i18nc("@info:tooltip", "Lower lets more of the picture shine"));
 
     d->parts = new KisStudioChips(this);
     d->parts->setTabs(true);

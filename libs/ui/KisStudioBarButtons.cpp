@@ -488,7 +488,7 @@ void KisStudioBarButtons::showCard(int index)
                               });
                           }
                       }});
-    card->addCommand({KisIconUtils::loadIcon(QStringLiteral("edit-delete")), i18nc("@info:tooltip", "Remove"),
+    card->addHeaderCommand({KisIconUtils::loadIcon(QStringLiteral("edit-delete")), i18nc("@info:tooltip", "Remove"),
                       [this, index, key]() {
                           QStringList items = d->items;
                           if (index < items.size() && items[index] == key) items.removeAt(index);

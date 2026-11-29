@@ -760,7 +760,7 @@ void KisStudioCanvasHud::contextMenuEvent(QContextMenuEvent *event)
 {
     event->accept();
     d->buttons->showRestoreCard(event->globalPos(), {[](KisStudioItemCard *card) {
-        card->addCommand({KisIconUtils::loadIcon(QStringLiteral("studio_hidden")), i18nc("@info:tooltip", "Hide"),
+        card->addHeaderCommand({KisIconUtils::loadIcon(QStringLiteral("studio_hidden")), i18nc("@info:tooltip", "Hide"),
                           []() { KisSettingsRegistry::instance()->setValue(shownKey, false); }});
     }});
 }
