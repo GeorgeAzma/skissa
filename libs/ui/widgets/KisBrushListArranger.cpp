@@ -272,6 +272,7 @@ void KisBrushListArranger::showDropTags(bool shown)
     chips.append({i18nc("brushes taken out of every list", "Hidden"), QString()});
     m_dropUrls << hiddenKey;
     m_dropTags->setChips(chips);
+    m_dropTags->setToolTip(i18nc("@info:tooltip tags shown while a brush is dragged", "Drop: put the brush in this tag\nCtrl+click brushes first: carry several"));
     m_dropTags->setCurrent(-1);
     const int side = KisModernStyle::space1;
     const int width = m_chooser->itemView()->width() - 2 * side;

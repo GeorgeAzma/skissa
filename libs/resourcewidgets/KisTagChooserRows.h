@@ -86,13 +86,12 @@ public:
         }
         const int folding = fold ? fold(index) : -1;
         if (folding >= 0) {
-            // a chevron after it, pointing down while open
-            const QPointF tip(text.left() + QFontMetrics(font).horizontalAdvance(index.data(Qt::DisplayRole).toString()) + 10,
-                              option.rect.center().y() + 0.5);
-            painter->setPen(QPen(faded(0.6), 1.3, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+            // a bare chevron in the middle: down to open what is folded, up to close it again
+            const QPointF tip(QRectF(option.rect).center() + QPointF(0, 0.5));
+            painter->setPen(QPen(faded(0.6), 1.4, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
             painter->setBrush(Qt::NoBrush);
-            if (folding) painter->drawPolyline(QPolygonF({tip + QPointF(-3.5, -1.8), tip + QPointF(0, 1.8), tip + QPointF(3.5, -1.8)}));
-            else painter->drawPolyline(QPolygonF({tip + QPointF(-1.8, -3.5), tip + QPointF(1.8, 0), tip + QPointF(-1.8, 3.5)}));
+            if (folding) painter->drawPolyline(QPolygonF({tip + QPointF(-4.5, 2.2), tip + QPointF(0, -2.2), tip + QPointF(4.5, 2.2)}));
+            else painter->drawPolyline(QPolygonF({tip + QPointF(-4.5, -2.2), tip + QPointF(0, 2.2), tip + QPointF(4.5, -2.2)}));
         }
         const bool out = excluded && excluded(index);
         painter->setPen(add || folding >= 0 || out ? KisModernStyle::secondaryInk(ink) : ink);
@@ -214,11 +213,11 @@ public:
     int combinedRow() const { return rowOf(Combined); }
     bool isNewTag(const QModelIndex &index) const { return index.isValid() && typeOf(index) == NewTag; }
     bool isFoldRow(const QModelIndex &index) const { return index.isValid() && typeOf(index) == Fold; }
-    /// Whether the row is in the fold (a folded tag or an extra)
+    /// Whether the row is in the fold (a folded tag or an extra), between "New tag…" and the chevron
     bool isInFold(const QModelIndex &index) const
     {
         const int fold = foldRow();
-        return fold >= 0 && index.isValid() && index.row() > fold && typeOf(index) != Combined;
+        return fold >= 0 && index.isValid() && index.row() > newTagRow() && index.row() < fold;
     }
     /// The tag's url or the extra's key; empty for the other rows
     QString keyAt(const QModelIndex &index) const
@@ -291,8 +290,9 @@ public:
         case NewTag:
             return role == Qt::DisplayRole ? QVariant(i18nc("@item:inlistbox", "New tag…")) : QVariant();
         case Fold:
-            return role == Qt::DisplayRole ? QVariant(i18nc("@item:inlistbox the tags put away under a fold", "More")) : QVariant();
+            return QVariant();
         case Extra:
+            if (role == Qt::ToolTipRole) return i18nc("@info:tooltip a kind of brush in the tag list", "Ctrl+click: add\nAlt+click: leave out");
             return role == Qt::DisplayRole ? QVariant(m_extras[row.second].second) : QVariant();
         case Combined:
             return role == Qt::DisplayRole ? QVariant(m_combined) : QVariant();
@@ -300,6 +300,13 @@ public:
             break;
         }
         if (role == Qt::DisplayRole && isAll(index)) return KisResourceOrder::allName();
+        if (role == Qt::ToolTipRole && QAbstractProxyModel::data(index, Qt::UserRole + KisAllTagsModel::Id).toInt() < 0) {
+            return i18nc("@info:tooltip a kind of brush in the tag list", "Ctrl+click: add\nAlt+click: leave out");
+        }
+        if (role == Qt::ToolTipRole) {
+            return i18nc("@info:tooltip a tag in the tag list; the chevron is the fold at the list's end",
+                         "Ctrl+click: add\nAlt+click: leave out\nDrag to the chevron: fold away\nDrag onto a brush: tag it\nRight-click: rename");
+        }
         return QAbstractProxyModel::data(index, role);
     }
 
@@ -337,12 +344,13 @@ private:
             else m_rows.append({Source, row});
         }
         m_rows.append({NewTag, 0});
+        // opened, what it holds shows above the chevron, which stays the list's last row
         if (!folded.isEmpty() || !m_extras.isEmpty()) {
-            m_rows.append({Fold, 0});
             if (m_open) {
                 for (int row : folded) m_rows.append({Source, row});
                 for (int extra = 0; extra < m_extras.size(); extra++) m_rows.append({Extra, extra});
             }
+            m_rows.append({Fold, 0});
         }
         // always there, hidden from the list: naming a choice of several doesn't lay the rows out again
         m_rows.append({Combined, 0});

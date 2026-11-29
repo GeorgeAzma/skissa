@@ -92,7 +92,8 @@ KisTagChooserWidget::KisTagChooserWidget(KisTagModel* model, QString resourceTyp
     setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
 
     d->comboBox = new QComboBox(this);
-    d->comboBox->setToolTip(i18n("Tag"));
+    d->comboBox->setToolTip(i18nc("@info:tooltip the tag list and its gestures; the chevron is the fold at its end",
+                                  "Tag\nCtrl+click: add another\nAlt+click: leave out\nDrag to the chevron: fold away\nDrag onto a brush: tag it"));
     d->comboBox->setFrame(false);
     d->comboBox->setSizePolicy(QSizePolicy::Policy::Expanding , QSizePolicy::Policy::Fixed);
 
@@ -536,7 +537,8 @@ void KisTagChooserWidget::dropTag(const QPoint &pos)
     if (d->dropLine) d->dropLine->deleteLater();
     if (from < 0 || to < 0) return;
     const int fold = d->rows->foldRow();
-    const bool intoFold = fold >= 0 && to > fold;
+    // past "New tag…": among the folded ones, or on the chevron
+    const bool intoFold = fold >= 0 && to > d->rows->newTagRow();
     // the tags in the list's order, the moved one after as many of them as were above the line; folded ones the
     // closed fold hides keep their places after the others
     QStringList shown;
