@@ -47,6 +47,7 @@
 
 #include <KoColorDisplayRendererInterface.h>
 #include <KisModernStyle.h>
+#include <QVariantAnimation>
 
 static constexpr int BUTTON_SIZE = 30;
 static constexpr int BUFFER_SPACE = 5;
@@ -121,7 +122,8 @@ struct KisSelectionActionsPanel::Private {
 
     /// While the canvas moves the bar is away, back once it rests: it followed a frame late and jumped
     QTimer *settle = nullptr;
-    bool moving = false;
+    /// Carries the bar to where the view puts it once the view rests
+    QVariantAnimation *glide = nullptr;
 };
 
 
@@ -169,10 +171,22 @@ KisSelectionActionsPanel::KisSelectionActionsPanel(KisViewManager *viewManager)
     d->settle = new QTimer(this);
     d->settle->setSingleShot(true);
     d->settle->setInterval(200);
-    connect(d->settle, &QTimer::timeout, this, [this]() {
-        d->moving = false;
-        updatePositioning();
+    d->glide = new QVariantAnimation(this);
+    d->glide->setDuration(KisModernStyle::changeDuration);
+    d->glide->setEasingCurve(KisModernStyle::motionCurve());
+    connect(d->glide, &QVariantAnimation::valueChanged, this, [this](const QVariant &value) {
+        d->m_dragHandle.position = value.toPoint();
+        movePanelWidgets();
         if (d->m_viewManager->canvasBase()) d->m_viewManager->canvasBase()->updateCanvasDecorations();
+    });
+    connect(d->settle, &QTimer::timeout, this, [this]() {
+        if (!d->m_visible || d->m_pressed) return;
+        const QPoint target = currentTopLeftPosition();
+        if (target == d->m_dragHandle.position) return;
+        d->glide->stop();
+        d->glide->setStartValue(d->m_dragHandle.position);
+        d->glide->setEndValue(target);
+        d->glide->start();
     });
 
     connect(KisPart::instance()->currentMainwindow(), SIGNAL(themeChanged()), this, SLOT(themeChanged()));
@@ -192,7 +206,7 @@ void KisSelectionActionsPanel::draw(QPainter &painter, const KoColorDisplayRende
 {
     KisSelectionSP selection = d->m_viewManager->selection();
 
-    if (!selection || !d->m_enabled || !d->m_visible || d->moving) {
+    if (!selection || !d->m_enabled || !d->m_visible) {
         return;
     }
 
@@ -764,7 +778,7 @@ void KisSelectionActionsPanel::movePanelWidgets()
         return;
 
     // don't show the widgets if the panel is hidden
-    if (!d->m_visible || d->moving)
+    if (!d->m_visible)
         return;
 
     if (d->orientation == Orientation::Vertical) {
@@ -895,11 +909,8 @@ void KisSelectionActionsPanel::canvasStateChanged()
         updatePositioning();
         return;
     }
-    if (!d->moving) {
-        d->moving = true;
-        for (KisSelectionActionsPanelButton *button : d->m_buttons) button->hide();
-        d->m_handleWidget->hide();
-    }
+    // it stays where it is on screen while the view moves under it (following each step, its widgets and its
+    // drawing on the canvas came a frame apart and it jumped), then glides to its place once the view rests
     d->settle->start();
 }
 

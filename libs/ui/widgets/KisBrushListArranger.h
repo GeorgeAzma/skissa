@@ -15,6 +15,7 @@
 class KisResourceItemChooser;
 class KisTagChooserWidget;
 class KisStudioChips;
+class QLabel;
 class QDropEvent;
 class QToolButton;
 class QModelIndex;
@@ -78,6 +79,9 @@ private:
     void tagBrushes(const QString &url, const QVector<int> &ids);
     /// While a brush is dragged, the user's tags over the list to drop it on
     void showDropTags(bool shown);
+    /// A picture of the row \p index under the pointer, held where it was pressed (\p pressPos, in the list)
+    void showGhost(const QModelIndex &index, const QPoint &pressPos);
+    void moveGhost(const QPoint &globalPos);
 
     KisResourceItemChooser *m_chooser;
     QPointer<KisTagChooserWidget> m_tags;
@@ -107,7 +111,13 @@ private:
     bool m_marking {false};
     /// A brush carried over the list: the tags to drop it on, and each chip's tag url
     bool m_carrying {false};
+    /// The bar the tags to drop on sit in, over the list's top
+    QWidget *m_dropBar {nullptr};
     KisStudioChips *m_dropTags {nullptr};
+    /// A picture of what is carried, under the pointer
+    QLabel *m_ghost {nullptr};
+    /// Where the pointer holds the picture
+    QPoint m_ghostGrab;
     QStringList m_dropUrls;
 };
 

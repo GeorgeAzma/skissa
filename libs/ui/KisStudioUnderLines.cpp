@@ -4,8 +4,8 @@
  *  SPDX-License-Identifier: GPL-2.0-or-later
  */
 #include "KisStudioUnderLines.h"
+#include "widgets/KisStudioChips.h"
 
-#include <QCheckBox>
 #include <QFuture>
 #include <QtConcurrent>
 
@@ -96,20 +96,28 @@ QWidget *KisStudioUnderLines::chooser(KisMainWindow *mainWindow, QWidget *parent
     KisViewManager *view = mainWindow ? mainWindow->viewManager() : nullptr;
     KisCanvasResourceProvider *resources = view ? view->canvasResourceProvider() : nullptr;
     if (!resources) return nullptr;
-    auto *box = new QCheckBox(i18nc("@option:check a brush paints the colors under line art, not the lines' layer", "Behind lines"), parent);
-    box->setToolTip(i18nc("@info:tooltip", "On line art, paints the colors layer under it"));
-    auto refresh = [box, resources]() {
+    // a switch row, as the editor's other on-or-off settings are
+    auto *row = new KisStudioChips(parent);
+    row->setSwitches(true);
+    const QString name = i18nc("@option:check a brush paints the colors under line art, not the lines' layer", "Behind lines");
+    const QString tip = i18nc("@info:tooltip", "On line art, paints the colors layer under it");
+    auto refresh = [row, resources, name, tip]() {
         const KisPaintOpPresetSP preset = resources->currentPreset();
-        QSignalBlocker blocker(box);
-        box->setChecked(preset && preset->settings()->getBool(settingName(), false));
+        KisStudioChips::Chip chip;
+        chip.text = name;
+        chip.toolTip = tip;
+        chip.on = preset && preset->settings()->getBool(settingName(), false);
+        row->setChips({chip});
     };
     refresh();
-    QObject::connect(box, &QCheckBox::toggled, box, [resources](bool on) {
+    QObject::connect(row, &KisStudioChips::clicked, row, [resources, refresh](int) {
         const KisPaintOpPresetSP preset = resources->currentPreset();
-        if (preset) preset->settings()->setProperty(settingName(), on);
+        if (!preset) return;
+        preset->settings()->setProperty(settingName(), !preset->settings()->getBool(settingName(), false));
+        refresh();
     });
-    QObject::connect(resources->resourceManager(), &KoCanvasResourceProvider::canvasResourceChanged, box, [refresh](int key) {
+    QObject::connect(resources->resourceManager(), &KoCanvasResourceProvider::canvasResourceChanged, row, [refresh](int key) {
         if (key == KoCanvasResource::CurrentPaintOpPreset) refresh();
     });
-    return box;
+    return row;
 }

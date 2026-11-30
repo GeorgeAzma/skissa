@@ -10,9 +10,12 @@
 #include <QDropEvent>
 #include <QFileInfo>
 #include <QKeyEvent>
+#include <QLabel>
 #include <QLineEdit>
 #include <QMenu>
 #include <QMimeData>
+#include <QPainter>
+#include <QPainterPath>
 #include <QToolButton>
 #include <QUrl>
 
@@ -42,6 +45,23 @@ namespace
 {
 
 const QString hiddenKey = QStringLiteral("skissa:hidden");
+
+/// A bar of the panel's own color, so what is on it reads over the list under it
+class DropBar : public QWidget
+{
+public:
+    using QWidget::QWidget;
+
+protected:
+    void paintEvent(QPaintEvent *) override
+    {
+        QPainter painter(this);
+        painter.setRenderHint(QPainter::Antialiasing, true);
+        QColor ground = palette().color(QPalette::Window);
+        ground.setAlphaF(0.94);
+        painter.fillPath(KisModernStyle::squircle(QRectF(rect()), KisModernStyle::tileRadius + KisModernStyle::space1), ground);
+    }
+};
 
 bool isImportable(const QString &file)
 {
@@ -245,11 +265,15 @@ void KisBrushListArranger::showDropTags(bool shown)
 {
     if (!shown) {
         m_carrying = false;
-        if (m_dropTags) m_dropTags->hide();
+        if (m_dropBar) m_dropBar->hide();
+        if (m_ghost) m_ghost->hide();
         return;
     }
     m_carrying = true;
-    if (!m_dropTags) m_dropTags = new KisStudioChips(m_chooser->itemView());
+    if (!m_dropBar) {
+        m_dropBar = new DropBar(m_chooser->itemView());
+        m_dropTags = new KisStudioChips(m_dropBar);
+    }
     // the user's tags in their order, folded ones too, then Hidden
     KisTagModel tags(ResourceType::PaintOpPresets);
     QVector<KisTagSP> theirs;
@@ -275,10 +299,54 @@ void KisBrushListArranger::showDropTags(bool shown)
     m_dropTags->setToolTip(i18nc("@info:tooltip tags shown while a brush is dragged", "Drop: put the brush in this tag\nCtrl+click brushes first: carry several"));
     m_dropTags->setCurrent(-1);
     const int side = KisModernStyle::space1;
+    const int pad = KisModernStyle::space1;
     const int width = m_chooser->itemView()->width() - 2 * side;
-    m_dropTags->setGeometry(side, side, width, m_dropTags->heightForWidth(width));
+    const int height = m_dropTags->heightForWidth(width - 2 * pad);
+    m_dropBar->setGeometry(side, side, width, height + 2 * pad);
+    m_dropTags->setGeometry(pad, pad, width - 2 * pad, height);
     m_dropTags->show();
-    m_dropTags->raise();
+    m_dropBar->show();
+    m_dropBar->raise();
+}
+
+void KisBrushListArranger::showGhost(const QModelIndex &index, const QPoint &pressPos)
+{
+    QAbstractItemView *view = m_chooser->itemView();
+    const QRect row = view->visualRect(index);
+    if (row.isEmpty()) return;
+    // the row as it looks, a little see-through, held where it was pressed
+    const qreal ratio = view->devicePixelRatioF();
+    QPixmap picture(row.size() * ratio);
+    picture.setDevicePixelRatio(ratio);
+    picture.fill(Qt::transparent);
+    {
+        QPainter painter(&picture);
+        painter.setRenderHint(QPainter::Antialiasing, true);
+        const QPainterPath shape = KisModernStyle::squircle(QRectF(QPointF(), row.size()), KisModernStyle::tileRadius);
+        QColor ground = view->palette().color(QPalette::Window);
+        ground.setAlphaF(0.9);
+        painter.fillPath(shape, ground);
+        painter.setClipPath(shape);
+        painter.setOpacity(0.9);
+        painter.drawPixmap(0, 0, view->viewport()->grab(row));
+    }
+    if (!m_ghost) {
+        m_ghost = new QLabel(nullptr, Qt::ToolTip | Qt::FramelessWindowHint | Qt::NoDropShadowWindowHint);
+        m_ghost->setAttribute(Qt::WA_TranslucentBackground);
+        m_ghost->setAttribute(Qt::WA_TransparentForMouseEvents);
+        m_ghost->setAttribute(Qt::WA_ShowWithoutActivating);
+        connect(view, &QObject::destroyed, m_ghost, &QObject::deleteLater);
+    }
+    m_ghost->setPixmap(picture);
+    m_ghost->resize(row.size());
+    m_ghostGrab = pressPos - row.topLeft();
+    moveGhost(view->viewport()->mapToGlobal(pressPos));
+    m_ghost->show();
+}
+
+void KisBrushListArranger::moveGhost(const QPoint &globalPos)
+{
+    if (m_ghost && m_ghost->isVisible()) m_ghost->move(globalPos - m_ghostGrab);
 }
 
 void KisBrushListArranger::startAdding()
@@ -743,6 +811,9 @@ bool KisBrushListArranger::eventFilter(QObject *watched, QEvent *event)
         if (!m_carrying && inside && QLineF(mouse->pos(), m_pressPos).length() > KisModernStyle::dragDistance(mouse)) {
             m_reordering = bool(orderedTag());
             showDropTags(true);
+            if (QAbstractItemModel *model = view->model()) {
+                if (m_pressedRow < model->rowCount()) showGhost(model->index(m_pressedRow, 0), m_pressPos);
+            }
         }
         if (m_carrying && !inside) {
             m_reordering = false;
@@ -751,6 +822,7 @@ bool KisBrushListArranger::eventFilter(QObject *watched, QEvent *event)
             return false;
         }
         if (m_carrying) {
+            moveGhost(mouse->globalPos());
             const int chip = m_dropTags->chipAt(m_dropTags->mapFromGlobal(mouse->globalPos()));
             m_dropTags->setCurrent(chip);
             if (chip < 0 && m_reordering) showDropLine(mouse->pos());
