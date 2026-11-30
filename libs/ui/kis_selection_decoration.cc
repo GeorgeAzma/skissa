@@ -208,7 +208,8 @@ void KisSelectionDecoration::antsAttackEvent()
     KisSelectionSP selection = view()->selection();
     if (!selection) return;
 
-    if (selectionIsActive()) {
+    // a still edge needs no frames
+    if (selectionIsActive() && !KisConfig(true).readEntry("StudioSelectionSoft", true)) {
         m_offset = (m_offset + 1) % (ANT_ADVANCE_WIDTH);
         m_antsPen.setDashOffset(m_offset);
         view()->canvasBase()->updateCanvas();
@@ -288,13 +289,38 @@ void KisSelectionDecoration::drawDecoration(QPainter& gc, const QRectF& updateRe
 
         gc.setOpacity(m_opacity);
 
-        // render selection outline in white
-        gc.setPen(m_outlinePen);
-        gc.drawPath(m_outlinePath);
+        if (KisConfig(true).readEntry("StudioSelectionSoft", true)) {
+            // Skissa: a still edge, a shadow just outside it fading over a few screen pixels, so the edge reads on
+            // any picture without crawling and the rest of the picture keeps its colors
+            gc.save();
+            QPainterPath outside;
+            outside.setFillRule(Qt::OddEvenFill);
+            outside.addRect(transform.inverted().mapRect(QRectF(gc.viewport())).adjusted(-50, -50, 50, 50));
+            outside.addPath(m_outlinePath);
+            gc.setClipPath(outside, Qt::IntersectClip);
+            gc.setRenderHint(QPainter::Antialiasing, true);
+            const qreal widths[] = {20, 13, 8, 4.5};
+            for (const qreal width : widths) {
+                QPen shade(QColor(0, 0, 0, 22), width, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);
+                shade.setCosmetic(true);
+                gc.setPen(shade);
+                gc.drawPath(m_outlinePath);
+            }
+            gc.restore();
+            QPen edge(QColor(255, 255, 255, 235), 1.25, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);
+            edge.setCosmetic(true);
+            gc.setRenderHint(QPainter::Antialiasing, true);
+            gc.setPen(edge);
+            gc.drawPath(m_outlinePath);
+        } else {
+            // render selection outline in white
+            gc.setPen(m_outlinePen);
+            gc.drawPath(m_outlinePath);
 
-        // render marching ants in black (above the white outline)
-        gc.setPen(m_antsPen);
-        gc.drawPath(m_outlinePath);
+            // render marching ants in black (above the white outline)
+            gc.setPen(m_antsPen);
+            gc.drawPath(m_outlinePath);
+        }
     }
 
     if (flashing && !m_outlinePath.isEmpty()) {

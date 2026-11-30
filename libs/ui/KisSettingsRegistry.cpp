@@ -556,6 +556,16 @@ QVector<Setting> describeAll()
         mask.alpha = true;
         all << mask;
         all << toggle(QStringLiteral("selectionActionBar"), false, i18nc("setting", "Selection actions bar"));
+        {
+            // a still edge with a soft shadow outside it, or Krita's marching ants
+            Setting soft = toggle(QStringLiteral("StudioSelectionSoft"), true, i18nc("setting", "Soft selection edge"), R::Fork | R::OwnNotice);
+            soft.written = [](const QVariant &) {
+                Q_FOREACH (QPointer<KisView> view, KisPart::instance()->views()) {
+                    if (view && view->canvasBase()) view->canvasBase()->updateCanvas();
+                }
+            };
+            all << soft;
+        }
         Setting channels = toggle(QStringLiteral("showSingleChannelAsColor"), false, i18nc("setting", "Channels in color"));
         // The canvas reads this while drawing, so redraw what is already there
         channels.written = [](const QVariant &) {

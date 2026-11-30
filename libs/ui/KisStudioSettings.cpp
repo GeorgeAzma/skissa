@@ -1570,9 +1570,10 @@ QVector<CardDef> makeCards()
             b.number(QStringLiteral("pixelGridDrawingThreshold"), from);
         });
     add(QStringLiteral("canvas"), QStringLiteral("selection"), i18nc("settings card", "Selection"),
-        {QStringLiteral("selectionOutlineOpacity"), QStringLiteral("selectionOverlayMaskColor"), QStringLiteral("selectionActionBar")},
+        {QStringLiteral("selectionOutlineOpacity"), QStringLiteral("StudioSelectionSoft"), QStringLiteral("selectionOverlayMaskColor"), QStringLiteral("selectionActionBar")},
         QStringLiteral("marching ants outline mask overlay color actions bar popup buttons floating toolbar"), [](Builder &b) {
             b.number(QStringLiteral("selectionOutlineOpacity"), {i18nc("selection", "Outline"), 100, 0, QStringLiteral("%")});
+            b.toggle(QStringLiteral("StudioSelectionSoft"), i18nc("selection", "Soft edge"));
             b.color(QStringLiteral("selectionOverlayMaskColor"), true, i18nc("selection", "Mask color"));
             b.toggle(QStringLiteral("selectionActionBar"), i18nc("selection", "Actions bar"));
         });
