@@ -396,7 +396,9 @@ protected:
         painter.setBrush(isEnabled() ? recordRed : inkOf(this, 0.18));
         const QPointF c = ring.center();
         if (isChecked()) {
-            painter.drawPath(KisModernStyle::squircle(QRectF(c - QPointF(5, 5), QSizeF(10, 10)), 3));
+            // a pause: turning it off keeps the recording, and on again goes on with it
+            painter.drawPath(KisModernStyle::squircle(QRectF(c - QPointF(5, 5.5), QSizeF(3.6, 11)), 1.5));
+            painter.drawPath(KisModernStyle::squircle(QRectF(c + QPointF(1.4, -5.5), QSizeF(3.6, 11)), 1.5));
         } else {
             painter.drawEllipse(c, 7, 7);
         }
@@ -918,11 +920,13 @@ public:
     {
         recordToggleAction->setChecked(isRecording);
         recordToggleAction->setEnabled(true);
+        // pinned anywhere, the button shows what a click does next: pause while recording, record while paused
+        recordToggleAction->setIcon(KisIconUtils::loadIcon(isRecording ? QStringLiteral("animation_pause") : QStringLiteral("media-record")));
 
         QSignalBlocker blocker(recordButton);
         recordButton->setChecked(isRecording);
         if (!isRecording) recordButton->setActive(false);
-        recordButton->setToolTip(isRecording ? i18nc("Stop recording the canvas", "Stop") : i18nc("Start recording the canvas", "Record"));
+        recordButton->setToolTip(isRecording ? i18nc("Pause recording the canvas", "Pause") : i18nc("Start recording the canvas", "Record"));
         if (canvas && !canRecord()) {
             recordButton->setEnabled(false);
             recordButton->setToolTip(i18n("Image too large to be recorded"));

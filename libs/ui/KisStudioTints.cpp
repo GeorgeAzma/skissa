@@ -26,28 +26,31 @@ namespace
 {
 const QString key = QStringLiteral("StudioItemTints");
 
-QJsonObject saved()
+QString savedText()
 {
-    return QJsonDocument::fromJson(KisConfig(true).readEntry<QString>(key, QString()).toUtf8()).object();
+    return KisConfig(true).readEntry<QString>(key, QString());
 }
 
-/// Read once and again only after a change: lists paint every row with it
-QHash<QString, QColor> &cache()
+QJsonObject saved()
+{
+    return QJsonDocument::fromJson(savedText().toUtf8()).object();
+}
+
+/// Parsed again only when the saved text differs: lists paint every row with it, and whoever hears of a change
+/// first (an undo too) reads the new colors
+const QHash<QString, QColor> &cache()
 {
     static QHash<QString, QColor> colors;
-    static bool read = false;
-    if (!read) {
-        read = true;
-        const QJsonObject object = saved();
+    static QString parsed;
+    const QString text = savedText();
+    if (text != parsed) {
+        parsed = text;
+        colors.clear();
+        const QJsonObject object = QJsonDocument::fromJson(text.toUtf8()).object();
         for (auto it = object.begin(); it != object.end(); ++it) {
             const QColor color(it.value().toString());
             if (color.isValid()) colors.insert(it.key(), color);
         }
-        QObject::connect(KisSettingsRegistry::instance(), &KisSettingsRegistry::valueChanged, [](const QString &id) {
-            if (id != key) return;
-            read = false;
-            colors.clear();
-        });
     }
     return colors;
 }
@@ -56,11 +59,11 @@ QHash<QString, QColor> &cache()
 class TintRow : public QWidget
 {
 public:
-    TintRow(const QString &item, std::function<void()> more, QMenu *menu)
-        : QWidget(menu)
+    TintRow(const QString &item, std::function<void()> more, std::function<void()> done, QWidget *parent)
+        : QWidget(parent)
         , m_item(item)
         , m_more(std::move(more))
-        , m_menu(menu)
+        , m_done(std::move(done))
     {
         setMouseTracking(true);
         const int count = KisStudioTints::offered().size() + 1 + (m_more ? 1 : 0);
@@ -132,7 +135,8 @@ protected:
         const QVector<QColor> colors = KisStudioTints::offered();
         const QString item = m_item;
         std::function<void()> more = m_more;
-        if (m_menu) m_menu->close();
+        // what holds the row closes first; this row may go with it
+        if (m_done) m_done();
         if (at < colors.size()) KisStudioTints::set(item, colors[at]);
         else if (at == colors.size()) KisStudioTints::set(item, QColor());
         else if (more) more();
@@ -144,7 +148,7 @@ protected:
     }
 
 private:
-    static constexpr int cell = 30;
+    static constexpr int cell = 26;
 
     int slotCount() const
     {
@@ -164,7 +168,7 @@ private:
 
     QString m_item;
     std::function<void()> m_more;
-    QPointer<QMenu> m_menu;
+    std::function<void()> m_done;
     int m_hover {-1};
 };
 }
@@ -197,10 +201,16 @@ QVector<QColor> KisStudioTints::offered()
 void KisStudioTints::addRow(QMenu *menu, const QString &item, int position, std::function<void()> more)
 {
     auto *action = new QWidgetAction(menu);
-    action->setDefaultWidget(new TintRow(item, std::move(more), menu));
+    QPointer<QMenu> closing = menu;
+    action->setDefaultWidget(new TintRow(item, std::move(more), [closing]() { if (closing) closing->close(); }, menu));
     QAction *first = menu->actions().value(position);
     menu->insertAction(first, action);
     if (first) menu->insertSeparator(first);
+}
+
+QWidget *KisStudioTints::makeRow(QWidget *parent, const QString &item, std::function<void()> done, std::function<void()> more)
+{
+    return new TintRow(item, std::move(more), std::move(done), parent);
 }
 
 void KisStudioTints::paintStripe(QPainter *painter, const QRectF &tile, qreal radius, const QColor &color)

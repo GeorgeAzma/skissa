@@ -18,6 +18,8 @@
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPointer>
+#include <QLinearGradient>
+#include <QAbstractButton>
 #include <QPushButton>
 #include <QSpinBox>
 #include <QTimer>
@@ -247,6 +249,116 @@ private:
     QPointer<QWidget> m_over;
 };
 
+/// The time-lapse's controls over the bottom of the overview's picture, on a fade into the panel: shown while the
+/// pointer is on the picture, and while recording (they are its sign)
+class ControlsOnPicture : public QObject
+{
+public:
+    ControlsOnPicture(QWidget *picture, QWidget *controls)
+        : QObject(picture)
+        , m_picture(picture)
+        , m_controls(controls)
+        , m_fade(new QWidget(picture))
+    {
+        m_fade->setAttribute(Qt::WA_TransparentForMouseEvents);
+        m_fade->installEventFilter(this);
+        controls->setParent(picture);
+        controls->setProperty("studioOverlay", true);
+        // hover moves tell where the pointer is: entering is not always sent
+        picture->setAttribute(Qt::WA_Hover, true);
+        picture->installEventFilter(this);
+        controls->installEventFilter(this);
+        Q_FOREACH (QAbstractButton *button, controls->findChildren<QAbstractButton *>()) {
+            if (!button->isCheckable()) continue;
+            m_record = button;
+            connect(button, &QAbstractButton::toggled, this, [this]() { update(); });
+            break;
+        }
+        place();
+        update();
+    }
+
+    ~ControlsOnPicture() override
+    {
+        delete m_fade.data();
+    }
+
+    bool eventFilter(QObject *watched, QEvent *event) override
+    {
+        if (watched == m_fade && event->type() == QEvent::Paint) {
+            // the panel's ink fading in under the controls, so they read on any picture
+            QPainter painter(m_fade);
+            QLinearGradient fade(0, 0, 0, m_fade->height());
+            QColor ink = m_fade->palette().color(QPalette::Window);
+            ink.setAlphaF(0.0);
+            fade.setColorAt(0, ink);
+            ink.setAlphaF(0.85);
+            fade.setColorAt(0.45, ink);
+            fade.setColorAt(1, ink);
+            painter.fillRect(m_fade->rect(), fade);
+            return true;
+        }
+        switch (event->type()) {
+        case QEvent::Resize:
+        case QEvent::LayoutRequest:
+            place();
+            break;
+        case QEvent::Enter:
+        case QEvent::HoverEnter:
+        case QEvent::HoverMove:
+        case QEvent::MouseMove:
+            if (!m_hovered) {
+                m_hovered = true;
+                update();
+            }
+            break;
+        case QEvent::Leave:
+        case QEvent::HoverLeave:
+            // leaving the picture, not going onto the controls over it
+            if (watched == m_picture && m_hovered) {
+                QTimer::singleShot(0, this, [this]() {
+                    m_hovered = m_controls && m_controls->underMouse();
+                    update();
+                });
+            }
+            break;
+        default:
+            break;
+        }
+        return false;
+    }
+
+private:
+    void place()
+    {
+        if (!m_picture || !m_controls) return;
+        const int side = KisModernStyle::space2;
+        const int height = m_controls->sizeHint().height();
+        const QRect at(side, m_picture->height() - height - side, m_picture->width() - 2 * side, height);
+        m_controls->setGeometry(at);
+        if (m_fade) m_fade->setGeometry(0, at.top() - height, m_picture->width(), m_picture->height() - at.top() + height);
+    }
+
+    void update()
+    {
+        if (!m_picture || !m_controls) return;
+        const bool shown = m_hovered || (m_record && m_record->isChecked());
+        m_controls->setVisible(shown);
+        if (m_fade) {
+            m_fade->setVisible(shown);
+            m_fade->raise();
+        }
+        m_controls->raise();
+        place();
+    }
+
+    QPointer<QWidget> m_picture;
+    QPointer<QWidget> m_controls;
+    QPointer<QWidget> m_fade;
+    QPointer<QAbstractButton> m_record;
+    bool m_hovered {false};
+};
+
 class FitOnRightClick : public QObject
 {
 public:
@@ -297,12 +409,12 @@ std::function<void()> withTimelapse(QDockWidget *dock, QWidget *content, QWidget
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(KisModernStyle::space2);
     layout->addWidget(content, 1);
-    layout->addWidget(controls);
-    controls->show();
     preview->setParent(picture);
     preview->setProperty("studioOverlay", true);
     preview->hide();
     auto *cover = new Cover(picture, preview);
+    // over the picture rather than under it: the picture keeps the panel's whole height
+    auto *onPicture = new ControlsOnPicture(picture, controls);
     dock->setWidget(box);
 
     QPointer<QDockWidget> panel = dock;
@@ -312,8 +424,14 @@ std::function<void()> withTimelapse(QDockWidget *dock, QWidget *content, QWidget
     QPointer<QWidget> theirControls = controls;
     QPointer<QWidget> theirPreview = preview;
     QPointer<Cover> covering = cover;
-    return [panel, shownContent, merged, theirPage, theirControls, theirPreview, covering]() {
+    QPointer<ControlsOnPicture> overlaid = onPicture;
+    return [panel, shownContent, merged, theirPage, theirControls, theirPreview, covering, overlaid]() {
         if (covering) covering->deleteLater();
+        if (overlaid) delete overlaid.data();
+        if (theirControls) {
+            theirControls->setProperty("studioOverlay", false);
+            theirControls->show();
+        }
         if (panel && shownContent) panel->setWidget(shownContent);
         auto *pageLayout = theirPage ? qobject_cast<QBoxLayout *>(theirPage->layout()) : nullptr;
         if (pageLayout && theirPreview) {

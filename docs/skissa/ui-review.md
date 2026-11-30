@@ -32,7 +32,7 @@ Two clicks where one would do:
 
 - A brush's color and tags: one right-click menu (done: color row under the name).
 - Grid on/off: View menu or panel; wants the zoom pill.
-- A rail tool's color: card → Color → picker. Dropping a color on it is one move (done).
+- A rail tool's color: one row of colors on its card, as on a brush (done); dropping a color on it is one move.
 
 Stacking: the drag ghost (done), "Hidden" chip (done), the selection bar on pan/zoom (done). Tour photos show earlier panels through glass: a tour artifact, check by hand.
 
@@ -41,3 +41,19 @@ Stacking: the drag ghost (done), "Hidden" chip (done), the selection bar on pan/
 - **Unified bar:** one kind of strip that holds anything (tools, brushes, colors, patterns, commands, switches) and can be a column, a row or a square grid by dragging its edge. The rail, the top bar and the zoom pill are three cases of it: same items (`StudioRailItems` keys), same card, same pin/unpin, same colors. Steps: share `RailButton` and `BarButton` as one button; let a strip lay out in N columns from its width; let any strip take any item kind; then let the artist make new strips (drag an item off onto the canvas). Primary places stay where they are by default.
 - **Overview and references:** one panel whose first tab is always the overview (the whole image, live) and the rest are references; the overview tab can be dragged out into a panel of its own. Color picking, fit on right-click and floating tabs work the same on both.
 - **Selection outline:** a dimmed outside with a thin light/dark edge instead of marching ants; mockup in the scratchpad was shown to the owner before building.
+
+## Groups (brainstorm with the owner, not built)
+
+One primitive instead of rail, bars, pill and panels: a **group**, an ordered set of items, placed somewhere, laid out by its shape.
+
+- **Items** are anything Find has a key for: tools, brushes, colors, patterns, gradients, commands, switches, settings and brush values (a value is a slider row you drag), and big items (layers, a view of an image). Each kind has one look wherever it sits (a brush as its stroke, a color as a drop, a switch lit when on, a recorder button red while recording).
+- **Layout** comes from the shape: drag a group's edge and it becomes a row, a column or a grid; no layout setting.
+- **Place**: against a window edge, floating on the canvas, or inside a panel. The rail, top bar, zoom pill and panels become predefined groups with the same card, colors and pin/unpin.
+- **Editing is using**: drag anything out of anywhere (a value row out of the brush editor, a color, a tool) and the real control lifts and follows the pointer; drop it in a group or on the canvas to start a new group. No edit mode and no Done button (Moko has one); Alt drops without snapping. Right-click: the item's card (color, remove), or the group's card (show with a tool, hide).
+- **Per tool**: a group can show only with a tool (the tool options strip is this).
+- **Look**: no background, items float on the canvas with a soft shadow; a group's grip shows on hover (the hover rule).
+- **Widgets worth having**: size, opacity and flow as tall sliders; the color drop plus recent colors; record and pause with its frame count; undo and redo; the current layer (thumbnail, opacity); mirror, values and squint; symmetry; a session timer; the eyedropper.
+
+## Views (brainstorm, not built)
+
+Overview, references and a canvas popped out are one thing: a **view** of an image (the open one, another open one, or a reference picture) in a panel. Mirror, values and squint belong to a view: their buttons act on the view they sit on (on the zoom pill: the canvas; shown on hover over a reference: that reference), and their keys act on the view under the pointer. One set of actions, no copies; nothing depends on hidden "last focused" state.

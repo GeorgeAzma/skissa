@@ -1431,6 +1431,13 @@ void KisStudioToolRail::rebuild()
         button->setAccessibleName(title);
         button->hasVariants = variants;
         button->shortcutAction = d->shortcutActionFor(key);
+        if (key.startsWith(QLatin1String("action:")) && button->shortcutAction) {
+            // a command whose picture tells its state (record and pause) changes on the rail with it
+            QPointer<QAction> action = button->shortcutAction;
+            connect(action, &QAction::changed, button, [button, action]() {
+                if (action && !action->icon().isNull()) button->setIcon(action->icon());
+            });
+        }
         const int place = int(std::count_if(d->widgets.begin(), d->widgets.end(), [](QWidget *w) { return dynamic_cast<RailButton *>(w); })) + 1;
         button->placeAction = [this, place]() { return place <= d->railKeys.size() ? d->railKeys[place - 1].data() : nullptr; };
         button->onCard = [this, index](bool touch) { showCard(index, touch); };
@@ -1603,27 +1610,12 @@ void KisStudioToolRail::showCard(int index, bool touch)
                                      d->shortcutActionFor(key));
     }
 
-    // a color of its own, to know it at a glance (a color dropped on it does the same)
+    // a color of its own, to know it at a glance (a color dropped on it does the same); + picks any other
     {
         const QColor tint = KisStudioTints::of(key);
-        QPixmap swatch(22, 22);
-        swatch.fill(Qt::transparent);
-        {
-            QPainter painter(&swatch);
-            painter.setRenderHint(QPainter::Antialiasing, true);
-            const QRectF r(3, 3, 16, 16);
-            if (tint.isValid()) {
-                painter.fillPath(KisModernStyle::squircle(r, 4), tint);
-            } else {
-                painter.setPen(QPen(palette().color(QPalette::ButtonText), 1.5, Qt::DashLine));
-                painter.drawPath(KisModernStyle::squircle(r, 4));
-            }
-        }
-        card->addCommand({QIcon(swatch), i18nc("@info:tooltip a rail item's own color", "Color"), [this, key, anchor = QPointer<QWidget>(anchor), tint]() { if (anchor) pickTint(key, anchor, tint); }});
-        if (tint.isValid()) {
-            card->addCommand({KisIconUtils::loadIcon(QStringLiteral("edit-clear")), i18nc("@info:tooltip take a rail item's color away", "No color"),
-                              [key]() { KisStudioTints::set(key, QColor()); }});
-        }
+        QPointer<KisStudioItemCard> closing = card;
+        card->addRow(KisStudioTints::makeRow(card, key, [closing]() { if (closing) closing->close(); },
+                                             [this, key, anchor = QPointer<QWidget>(anchor), tint]() { if (anchor) pickTint(key, anchor, tint); }));
     }
     // as holding between two buttons, for touch where the gap is hard to hit
     if (touch) {

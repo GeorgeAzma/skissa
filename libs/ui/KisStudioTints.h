@@ -31,6 +31,8 @@ KRITAUI_EXPORT void set(const QString &key, const QColor &color);
 KRITAUI_EXPORT QVector<QColor> offered();
 /// A row of the offered colors and "none" for \p key, put in \p menu before its action \p position; \p more opens a full picker
 KRITAUI_EXPORT void addRow(QMenu *menu, const QString &key, int position = 0, std::function<void()> more = {});
+/// The same row as a widget of \p parent; \p done runs once a color is picked, before it is given
+KRITAUI_EXPORT QWidget *makeRow(QWidget *parent, const QString &key, std::function<void()> done, std::function<void()> more = {});
 /// A thin stripe of \p color along the bottom of \p tile, clipped to its corners
 KRITAUI_EXPORT void paintStripe(QPainter *painter, const QRectF &tile, qreal radius, const QColor &color);
 }

@@ -107,6 +107,8 @@ public:
 
     void setChoices(const QVector<Choice> &choices);
     void addCommand(const Command &command);
+    /// A widget of the card's own (made with the card as its parent) among the commands
+    void addRow(QWidget *row);
     /// A command shown as its icon alone at the header's end, as Remove is
     void addHeaderCommand(const Command &command);
 

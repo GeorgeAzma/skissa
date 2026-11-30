@@ -700,6 +700,11 @@ void KisStudioItemCard::addCommand(const Command &command)
     d->commands->addWidget(row);
 }
 
+void KisStudioItemCard::addRow(QWidget *row)
+{
+    d->commands->addWidget(row);
+}
+
 void KisStudioItemCard::addHeaderCommand(const Command &command)
 {
     auto *button = new QToolButton(this);
