@@ -128,7 +128,9 @@ QString KisSentenceCase::of(const QString &text)
         const int previousEnd = i > 0 ? words[i - 1].end : -1;
         if (previousEnd < 0 || text.mid(previousEnd, words[i].start - previousEnd).contains(sentenceEnd)) continue;
         const QString &bare = words[i].bare;
-        if (!capitalized.match(bare).hasMatch() || names().contains(bare) || inName(words[i].start)) continue;
+        // a name's possessive too ("Krita's settings")
+        const QString name = bare.endsWith(QLatin1String("'s")) ? bare.chopped(2) : bare;
+        if (!capitalized.match(bare).hasMatch() || names().contains(name) || inName(words[i].start)) continue;
         if (keyWords().contains(bare) && namesKey(text, words, i)) continue;
         // the word's first letter, past an accelerator's "&"
         int at = words[i].start;
