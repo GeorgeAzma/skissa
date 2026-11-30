@@ -1466,9 +1466,10 @@ QVector<CardDef> makeCards()
                        [current]() { return current() == 0; });
             b.showWhen(b.color(QStringLiteral("canvasBorderColor"), false, i18nc("around the image", "Color")), [current]() { return current() == 1; });
         });
-    add(QStringLiteral("appearance"), QStringLiteral("font"), i18nc("settings card", "Interface font"),
-        {QStringLiteral("use_custom_system_font"), QStringLiteral("custom_system_font"), QStringLiteral("custom_font_size")},
-        QStringLiteral("text size typeface font"), [](Builder &b) {
+    add(QStringLiteral("appearance"), QStringLiteral("font"), i18nc("settings card", "Interface"),
+        {QStringLiteral("StudioInterfaceSize"), QStringLiteral("use_custom_system_font"), QStringLiteral("custom_system_font"), QStringLiteral("custom_font_size")},
+        QStringLiteral("text size typeface font interface size scale density bigger smaller zoom ui chrome buttons"), [](Builder &b) {
+            b.choice(QStringLiteral("StudioInterfaceSize"), i18nc("how large the interface is", "Size"));
             b.toggle(QStringLiteral("use_custom_system_font"));
             auto *family = new QFontComboBox(b.card);
             family->setMaximumWidth(controlWidth + 30);
@@ -1492,11 +1493,12 @@ QVector<CardDef> makeCards()
             b.showWhen(size, b.isOn(QStringLiteral("use_custom_system_font")));
         });
     cards << CardDef{QStringLiteral("appearance.tooltips"), QStringLiteral("appearance"), i18nc("settings card", "Tooltips"),
-                     {QStringLiteral("StudioTooltips"), QStringLiteral("StudioTooltipDelay")},
-                     QStringLiteral("tooltips hints hover help popups bubbles delay wait slow fast"),
+                     {QStringLiteral("StudioTooltips"), QStringLiteral("StudioTooltipDelay"), QStringLiteral("StudioKeyLabels")},
+                     QStringLiteral("tooltips hints hover help popups bubbles delay wait slow fast keys shortcuts labels badges numbers corner"),
                      [](Builder &b) {
                          Number delay(i18nc("tooltips: how long the pointer rests before one shows", "Delay"), 1, 0, i18nc("milliseconds", " ms"), 50);
                          b.showWhen(b.number(QStringLiteral("StudioTooltipDelay"), delay), b.isOn(QStringLiteral("StudioTooltips")));
+                         b.toggle(QStringLiteral("StudioKeyLabels"), i18nc("setting: a button's key written in its corner", "Keys on buttons"));
                      },
                      QStringLiteral("StudioTooltips")};
     add(QStringLiteral("appearance"), QStringLiteral("brushes"), i18nc("settings card", "Brushes as strokes"),

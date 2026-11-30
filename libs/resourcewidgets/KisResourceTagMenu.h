@@ -10,13 +10,15 @@
 
 #include <KoResource.h>
 
+#include "kritaresourcewidgets_export.h"
+
 class KisTagChooserWidget;
 
 /**
  * A resource's menu: its picture and name, then every tag, the ones it is in first. A click on a tag puts the
  * resource in it or takes it out (✕ and +), and the menu stays open for the next; a new tag is typed at the end.
  */
-class KisResourceTagMenu : public QMenu
+class KRITARESOURCEWIDGETS_EXPORT KisResourceTagMenu : public QMenu
 {
     Q_OBJECT
 public:

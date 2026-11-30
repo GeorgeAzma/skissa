@@ -1640,7 +1640,8 @@ KisStudioColorPanel::KisStudioColorPanel()
         const HueLayout picked = choice.first;
         d->layoutActions.insert(picked, addChoice(layouts, choice.second));
         connect(d->layoutActions.value(picked), &QAction::triggered, this, [this, picked]() {
-            KisConfig(false).writeEntry("StudioColorHues", layoutNames[int(picked)]);
+            // through the registry, so Ctrl+Z takes it back (valueChanged below shows it)
+            KisSettingsRegistry::instance()->setValue(QStringLiteral("StudioColorHues"), layoutNames[int(picked)]);
             d->setStyle(picked, d->shape);
         });
     }
@@ -1655,7 +1656,7 @@ KisStudioColorPanel::KisStudioColorPanel()
         const PickerShape picked = choice.first;
         d->shapeActions.insert(picked, addChoice(shapes, choice.second));
         connect(d->shapeActions.value(picked), &QAction::triggered, this, [this, picked]() {
-            KisConfig(false).writeEntry("StudioColorShape", shapeNames[int(picked)]);
+            KisSettingsRegistry::instance()->setValue(QStringLiteral("StudioColorShape"), shapeNames[int(picked)]);
             d->setStyle(d->layout, picked);
         });
     }
@@ -1834,6 +1835,15 @@ KisStudioColorPanel::KisStudioColorPanel()
     }
     d->showColor(KoColor(Qt::black, KoColorSpaceRegistry::instance()->rgb8()));
     d->setStyle(savedLayout >= 0 ? HueLayout(savedLayout) : HueLayout::Strip, savedShape >= 0 ? PickerShape(savedShape) : PickerShape::Oklch);
+    // an undo or redo of the style
+    connect(KisSettingsRegistry::instance(), &KisSettingsRegistry::valueChanged, this, [this](const QString &id) {
+        if (id != QLatin1String("StudioColorHues") && id != QLatin1String("StudioColorShape")) return;
+        const int layout = layoutNames.indexOf(KisSettingsRegistry::instance()->value(QStringLiteral("StudioColorHues")).toString());
+        const int shape = shapeNames.indexOf(KisSettingsRegistry::instance()->value(QStringLiteral("StudioColorShape")).toString());
+        const HueLayout wantedLayout = layout >= 0 ? HueLayout(layout) : HueLayout::Strip;
+        const PickerShape wantedShape = shape >= 0 ? PickerShape(shape) : PickerShape::Oklch;
+        if (wantedLayout != d->layout || wantedShape != d->shape) d->setStyle(wantedLayout, wantedShape);
+    });
 }
 
 KisStudioColorPanel::~KisStudioColorPanel() = default;

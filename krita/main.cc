@@ -439,6 +439,15 @@ extern "C" MAIN_EXPORT int MAIN_FN(int argc, char **argv)
             QGuiApplication::setHighDpiScaleFactorRoundingPolicy(Qt::HighDpiScaleFactorRoundingPolicy::PassThrough);
         }
 #endif
+        // Skissa's interface size: everything around the canvas scaled as a whole (the canvas keeps showing the
+        // image's own pixels); a QT_SCALE_FACTOR set by hand wins
+        const int interfaceSize = kritarc.value("StudioInterfaceSize", 100).toInt();
+        if (interfaceSize != 100 && interfaceSize >= 50 && interfaceSize <= 300 && !qEnvironmentVariableIsSet("QT_SCALE_FACTOR")) {
+            qputenv("QT_SCALE_FACTOR", QByteArray::number(interfaceSize / 100.0));
+#if defined(Q_OS_WIN) && defined(HAVE_HIGH_DPI_SCALE_FACTOR_ROUNDING_POLICY)
+            QGuiApplication::setHighDpiScaleFactorRoundingPolicy(Qt::HighDpiScaleFactorRoundingPolicy::PassThrough);
+#endif
+        }
 
 #ifdef HAVE_X11
     if (!qEnvironmentVariableIsSet("QT_XCB_GL_INTEGRATION")) {

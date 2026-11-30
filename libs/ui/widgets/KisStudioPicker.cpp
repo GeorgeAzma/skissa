@@ -1180,8 +1180,9 @@ void KisStudioPicker::setUserGroups(const Source &source, const QVector<Group> &
         array << object;
     }
     KisConfig cfg(false);
-    cfg.writeEntry(source.groupsKey, QString::fromUtf8(QJsonDocument(array).toJson(QJsonDocument::Compact)));
     cfg.writeEntry(source.groupsKey + QStringLiteral("Version"), 2);
+    // through the registry, so Ctrl+Z takes back what was arranged; a picker reads its groups as it opens
+    KisSettingsRegistry::instance()->setValue(source.groupsKey, QString::fromUtf8(QJsonDocument(array).toJson(QJsonDocument::Compact)));
     if (!source.addedLater.isEmpty()) {
         QStringList placed = cfg.readEntry<QStringList>(source.groupsKey + QStringLiteral("Placed"), QStringList());
         placed << source.addedLater;

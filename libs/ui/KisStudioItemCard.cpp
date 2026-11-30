@@ -4,6 +4,7 @@
  *  SPDX-License-Identifier: GPL-2.0-or-later
  */
 #include "KisStudioItemCard.h"
+#include <kis_config.h>
 
 #include <QSet>
 #include <KoToolRegistry.h>
@@ -337,6 +338,8 @@ QString KisStudioShortcuts::cornerBadgeText(const QKeySequence &sequence)
 {
     // a button's corner has room for a key alone: one with Ctrl or Shift covered the icon ("Ctrl R"); its tooltip shows it
     if (sequence.isEmpty() || (sequence[0] & Qt::KeyboardModifierMask)) return QString();
+    // they can be turned off: once the keys are learned they are only noise; holding a key still shows them
+    if (!KisConfig(true).readEntry("StudioKeyLabels", true)) return QString();
     return badgeText(sequence);
 }
 

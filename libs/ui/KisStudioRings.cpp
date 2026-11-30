@@ -10,6 +10,9 @@
 #include <QApplication>
 #include <QElapsedTimer>
 #include <QInputDialog>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QKeyEvent>
 #include <QLineEdit>
 #include <QMenu>
@@ -35,6 +38,7 @@
 #include "KisStudioItemCard.h"
 #include "KisStudioMotion.h"
 #include "kis_config.h"
+#include "KisSettingsRegistry.h"
 
 namespace
 {
@@ -459,10 +463,88 @@ KisStudioRings::KisStudioRings(KisMainWindow *mainWindow)
     , d(new Private)
 {
     d->mainWindow = mainWindow;
-    Q_FOREACH (const QString &id, KisConfig(true).readEntry<QStringList>(ringsKey, QStringList())) {
-        makeAction(id);
+    syncActions();
+    // made, renamed, refilled or removed, or any of it taken back
+    connect(KisSettingsRegistry::instance(), &KisSettingsRegistry::valueChanged, this, [this](const QString &id) {
+        if (id == QLatin1String("StudioRingsState")) syncActions();
+    });
+}
+
+void KisStudioRings::syncActions()
+{
+    const QStringList ids = KisConfig(true).readEntry<QStringList>(ringsKey, QStringList());
+    Q_FOREACH (const QString &id, d->actions.keys()) {
+        if (ids.contains(id)) continue;
+        if (QAction *action = d->actions.take(id)) {
+            d->mainWindow->actionCollection()->takeAction(action);
+            action->deleteLater();
+        }
+    }
+    Q_FOREACH (const QString &id, ids) {
+        if (QAction *action = d->actions.value(id)) action->setText(name(id));
+        else makeAction(id);
     }
 }
+
+QString KisStudioRings::state()
+{
+    QJsonArray rings;
+    KisConfig cfg(true);
+    Q_FOREACH (const QString &id, cfg.readEntry<QStringList>(ringsKey, QStringList())) {
+        QJsonObject ring;
+        ring.insert(QStringLiteral("id"), id);
+        ring.insert(QStringLiteral("name"), cfg.readEntry<QString>(nameKey(id), QString()));
+        ring.insert(QStringLiteral("items"), QJsonArray::fromStringList(cfg.readEntry<QStringList>(itemsKey(id), QStringList())));
+        rings << ring;
+    }
+    return QString::fromUtf8(QJsonDocument(rings).toJson(QJsonDocument::Compact));
+}
+
+void KisStudioRings::setState(const QString &state)
+{
+    KisConfig cfg(false);
+    QStringList ids;
+    Q_FOREACH (const QJsonValue &value, QJsonDocument::fromJson(state.toUtf8()).array()) {
+        const QJsonObject ring = value.toObject();
+        const QString id = ring.value(QStringLiteral("id")).toString();
+        if (id.isEmpty()) continue;
+        ids << id;
+        cfg.writeEntry(nameKey(id), ring.value(QStringLiteral("name")).toString());
+        QStringList items;
+        Q_FOREACH (const QJsonValue &item, ring.value(QStringLiteral("items")).toArray()) items << item.toString();
+        cfg.writeEntry(itemsKey(id), items);
+    }
+    KConfigGroup group = KSharedConfig::openConfig()->group(QString());
+    Q_FOREACH (const QString &old, cfg.readEntry<QStringList>(ringsKey, QStringList())) {
+        if (ids.contains(old)) continue;
+        group.deleteEntry(itemsKey(old));
+        group.deleteEntry(nameKey(old));
+    }
+    cfg.writeEntry(ringsKey, ids);
+}
+
+namespace
+{
+/// The rings as saved, to change one and write them back
+QJsonArray savedRings()
+{
+    return QJsonDocument::fromJson(KisStudioRings::state().toUtf8()).array();
+}
+
+int ringIndex(const QJsonArray &rings, const QString &id)
+{
+    for (int i = 0; i < rings.size(); i++) {
+        if (rings[i].toObject().value(QStringLiteral("id")).toString() == id) return i;
+    }
+    return -1;
+}
+
+/// One step of the undo history
+void writeRings(const QJsonArray &rings)
+{
+    KisSettingsRegistry::instance()->setValue(QStringLiteral("StudioRingsState"), QString::fromUtf8(QJsonDocument(rings).toJson(QJsonDocument::Compact)));
+}
+} // namespace
 
 KisStudioRings::~KisStudioRings() = default;
 
@@ -498,15 +580,21 @@ bool KisStudioRings::eventFilter(QObject *watched, QEvent *event)
 
 QAction *KisStudioRings::createRing()
 {
-    KisConfig cfg(false);
-    QStringList ids = cfg.readEntry<QStringList>(ringsKey, QStringList());
+    QJsonArray rings = savedRings();
     int number = 1;
-    while (ids.contains(QString::number(number))) number++;
+    while (ringIndex(rings, QString::number(number)) >= 0) number++;
     const QString id = QString::number(number);
-    ids << id;
-    cfg.writeEntry(ringsKey, ids);
-    cfg.writeEntry(nameKey(id), i18nc("a ring of commands, numbered", "Ring %1", number));
-    return makeAction(id);
+    // a new ring has no key, whatever a ring of this number had before
+    KConfigGroup shortcuts(KSharedConfig::openConfig(KisProfile::configFile(QStringLiteral("kritashortcutsrc"))), QStringLiteral("Shortcuts"));
+    shortcuts.deleteEntry(actionName(id));
+    QJsonObject ring;
+    ring.insert(QStringLiteral("id"), id);
+    ring.insert(QStringLiteral("name"), i18nc("a ring of commands, numbered", "Ring %1", number));
+    ring.insert(QStringLiteral("items"), QJsonArray());
+    rings << ring;
+    writeRings(rings);
+    // made by valueChanged, unless the registry wrote nothing
+    return d->actions.contains(id) ? d->actions.value(id).data() : makeAction(id);
 }
 
 QStringList KisStudioRings::items(const QString &id) const
@@ -518,7 +606,13 @@ void KisStudioRings::setItems(const QString &id, const QStringList &items)
 {
     QStringList kept = items;
     kept.removeAll(QString());
-    KisConfig(false).writeEntry(itemsKey(id), kept.mid(0, slotCount));
+    QJsonArray rings = savedRings();
+    const int at = ringIndex(rings, id);
+    if (at < 0) return;
+    QJsonObject ring = rings[at].toObject();
+    ring.insert(QStringLiteral("items"), QJsonArray::fromStringList(kept.mid(0, slotCount)));
+    rings[at] = ring;
+    writeRings(rings);
 }
 
 QString KisStudioRings::name(const QString &id) const
@@ -528,24 +622,23 @@ QString KisStudioRings::name(const QString &id) const
 
 void KisStudioRings::rename(const QString &id, const QString &name)
 {
-    KisConfig(false).writeEntry(nameKey(id), name);
-    if (QAction *action = d->actions.value(id)) action->setText(name);
+    QJsonArray rings = savedRings();
+    const int at = ringIndex(rings, id);
+    if (at < 0) return;
+    QJsonObject ring = rings[at].toObject();
+    ring.insert(QStringLiteral("name"), name);
+    rings[at] = ring;
+    writeRings(rings);
 }
 
 void KisStudioRings::remove(const QString &id)
 {
-    KisConfig cfg(false);
-    QStringList ids = cfg.readEntry<QStringList>(ringsKey, QStringList());
-    ids.removeAll(id);
-    cfg.writeEntry(ringsKey, ids);
-    KSharedConfig::openConfig()->group(QString()).deleteEntry(itemsKey(id));
-    KSharedConfig::openConfig()->group(QString()).deleteEntry(nameKey(id));
-    KConfigGroup shortcuts(KSharedConfig::openConfig(KisProfile::configFile(QStringLiteral("kritashortcutsrc"))), QStringLiteral("Shortcuts"));
-    shortcuts.deleteEntry(actionName(id));
-    if (QAction *action = d->actions.take(id)) {
-        d->mainWindow->actionCollection()->takeAction(action);
-        action->deleteLater();
-    }
+    // its key is kept, so taking the removal back brings the key too; a new ring of this number drops it
+    QJsonArray rings = savedRings();
+    const int at = ringIndex(rings, id);
+    if (at < 0) return;
+    rings.removeAt(at);
+    writeRings(rings);
 }
 
 void KisStudioRings::open(const QString &id)

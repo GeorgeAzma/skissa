@@ -24,6 +24,8 @@
 #include <QElapsedTimer>
 #include <QDragEnterEvent>
 #include <QFrame>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QLineEdit>
 #include <QKeyEvent>
 #include <QValidator>
@@ -64,6 +66,8 @@
 #include "canvas/kis_canvas_controller.h"
 #include "kis_canvas_resource_provider.h"
 #include "KisColorDrop.h"
+#include "KisStudioTints.h"
+#include "KisStudioPatternDrag.h"
 #include "widgets/KisStudioColorField.h"
 #include "widgets/KisStudioPopup.h"
 #include <QSharedPointer>
@@ -231,6 +235,8 @@ public:
     std::function<void(bool touch)> onCard;
     std::function<void(int steps)> onWheel;
     bool hasVariants {false};
+    /// The color the artist gave it, filling its tile; invalid: none
+    QColor tint;
     QPointer<QAction> shortcutAction;
     /// The number key for its place on the rail, shown when it has no key of its own
     std::function<QAction *()> placeAction;
@@ -287,9 +293,22 @@ protected:
 
     void paintEvent(QPaintEvent *event) override
     {
+        if (tint.isValid()) {
+            // under the icon and the lit state: a tile of the color, light enough that the icon reads on it
+            QPainter under(this);
+            under.setRenderHint(QPainter::Antialiasing, true);
+            QColor fill = tint;
+            fill.setAlphaF(isChecked() ? 0.75 : 0.5);
+            under.fillPath(KisModernStyle::squircle(QRectF(rect()).adjusted(2, 2, -2, -2), KisModernStyle::tileRadius), fill);
+        }
         QToolButton::paintEvent(event);
         QPainter painter(this);
         painter.setRenderHint(QPainter::Antialiasing, true);
+        if (tint.isValid() && iconSize().width() >= 28) {
+            // a picture (a pinned brush or pattern) covers the tile: its color as a band along its bottom too
+            const QRectF picture(QPointF(rect().center()) - QPointF(iconSize().width(), iconSize().height()) / 2 + QPointF(0.5, 0.5), QSizeF(iconSize()));
+            KisStudioTints::paintStripe(&painter, picture, KisModernStyle::cornerRadius + 1, tint);
+        }
         if (hasVariants) {
             QColor mark = palette().color(QPalette::ButtonText);
             mark.setAlphaF(isChecked() ? 0.8 : 0.4);
@@ -927,6 +946,12 @@ KisStudioToolRail::KisStudioToolRail(KisMainWindow *mainWindow, QWidget *parent)
 
     // an undo or redo of the rail's items
     connect(KisSettingsRegistry::instance(), &KisSettingsRegistry::valueChanged, this, [this](const QString &id) {
+        // colors given or taken back
+        if (id == KisStudioTints::settingId()) {
+            rebuild();
+            updateActiveSlot();
+            return;
+        }
         if (id != itemsKey) return;
         const QStringList items = KisConfig(true).readEntry<QStringList>(itemsKey, defaultItems());
         if (items == d->items) return;
@@ -1389,17 +1414,19 @@ void KisStudioToolRail::rebuild()
             icon = item.icon.isNull() ? KisIconUtils::loadIcon(QStringLiteral("studio_more")) : item.icon;
             title = item.title;
         }
-        const bool pinned = key.startsWith(brushPrefix);
+        // pictures of their own (a brush stroke, a pattern, a gradient) show larger
+        const bool pinned = key.startsWith(brushPrefix) || key.startsWith(QLatin1String("pattern:")) || key.startsWith(QLatin1String("gradient:"));
         if (pinned) {
             icon = pinnedIcon(icon, 28);
         }
 
         auto *button = new RailButton(this);
+        button->tint = KisStudioTints::of(key);
         if (pinned || key.startsWith(colorPrefix)) {
             button->setIconSize(QSize(28, 28));
         }
-        // a color is picked, not a place to be in: it never stays lit
-        if (key.startsWith(colorPrefix)) button->setCheckable(false);
+        // a color, pattern or gradient is picked, not a place to be in: it never stays lit
+        if (key.startsWith(colorPrefix) || key.startsWith(QLatin1String("pattern:")) || key.startsWith(QLatin1String("gradient:"))) button->setCheckable(false);
         button->setIcon(icon);
         button->setAccessibleName(title);
         button->hasVariants = variants;
@@ -1576,6 +1603,28 @@ void KisStudioToolRail::showCard(int index, bool touch)
                                      d->shortcutActionFor(key));
     }
 
+    // a color of its own, to know it at a glance (a color dropped on it does the same)
+    {
+        const QColor tint = KisStudioTints::of(key);
+        QPixmap swatch(22, 22);
+        swatch.fill(Qt::transparent);
+        {
+            QPainter painter(&swatch);
+            painter.setRenderHint(QPainter::Antialiasing, true);
+            const QRectF r(3, 3, 16, 16);
+            if (tint.isValid()) {
+                painter.fillPath(KisModernStyle::squircle(r, 4), tint);
+            } else {
+                painter.setPen(QPen(palette().color(QPalette::ButtonText), 1.5, Qt::DashLine));
+                painter.drawPath(KisModernStyle::squircle(r, 4));
+            }
+        }
+        card->addCommand({QIcon(swatch), i18nc("@info:tooltip a rail item's own color", "Color"), [this, key, anchor = QPointer<QWidget>(anchor), tint]() { if (anchor) pickTint(key, anchor, tint); }});
+        if (tint.isValid()) {
+            card->addCommand({KisIconUtils::loadIcon(QStringLiteral("edit-clear")), i18nc("@info:tooltip take a rail item's color away", "No color"),
+                              [key]() { KisStudioTints::set(key, QColor()); }});
+        }
+    }
     // as holding between two buttons, for touch where the gap is hard to hit
     if (touch) {
         card->addCommand({KisIconUtils::loadIcon(QStringLiteral("list-add")),
@@ -1598,6 +1647,46 @@ void KisStudioToolRail::showCard(int index, bool touch)
         Q_FOREACH (QWidget *widget, d->widgets) widget->update();
     });
     card->popupBeside(anchor);
+}
+
+void KisStudioToolRail::pickTint(const QString &key, QWidget *anchor, const QColor &now)
+{
+    // the rail's own child, so remaking its buttons leaves the open picker alone
+    auto *field = new KisStudioColorField(this);
+    field->setGeometry(QRect(mapFromGlobal(anchor->mapToGlobal(QPoint())), anchor->size()));
+    field->hide();
+    const QColor start = now.isValid() ? now : QColor(120, 170, 255);
+    field->setColor(start);
+    // taken once the picker rests: one step, not one for every move of a drag
+    auto *settle = new QTimer(field);
+    settle->setSingleShot(true);
+    settle->setInterval(250);
+    // only a color picked counts: opening the picker gives nothing
+    auto take = [field, key, start]() {
+        if (field->color().name() != start.name()) KisStudioTints::set(key, field->color());
+    };
+    connect(settle, &QTimer::timeout, this, take);
+    field->openPicker();
+    connect(field, &KisStudioColorField::colorChanged, settle, qOverload<>(&QTimer::start));
+    if (auto *popup = field->findChild<KisStudioPopup *>()) {
+        connect(popup, &QObject::destroyed, this, [field, settle, take]() {
+            if (settle->isActive()) take();
+            field->deleteLater();
+        });
+    }
+}
+
+int KisStudioToolRail::tintTargetAt(const QPoint &pos) const
+{
+    // the middle of a button, not the gap between two (where a color is pinned as an item of its own)
+    for (int w = 0; w < d->widgets.size(); w++) {
+        auto *button = dynamic_cast<RailButton *>(d->widgets[w]);
+        if (!button) continue;
+        const QRect inner = button->geometry().adjusted(6, 8, -6, -8);
+        const QString key = d->items.value(d->widgetItem[w]);
+        if (inner.contains(pos) && !key.startsWith(colorPrefix)) return d->widgetItem[w];
+    }
+    return -1;
 }
 
 void KisStudioToolRail::showRestoreCard(const QPoint &globalPos)
@@ -1656,18 +1745,25 @@ int KisStudioToolRail::dropIndex(const QPoint &pos) const
 
 void KisStudioToolRail::dragEnterEvent(QDragEnterEvent *event)
 {
-    // an item, or a color (a swatch, the color chip) pinned as one
-    if (event->mimeData()->hasFormat(KisStudioShortcuts::itemMimeType()) || KisColorDrop::carriesColor(event->mimeData())) {
+    // an item, or a color (a swatch, the color chip) or pattern pinned as one
+    if (event->mimeData()->hasFormat(KisStudioShortcuts::itemMimeType()) || KisColorDrop::carriesColor(event->mimeData())
+        || KisStudioPatternDrag::carries(event->mimeData())) {
         event->acceptProposedAction();
     }
 }
 
 void KisStudioToolRail::dragMoveEvent(QDragMoveEvent *event)
 {
-    if (!event->mimeData()->hasFormat(KisStudioShortcuts::itemMimeType()) && !KisColorDrop::carriesColor(event->mimeData())) {
+    const bool pattern = KisStudioPatternDrag::carries(event->mimeData());
+    if (!event->mimeData()->hasFormat(KisStudioShortcuts::itemMimeType()) && !KisColorDrop::carriesColor(event->mimeData()) && !pattern) {
         return;
     }
     event->acceptProposedAction();
+    // a color over a button colors it; between buttons it is pinned
+    if (!pattern && !event->mimeData()->hasFormat(KisStudioShortcuts::itemMimeType()) && tintTargetAt(event->pos()) >= 0) {
+        d->indicator->hide();
+        return;
+    }
     showIndicator(dropIndex(event->pos()), 2);
 }
 
@@ -1680,8 +1776,20 @@ void KisStudioToolRail::dropEvent(QDropEvent *event)
 {
     d->indicator->hide();
     QString key = QString::fromUtf8(event->mimeData()->data(KisStudioShortcuts::itemMimeType()));
+    if (key.isEmpty()) {
+        if (KoPatternSP pattern = KisStudioPatternDrag::patternOf(event->mimeData())) key = QStringLiteral("pattern:") + pattern->name();
+    }
     KoColor dropped;
     if (key.isEmpty() && KisColorDrop::colorOf(event->mimeData(), &dropped)) {
+        const int target = tintTargetAt(event->pos());
+        if (target >= 0) {
+            event->setDropAction(Qt::CopyAction);
+            event->accept();
+            const QString item = d->items.value(target);
+            const QColor color = dropped.toQColor();
+            QTimer::singleShot(0, this, [item, color]() { KisStudioTints::set(item, color); });
+            return;
+        }
         key = colorPrefix + dropped.toQColor().name();
     }
     if (key.isEmpty()) {

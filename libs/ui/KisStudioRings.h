@@ -45,11 +45,17 @@ public:
 
     static constexpr int slotCount = 8;
 
+    /// Every ring (its id, name and items) as one JSON text, the setting Ctrl+Z takes back ("StudioRingsState")
+    static QString state();
+    static void setState(const QString &state);
+
 protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
 
 private:
     QAction *makeAction(const QString &id);
+    /// The rings' actions made or dropped to match what is saved (after an undo)
+    void syncActions();
     void openRing(const QString &id, int heldKey);
 
     struct Private;

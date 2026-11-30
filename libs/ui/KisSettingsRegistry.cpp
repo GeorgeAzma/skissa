@@ -4,6 +4,7 @@
  *  SPDX-License-Identifier: GPL-2.0-or-later
  */
 #include "KisSettingsRegistry.h"
+#include "KisStudioRings.h"
 #include "KisSettingsUndo.h"
 #include "KisSuperellipse.h"
 #include "widgets/KisBlendModePicker.h"
@@ -11,6 +12,7 @@
 #include <KisResourceOrder.h>
 
 #include <QAbstractSpinBox>
+#include <QAbstractButton>
 #include <QApplication>
 #include <QColor>
 #include <QComboBox>
@@ -594,6 +596,13 @@ QVector<Setting> describeAll()
         all << curve;
 #ifdef Q_OS_WIN
         all << inDisplayrc(toggle(QStringLiteral("useWin8PointerInput"), true, i18nc("setting", "Windows Ink"), R::Machine | R::Restart));
+        // everything around the canvas larger or smaller, read before the window is made (main.cc); this screen's
+        // own, as how big things should look depends on it
+        all << inDisplayrc(choice(QStringLiteral("StudioInterfaceSize"), 100,
+                                  {{90, i18nc("interface size", "90%")}, {100, i18nc("interface size", "100%")}, {110, i18nc("interface size", "110%")},
+                                   {125, i18nc("interface size", "125%")}, {150, i18nc("interface size", "150%")}},
+                                  i18nc("setting: how large buttons, rows and text around the canvas are", "Interface size"),
+                                  R::Fork | R::Machine | R::Restart));
 #endif
         all << number(QStringLiteral("tiltDirectionOffset"), 0, -180, 180, i18nc("setting", "Tilt direction offset"));
         all << toggle(QStringLiteral("useRightMiddleTabletButtonWorkaround"), false, i18nc("setting", "Pen buttons as mouse clicks"), R::Restart);
@@ -621,7 +630,46 @@ QVector<Setting> describeAll()
         all << toggle(QStringLiteral("StudioViewPill"), true, i18nc("setting", "Zoom pill"), R::Fork | R::OwnNotice);
         all << toggle(QStringLiteral("StudioColorIntensity"), true, i18nc("setting", "Brighter than white"), R::Fork | R::OwnNotice);
         all << toggle(QStringLiteral("StudioTooltips"), true, i18nc("setting", "Tooltips"), R::Fork | R::OwnNotice);
+        {
+            // the rings of commands, all of them as one JSON text (KisStudioRings), so making, filling, renaming and
+            // removing them are steps Ctrl+Z takes back
+            Setting rings = text(QStringLiteral("StudioRingsState"), QString(), i18nc("setting", "Rings"), R::Fork | R::OwnNotice | R::Arranged);
+            rings.read = []() { return QVariant(KisStudioRings::state()); };
+            rings.write = [](const QVariant &value) { KisStudioRings::setState(value.toString()); };
+            all << rings;
+        }
+        // the colors given to tools, brushes and pins to find them at a glance (KisStudioTints), as JSON
+        all << text(QStringLiteral("StudioItemTints"), QString(), i18nc("setting", "Item colors"), R::Fork | R::OwnNotice | R::Arranged);
+        // the groups the pickers' items were arranged in (KisStudioPicker), as JSON; written here so Ctrl+Z takes them back
+        all << text(QStringLiteral("StudioBrushGroups"), QString(), i18nc("setting", "Brush picker groups"), R::Fork | R::OwnNotice | R::Arranged);
+        all << text(QStringLiteral("StudioEffectGroups"), QString(), i18nc("setting", "Effect picker groups"), R::Fork | R::OwnNotice | R::Arranged);
+        all << text(QStringLiteral("StudioBlendModeGroups"), QString(), i18nc("setting", "Blend mode picker groups"), R::Fork | R::OwnNotice | R::Arranged);
+        // symmetry's settings (KisStudioSymmetry), set on the canvas and its bar; written here so Ctrl+Z takes them back
+        {
+            const QString group = QStringLiteral("Symmetry");
+            all << grouped(number(QStringLiteral("Mode"), 0, 0, 2, i18nc("setting", "Symmetry kind"), R::Fork | R::OwnNotice), group);
+            all << grouped(number(QStringLiteral("Copies"), 6, 2, 24, i18nc("setting", "Symmetry copies"), R::Fork | R::OwnNotice), group);
+            all << grouped(toggle(QStringLiteral("Mirrored"), false, i18nc("setting", "Symmetry mirrored copies"), R::Fork | R::OwnNotice), group);
+            all << grouped(number(QStringLiteral("Turn"), 0.0, -360, 360, i18nc("setting", "Symmetry turn"), R::Fork | R::OwnNotice), group);
+            all << grouped(text(QStringLiteral("Spacing"), QStringLiteral("500,500"), i18nc("setting", "Symmetry tile size"), R::Fork | R::OwnNotice), group);
+            all << grouped(toggle(QStringLiteral("MirrorAcross"), true, i18nc("setting", "Symmetry left to right"), R::Fork | R::OwnNotice), group);
+            all << grouped(toggle(QStringLiteral("MirrorDown"), false, i18nc("setting", "Symmetry top to bottom"), R::Fork | R::OwnNotice), group);
+        }
+        // the color picker's style, picked from its menu; written here so Ctrl+Z takes it back
+        all << text(QStringLiteral("StudioColorHues"), QString(), i18nc("setting: the color picker's hues, a ring or a strip", "Color picker hues"), R::Fork | R::OwnNotice);
+        all << text(QStringLiteral("StudioColorShape"), QString(), i18nc("setting: the color picker's shape", "Color picker shape"), R::Fork | R::OwnNotice);
         all << number(QStringLiteral("StudioTooltipDelay"), 350, 0, 3000, i18nc("setting", "Tooltip delay"), R::Fork | R::OwnNotice);
+        {
+            // the key in a button's corner; held keys show them all the same (KisStudioKeyHints)
+            Setting labels = toggle(QStringLiteral("StudioKeyLabels"), true, i18nc("setting: a button's key written in its corner", "Keys on buttons"),
+                                    R::Fork | R::OwnNotice);
+            labels.written = [](const QVariant &) {
+                Q_FOREACH (QWidget *widget, QApplication::topLevelWidgets()) {
+                    Q_FOREACH (QWidget *child, widget->findChildren<QAbstractButton *>()) child->update();
+                }
+            };
+            all << labels;
+        }
         {
             // the blend modes listed first (Your modes); Krita's own key, so taking Krita's settings brings them
             Setting favorites = text(QStringLiteral("favoriteCompositeOps"), QString(), i18nc("setting", "Favorite blend modes"), R::OwnNotice);

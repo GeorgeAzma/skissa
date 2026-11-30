@@ -79,6 +79,8 @@
 #include "kis_layer_utils.h"
 #include "utils/KisRecentFileIconCache.h"
 #include "KisResourceServerProvider.h"
+#include <KoResourceServerProvider.h>
+#include <QPointer>
 #include "KisDocument.h"
 #include "KisView.h"
 #include "KisViewManager.h"
@@ -191,6 +193,8 @@ enum class Kind {
     Image,
     Setting,
     Workspace,
+    Pattern,
+    Gradient,
 };
 
 QString kindTitle(Kind kind)
@@ -206,6 +210,8 @@ QString kindTitle(Kind kind)
     case Kind::Image: return i18nc("@title find results", "Images");
     case Kind::Setting: return i18nc("@title find results", "Settings");
     case Kind::Workspace: return i18nc("@title find results", "Workspaces");
+    case Kind::Pattern: return i18nc("@title find results", "Patterns");
+    case Kind::Gradient: return i18nc("@title find results", "Gradients");
     }
     return QString();
 }
@@ -223,6 +229,8 @@ int kindBias(Kind kind)
     case Kind::Image: return 3;
     case Kind::Setting: return 0;
     case Kind::Workspace: return 0;
+    case Kind::Pattern: return 0;
+    case Kind::Gradient: return 0;
     case Kind::BlendMode: return -4; // there are over a hundred; don't let them crowd out the rest
     }
     return 0;
@@ -1152,6 +1160,38 @@ void KisStudioFind::rebuildIndex()
         std::swap(d->entries, d->brushes);
     }
     d->entries += d->brushes;
+
+    // patterns and gradients, made current when picked (so they can be pinned to the rail too); thumbnails on demand
+    auto addResources = [&](KisResourceModel *model, Kind kind, const QString &prefix, const QString &keywords,
+                            std::function<void(KisCanvasResourceProvider *, KoResourceSP)> use) {
+        if (!model) return;
+        for (int row = 0; row < model->rowCount(); row++) {
+            const QModelIndex index = model->index(row, 0);
+            const QString name = index.data(Qt::UserRole + KisAbstractResourceModel::Name).toString();
+            const int resourceId = index.data(Qt::UserRole + KisAbstractResourceModel::Id).toInt();
+            if (name.isEmpty()) continue;
+            d->entries.append({prefix + name, kind, name, QString(),
+                               keywords + QLatin1Char(' ') + index.data(Qt::UserRole + KisAbstractResourceModel::Tags).toStringList().join(QLatin1Char(' ')),
+                               QString(), QIcon(),
+                               [viewManager, model = QPointer<KisResourceModel>(model), resourceId, use]() {
+                                   if (!viewManager || !model || !viewManager->canvasResourceProvider()) return;
+                                   if (KoResourceSP resource = model->resourceForId(resourceId)) use(viewManager->canvasResourceProvider(), resource);
+                               }});
+            d->entries.last().makeIcon = [model = QPointer<KisResourceModel>(model), resourceId]() {
+                if (!model) return QIcon();
+                const QModelIndex index = model->indexForResourceId(resourceId);
+                return QIcon(QPixmap::fromImage(index.data(Qt::UserRole + KisAbstractResourceModel::Thumbnail).value<QImage>()));
+            };
+        }
+    };
+    if (auto *server = KoResourceServerProvider::instance()->patternServer()) {
+        addResources(server->resourceModel(), Kind::Pattern, QStringLiteral("pattern:"), QStringLiteral("pattern texture"),
+                     [](KisCanvasResourceProvider *resources, KoResourceSP resource) { resources->slotPatternActivated(resource); });
+    }
+    if (auto *server = KoResourceServerProvider::instance()->gradientServer()) {
+        addResources(server->resourceModel(), Kind::Gradient, QStringLiteral("gradient:"), QStringLiteral("gradient ramp"),
+                     [](KisCanvasResourceProvider *resources, KoResourceSP resource) { resources->slotGradientActivated(resource); });
+    }
 
     // brush blend modes
     const auto ops = KoCompositeOpRegistry::instance().getCompositeOps();

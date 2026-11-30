@@ -82,6 +82,10 @@ protected:
 
 private:
     void rebuild();
+    /// Opens a color picker beside \p anchor that gives item \p key its color
+    void pickTint(const QString &key, QWidget *anchor, const QColor &now);
+    /// The item whose button's middle is at \p pos, a color dropped there colors it; -1 for none
+    int tintTargetAt(const QPoint &pos) const;
     /// A rebuild for a new theme is on its way
     bool m_rebuildingForTheme {false};
     void updatePlus();

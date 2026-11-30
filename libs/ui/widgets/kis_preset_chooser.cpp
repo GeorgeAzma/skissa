@@ -51,6 +51,7 @@
 #include <QHash>
 
 #include "KisStudioItemCard.h"
+#include "KisStudioTints.h"
 #include "KisBrushListArranger.h"
 
 #include <functional>
@@ -242,6 +243,8 @@ void KisPresetDelegate::paintItem(QPainter * painter, const QStyleOptionViewItem
     const qreal devicePixelRatioF = painter->device()->devicePixelRatioF();
     const QColor accent = option.palette.color(QPalette::Highlight);
     const QColor ink = option.palette.color(QPalette::Text);
+    // the color the artist sorted it by
+    const QColor tint = KisStudioTints::of(QStringLiteral("brush:") + index.data(Qt::UserRole + KisAbstractResourceModel::Name).toString());
 
     // the chosen tile is ringed: a fill over the picture would change its colors
     auto ring = [&](const QRectF &tile, qreal radius) {
@@ -300,6 +303,8 @@ void KisPresetDelegate::paintItem(QPainter * painter, const QStyleOptionViewItem
         const QRectF tile(QPointF(option.rect.center()) - QPointF(side, side) / 2 + QPointF(0.5, 0.5), QSizeF(side, side));
         const qreal radius = qMax<qreal>(4.0, tile.width() * 0.16);
         picture(tile, radius);
+        // a band, not a fill: the picture covers the tile
+        KisStudioTints::paintStripe(painter, tile, radius, tint);
         ring(tile, radius);
         marks(tile);
         painter->restore();
@@ -317,6 +322,18 @@ void KisPresetDelegate::paintItem(QPainter * painter, const QStyleOptionViewItem
         painter->setPen(Qt::NoPen);
         painter->setBrush(fill);
         painter->drawPath(KisModernStyle::squircle(row, radius));
+    }
+    if (tint.isValid()) {
+        // the row softly in its color, with a stripe at its start to scan down a list by
+        QColor wash = tint;
+        wash.setAlphaF(selected ? 0.3 : 0.16);
+        painter->setPen(Qt::NoPen);
+        painter->setBrush(wash);
+        painter->drawPath(KisModernStyle::squircle(row, radius));
+        painter->save();
+        painter->setClipPath(KisModernStyle::squircle(row, radius));
+        painter->fillRect(QRectF(row.left(), row.top(), 4, row.height()), tint);
+        painter->restore();
     }
 
     QImage stroke;

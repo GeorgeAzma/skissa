@@ -38,6 +38,9 @@
 #include "KisBrushKinds.h"
 #include "KisStudioBrushPicker.h"
 #include "KisStudioItemCard.h"
+#include "KisStudioTints.h"
+#include "KisResourceServerProvider.h"
+#include <KisResourceTagMenu.h>
 #include "KisStudioTools.h"
 #include "widgets/KisStudioChips.h"
 
@@ -760,8 +763,19 @@ bool KisBrushListArranger::eventFilter(QObject *watched, QEvent *event)
     switch (event->type()) {
     case QEvent::ContextMenu: {
         auto *menu = static_cast<QContextMenuEvent *>(event);
-        // on a brush, its tags; elsewhere, adding and importing
-        if (!isAdding() && view->indexAt(menu->pos()).isValid()) return false;
+        // on a brush, its color and tags; elsewhere, adding and importing
+        const QModelIndex at = view->indexAt(menu->pos());
+        if (!isAdding() && at.isValid()) {
+            const QString name = at.data(Qt::UserRole + KisAbstractResourceModel::Name).toString();
+            KisPaintOpPresetResourceServer *server = KisResourceServerProvider::instance()->paintOpPresetServer();
+            KoResourceSP resource = server ? server->resource(at.data(Qt::UserRole + KisAbstractResourceModel::MD5).toString(), QString(), name) : nullptr;
+            if (!resource || !m_tags) return false;
+            KisResourceTagMenu brushMenu(resource, m_tags);
+            // under its picture and name
+            KisStudioTints::addRow(&brushMenu, QStringLiteral("brush:") + name, 1);
+            brushMenu.exec(menu->globalPos());
+            return true;
+        }
         showMenu(menu->globalPos());
         return true;
     }

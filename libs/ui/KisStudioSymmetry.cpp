@@ -25,12 +25,10 @@ KConfigGroup settings()
     return KSharedConfig::openConfig()->group("Symmetry");
 }
 
-/// Written and saved a moment later, so a crash doesn't lose it
-template<typename T>
-void store(const char *key, const T &value)
+/// Written through the settings registry, so Ctrl+Z takes it back; its valueChanged tells the symmetry
+void store(const char *key, const QVariant &value)
 {
-    settings().writeEntry(key, value);
-    KisSettingsRegistry::instance()->scheduleSync();
+    KisSettingsRegistry::instance()->setValue(QStringLiteral("[Symmetry] ") + QLatin1String(key), value);
 }
 
 QAction *mirrorAction(KisKActionCollection *actions, bool across)
@@ -45,7 +43,13 @@ void setChecked(QAction *action, bool checked)
 
 } // namespace
 
-KisStudioSymmetry::KisStudioSymmetry() = default;
+KisStudioSymmetry::KisStudioSymmetry()
+{
+    // set here, or taken back or redone
+    connect(KisSettingsRegistry::instance(), &KisSettingsRegistry::valueChanged, this, [this](const QString &id) {
+        if (id.startsWith(QLatin1String("[Symmetry] "))) Q_EMIT changed();
+    });
+}
 
 KisStudioSymmetry *KisStudioSymmetry::instance()
 {
@@ -61,7 +65,6 @@ KisStudioSymmetry::Mode KisStudioSymmetry::mode() const
 void KisStudioSymmetry::setMode(Mode mode)
 {
     store("Mode", int(mode));
-    Q_EMIT changed();
 }
 
 int KisStudioSymmetry::copies() const
@@ -72,7 +75,6 @@ int KisStudioSymmetry::copies() const
 void KisStudioSymmetry::setCopies(int copies)
 {
     store("Copies", qBound(2, copies, maximumCopies));
-    Q_EMIT changed();
 }
 
 bool KisStudioSymmetry::mirrored() const
@@ -83,7 +85,6 @@ bool KisStudioSymmetry::mirrored() const
 void KisStudioSymmetry::setMirrored(bool mirrored)
 {
     store("Mirrored", mirrored);
-    Q_EMIT changed();
 }
 
 qreal KisStudioSymmetry::turn() const
@@ -94,7 +95,6 @@ qreal KisStudioSymmetry::turn() const
 void KisStudioSymmetry::setTurn(qreal turn)
 {
     store("Turn", turn);
-    Q_EMIT changed();
 }
 
 QSize KisStudioSymmetry::spacing() const
@@ -105,8 +105,8 @@ QSize KisStudioSymmetry::spacing() const
 
 void KisStudioSymmetry::setSpacing(const QSize &spacing)
 {
-    store("Spacing", spacing);
-    Q_EMIT changed();
+    // as KConfig writes a size, which it reads back as one
+    store("Spacing", QStringLiteral("%1,%2").arg(spacing.width()).arg(spacing.height()));
 }
 
 bool KisStudioSymmetry::mirrorAcross() const
@@ -122,11 +122,9 @@ bool KisStudioSymmetry::mirrorDown() const
 void KisStudioSymmetry::setMirrorAxes(bool across, bool down)
 {
     // Keep at least one axis; left-right mirroring is the most common
-    KConfigGroup group = settings();
-    group.writeEntry("MirrorAcross", across || !down);
-    group.writeEntry("MirrorDown", down);
-    KisSettingsRegistry::instance()->scheduleSync();
-    Q_EMIT changed();
+    // one step of the undo history
+    KisSettingsRegistry::instance()->setValues({{QStringLiteral("[Symmetry] MirrorAcross"), across || !down},
+                                                {QStringLiteral("[Symmetry] MirrorDown"), down}});
 }
 
 bool KisStudioSymmetry::isOn(KisKActionCollection *actions)
