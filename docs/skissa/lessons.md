@@ -64,3 +64,5 @@ Append newest last. Skim before debugging something odd: most entries are traps 
 - A painted widget in a popup must accept the mouse press (`mousePressEvent` → `accept()`): an ignored press leaves the release to the popup, and the click is lost.
 
 - `devinput.ps1` takes `-Mode` (click, move…), not `-Action`; piped to Out-Null the error is silent and nothing happens. A plain synthetic click opens and closes a combo box at once: post the press alone (wParam 1) to look at its list. A synthetic drag that leaves a list starts an OLE drag the app never leaves: test drops by hand.
+
+- A QThread deleted by `connect(thread, &QThread::finished, thread, &QObject::deleteLater)` from a menu crashed (Qt fatal "destroyed while still running", seen only in the UI tour): queue the delete to the GUI thread with a context object there and `wait()` first. Run the UI tour after adding a popup or menu: it opens every one.
