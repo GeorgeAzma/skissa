@@ -1110,10 +1110,11 @@ public:
             folder->setToolTip(i18nc("@info:tooltip the folder time-lapse recordings are kept in", "Keep them in another folder"));
             auto *scanner = new RecorderSnapshotsScanner();
             scanner->setup(snapshotDirectory);
-            // gone on this thread once it has stopped: deleted from its own finishing, it asserts it is still running
+            // deleted here once it has stopped: it lives in its own thread (moveToThread(this)), so a deleteLater ran in
+            // its own finishing, where Qt stops on a thread deleted while running
             QObject::connect(scanner, &QThread::finished, q, [scanner]() {
                 scanner->wait();
-                scanner->deleteLater();
+                delete scanner;
             }, Qt::QueuedConnection);
             QObject::connect(scanner, &RecorderSnapshotsScanner::scanningFinished, recordings, [this, recordings](SnapshotDirInfoList found) {
                 std::sort(found.begin(), found.end(), [](const SnapshotDirInfo &a, const SnapshotDirInfo &b) { return a.dateTime > b.dateTime; });

@@ -712,6 +712,8 @@ struct KisStudioFind::Private
     /// Commands only exist once the GUI is built, so the index is rebuilt when these counts change
     int indexedClients {-1};
     int indexedActions {-1};
+    /// A theme was applied since: the icons are the old theme's
+    bool themeChanged {false};
     QString placeholder;
 
     int clientCount() const
@@ -720,7 +722,8 @@ struct KisStudioFind::Private
     }
     bool isStale() const
     {
-        return entries.isEmpty() || indexedClients != clientCount() || indexedActions != mainWindow->actionCollection()->count();
+        return entries.isEmpty() || indexedClients != clientCount() || indexedActions != mainWindow->actionCollection()->count()
+               || themeChanged;
     }
 
     QVector<Entry> entries;
@@ -792,6 +795,8 @@ KisStudioFind::KisStudioFind(KisMainWindow *mainWindow)
     , d(new Private)
 {
     d->mainWindow = mainWindow;
+    // once the window has the new theme's icons, after its palette: the rail asks again then
+    connect(mainWindow, &KisMainWindow::themeChanged, this, [this]() { d->themeChanged = true; });
     setAttribute(Qt::WA_TranslucentBackground, KisStudioGlass::seeThroughWindows());
     new KisPopupCloser(this);
     setObjectName(QStringLiteral("studioFind"));
@@ -898,6 +903,7 @@ void KisStudioFind::rebuildIndex()
     d->entries.clear();
     d->indexedClients = d->clientCount();
     d->indexedActions = d->mainWindow->actionCollection()->count();
+    d->themeChanged = false;
     // attach the aliases once every source has added its entries
     auto attachAliases = qScopeGuard([this]() {
         static const QHash<QString, QStringList> aliases = aliasTable();

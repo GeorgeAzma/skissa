@@ -422,6 +422,12 @@ void reset(const QString &id)
     else R::instance()->setValues(stored);
 }
 
+bool isDark(const Theme &theme)
+{
+    const Shipped *s = shippedOf(theme.id);
+    return (s ? s->params : paramsOf(theme)).lightness < 0.5;
+}
+
 bool isChanged(const QString &id)
 {
     const Shipped *s = shippedOf(id);

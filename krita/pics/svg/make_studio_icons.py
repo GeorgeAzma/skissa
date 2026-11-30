@@ -160,8 +160,9 @@ ICONS = {
     'erase': ERASER,
     'select': SELECT_RECT,
     # an eye squeezed to a slit, the corners pinched as in >_<: the picture seen as shapes and values
-    'squint': (p('M5 12c2.2-1.6 4.5-2.4 7-2.4s4.8.8 7 2.4c-2.2 1.3-4.5 2-7 2s-4.8-.7-7-2Z') + dot(12, 11.9, 1.5)
-               + p('M1.8 9.6 3.6 12l-1.8 2.4M22.2 9.6 20.4 12l1.8 2.4')),
+    # the eye of the value view narrowed, its lids creased above and below
+    'squint': (solid('M2.5 12C5 9.5 8.3 8.4 12 8.4s7 1.1 9.5 3.6c-2.5 2.5-5.8 3.6-9.5 3.6S5 14.5 2.5 12Z' + hole_circle(12, 12, 1.9))
+               + p('M4.5 6.2C6.8 4.4 9.3 3.6 12 3.6s5.2.8 7.5 2.6M6.5 18.9c1.7 1 3.5 1.5 5.5 1.5s3.8-.5 5.5-1.5')),
     'move': (p('M12 3v18M3 12h18') + p('M9 5.8 12 3l3 2.8M9 18.2l3 2.8 3-2.8M5.8 9 3 12l2.8 3M18.2 9 21 12l-2.8 3')),
     'fill': (p('M18.5 10.8 10.7 3 3.3 10.4a2 2 0 0 0 0 2.8l5 5a2 2 0 0 0 2.8 0Z') + p('M3 11.6h15.2')
              + p('M21.5 19.2a1.9 1.9 0 1 1-3.8 0c0-1.5 1.6-2.4 1.9-3.9.3 1.5 1.9 2.4 1.9 3.9Z') + p('M5.8 3.2 9 6.4')),

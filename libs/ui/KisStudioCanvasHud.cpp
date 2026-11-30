@@ -199,12 +199,20 @@ struct KisStudioCanvasHud::Private
     /// The image's guides shown or not, while it has some
     QToolButton *guides {nullptr};
 
-    QToolButton *mirror {nullptr};
-    QToolButton *value {nullptr};
     QAction *valueView {nullptr};
-    /// Value view as it was when the button was pressed, and how long it has been held
-    bool valueWasOn {false};
-    QElapsedTimer valueHeld;
+    /// The actions whose buttons show a look while held and keep it when clicked
+    QVector<QPointer<QAction>> peeks;
+    /// The look as it was when its button was pressed, and how long it has been held
+    bool peekWasOn {false};
+    QElapsedTimer peekHeld;
+
+    /// The look \p watched shows while held, if it is one of those buttons
+    QAction *peekOf(QObject *watched) const
+    {
+        auto *button = qobject_cast<QToolButton *>(watched);
+        QAction *action = button ? button->defaultAction() : nullptr;
+        return action && action->isEnabled() && peeks.contains(action) ? action : nullptr;
+    }
     QToolButton *rotation {nullptr};
     QToolButton *zoom {nullptr};
     /// Buttons added to it
@@ -380,19 +388,6 @@ KisStudioCanvasHud::KisStudioCanvasHud(KisMainWindow *mainWindow)
         connect(selections, &KisSelectionManager::displaySelectionChanged, this, &KisStudioCanvasHud::updateBadges);
     }
 
-    d->buttons = new KisStudioBarButtons(mainWindow, this, KisStudioBarButtons::ViewPill);
-    d->buttons->installEventFilter(this);
-    layout->addWidget(d->buttons);
-
-    d->mirror = hudButton(this);
-    // named because their text changes, and Find tracks a button (its shortcut, its place on the rail) by name
-    d->mirror->setObjectName(QStringLiteral("studio_hud_mirror"));
-    if (QAction *mirror = d->action("mirror_canvas")) {
-        d->mirror->setDefaultAction(mirror);
-        d->mirror->setToolButtonStyle(Qt::ToolButtonIconOnly);
-    }
-    layout->addWidget(d->mirror);
-
     // shows the image in grayscale, to judge its values
     auto *valueView = new QAction(KisIconUtils::loadIcon(QStringLiteral("studio_value")), i18nc("@action", "Value view"), mainWindow);
     valueView->setObjectName(QStringLiteral("studio_value_view"));
@@ -461,16 +456,18 @@ KisStudioCanvasHud::KisStudioCanvasHud(KisMainWindow *mainWindow)
         d->trigger("zoom_to_fit");
     });
     d->valueView = valueView;
-    d->value = hudButton(this);
-    d->value->setDefaultAction(valueView);
-    d->value->setToolButtonStyle(Qt::ToolButtonIconOnly);
-    layout->addWidget(d->value);
-    // the squint beside it: both are a look at the picture that goes when let go
-    QToolButton *squintButton = hudButton(this);
-    squintButton->setObjectName(QStringLiteral("studio_hud_squint"));
-    squintButton->setDefaultAction(squint);
-    squintButton->setToolButtonStyle(Qt::ToolButtonIconOnly);
-    layout->addWidget(squintButton);
+    // looks at the picture that go when let go, if held (eventFilter)
+    d->peeks = {valueView, squint};
+    if (QAction *mirror = d->action("mirror_canvas")) d->peeks << mirror;
+
+    // its buttons, pinned and unpinned as the top bar's (mirror, grayscale and squint by default); made once their
+    // actions are
+    d->buttons = new KisStudioBarButtons(mainWindow, this, KisStudioBarButtons::ViewPill);
+    d->buttons->installEventFilter(this);
+    for (QAbstractButton *button : d->buttons->findChildren<QAbstractButton *>(QString(), Qt::FindDirectChildrenOnly)) {
+        button->installEventFilter(this);
+    }
+    layout->addWidget(d->buttons);
 
     // shown only while the canvas is rotated; a click resets the rotation
     d->rotation = hudButton(this);
@@ -496,7 +493,7 @@ KisStudioCanvasHud::KisStudioCanvasHud(KisMainWindow *mainWindow)
     // a drag on any of its own buttons moves the pill
     for (QToolButton *button : {d->alphaLock.button, d->mirrorX.button, d->mirrorY.button, d->isolateLayer.button, d->isolateGroup.button,
                                 d->wrapAround.button, d->softProof.button, d->grid.button, d->pixelGrid, d->onionSkins, d->selectionOutline,
-                                d->guides, d->mirror, d->value, d->rotation}) {
+                                d->guides, d->rotation}) {
         button->installEventFilter(this);
     }
     d->spot = savedSpot(d->spot);
@@ -772,26 +769,31 @@ bool KisStudioCanvasHud::eventFilter(QObject *watched, QEvent *event)
     } else if (watched == d->buttons) {
         // its buttons came or went
         if (event->type() == QEvent::LayoutRequest) QTimer::singleShot(0, this, &KisStudioCanvasHud::reposition);
+        // a drag on one moves the pill, as on the pill's own buttons, before the button picks itself up
+        if (event->type() == QEvent::ChildAdded) {
+            if (auto *button = qobject_cast<QAbstractButton *>(static_cast<QChildEvent *>(event)->child())) button->installEventFilter(this);
+        }
     } else if (watched != parentWidget()
                && (event->type() == QEvent::MouseButtonPress || event->type() == QEvent::MouseMove || event->type() == QEvent::MouseButtonRelease)
                && drag(static_cast<QMouseEvent *>(event), qobject_cast<QWidget *>(watched))) {
         // only on itself: a press another pill let through to the canvas area isn't its drag
-        // a press on Grayscale that became a move of the pill was no click: what it showed goes
-        if (watched == d->value && d->valueView && d->valueView->isEnabled() && event->type() == QEvent::MouseButtonRelease && !d->valueWasOn) {
-            d->valueView->setChecked(false);
-        }
+        // a press on a look that became a move of the pill was no click: what it showed goes
+        QAction *peek = d->peekOf(watched);
+        if (peek && event->type() == QEvent::MouseButtonRelease && !d->peekWasOn) peek->setChecked(false);
         return true;
-    } else if (watched == d->value && d->valueView && d->valueView->isEnabled()
+    } else if (d->peekOf(watched)
                && (event->type() == QEvent::MouseButtonPress || event->type() == QEvent::MouseButtonDblClick || event->type() == QEvent::MouseButtonRelease)
                && static_cast<QMouseEvent *>(event)->button() == Qt::LeftButton) {
-        // a second quick press is a press too: let through, the button would go down and never come up
+        // a press shows it at once: let go quickly it stays, held it was only a look; a second quick press is a press
+        // too, let through the button would go down and never come up
+        QAction *peek = d->peekOf(watched);
         if (event->type() != QEvent::MouseButtonRelease) {
-            d->valueWasOn = d->valueView->isChecked();
-            d->valueHeld.start();
-            if (!d->valueWasOn) d->valueView->setChecked(true);
-        } else if (d->valueWasOn || d->valueHeld.elapsed() >= KisModernStyle::holdInterval()) {
+            d->peekWasOn = peek->isChecked();
+            d->peekHeld.start();
+            if (!d->peekWasOn) peek->setChecked(true);
+        } else if (d->peekWasOn || d->peekHeld.elapsed() >= KisModernStyle::holdInterval()) {
             // a click while on turns it off; held, it was a look
-            d->valueView->setChecked(false);
+            peek->setChecked(false);
         }
         return true;
     } else if (watched == d->zoom && event->type() == QEvent::Wheel) {

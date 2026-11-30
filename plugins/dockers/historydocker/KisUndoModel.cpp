@@ -45,7 +45,7 @@
 ****************************************************************************/
 #include "KisUndoModel.h"
 #include <klocalizedstring.h>
-#include <KisSentenceCase.h>
+#include <KisStudioStepName.h>
 
 KisUndoModel::KisUndoModel(QObject *parent)
     : QAbstractItemModel(parent)
@@ -206,11 +206,9 @@ QVariant KisUndoModel::data(const QModelIndex &index, int role) const
         }
         KUndo2Command* currentCommand = const_cast<KUndo2Command*>(m_stack->command(index.row() - 1));
 
-        // Krita names its steps in Title Case ("Freehand Brush Stroke")
-        const QString text = KisSentenceCase::of(currentCommand->text().toString());
-        return currentCommand->isMerged() ?
-            QString("%1 (Merged %2)").arg(text).arg(calcNumMergedCommands(currentCommand)) :
-            text;
+        // as an artist would say it ("Stroke ×3", not "Freehand Brush Stroke (Merged 3)")
+        return KisStudioStepName::of(currentCommand->text().toString(),
+                                     currentCommand->isMerged() ? calcNumMergedCommands(currentCommand) : 0);
     }
     else if (role == Qt::DecorationRole) {
         if (index.row() == 0) {

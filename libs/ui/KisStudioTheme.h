@@ -49,6 +49,8 @@ KRITAUI_EXPORT QStringList held();
 KRITAUI_EXPORT QVector<Theme> themes();
 KRITAUI_EXPORT QString nameOf(const Theme &theme);
 KRITAUI_EXPORT Params paramsOf(const Theme &theme);
+/// Whether \p theme belongs with the dark ones; a shipped theme stays where it ships however it is edited
+KRITAUI_EXPORT bool isDark(const Theme &theme);
 /// The theme being used and edited; empty if none
 KRITAUI_EXPORT QString currentTheme();
 

@@ -43,6 +43,7 @@ public:
 
     /// Rows tall enough for two lines: the name and icons, then the blend mode and opacity
     bool isTall() const;
+    bool isRenaming() const;
 
     /// Where in \p row the current layer's opacity is written, if it is (see LayerBox::updateRowShown())
     QRect opacityRect(const QModelIndex &index, const QRect &row, Qt::LayoutDirection direction) const;
@@ -64,6 +65,8 @@ public:
 
 Q_SIGNALS:
     void resetVisibilityStasis();
+    /// A name started or stopped being typed
+    void renamingChanged();
 
 protected:
     bool eventFilter(QObject *object, QEvent *event) override;

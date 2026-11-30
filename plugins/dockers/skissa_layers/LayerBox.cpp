@@ -487,6 +487,9 @@ LayerBox::LayerBox()
         QTimer::singleShot(0, this, fit);
         // fingers can't hover: what shows on hover shows always
         connect(KisTouchMode::instance(), &KisTouchMode::changed, this, [this]() { updateRowShown(); });
+        if (auto *delegate = qobject_cast<NodeDelegate *>(ui->listLayers->itemDelegate())) {
+            connect(delegate, &NodeDelegate::renamingChanged, this, &LayerBox::placeRowControls);
+        }
         quietenMode();
         m_rowControls->hide();
         ui->listLayers->viewport()->installEventFilter(this);
@@ -1213,10 +1216,12 @@ void LayerBox::updateRowShown()
         usualMode = node->compositeOpId() == usual;
         full = node->opacity() == OPACITY_OPAQUE_U8;
     }
-    const bool mode = hovered || !usualMode;
+    // a name being typed has the whole row
+    const bool renaming = delegate && delegate->isRenaming();
+    const bool mode = !renaming && (hovered || !usualMode);
     // a full opacity says nothing, and appearing on hover it pushed the mode aside: shown only when below full
     // (touch mode keeps it, a finger can't drag a row's opacity as precisely)
-    const bool opacity = !full || KisTouchMode::isActive();
+    const bool opacity = !renaming && (!full || KisTouchMode::isActive());
     const int width = (mode ? m_modeWidth : 0) + (opacity && delegate ? delegate->opacityWidth() : 0);
     if (view->property("rowModeShown").toBool() == mode && view->property("rowOpacityShown").toBool() == opacity
         && view->property("rowControlsWidth").toInt() == width && view->property("rowModeWidth").toInt() == m_modeWidth) {

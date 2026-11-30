@@ -149,6 +149,11 @@ bool NodeDelegate::isTall() const
     return d->rowHeight >= 2 * lineHeight(d->view) + 10;
 }
 
+bool NodeDelegate::isRenaming() const
+{
+    return d->edit;
+}
+
 /// Line \p line (0 or 1) of a tall row, the two centered in it
 static QRect lineOf(const QRect &row, int rowHeight, int height, int line)
 {
@@ -1618,6 +1623,10 @@ QWidget *NodeDelegate::createEditor(QWidget *parent, const QStyleOptionViewItem&
     edit->setFont(parent->font());
     edit->selectAll();
     d->edit->installEventFilter(const_cast<NodeDelegate*>(this)); //hack?
+    // the row's blend and opacity give the name their room while it is typed; told before the editor is placed
+    auto *self = const_cast<NodeDelegate *>(this);
+    connect(edit, &QObject::destroyed, self, &NodeDelegate::renamingChanged, Qt::QueuedConnection);
+    Q_EMIT self->renamingChanged();
     return d->edit;
 }
 

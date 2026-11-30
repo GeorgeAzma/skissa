@@ -912,7 +912,9 @@ void RecorderExport::onButtonRestartClicked()
 
 void RecorderExport::onCleanUpFinished()
 {
-    d->cleaner->deleteLater();
+    // the cleaner lives in its own thread: a deleteLater would run in its finishing, where Qt stops on a running thread
+    d->cleaner->wait();
+    delete d->cleaner;
     d->cleaner = nullptr;
 
     d->ui->stackedWidget->setCurrentIndex(ExportPageIndex::PageDone);

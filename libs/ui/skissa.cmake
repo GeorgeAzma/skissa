@@ -108,6 +108,7 @@ set(skissa_ui_SRCS
     KisSelectionGestures.cpp
     KisStudioLayerStyles.cpp
     KisStudioPeek.cpp
+    KisStudioStepName.cpp
     KisStudioKeyHints.cpp
     widgets/KisStudioInlineEdit.cpp
     widgets/KisStudioPicker.cpp

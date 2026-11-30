@@ -1054,7 +1054,7 @@ public:
         m_themes.clear();
         Q_FOREACH (const KisStudioTheme::Theme &theme, KisStudioTheme::themes()) {
             const KisStudioTheme::Params params = KisStudioTheme::paramsOf(theme);
-            m_themes << Item{theme.id, KisStudioTheme::nameOf(theme), KisStudioTheme::look(params), params.lightness < 0.5};
+            m_themes << Item{theme.id, KisStudioTheme::nameOf(theme), KisStudioTheme::look(params), KisStudioTheme::isDark(theme)};
         }
         // a scheme of Krita's in use is none of these
         m_current = R::instance()->value(QStringLiteral("[theme] Theme")).toString().startsWith(KisStudioTheme::schemeName())
@@ -1121,6 +1121,18 @@ protected:
         return QRect(c.left(), c.top() + tileSize(width()).height() + 2, c.width(), label() - 4);
     }
 
+    /// The delete button shown on a hovered tile's corner
+    QRectF closeOf(const Place &place) const
+    {
+        const QRectF picture = pictureOf(place);
+        const qreal size = 16;
+        return QRectF(picture.right() - size - KisModernStyle::space1, picture.top() + KisModernStyle::space1, size, size);
+    }
+
+    bool canDelete() const { return m_themes.size() > 1; }
+
+    bool onClose(int i, const QPoint &pos) const { return i >= 0 && canDelete() && closeOf(m_places[i]).contains(pos); }
+
     /// The place under \p pos; -1 for none
     int at(const QPoint &pos) const
     {
@@ -1162,6 +1174,18 @@ protected:
             const QRect name = labelOf(m_places[i]);
             painter.drawText(name, Qt::AlignHCenter | Qt::AlignVCenter, fontMetrics().elidedText(item.name, Qt::ElideRight, name.width()));
         }
+        if (m_hovered >= 0 && canDelete() && m_themes[m_places[m_hovered].theme].id != m_editing) {
+            const QRectF close = closeOf(m_places[m_hovered]);
+            QColor back = palette().color(QPalette::Window);
+            back.setAlpha(m_overClose ? 255 : 200);
+            painter.setPen(Qt::NoPen);
+            painter.setBrush(back);
+            painter.drawEllipse(close);
+            painter.setPen(QPen(m_overClose ? text : KisModernStyle::secondaryInk(text), 1.5, Qt::SolidLine, Qt::RoundCap));
+            const QRectF mark = close.adjusted(5, 5, -5, -5);
+            painter.drawLine(mark.topLeft(), mark.bottomRight());
+            painter.drawLine(mark.topRight(), mark.bottomLeft());
+        }
     }
 
     bool event(QEvent *event) override
@@ -1169,13 +1193,11 @@ protected:
         if (event->type() == QEvent::ToolTip) {
             auto *help = static_cast<QHelpEvent *>(event);
             const int i = at(help->pos());
-            if (i < 0) {
-                QToolTip::hideText();
+            if (onClose(i, help->pos())) {
+                QToolTip::showText(help->globalPos(), i18nc("@info:tooltip a theme's corner button", "Delete"), this,
+                                   closeOf(m_places[i]).toAlignedRect());
             } else {
-                QToolTip::showText(help->globalPos(),
-                                   KisStudioTips::html(i18nc("@info:tooltip a theme in the picker", "%1\nDouble-click: rename\nRight-click: more",
-                                                             m_themes[m_places[i].theme].name)),
-                                   this, cell(m_places[i]));
+                QToolTip::hideText();
             }
             return true;
         }
@@ -1185,8 +1207,10 @@ protected:
     void mouseMoveEvent(QMouseEvent *event) override
     {
         const int hovered = at(event->pos());
-        if (hovered != m_hovered) {
+        const bool overClose = onClose(hovered, event->pos());
+        if (hovered != m_hovered || overClose != m_overClose) {
             m_hovered = hovered;
+            m_overClose = overClose;
             update();
         }
     }
@@ -1194,6 +1218,7 @@ protected:
     void leaveEvent(QEvent *) override
     {
         m_hovered = -1;
+        m_overClose = false;
         update();
     }
 
@@ -1201,39 +1226,38 @@ protected:
     {
         if (event->button() != Qt::LeftButton) return;
         const int i = at(event->pos());
-        if (i >= 0) choose(i);
+        if (i < 0) return;
+        const QString id = m_themes[m_places[i].theme].id;
+        if (onClose(i, event->pos())) {
+            m_hovered = -1;
+            m_overClose = false;
+            KisStudioTheme::remove(id);
+        } else if (labelOf(m_places[i]).contains(event->pos()) && id == s_picked && s_pickedAt.isValid()
+                   && s_pickedAt.elapsed() < QApplication::doubleClickInterval()) {
+            // the second press of a double-click on a theme the first one picked: the card was made again between them
+            s_picked.clear();
+            rename(i);
+        } else {
+            choose(i);
+        }
     }
 
     void mouseDoubleClickEvent(QMouseEvent *event) override
     {
         const int i = at(event->pos());
-        if (event->button() == Qt::LeftButton && i >= 0) rename(i);
+        if (event->button() == Qt::LeftButton && i >= 0 && labelOf(m_places[i]).contains(event->pos())) rename(i);
     }
 
+    /// Right-click resets: a theme to how it ships; between the themes, it brings deleted ones back
     void contextMenuEvent(QContextMenuEvent *event) override
     {
         const int i = at(mapFromGlobal(event->globalPos()));
-        const QString id = i >= 0 ? m_themes[m_places[i].theme].id : QString();
-        QMenu menu(this);
-        QAction *rename = nullptr, *reset = nullptr, *remove = nullptr, *restore = nullptr;
-        if (!id.isEmpty()) {
-            rename = menu.addAction(i18nc("@action:inmenu a theme", "Rename"));
-            if (KisStudioTheme::isChanged(id)) reset = menu.addAction(i18nc("@action:inmenu a theme", "Reset"));
-            if (m_themes.size() > 1) remove = menu.addAction(i18nc("@action:inmenu a theme", "Delete"));
+        if (i >= 0) {
+            const QString id = m_themes[m_places[i].theme].id;
+            if (KisStudioTheme::isChanged(id)) KisStudioTheme::reset(id);
+        } else if (KisStudioTheme::anyDeleted()) {
+            KisStudioTheme::restoreDeleted();
         }
-        if (KisStudioTheme::anyDeleted()) {
-            if (!menu.isEmpty()) menu.addSeparator();
-            restore = menu.addAction(i18nc("@action:inmenu", "Restore deleted themes"));
-        }
-        if (menu.isEmpty()) return;
-        // what is chosen changes the settings, which may rebuild this card
-        QPointer<ThemePicker> self(this);
-        QAction *chosen = menu.exec(event->globalPos());
-        if (!self || !chosen) return;
-        if (chosen == rename) this->rename(i);
-        else if (chosen == reset) KisStudioTheme::reset(id);
-        else if (chosen == remove) KisStudioTheme::remove(id);
-        else if (chosen == restore) KisStudioTheme::restoreDeleted();
     }
 
     void keyPressEvent(QKeyEvent *event) override
@@ -1266,7 +1290,10 @@ protected:
     void choose(int i)
     {
         const QString id = m_themes[m_places[i].theme].id;
-        if (id != m_current) KisStudioTheme::pick(id);
+        if (id == m_current) return;
+        s_picked = id;
+        s_pickedAt.start();
+        KisStudioTheme::pick(id);
     }
 
     /// The name typed in place
@@ -1291,6 +1318,10 @@ private:
     QString m_current;
     QString m_editing;
     int m_hovered {-1};
+    bool m_overClose {false};
+    /// The theme picked last and when, kept across the card being made again
+    static inline QString s_picked;
+    static inline QElapsedTimer s_pickedAt;
 };
 
 /// One command of a list: its icon and name across the card's width, lit under the pointer

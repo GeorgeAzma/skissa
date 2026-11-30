@@ -22,6 +22,7 @@
 #include <QToolTip>
 #include <QUrl>
 #include <QUuid>
+#include <QVariantAnimation>
 #include <QVBoxLayout>
 
 #include <KConfigGroup>
@@ -53,13 +54,22 @@ QColor withAlpha(QColor color, qreal alpha)
     return color;
 }
 
-/// The pictures to look at: tabs of little pictures above the one shown, which pans and zooms inside the panel
+/// The pictures to look at: the one shown fills the panel, pans and zooms in it; the tabs of little pictures float over
+/// its corner while the pointer is in the panel
 class ReferencesView : public QWidget
 {
 public:
     explicit ReferencesView(QWidget *parent)
         : QWidget(parent)
     {
+        m_fade.setEasingCurve(KisModernStyle::motionCurve());
+        m_fade.setDuration(KisModernStyle::exitDuration);
+        m_fade.setStartValue(1.0);
+        m_fade.setEndValue(0.0);
+        QObject::connect(&m_fade, &QVariantAnimation::valueChanged, this, [this](const QVariant &value) {
+            m_tabs = value.toReal();
+            update();
+        });
         setMouseTracking(true);
         setAcceptDrops(true);
         setFocusPolicy(Qt::ClickFocus);
@@ -75,12 +85,16 @@ public:
 protected:
     QRect tabRect(int index) const
     {
-        return QRect(index * (tabSize + KisModernStyle::space1), 0, tabSize, tabSize);
+        return QRect(KisModernStyle::space2 + index * (tabSize + KisModernStyle::space1), KisModernStyle::space2, tabSize, tabSize);
     }
+
+    /// Whether the tabs show: always with nothing to look at, else while the pointer is in the panel
+    bool tabsShown() const { return !m_paths.isEmpty() && (m_image.isNull() || m_tabs > 0); }
 
     /// The tab at \p pos, the + after the pictures (m_paths.size()), or -1
     int tabAt(const QPoint &pos) const
     {
+        if (!tabsShown()) return -1;
         for (int i = 0; i <= m_paths.size(); i++) {
             if (tabRect(i).contains(pos)) return i;
         }
@@ -89,7 +103,7 @@ protected:
 
     QRectF pictureArea() const
     {
-        return QRectF(rect()).adjusted(0, tabSize + KisModernStyle::space2, 0, 0);
+        return QRectF(rect());
     }
 
     /// Image pixels to the panel's: the picture fitted, then zoomed and moved by hand
@@ -108,11 +122,39 @@ protected:
         QPainter painter(this);
         painter.setRenderHint(QPainter::Antialiasing, true);
         painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
+        if (m_paths.isEmpty()) {
+            // nothing to look at yet: the whole panel is the place to put pictures, a click or a drop
+            const QColor ink = palette().color(QPalette::Text);
+            const QRectF area = QRectF(rect()).adjusted(1, 1, -1, -1);
+            const bool lit = m_dropping || underMouse();
+            painter.setPen(QPen(withAlpha(ink, lit ? 0.35 : 0.18), 1.5, Qt::DashLine, Qt::RoundCap));
+            painter.setBrush(withAlpha(ink, m_dropping ? 0.10 : lit ? 0.06 : 0.03));
+            painter.drawPath(KisModernStyle::squircle(area, KisModernStyle::cardRadius));
+            const QPointF c = area.center();
+            const qreal arm = qMin<qreal>(14, qMin(area.width(), area.height()) / 6);
+            painter.setPen(QPen(withAlpha(ink, lit ? 0.8 : 0.5), 2, Qt::SolidLine, Qt::RoundCap));
+            painter.drawLine(c - QPointF(arm, 0), c + QPointF(arm, 0));
+            painter.drawLine(c - QPointF(0, arm), c + QPointF(0, arm));
+            return;
+        }
+        if (!m_image.isNull()) {
+            painter.save();
+            painter.setClipRect(pictureArea());
+            painter.setTransform(toPanel());
+            painter.drawImage(QPointF(0, 0), m_image);
+            painter.restore();
+        }
+        if (!tabsShown()) return;
+        painter.setOpacity(m_image.isNull() ? 1.0 : m_tabs);
         const QColor ink = palette().color(QPalette::Text);
+        // over the picture: each tab on a little of the panel's own color, so the + and the ring read on any image
+        const QColor back = withAlpha(palette().color(QPalette::Window), m_image.isNull() ? 0.0 : 0.85);
         for (int i = 0; i <= m_paths.size(); i++) {
             const QRectF r = QRectF(tabRect(i)).adjusted(0.5, 0.5, -0.5, -0.5);
             const QPainterPath shape = KisModernStyle::squircle(r, KisModernStyle::cornerRadius);
             painter.setPen(Qt::NoPen);
+            painter.setBrush(back);
+            painter.drawPath(KisModernStyle::squircle(r.adjusted(-2, -2, 2, 2), KisModernStyle::cornerRadius + 2));
             painter.setBrush(withAlpha(ink, i == m_hoverTab ? 0.14 : 0.06));
             painter.drawPath(shape);
             if (i == m_paths.size()) {
@@ -136,12 +178,6 @@ protected:
                 painter.drawPath(KisModernStyle::squircle(r.adjusted(-1, -1, 1, 1), KisModernStyle::cornerRadius + 1));
             }
         }
-        if (m_image.isNull()) return;
-        painter.save();
-        painter.setClipRect(pictureArea());
-        painter.setTransform(toPanel());
-        painter.drawImage(QPointF(0, 0), m_image);
-        painter.restore();
     }
 
     bool event(QEvent *event) override
@@ -149,7 +185,9 @@ protected:
         if (event->type() == QEvent::ToolTip) {
             auto *help = static_cast<QHelpEvent *>(event);
             const int at = tabAt(help->pos());
-            if (at >= 0 && at < m_paths.size()) {
+            if (m_paths.isEmpty()) {
+                QToolTip::showText(help->globalPos(), i18nc("@info:tooltip add a reference picture", "Add"), this, rect());
+            } else if (at >= 0 && at < m_paths.size()) {
                 QToolTip::showText(help->globalPos(), QFileInfo(m_paths[at]).completeBaseName(), this, tabRect(at));
             } else if (at == m_paths.size()) {
                 QToolTip::showText(help->globalPos(), i18nc("@info:tooltip add a reference picture", "Add"), this, tabRect(at));
@@ -163,15 +201,25 @@ protected:
             event->accept();
             return true;
         }
+        if (event->type() == QEvent::Enter) {
+            // what the pointer brings appears at once; only leaving fades
+            m_fade.stop();
+            m_tabs = 1;
+            update();
+        }
         if (event->type() == QEvent::Leave) {
             m_hoverTab = -1;
-            update();
+            m_fade.start();
         }
         return QWidget::event(event);
     }
 
     void mousePressEvent(QMouseEvent *event) override
     {
+        if (m_paths.isEmpty()) {
+            if (event->button() == Qt::LeftButton) addFromFiles();
+            return;
+        }
         const int tab = tabAt(event->pos());
         if (tab >= 0) {
             if (event->button() == Qt::RightButton && tab < m_paths.size()) {
@@ -200,6 +248,12 @@ protected:
 
     void mouseMoveEvent(QMouseEvent *event) override
     {
+        // a move inside shows them too: an Enter can be missed (the pointer was already here when it appeared)
+        if (m_tabs < 1) {
+            m_fade.stop();
+            m_tabs = 1;
+            update();
+        }
         const int hover = tabAt(event->pos());
         if (hover != m_hoverTab) {
             m_hoverTab = hover;
@@ -245,11 +299,22 @@ protected:
 
     void dragEnterEvent(QDragEnterEvent *event) override
     {
-        if (event->mimeData()->hasUrls() || event->mimeData()->hasImage()) event->acceptProposedAction();
+        if (event->mimeData()->hasUrls() || event->mimeData()->hasImage()) {
+            event->acceptProposedAction();
+            m_dropping = true;
+            update();
+        }
+    }
+
+    void dragLeaveEvent(QDragLeaveEvent *) override
+    {
+        m_dropping = false;
+        update();
     }
 
     void dropEvent(QDropEvent *event) override
     {
+        m_dropping = false;
         if (addFromData(event->mimeData())) event->acceptProposedAction();
     }
 
@@ -368,6 +433,9 @@ private:
     qreal m_zoom {1};
     QPointF m_offset;
     int m_hoverTab {-1};
+    qreal m_tabs {0}; ///< how much the tabs show over the picture
+    bool m_dropping {false}; ///< pictures are dragged over it
+    QVariantAnimation m_fade;
     bool m_pressed {false};
     bool m_panning {false};
     QPoint m_pressAt;

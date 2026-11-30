@@ -764,6 +764,9 @@ KisStudioToolRail::KisStudioToolRail(KisMainWindow *mainWindow, QWidget *parent)
     , d(new Private)
 {
     d->mainWindow = mainWindow;
+    // the window gives its actions the new theme's icons after the palette changes: what the rail took from them,
+    // and from Find, is taken again then
+    connect(mainWindow, &KisMainWindow::themeChanged, this, [this]() { QTimer::singleShot(0, this, &KisStudioToolRail::rebuild); });
     setAcceptDrops(true);
     setMouseTracking(true);
 

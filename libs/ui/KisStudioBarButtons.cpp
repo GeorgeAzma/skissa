@@ -35,6 +35,8 @@
 #include <KoCanvasController.h>
 #include <KoToolManager.h>
 #include <kactioncollection.h>
+#include <KConfigGroup>
+#include <KSharedConfig>
 #include <kis_config.h>
 #include <klocalizedstring.h>
 
@@ -55,6 +57,12 @@ const QString symmetryItem = QStringLiteral("bar:symmetry");
 const QString shapesItem = QStringLiteral("action:stroke_shapes");
 const QString brushEditorItem = QStringLiteral("action:show_brush_editor");
 const QString indexMimeType = QStringLiteral("application/x-krita-studio-bar-index");
+
+/// The zoom pill's: a look at the picture flipped, in grays or blurred
+QStringList defaultPillItems()
+{
+    return {QStringLiteral("action:mirror_canvas"), QStringLiteral("action:studio_value_view"), QStringLiteral("action:studio_squint")};
+}
 
 QStringList defaultItems()
 {
@@ -211,7 +219,7 @@ struct KisStudioBarButtons::Private {
     }
 
     QString key() const { return place == TopBar ? itemsKey : pillItemsKey; }
-    QStringList defaults() const { return place == TopBar ? defaultItems() : QStringList(); }
+    QStringList defaults() const { return place == TopBar ? defaultItems() : defaultPillItems(); }
 
     /// What a button needs for \p key: a window action directly, anything else through Find
     bool resolve(const QString &key, KisStudioFind::Item *item) const
@@ -261,6 +269,17 @@ KisStudioBarButtons::KisStudioBarButtons(KisMainWindow *mainWindow, QWidget *par
     d->indicator->hide();
 
     d->items = KisConfig(true).readEntry<QStringList>(d->key(), d->defaults());
+    // the pill's mirror, grayscale and squint became its buttons: a pill arranged before keeps them, once
+    if (place == ViewPill && !KisConfig(true).readEntry("StudioViewPillLooksAdded", false)) {
+        KisConfig cfg(false);
+        cfg.writeEntry("StudioViewPillLooksAdded", true);
+        if (KSharedConfig::openConfig()->group(QString()).hasKey(pillItemsKey)) {
+            Q_FOREACH (const QString &look, defaultPillItems()) {
+                if (!d->items.contains(look)) d->items << look;
+            }
+            cfg.writeEntry(pillItemsKey, d->items);
+        }
+    }
     // the brush's chip opens the brush editor: a bar saved with the editor's button loses it once, and keeps it if put back
     if (place == TopBar && !KisConfig(true).readEntry("StudioBarBrushEditorRetired", false)) {
         KisConfig cfg(false);
