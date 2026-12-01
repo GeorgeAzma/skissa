@@ -556,6 +556,8 @@ QVector<Setting> describeAll()
         mask.alpha = true;
         all << mask;
         all << toggle(QStringLiteral("selectionActionBar"), false, i18nc("setting", "Selection actions bar"));
+        // the overview as the references' first tab, or a panel of its own (KisStudioPanelPages)
+        all << toggle(QStringLiteral("StudioOverviewInReferences"), true, i18nc("setting", "Overview in references"), R::Fork | R::OwnNotice);
         {
             // a still edge with a soft shadow outside it, or Krita's marching ants
             Setting soft = toggle(QStringLiteral("StudioSelectionSoft"), true, i18nc("setting", "Soft selection edge"), R::Fork | R::OwnNotice);

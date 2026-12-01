@@ -603,6 +603,13 @@ public:
                 if (widget) Tucked::hide(widget);
             });
         }
+        // what it depends on changed (a switch turned on enables it)
+        if (event->type() == QEvent::EnabledChange) {
+            QPointer<TuckedWhile> self = this;
+            QTimer::singleShot(0, this, [self]() {
+                if (self) self->apply();
+            });
+        }
         return false;
     }
 
@@ -1265,6 +1272,31 @@ void KisStudioToolStrip::setOptionWidgets(const QList<QPointer<QWidget>> &widget
     Q_FOREACH (const QPointer<QWidget> &widget, widgets) {
         if (!widget) {
             continue;
+        }
+
+        // a switch that can't apply now (snapping the eraser while not snapping) is away, not grey
+        Q_FOREACH (QCheckBox *box, widget->findChildren<QCheckBox *>()) {
+            // only the ones shown greyed now: one that is enabled, or hidden on purpose, is left as it is
+            if (box->property("studioTuckedWhileOff").toBool() || box->isEnabled() || box->isHidden()
+                || box->property("studioTucked").toBool()) {
+                continue;
+            }
+            box->setProperty("studioTuckedWhileOff", true);
+            QPointer<QCheckBox> watched = box;
+            new TuckedWhile(box, [watched]() { return watched && !watched->isEnabled(); });
+        }
+
+        // the help button: a paragraph of text the tool should not need
+        tuck(widget->findChild<QWidget *>(QStringLiteral("quickHelpButton")));
+
+        // a rectangle's or ellipse's numbers: its handles on the canvas size it
+        Q_FOREACH (QWidget *child, widget->findChildren<QWidget *>()) {
+            if (!child->inherits("KisRectangleConstraintWidget")) continue;
+            QWidget *section = child;
+            while (section->parentWidget() && section->parentWidget() != widget && !section->inherits("KisOptionCollectionWidgetWithHeader")) {
+                section = section->parentWidget();
+            }
+            tuck(section->inherits("KisOptionCollectionWidgetWithHeader") ? section : child);
         }
 
         // transform modes

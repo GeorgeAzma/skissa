@@ -19,6 +19,7 @@
 #include <QPainter>
 #include <QPainterPath>
 #include <QPointer>
+#include <functional>
 #include <QToolTip>
 #include <QUrl>
 #include <QUuid>
@@ -46,6 +47,7 @@ namespace
 {
 const QString listKey = QStringLiteral("StudioReferences");
 const QString currentKey = QStringLiteral("StudioReferenceCurrent");
+const QString onOverviewKey = QStringLiteral("StudioReferenceOnOverview");
 constexpr int tabSize = 28;
 
 QColor withAlpha(QColor color, qreal alpha)
@@ -69,16 +71,22 @@ public:
         QObject::connect(&m_fade, &QVariantAnimation::valueChanged, this, [this](const QVariant &value) {
             m_tabs = value.toReal();
             update();
+            if (m_layer) m_layer->update();
         });
         setMouseTracking(true);
         setAcceptDrops(true);
         setFocusPolicy(Qt::ClickFocus);
         setMinimumSize(160, 120);
+        setObjectName(QStringLiteral("SkissaReferencesView"));
+        // over the overview, which is a widget of its own, the tabs are drawn by a layer above it
+        m_layer = new TabsLayer(this, [this](QPainter &painter) { paintTabs(painter); });
+        m_layer->hide();
         const KConfigGroup group = KSharedConfig::openConfig()->group(QString());
         Q_FOREACH (const QString &path, group.readEntry(listKey, QStringList())) {
             if (QFileInfo::exists(path)) m_paths << path;
         }
         m_current = qBound(0, group.readEntry(currentKey, 0), qMax(0, m_paths.size() - 1));
+        m_onOverview = group.readEntry(onOverviewKey, true);
         load();
     }
 
@@ -88,14 +96,23 @@ protected:
         return QRect(KisModernStyle::space2 + index * (tabSize + KisModernStyle::space1), KisModernStyle::space2, tabSize, tabSize);
     }
 
-    /// Whether the tabs show: always with nothing to look at, else while the pointer is in the panel
-    bool tabsShown() const { return !m_paths.isEmpty() && (m_image.isNull() || m_tabs > 0); }
+    /// Tabs before the pictures: the overview's, while the Studio has put it here
+    int first() const { return m_overview ? 1 : 0; }
+    int plusTab() const { return first() + m_paths.size(); }
+    bool onOverview() const { return m_overview && m_onOverview; }
 
-    /// The tab at \p pos, the + after the pictures (m_paths.size()), or -1
+    /// Whether the tabs show: always with nothing to look at, else while the pointer is in the panel
+    bool tabsShown() const
+    {
+        if (m_paths.isEmpty() && !m_overview) return false;
+        return onOverview() ? m_tabs > 0 : (m_image.isNull() || m_tabs > 0);
+    }
+
+    /// The tab at \p pos (the overview's first, then the pictures, then the +), or -1
     int tabAt(const QPoint &pos) const
     {
         if (!tabsShown()) return -1;
-        for (int i = 0; i <= m_paths.size(); i++) {
+        for (int i = 0; i <= plusTab(); i++) {
             if (tabRect(i).contains(pos)) return i;
         }
         return -1;
@@ -122,7 +139,7 @@ protected:
         QPainter painter(this);
         painter.setRenderHint(QPainter::Antialiasing, true);
         painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
-        if (m_paths.isEmpty()) {
+        if (m_paths.isEmpty() && !m_overview) {
             // nothing to look at yet: the whole panel is the place to put pictures, a click or a drop
             const QColor ink = palette().color(QPalette::Text);
             const QRectF area = QRectF(rect()).adjusted(1, 1, -1, -1);
@@ -137,6 +154,7 @@ protected:
             painter.drawLine(c - QPointF(0, arm), c + QPointF(0, arm));
             return;
         }
+        if (onOverview()) return;
         if (!m_image.isNull()) {
             painter.save();
             painter.setClipRect(pictureArea());
@@ -144,12 +162,20 @@ protected:
             painter.drawImage(QPointF(0, 0), m_image);
             painter.restore();
         }
+        paintTabs(painter);
+    }
+
+    void paintTabs(QPainter &painter)
+    {
         if (!tabsShown()) return;
-        painter.setOpacity(m_image.isNull() ? 1.0 : m_tabs);
+        painter.setRenderHint(QPainter::Antialiasing, true);
+        painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
+        const bool bare = m_image.isNull() && !onOverview();
+        painter.setOpacity(bare ? 1.0 : m_tabs);
         const QColor ink = palette().color(QPalette::Text);
         // over the picture: each tab on a little of the panel's own color, so the + and the ring read on any image
-        const QColor back = withAlpha(palette().color(QPalette::Window), m_image.isNull() ? 0.0 : 0.85);
-        for (int i = 0; i <= m_paths.size(); i++) {
+        const QColor back = withAlpha(palette().color(QPalette::Window), bare ? 0.0 : 0.85);
+        for (int i = 0; i <= plusTab(); i++) {
             const QRectF r = QRectF(tabRect(i)).adjusted(0.5, 0.5, -0.5, -0.5);
             const QPainterPath shape = KisModernStyle::squircle(r, KisModernStyle::cornerRadius);
             painter.setPen(Qt::NoPen);
@@ -157,13 +183,26 @@ protected:
             painter.drawPath(KisModernStyle::squircle(r.adjusted(-2, -2, 2, 2), KisModernStyle::cornerRadius + 2));
             painter.setBrush(withAlpha(ink, i == m_hoverTab ? 0.14 : 0.06));
             painter.drawPath(shape);
-            if (i == m_paths.size()) {
+            if (i < first()) {
+                // the overview: the whole image with the view's frame in it
+                painter.setPen(QPen(withAlpha(ink, 0.7), 1.3));
+                painter.setBrush(Qt::NoBrush);
+                painter.drawPath(KisModernStyle::squircle(r.adjusted(5, 7, -5, -7), 2));
+                painter.setPen(QPen(withAlpha(ink, 0.9), 1.6));
+                painter.drawRect(QRectF(r.center() - QPointF(1, 3), QSizeF(6, 5)));
+                if (onOverview()) {
+                    painter.setPen(QPen(ink, 1.5));
+                    painter.drawPath(KisModernStyle::squircle(r.adjusted(-1, -1, 1, 1), KisModernStyle::cornerRadius + 1));
+                }
+                continue;
+            }
+            if (i == plusTab()) {
                 painter.setPen(QPen(withAlpha(ink, 0.6), 1.5, Qt::SolidLine, Qt::RoundCap));
                 painter.drawLine(r.center() - QPointF(5, 0), r.center() + QPointF(5, 0));
                 painter.drawLine(r.center() - QPointF(0, 5), r.center() + QPointF(0, 5));
                 continue;
             }
-            const QImage thumb = m_thumbs.value(m_paths[i]);
+            const QImage thumb = m_thumbs.value(m_paths[i - first()]);
             if (!thumb.isNull()) {
                 painter.save();
                 painter.setClipPath(shape);
@@ -172,7 +211,7 @@ protected:
                 painter.drawImage(QRectF(r.center() - QPointF(drawn.width(), drawn.height()) / 2, drawn), thumb);
                 painter.restore();
             }
-            if (i == m_current) {
+            if (!onOverview() && i - first() == m_current) {
                 painter.setPen(QPen(ink, 1.5));
                 painter.setBrush(Qt::NoBrush);
                 painter.drawPath(KisModernStyle::squircle(r.adjusted(-1, -1, 1, 1), KisModernStyle::cornerRadius + 1));
@@ -185,11 +224,13 @@ protected:
         if (event->type() == QEvent::ToolTip) {
             auto *help = static_cast<QHelpEvent *>(event);
             const int at = tabAt(help->pos());
-            if (m_paths.isEmpty()) {
+            if (m_paths.isEmpty() && !m_overview) {
                 QToolTip::showText(help->globalPos(), i18nc("@info:tooltip add a reference picture", "Add"), this, rect());
-            } else if (at >= 0 && at < m_paths.size()) {
-                QToolTip::showText(help->globalPos(), QFileInfo(m_paths[at]).completeBaseName(), this, tabRect(at));
-            } else if (at == m_paths.size()) {
+            } else if (at >= 0 && at < first()) {
+                QToolTip::showText(help->globalPos(), i18nc("@info:tooltip the whole image, a tab that can be dragged out", "Overview\nDrag out: a panel of its own"), this, tabRect(at));
+            } else if (at >= first() && at < plusTab()) {
+                QToolTip::showText(help->globalPos(), QFileInfo(m_paths[at - first()]).completeBaseName(), this, tabRect(at));
+            } else if (at == plusTab()) {
                 QToolTip::showText(help->globalPos(), i18nc("@info:tooltip add a reference picture", "Add"), this, tabRect(at));
             } else {
                 QToolTip::hideText();
@@ -211,24 +252,31 @@ protected:
             m_hoverTab = -1;
             m_fade.start();
         }
+        if (event->type() == QEvent::DynamicPropertyChange
+            && static_cast<QDynamicPropertyChangeEvent *>(event)->propertyName() == "studioOverview") {
+            takeOverview(property("studioOverview").value<QWidget *>());
+        }
+        if (event->type() == QEvent::Resize) place();
         return QWidget::event(event);
     }
 
     void mousePressEvent(QMouseEvent *event) override
     {
-        if (m_paths.isEmpty()) {
+        if (m_paths.isEmpty() && !m_overview) {
             if (event->button() == Qt::LeftButton) addFromFiles();
             return;
         }
         const int tab = tabAt(event->pos());
         if (tab >= 0) {
-            if (event->button() == Qt::RightButton && tab < m_paths.size()) {
+            if (event->button() == Qt::RightButton && tab >= first() && tab < plusTab()) {
                 QMenu menu(this);
                 QAction *remove = menu.addAction(i18nc("@action:inmenu a reference picture", "Remove"));
-                if (menu.exec(event->globalPos()) == remove) removeAt(tab);
+                if (menu.exec(event->globalPos()) == remove) removeAt(tab - first());
             } else if (event->button() == Qt::LeftButton) {
-                if (tab == m_paths.size()) addFromFiles();
-                else show(tab);
+                m_pressedTab = tab;
+                if (tab == plusTab()) addFromFiles();
+                else if (tab < first()) showOverview();
+                else show(tab - first());
             }
             return;
         }
@@ -258,6 +306,13 @@ protected:
         if (hover != m_hoverTab) {
             m_hoverTab = hover;
             update();
+            m_layer->update();
+        }
+        // the overview's tab dragged out of the panel: the overview in a panel of its own
+        if (m_pressedTab >= 0 && m_pressedTab < first() && !rect().adjusted(-8, -8, 8, 8).contains(event->pos())) {
+            m_pressedTab = -1;
+            if (QObject *out = property("studioOverviewOut").value<QObject *>()) QMetaObject::invokeMethod(out, "trigger", Qt::QueuedConnection);
+            return;
         }
         if (!m_pressed) return;
         if (!m_panning && (event->pos() - m_pressAt).manhattanLength() < KisModernStyle::dragDistance(event)) return;
@@ -269,6 +324,7 @@ protected:
 
     void mouseReleaseEvent(QMouseEvent *event) override
     {
+        m_pressedTab = -1;
         if (!m_pressed || event->button() != Qt::LeftButton) return;
         m_pressed = false;
         // a click takes the color there
@@ -318,12 +374,106 @@ protected:
         if (addFromData(event->mimeData())) event->acceptProposedAction();
     }
 
+    bool eventFilter(QObject *watched, QEvent *event) override
+    {
+        // the overview has the pointer while it shows: its tabs are still this panel's
+        auto *on = qobject_cast<QWidget *>(watched);
+        if (!on || !m_overview || !onOverview() || !(on == m_overview || m_overview->isAncestorOf(on))) return false;
+        switch (event->type()) {
+        case QEvent::MouseButtonPress:
+        case QEvent::MouseMove:
+        case QEvent::MouseButtonRelease: {
+            auto *mouse = static_cast<QMouseEvent *>(event);
+            const QPoint pos = mapFromGlobal(mouse->globalPos());
+            QMouseEvent mapped(mouse->type(), pos, mouse->globalPos(), mouse->button(), mouse->buttons(), mouse->modifiers());
+            if (event->type() == QEvent::MouseButtonPress) {
+                if (tabAt(pos) < 0) return false;
+                mousePressEvent(&mapped);
+                return true;
+            }
+            const bool ours = m_pressedTab >= 0;
+            if (event->type() == QEvent::MouseMove) mouseMoveEvent(&mapped);
+            else if (ours) mouseReleaseEvent(&mapped);
+            return ours;
+        }
+        default:
+            return false;
+        }
+    }
+
 private:
+    class TabsLayer : public QWidget
+    {
+    public:
+        TabsLayer(QWidget *parent, std::function<void(QPainter &)> paint)
+            : QWidget(parent)
+            , m_paint(std::move(paint))
+        {
+            setAttribute(Qt::WA_TransparentForMouseEvents);
+        }
+
+    protected:
+        void paintEvent(QPaintEvent *) override
+        {
+            QPainter painter(this);
+            m_paint(painter);
+        }
+
+    private:
+        std::function<void(QPainter &)> m_paint;
+    };
+
+    void takeOverview(QWidget *overview)
+    {
+        if (overview == m_overview) return;
+        if (m_overview) {
+            m_overview->removeEventFilter(this);
+            Q_FOREACH (QWidget *inside, m_overview->findChildren<QWidget *>()) inside->removeEventFilter(this);
+        }
+        m_overview = overview;
+        if (m_overview) {
+            m_overview->setParent(this);
+            // the pointer is on whatever is innermost there (the picture, the time-lapse's buttons)
+            m_overview->installEventFilter(this);
+            Q_FOREACH (QWidget *inside, m_overview->findChildren<QWidget *>()) inside->installEventFilter(this);
+            // with no pictures there is nothing else to show
+            if (m_paths.isEmpty()) m_onOverview = true;
+        }
+        place();
+        update();
+    }
+
+    void place()
+    {
+        if (!m_layer) return;
+        const bool shown = onOverview();
+        if (m_overview) {
+            m_overview->setGeometry(rect());
+            m_overview->setVisible(shown);
+        }
+        m_layer->setGeometry(rect());
+        m_layer->setVisible(shown);
+        if (shown) {
+            m_overview->raise();
+            m_layer->raise();
+        }
+        m_layer->update();
+    }
+
+    void showOverview()
+    {
+        m_onOverview = true;
+        save();
+        place();
+        update();
+    }
+
     void save()
     {
         KConfigGroup group = KSharedConfig::openConfig()->group(QString());
         group.writeEntry(listKey, m_paths);
         group.writeEntry(currentKey, m_current);
+        group.writeEntry(onOverviewKey, m_onOverview);
     }
 
     void load()
@@ -350,8 +500,10 @@ private:
     void show(int index)
     {
         m_current = index;
+        m_onOverview = false;
         save();
         load();
+        place();
     }
 
     void removeAt(int index)
@@ -372,8 +524,10 @@ private:
             if (!m_paths.contains(path)) m_paths << path;
         }
         m_current = m_paths.indexOf(paths.last());
+        m_onOverview = false;
         save();
         load();
+        place();
     }
 
     static QString folder()
@@ -427,6 +581,10 @@ private:
     }
 
     QStringList m_paths;
+    QPointer<QWidget> m_overview; ///< the overview's page, while the Studio has put it here as the first tab
+    TabsLayer *m_layer {nullptr};
+    bool m_onOverview {true};
+    int m_pressedTab {-1};
     QHash<QString, QImage> m_thumbs;
     int m_current {0};
     QImage m_image;

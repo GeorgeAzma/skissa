@@ -18,8 +18,8 @@ Retire or restyle (still Krita's forms, colons, Title Case, small type):
 - Compositions panel: "Insert Name" field plus five icon buttons in a row; should be a list of thumbnails with + and a right-click card, as layers are.
 - Digital colors mixer: Krita's swatch-and-slider grid; the rail's pinned colors and the color panel cover it (retire candidate).
 - Move tool options: Krita's small form (selection mode radios, "Move shortcut" Amount/Unit/Multiplier, x/y). The bar already shows the layer choice; tuck the rest.
-- Rectangle/ellipse (shape and selection) Size: "Width: 0 px" spin boxes with lock icons. The canvas handles do this; tuck.
-- Line tool: a "?" help icon and grey "Snap eraser" (principle 3).
+- Rectangle/ellipse (shape and selection) Size: tucked (done); the canvas handles size them.
+- Line tool: the "?" help button is tucked on every paint tool (done); left: grey "Snap eraser" (principle 3).
 - Bezier and magnetic selection: "Path options" header, "Activate angle snap", "Filter Radius"/"Search Radius" Title Case, Complete/Discard buttons that are greyed until a path exists.
 - Transform: "Filter: Smooth" with greyed Reset/Apply (the bar's ⋯ has them).
 - Colorize mask: Krita's dense form at small type.
@@ -39,7 +39,7 @@ Stacking: the drag ghost (done), "Hidden" chip (done), the selection bar on pan/
 ## Plans weighed
 
 - **Unified bar:** one kind of strip that holds anything (tools, brushes, colors, patterns, commands, switches) and can be a column, a row or a square grid by dragging its edge. The rail, the top bar and the zoom pill are three cases of it: same items (`StudioRailItems` keys), same card, same pin/unpin, same colors. Steps: share `RailButton` and `BarButton` as one button; let a strip lay out in N columns from its width; let any strip take any item kind; then let the artist make new strips (drag an item off onto the canvas). Primary places stay where they are by default.
-- **Overview and references:** one panel whose first tab is always the overview (the whole image, live) and the rest are references; the overview tab can be dragged out into a panel of its own. Color picking, fit on right-click and floating tabs work the same on both.
+- **Overview and references** (built): the overview is the references' first tab (`StudioOverviewInReferences`, `referencesPage` in `KisStudioPanelPages`); dragging its tab out of the panel, or opening the Overview panel, gives it a panel of its own.
 - **Selection outline:** a dimmed outside with a thin light/dark edge instead of marching ants; mockup in the scratchpad was shown to the owner before building.
 
 ## Groups (brainstorm with the owner, not built)

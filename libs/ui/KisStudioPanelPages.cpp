@@ -9,6 +9,9 @@
 
 #include <QAbstractItemView>
 #include <QAction>
+#include <QSharedPointer>
+#include <kis_config.h>
+#include "KisSettingsRegistry.h"
 #include <QCoreApplication>
 #include <QBoxLayout>
 #include <QDockWidget>
@@ -498,6 +501,71 @@ std::function<void()> colorPage(QDockWidget *dock)
     };
 }
 
+/// The overview as the references' first tab (setting StudioOverviewInReferences): its page moves into the
+/// references' view; dragging its tab out, or opening the Overview panel, gives it a panel of its own again
+std::function<void()> referencesPage(QDockWidget *dock)
+{
+    QWidget *window = dock->window();
+    QWidget *view = dock->findChild<QWidget *>(QStringLiteral("SkissaReferencesView"));
+    QDockWidget *overviewDock = window ? window->findChild<QDockWidget *>(QStringLiteral("OverviewDocker")) : nullptr;
+    if (!view || !overviewDock) return {};
+    QPointer<QWidget> target = view;
+    QPointer<QDockWidget> overview = overviewDock;
+    auto held = QSharedPointer<QPointer<QWidget>>::create();
+    auto *keeper = new QObject(view);
+
+    // the overview's page back in its own panel
+    auto giveBack = [target, overview, held]() {
+        QWidget *page = held->data();
+        if (!page) return;
+        *held = nullptr;
+        if (target) target->setProperty("studioOverview", QVariant::fromValue<QWidget *>(nullptr));
+        if (overview) {
+            QWidget *placeholder = overview->widget();
+            overview->setWidget(page);
+            page->show();
+            if (placeholder && placeholder != page) placeholder->deleteLater();
+        }
+    };
+    auto sync = [target, overview, held, giveBack]() {
+        if (!target || !overview) return;
+        const bool joined = KisConfig(true).readEntry("StudioOverviewInReferences", true);
+        if (!joined) {
+            giveBack();
+            return;
+        }
+        if (held->data() || !overview->widget()) return;
+        QWidget *page = overview->widget();
+        overview->setWidget(new QWidget);
+        overview->hide();
+        *held = page;
+        target->setProperty("studioOverview", QVariant::fromValue<QWidget *>(page));
+    };
+
+    // the tab dragged out: the overview's own panel, shown
+    auto *out = new QAction(keeper);
+    QObject::connect(out, &QAction::triggered, keeper, [window]() {
+        KisSettingsRegistry::instance()->setValue(QStringLiteral("StudioOverviewInReferences"), false);
+        QAction *toggle = window ? window->findChild<QAction *>(QStringLiteral("studio_panel_OverviewDocker")) : nullptr;
+        if (toggle) toggle->trigger();
+    });
+    view->setProperty("studioOverviewOut", QVariant::fromValue<QObject *>(out));
+    // the Overview panel opened while joined: it leaves the references
+    QObject::connect(overviewDock, &QDockWidget::visibilityChanged, keeper, [held](bool visible) {
+        if (visible && held->data()) KisSettingsRegistry::instance()->setValue(QStringLiteral("StudioOverviewInReferences"), false);
+    });
+    QObject::connect(KisSettingsRegistry::instance(), &KisSettingsRegistry::valueChanged, keeper, [sync](const QString &id) {
+        if (id == QLatin1String("StudioOverviewInReferences")) sync();
+    });
+    // after every panel has its page: the overview's (with the time-lapse) is the one moved
+    QTimer::singleShot(0, keeper, sync);
+    QPointer<QObject> keeping = keeper;
+    return [keeping, giveBack]() {
+        giveBack();
+        if (keeping) delete keeping.data();
+    };
+}
+
 } // namespace
 
 std::function<void()> KisStudioPanelPages::apply(QDockWidget *dock)
@@ -508,6 +576,7 @@ std::function<void()> KisStudioPanelPages::apply(QDockWidget *dock)
     if (id == QLatin1String("OnionSkinsDocker")) return onionSkinsPage(content);
     if (id == QLatin1String("History")) return KisStudioHistoryPage::apply(dock);
     if (id == QLatin1String("OverviewDocker")) return overviewPage(dock, content);
+    if (id == QLatin1String("ReferencesDocker")) return referencesPage(dock);
     if (id == QLatin1String("StudioColor")) return colorPage(dock);
     if (id == QLatin1String("TimelineDocker") || id == QLatin1String("AnimationCurvesDocker")) return animationTitleBar(dock);
     return {};

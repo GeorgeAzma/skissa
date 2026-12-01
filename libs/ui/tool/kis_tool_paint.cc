@@ -438,6 +438,7 @@ QWidget *KisToolPaint::createOptionWidget()
 
     if (!quickHelp().isEmpty()) {
         QPushButton *push = new QPushButton(KisIconUtils::loadIcon("help-contents"), QString(), optionWidget);
+        push->setObjectName(QStringLiteral("quickHelpButton"));
         connect(push, SIGNAL(clicked()), this, SLOT(slotPopupQuickHelp()));
         QHBoxLayout *hLayout = new QHBoxLayout();
         hLayout->addWidget(push);
