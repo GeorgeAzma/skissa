@@ -30,21 +30,21 @@ Every request from the owner's long December list, so none is lost to a new sess
 - [ ] Paste into the same layer (Ctrl+Shift+V?).
 
 ## Tags, brushes, brush editor
-- [ ] Tag tooltip (Ctrl+click add, Alt+click leave out…) as icons and bold keys instead of a text block.
-- [ ] Creating a new tag: spacing issues.
+- [x] Tag tooltip (Ctrl+click add, Alt+click leave out…) as icons and bold keys instead of a text block.
+- [x] Creating a new tag: spacing issues.
 - [x] "★" tag when adding brushes reads odd: call it "All".
-- [ ] Selected tag: a background, not just bolder text (emoji names can't look bolder).
+- [x] Selected tag: a background, not just bolder text (emoji names can't look bolder).
 - [x] Brush search seems to only search the hidden tag.
 - [x] Brush list wheel scroll skips brushes: sensible step.
-- [ ] Saved a brush under a new name and can't find it in the panel (bug?).
-- [ ] Brush right-click: make the tags it's in obvious (not just × vs +).
+- [x] Saved a brush under a new name and can't find it in the panel (bug?).
+- [x] Brush right-click: make the tags it's in obvious (not just × vs +).
 - [x] Picking a brush switches to the brush tool.
 - [ ] Shortcuts assignable to brushes (from the brush's right-click / card).
-- [ ] "Fine brush" with a pencil icon: odd name; hide it.
+- [x] "Fine brush" with a pencil icon: odd name; hide it.
 - [s] Brush renames: suggest simpler names (Super soft → Haze; Incredibly smooth?).
 - [s] G-Pen like CSP's: is Krita's the same? differs from Size?
-- [ ] Texture tab: bugged large gaps between sliders.
-- [ ] Color tab: "Build up" sometimes does nothing: grey it out with the reason or remove.
+- [x] Texture tab: bugged large gaps between sliders.
+- [x] Color tab: "Build up" sometimes does nothing: grey it out with the reason or remove.
 - [s] Mask + texture system more intuitive/powerful while staying Krita-compatible; texture search including tips (unify?).
 - [s] MyPaint brushes: textured tips?
 - [s] Opacity brushes stack unnaturally; most natural way to lay paint.
@@ -59,14 +59,15 @@ Every request from the owner's long December list, so none is lost to a new sess
 - [ ] Color tool inside the color panel?
 - [ ] Color lists everywhere start with "no color".
 - [ ] Fill with transparent color / color alpha.
-- [ ] Changing color while a color drop is live recolors the live fill.
+- [x] Changing color while a color drop is live recolors the live fill.
 - [ ] Middle click on swatches sets the current color (see layer styles).
 
 ## Fill
-- [ ] Overfill, gap size can't go past 32 px; Auto sometimes picks a bad gap.
+- [x] Gap size goes to 64 px.
+- [ ] Overfill; Auto sometimes picks a bad gap: clean drawn cases (rings, sketchy box, thin band) fill right in `KisLineArtFillTest`; needs the owner's failing image to find the cause.
 - [ ] Close gaps by hand while the fill is live (strokes refill).
-- [ ] "Under lines" leaves gaps between strokes (hair example): fill the whole shape.
-- [ ] Speckles, partial fills: a more principled line-art fill (suggest).
+- [x] "Under lines" leaves gaps between strokes (hair example): fill the whole shape.
+- [s] Speckles, partial fills: a more principled line-art fill. Proposal: on the line-art path, flood with gaps open, then cut the flood at its narrowest necks: distance transform of the flood's own shape, union-find by descending distance, two parts kept apart where the neck is no wider than the gap and under 0.7 of both parts' widths (cost independent of gap size; an exact distance transform `distancesSquared` is in `KisLineArtFill`). Build it once a real failing case shows Krita's gap closing at fault.
 - [s] Is the Fill tool needed with color drops?
 
 ## Selection
@@ -83,12 +84,12 @@ Every request from the owner's long December list, so none is lost to a new sess
 - [ ] Remove the Bilinear zoom option unless it's noticeably faster.
 - [ ] "Zoom by dragging sideways": explain or remove.
 - [ ] Overview: white background too much (dark mode?).
-- [ ] Overview: right-click reset gives a different zoom when rotated.
+- [x] Overview: right-click reset gives a different zoom when rotated.
 - [s] Overview rotation by fixed steps (drag up/down) instead of view-dependent; wheel zooms the overview itself.
 - [x] Mirror on the zoom pill mirrors at the view center, not the cursor.
 - [ ] Squint and other pill toggles change icon when on/off.
-- [ ] Rotation readout on the pill: same font, wheel changes it.
-- [ ] Tab (canvas only) seems to stop taking input.
+- [x] Rotation readout on the pill: same font, wheel changes it.
+- [ ] Tab (canvas only) seems to stop taking input. Not reproduced with mouse or keys (real or posted, peeking at edges too); maybe pen only: ask the owner.
 - [ ] Transform preview blurry: switch to full quality once ready.
 - [ ] On-canvas handles (selection, transform) badly antialiased.
 - [ ] Everything at full refresh rate.

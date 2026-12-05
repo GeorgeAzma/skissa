@@ -86,8 +86,8 @@ QToolButton *hudButton(QWidget *parent)
     return button;
 }
 
-/// Shows the zoom as a semibold number with a smaller, fainter % on the same baseline
-class ZoomButton : public QToolButton
+/// Shows a value as a semibold number with a smaller, fainter unit on the same baseline (the zoom's %, the turn's °)
+class NumberButton : public QToolButton
 {
 public:
     using QToolButton::QToolButton;
@@ -136,7 +136,7 @@ private:
     {
         QList<Run> runs;
         Q_FOREACH (const QChar c, text()) {
-            const bool number = c.isDigit() || c == QLatin1Char('.') || c == QLatin1Char(',');
+            const bool number = c.isDigit() || c == QLatin1Char('.') || c == QLatin1Char(',') || c == QLatin1Char('-') || c == QChar(0x2212);
             if (runs.isEmpty() || runs.last().number != number) {
                 runs.append({QString(), number});
             }
@@ -470,14 +470,17 @@ KisStudioCanvasHud::KisStudioCanvasHud(KisMainWindow *mainWindow)
     layout->addWidget(d->buttons);
 
     // shown only while the canvas is rotated; a click resets the rotation
-    d->rotation = hudButton(this);
+    d->rotation = new NumberButton(this);
+    d->rotation->setAutoRaise(true);
+    d->rotation->setFocusPolicy(Qt::NoFocus);
+    d->rotation->setToolButtonStyle(Qt::ToolButtonTextOnly);
     d->rotation->setObjectName(QStringLiteral("studio_hud_rotation"));
-    d->rotation->setToolTip(i18nc("@info:tooltip", "Straighten"));
+    d->rotation->setToolTip(i18nc("@info:tooltip", "Rotation\nClick: straighten\nScroll: turn"));
     connect(d->rotation, &QToolButton::clicked, this, [this]() { d->trigger("reset_canvas_rotation"); });
     layout->addWidget(d->rotation);
 
     // no menu: a click goes to 100%, and from there to fit the window; the wheel zooms
-    d->zoom = new ZoomButton(this);
+    d->zoom = new NumberButton(this);
     d->zoom->setObjectName(QStringLiteral("studio_hud_zoom"));
     d->zoom->setAutoRaise(true);
     d->zoom->setFocusPolicy(Qt::NoFocus);
@@ -794,6 +797,19 @@ bool KisStudioCanvasHud::eventFilter(QObject *watched, QEvent *event)
         } else if (d->peekWasOn || d->peekHeld.elapsed() >= KisModernStyle::holdInterval()) {
             // a click while on turns it off; held, it was a look
             peek->setChecked(false);
+        }
+        return true;
+    } else if (watched == d->rotation && event->type() == QEvent::Wheel) {
+        // to the next whole 15° each notch, 1° with Shift
+        auto *wheel = static_cast<QWheelEvent *>(event);
+        const int steps = KisModernStyle::wheelSteps(wheel, watched);
+        KisView *view = d->mainWindow->activeView();
+        KisCanvasController *controller = view ? view->canvasController() : nullptr;
+        if (steps && controller && view->canvasBase()) {
+            const qreal step = wheel->modifiers() & Qt::ShiftModifier ? 1.0 : 15.0;
+            const qreal angle = view->canvasBase()->rotationAngle();
+            const qreal from = steps > 0 ? std::floor(angle / step + 0.001) : std::ceil(angle / step - 0.001);
+            controller->rotateCanvas((from + steps) * step - angle);
         }
         return true;
     } else if (watched == d->zoom && event->type() == QEvent::Wheel) {

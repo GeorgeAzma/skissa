@@ -386,7 +386,8 @@ public:
             }
         } else if (mouse->button() == Qt::RightButton && !m_turned) {
             KisMainWindow *window = KisPart::instance()->currentMainwindow();
-            if (QAction *action = window ? window->actionCollection()->action(QStringLiteral("zoom_to_fit")) : nullptr) action->trigger();
+            // straightened before it fits, so a turned view ends as an upright one does
+            if (QAction *action = window ? window->actionCollection()->action(QStringLiteral("studio_fit_view")) : nullptr) action->trigger();
         }
         return false;
     }
