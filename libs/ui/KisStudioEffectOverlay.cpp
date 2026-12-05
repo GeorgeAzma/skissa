@@ -297,7 +297,7 @@ QVector<Knob> findKnobs(QWidget *root, bool *simple)
 }
 
 /// The most of the canvas's height the panel takes
-constexpr qreal mostOfCanvas = 0.65;
+constexpr qreal mostOfCanvas = 0.8;
 
 /// Makes scroll areas as tall as their contents, up to \p tallest, instead of the size they ask for themselves
 void fitScrolls(QWidget *root, int tallest)

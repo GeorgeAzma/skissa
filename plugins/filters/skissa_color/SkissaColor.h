@@ -65,6 +65,8 @@ struct Settings {
     float mapStrength {1};
     std::array<std::array<Curve, 3>, 3> curves; ///< [by][change]
     std::array<Curve, 3> rgb;
+    /// Opacity by opacity
+    Curve alpha;
     /// OKLab a and b: the cast added to the whole image (moved toward orange, it warms), and the tints
     QPointF balance;
     QPointF shadows;
@@ -91,12 +93,16 @@ public:
     /// Changes linear sRGB \p rgb; \p fit keeps it below white (integer images), and with \p inSrgb within sRGB,
     /// giving up chroma (the image's gamut is sRGB's: KoOklch::fitsInSrgb)
     void apply(float rgb[3], bool fit, bool inSrgb = true) const;
-    bool changesNothing() const { return m_nothing; }
+    bool changesNothing() const { return m_nothing && m_alpha.isEmpty(); }
+    bool changesAlpha() const { return !m_alpha.isEmpty(); }
+    /// The opacity \p a (0 to 1) as the alpha curve makes it
+    float alphaOf(float a) const;
 
 private:
     static constexpr int size = 1024;
     std::array<std::array<QVector<float>, 3>, 3> m_curves;
     std::array<QVector<float>, 3> m_rgb;
+    QVector<float> m_alpha;
     std::array<std::array<bool, 3>, 3> m_used {};
     bool m_anyRgb {false};
     bool m_oklch {false};

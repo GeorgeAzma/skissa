@@ -73,7 +73,7 @@ public:
                 dst[0] = out(rgb[2]);
                 dst[1] = out(rgb[1]);
                 dst[2] = out(rgb[0]);
-                dst[3] = src[3];
+                dst[3] = m_recipe.changesAlpha() ? quint8(m_recipe.alphaOf(src[3] / 255.0f) * 255 + 0.5f) : src[3];
             }
             return;
         }
@@ -84,7 +84,10 @@ public:
         } else {
             m_toLinear->transform(src, reinterpret_cast<quint8 *>(pixels), nPixels);
         }
-        for (qint32 i = 0; i < nPixels; i++) m_recipe.apply(pixels + 4 * i, m_fit, m_inSrgb);
+        for (qint32 i = 0; i < nPixels; i++) {
+            m_recipe.apply(pixels + 4 * i, m_fit, m_inSrgb);
+            pixels[4 * i + 3] = m_recipe.alphaOf(pixels[4 * i + 3]);
+        }
         if (m_linear) {
             std::copy(reinterpret_cast<const quint8 *>(pixels), reinterpret_cast<const quint8 *>(pixels) + size_t(nPixels) * m_pixelSize, dst);
         } else {

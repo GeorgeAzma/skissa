@@ -36,6 +36,7 @@
 #include <QPushButton>
 #include <QRegularExpression>
 #include <QScreen>
+#include <QMoveEvent>
 #include <QScrollArea>
 #include <QScrollBar>
 #include <QSet>
@@ -1719,6 +1720,13 @@ protected:
         m_arranged = false;
     }
 
+    void moveEvent(QMoveEvent *event) override
+    {
+        QWidget::moveEvent(event);
+        // the room for the large picture changes with what is above (Custom opened or closed)
+        if (event->pos().y() != event->oldPos().y()) relayout();
+    }
+
 private:
     struct Placed;
     static QRectF closeRect(const Placed &placed)
@@ -1909,7 +1917,14 @@ private:
         // the image last worked on, large
         if (m_filter.isEmpty()) {
             const int window = this->window() ? this->window()->height() : 900;
-            const qreal heroHeight = qBound<qreal>(200, window * 0.36, 440);
+            // as large as the view leaves under what is above, with the next row's heading peeking in
+            qreal room = window * 0.36;
+            if (QScrollArea *scroller = scrollArea(); scroller && scroller->widget()) {
+                const int above = mapTo(scroller->widget(), QPoint()).y();
+                room = qMin(room, qreal(scroller->viewport()->height() - above - heroCaption() - KisModernStyle::space3
+                                        - 2 * KisModernStyle::space4 - headingHeight() - 3 * KisModernStyle::space4));
+            }
+            const qreal heroHeight = qBound<qreal>(160, room, 440);
             const qreal aspect = [this, &shown]() {
                 const QImage picture = Pictures::instance()->get(m_items[shown.first()].shown, heroLength);
                 return picture.isNull() || picture.height() <= 0 ? aspectOf(shown.first()) : qBound(0.4, qreal(picture.width()) / picture.height(), 3.0);

@@ -105,8 +105,8 @@ Every request from the owner's long December list, so none is lost to a new sess
 - [x] Default effects as filter masks: owner prefers direct pixel change. (Pixels by default; the mask button and Settings keep masks. A profile that saved the old default keeps it.)
 
 ## Effects
-- [ ] Color effect overloaded: icons, layout, fewer presets; multi-channel curves (shift-click R,G,B); alpha curve. Done: six presets in one row. Left: tabs and By chips as ramps (pictures, name in tooltip); RGB tab R,G,B,A with Shift-click selecting several (edit copies to all, read modifiers in the clicked handler: KisStudioChips is another session's); alpha curve (`Settings::alpha`, key `curve_alpha`, Recipe table, applied to src[3] and pixels[4i+3]). Untested visually.
-- [ ] UI cut off / tiny sliders at 1080p (Color effect, home screen…). Left: one preset row saves ~70 px on Color; panel cap is `mostOfCanvas` 0.65 in KisStudioEffectOverlay.cpp (consider ~0.8 when only a little is cut); start page not looked at.
+- [x] Color effect overloaded: icons, layout, fewer presets; multi-channel curves (shift-click R,G,B); alpha curve. Six presets in one row; tabs and axes are ramps (names in tooltips); RGB tab has R, G, B, A with Shift-click for several (Shift not testable with posted input: check by hand); alpha curve `curve_alpha`.
+- [x] UI cut off / tiny sliders at 1080p (Color effect, home screen…). Effect panels take up to 80% of the canvas before scrolling; the start page's large picture fits the room under the tiles and Custom (built, not seen at 1080p).
 - [x] Right-click on a curve point removes it (all graphs). (Studio curves already did; Krita's curve widget now too.)
 - [s] SDF / Jump Flood effects: distance gradients, outlines, glow, etc.
 

@@ -7,6 +7,7 @@
 
 #include <KisValueSteps.h>
 #include <QGridLayout>
+#include <QGuiApplication>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QMouseEvent>
@@ -54,6 +55,8 @@ constexpr int bins = 64;
 /// What the panel showed last, kept for the next time it opens
 int lastChange = Lightness;
 int lastBy[4] = {Lightness, Chroma, Hue, 0};
+int lastChannels = 1;
+constexpr int alphaChannel = 3;
 
 QString axisName(int axis)
 {
@@ -69,7 +72,8 @@ QString channelName(int channel)
     switch (channel) {
     case 0: return i18nc("color channel", "Red");
     case 1: return i18nc("color channel", "Green");
-    default: return i18nc("color channel", "Blue");
+    case 2: return i18nc("color channel", "Blue");
+    default: return i18nc("color channel: opacity", "Alpha");
     }
 }
 
@@ -92,7 +96,7 @@ QColor colorOfLab(const float lab[3])
 /// A pixel's place on each axis: lightness, chroma (of the axis' range) and hue (on the axis), and its sRGB values
 struct Place {
     float axis[3] {0, 0, 0};
-    float rgb[3] {0, 0, 0};
+    float rgb[4] {0, 0, 0, 1}; ///< red, green, blue, alpha
 };
 
 Place placeOf(const QColor &color)
@@ -101,6 +105,7 @@ Place placeOf(const QColor &color)
     place.rgb[0] = color.redF();
     place.rgb[1] = color.greenF();
     place.rgb[2] = color.blueF();
+    place.rgb[3] = color.alphaF();
     const float linear[3] = {linearOf(color.redF()), linearOf(color.greenF()), linearOf(color.blueF())};
     float lab[3];
     KoMixing::linearToOklab(linear, lab);
@@ -298,6 +303,72 @@ Curve curveOf(std::initializer_list<QPointF> points)
     return Curve{QVector<QPointF>(points)};
 }
 
+/// Each axis as a ramp of what it is
+std::function<QColor(qreal)> axisRamp(int axis)
+{
+    switch (axis) {
+    case Lightness:
+        return [](qreal t) {
+            const float lab[3] = {float(t), 0, 0};
+            return colorOfLab(lab);
+        };
+    case Chroma:
+        return [](qreal t) {
+            const float lab[3] = {0.7f, float(t * chromaRange * 0.5), float(t * chromaRange * 0.5)};
+            return colorOfLab(lab);
+        };
+    default:
+        return [](qreal t) { return QColor::fromHsvF(std::fmod(t, 1.0), 0.75, 0.95); };
+    }
+}
+
+/// The channels chosen (bits: red, green, blue, alpha) as one ramp; alpha is a gray
+std::function<QColor(qreal)> channelRamp(int channels)
+{
+    return [channels](qreal t) {
+        if (channels & (1 << alphaChannel)) return QColor::fromRgbF(t, t, t);
+        return QColor::fromRgbF(channels & 1 ? t : 0, channels & 2 ? t : 0, channels & 4 ? t : 0);
+    };
+}
+
+/// A chip that is a picture of \p color across it, named in its tooltip, a small disc on it when \p dot (in use)
+KisStudioChips::Chip rampChip(const std::function<QColor(qreal)> &color, const QString &name, bool on, bool dot, bool checkered = false)
+{
+    KisStudioChips::Chip chip;
+    chip.text = name;
+    chip.toolTip = name;
+    chip.on = on;
+    chip.picture = [color, dot, checkered](QPainter &painter, const QRectF &rect) {
+        QRectF bar = rect.adjusted(0, rect.height() / 2 - 4, 0, -(rect.height() / 2 - 4));
+        const QPainterPath shape = KisModernStyle::squircle(bar, KisModernStyle::cornerRadius);
+        if (checkered) {
+            // opacity: the ramp over a checkerboard
+            painter.save();
+            painter.setClipPath(shape);
+            for (int x = 0; x * 4 < bar.width(); x++) {
+                for (int y = 0; y * 4 < bar.height(); y++) {
+                    painter.fillRect(QRectF(bar.left() + x * 4, bar.top() + y * 4, 4, 4), (x + y) % 2 ? QColor(150, 150, 150) : QColor(220, 220, 220));
+                }
+            }
+            painter.restore();
+        }
+        QLinearGradient gradient(bar.topLeft(), bar.topRight());
+        for (int i = 0; i <= 16; i++) {
+            QColor c = color(i / 16.0);
+            if (checkered) c.setAlphaF(i / 16.0);
+            gradient.setColorAt(i / 16.0, c);
+        }
+        painter.fillPath(shape, gradient);
+        if (dot) {
+            const QRectF disc(bar.right() - bar.height() + 1, bar.top() + 1, bar.height() - 2, bar.height() - 2);
+            painter.setPen(QPen(QColor(0, 0, 0, 160), 1));
+            painter.setBrush(Qt::white);
+            painter.drawEllipse(disc.adjusted(1, 1, -1, -1));
+        }
+    };
+    return chip;
+}
+
 } // namespace
 
 struct SkissaColorWidget::Private {
@@ -306,7 +377,7 @@ struct SkissaColorWidget::Private {
     QImage sample;          ///< the image small, for the histograms
     QImage tileBase;        ///< the image as the preset tiles show it
     QVector<float> histograms[3];
-    QVector<float> rgbHistograms[3];
+    QVector<float> rgbHistograms[4];
     QVector<Preset> presets;
     QVector<QImage> presetPictures;
 
@@ -337,6 +408,8 @@ struct SkissaColorWidget::Private {
 
     int change {lastChange};
     int by[4] {lastBy[0], lastBy[1], lastBy[2], lastBy[3]};
+    /// The channels the RGB tab's curve edits at once (bits: red, green, blue, alpha)
+    int channels {lastChannels};
 
     /// The drag on the image in progress: the point it moves and where that started
     int dragPoint {-1};
@@ -346,7 +419,8 @@ struct SkissaColorWidget::Private {
     bool isRgb() const { return change == rgbTab; }
     bool isMap() const { return change == mapTab; }
     int currentBy() const { return by[change]; }
-    Curve &current() { return isRgb() ? settings.rgb[currentBy()] : settings.curves[currentBy()][change]; }
+    Curve &channel(int index) { return index == alphaChannel ? settings.alpha : settings.rgb[index]; }
+    Curve &current() { return isRgb() ? channel(currentBy()) : settings.curves[currentBy()][change]; }
     Curve fallback() const { return isRgb() ? defaultRgbCurve() : defaultCurve(currentBy(), change); }
     bool wraps() const { return !isRgb() && currentBy() == Hue; }
     bool mapping() const { return isRgb() || isMapping(currentBy(), change); }
@@ -372,11 +446,13 @@ struct SkissaColorWidget::Private {
             histograms[i] = QVector<float>(bins, 0);
             rgbHistograms[i] = QVector<float>(bins, 0);
         }
+        rgbHistograms[alphaChannel] = QVector<float>(bins, 0);
         if (sample.isNull()) return;
         const QImage image = sample.convertToFormat(QImage::Format_ARGB32);
         for (int y = 0; y < image.height(); y++) {
             const QRgb *line = reinterpret_cast<const QRgb *>(image.constScanLine(y));
             for (int x = 0; x < image.width(); x++) {
+                rgbHistograms[alphaChannel][qBound(0, qAlpha(line[x]) * bins / 256, bins - 1)] += 1;
                 if (qAlpha(line[x]) < 8) continue;
                 const Place place = placeOf(QColor(line[x]));
                 for (int i = 0; i < 3; i++) {
@@ -397,6 +473,7 @@ struct SkissaColorWidget::Private {
             settle(histograms[i]);
             settle(rgbHistograms[i]);
         }
+        settle(rgbHistograms[alphaChannel]);
     }
 
     /// The tone curve from the darkest to the lightest of the image (the darkest and lightest half percent left out)
@@ -585,6 +662,7 @@ SkissaColorWidget::SkissaColorWidget(QWidget *parent, KisPaintDeviceSP dev)
             d->settings.mapStrength = defaults.mapStrength;
         } else if (index == rgbTab) {
             d->settings.rgb = defaults.rgb;
+            d->settings.alpha = defaults.alpha;
         } else if (index >= 0 && index < 3) {
             for (int by = 0; by < 3; by++) d->settings.curves[by][index] = defaults.curves[by][index];
             d->settings.shift[index] = defaults.shift[index];
@@ -601,6 +679,12 @@ SkissaColorWidget::SkissaColorWidget(QWidget *parent, KisPaintDeviceSP dev)
     d->curve = new KisStudioCurveView(this);
     d->curve->changed = [this](const Curve &curve) {
         d->current() = curve;
+        // every channel chosen takes the curve
+        if (d->isRgb()) {
+            for (int c = 0; c < 4; c++) {
+                if (d->channels & (1 << c)) d->channel(c) = curve;
+            }
+        }
         refreshChips();
         Q_EMIT sigConfigurationItemChanged();
     };
@@ -616,10 +700,22 @@ SkissaColorWidget::SkissaColorWidget(QWidget *parent, KisPaintDeviceSP dev)
     auto *byRow = new QHBoxLayout(d->byRow);
     byRow->setContentsMargins(0, 0, 0, 0);
     byRow->setSpacing(KisModernStyle::space2);
-    auto *byLabel = new QLabel(i18nc("color effect: the curve goes by this", "By"), d->byRow);
-    byRow->addWidget(byLabel);
     d->byChips = new KisStudioChips(d->byRow);
+    d->byChips->setTabs(true);
     connect(d->byChips, &KisStudioChips::clicked, this, [this](int index) {
+        if (d->isRgb()) {
+            // Shift adds a channel or takes it away; the curve shown is the one clicked, or the first left
+            const int bit = 1 << index;
+            if (QGuiApplication::keyboardModifiers() & Qt::ShiftModifier) {
+                if (d->channels != bit) d->channels ^= bit;
+                if (!(d->channels & bit)) {
+                    for (index = 0; !(d->channels & (1 << index)); index++) {}
+                }
+            } else {
+                d->channels = bit;
+            }
+            lastChannels = d->channels;
+        }
         d->by[d->change] = lastBy[d->change] = index;
         refresh();
     });
@@ -816,43 +912,19 @@ void SkissaColorWidget::refresh()
     d->curve->setCurve(d->current(), d->fallback(), d->wraps(), d->wraps() && d->mapping());
     d->curve->setHistogram(d->isRgb() ? d->rgbHistograms[d->currentBy()] : d->histograms[d->currentBy()]);
 
-    // each axis as a strip of what it is
-    auto axisColor = [](int axis) -> std::function<QColor(qreal)> {
-        switch (axis) {
-        case Lightness:
-            return [](qreal t) {
-                const float lab[3] = {float(t), 0, 0};
-                return colorOfLab(lab);
-            };
-        case Chroma:
-            return [](qreal t) {
-                const float lab[3] = {0.7f, float(t * chromaRange * 0.5), float(t * chromaRange * 0.5)};
-                return colorOfLab(lab);
-            };
-        default:
-            return [](qreal t) { return QColor::fromHsvF(std::fmod(t, 1.0), 0.75, 0.95); };
-        }
-    };
     if (d->isRgb()) {
-        const int channel = d->currentBy();
-        auto ramp = [channel](qreal t) {
-            QColor color(0, 0, 0);
-            if (channel == 0) color.setRedF(t);
-            else if (channel == 1) color.setGreenF(t);
-            else color.setBlueF(t);
-            return color;
-        };
+        const auto ramp = channelRamp(d->channels);
         d->curve->xColor = ramp;
         d->curve->yColor = ramp;
     } else {
-        d->curve->xColor = axisColor(d->currentBy());
+        d->curve->xColor = axisRamp(d->currentBy());
         if (d->mapping()) {
-            d->curve->yColor = axisColor(d->change);
+            d->curve->yColor = axisRamp(d->change);
         } else if (d->change == Hue) {
             // a turn either way from the color as it is
             d->curve->yColor = [](qreal t) { return QColor::fromHsvF(std::fmod(0.9 + (t - 0.5) / 3 + 1.0, 1.0), 0.75, 0.95); };
         } else {
-            d->curve->yColor = axisColor(d->change);
+            d->curve->yColor = axisRamp(d->change);
         }
     }
     d->curve->update();
@@ -883,34 +955,54 @@ void SkissaColorWidget::refreshChips()
     }
     d->presetChips->setChips(presets);
 
+    // the tabs as pictures of what they change, named in their tooltips
     QVector<KisStudioChips::Chip> tabs;
     for (int change = 0; change <= mapTab; change++) {
-        KisStudioChips::Chip chip;
-        chip.text = change == mapTab ? i18nc("color effect tab: the gradient map", "Map") : change == rgbTab ? i18nc("color effect tab", "RGB") : axisName(change);
-        chip.on = change == d->change;
+        bool used = false;
         if (change == mapTab) {
-            chip.dot = !d->settings.map.isEmpty();
-            tabs << chip;
-            continue;
-        }
-        for (int by = 0; by < 3; by++) {
-            if (change == rgbTab ? d->settings.rgb[by] != defaultRgbCurve() : d->settings.curves[by][change] != defaultCurve(by, change)) {
-                chip.dot = true;
+            used = !d->settings.map.isEmpty();
+        } else {
+            for (int by = 0; by < 3; by++) {
+                if (change == rgbTab ? d->settings.rgb[by] != defaultRgbCurve() : d->settings.curves[by][change] != defaultCurve(by, change)) {
+                    used = true;
+                }
             }
+            if (change == rgbTab && d->settings.alpha != defaultRgbCurve()) used = true;
+            if (change < 3 && d->settings.shift[change] != Settings().shift[change]) used = true;
         }
-        if (change < 3 && d->settings.shift[change] != Settings().shift[change]) chip.dot = true;
-        tabs << chip;
+        std::function<QColor(qreal)> ramp;
+        QString name;
+        if (change == mapTab) {
+            name = i18nc("color effect tab: the gradient map", "Map");
+            const Stops stops = d->settings.map.isEmpty() ? Stops{{0, QColor(26, 11, 46)}, {0.5, QColor(155, 45, 94)}, {1, QColor(253, 233, 169)}} : d->settings.map;
+            const bool steps = d->settings.mapSteps;
+            ramp = [stops, steps](qreal t) {
+                float lab[3];
+                mapAt(stops, steps, float(t), lab);
+                return colorOfLab(lab);
+            };
+        } else if (change == rgbTab) {
+            name = i18nc("color effect tab", "RGB");
+            ramp = [](qreal t) { return QColor::fromRgbF(t < 1 / 3.0 ? 0.9 : 0.15, t >= 1 / 3.0 && t < 2 / 3.0 ? 0.75 : 0.15, t >= 2 / 3.0 ? 0.95 : 0.2); };
+        } else {
+            name = axisName(change);
+            ramp = axisRamp(change);
+        }
+        tabs << rampChip(ramp, name, change == d->change, used);
     }
     d->changeTabs->setChips(tabs);
     if (d->isMap()) return;
 
+    // what the curve goes by: the axes, or the channels (Shift-click takes several)
     QVector<KisStudioChips::Chip> bys;
-    for (int by = 0; by < 3; by++) {
-        KisStudioChips::Chip chip;
-        chip.text = d->isRgb() ? channelName(by) : axisName(by);
-        chip.on = by == d->currentBy();
-        chip.dot = d->isRgb() ? d->settings.rgb[by] != defaultRgbCurve() : d->settings.curves[by][d->change] != defaultCurve(by, d->change);
-        bys << chip;
+    const int count = d->isRgb() ? 4 : 3;
+    for (int by = 0; by < count; by++) {
+        if (d->isRgb()) {
+            const bool used = d->channel(by) != defaultRgbCurve();
+            bys << rampChip(channelRamp(1 << by), channelName(by), d->channels & (1 << by), used, by == alphaChannel);
+        } else {
+            bys << rampChip(axisRamp(by), axisName(by), by == d->currentBy(), d->settings.curves[by][d->change] != defaultCurve(by, d->change));
+        }
     }
     d->byChips->setChips(bys);
 }

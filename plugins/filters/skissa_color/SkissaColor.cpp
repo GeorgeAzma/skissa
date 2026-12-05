@@ -159,6 +159,7 @@ Settings::Settings()
         for (int change = 0; change < 3; change++) curves[by][change] = defaultCurve(by, change);
         rgb[by] = defaultRgbCurve();
     }
+    alpha = defaultRgbCurve();
 }
 
 Settings Settings::from(const KisPropertiesConfiguration &config)
@@ -170,6 +171,7 @@ Settings Settings::from(const KisPropertiesConfiguration &config)
         }
         settings.rgb[by] = Curve::fromString(config.getString(rgbKey(by)), defaultRgbCurve());
     }
+    settings.alpha = Curve::fromString(config.getString("curve_alpha"), defaultRgbCurve());
     auto point = [&config](const char *name) {
         return QPointF(config.getDouble(QLatin1String(name) + QStringLiteral("_a"), 0.0),
                        config.getDouble(QLatin1String(name) + QStringLiteral("_b"), 0.0));
@@ -205,6 +207,7 @@ void Settings::writeTo(KisPropertiesConfiguration &config) const
         for (int change = 0; change < 3; change++) curve(curveKey(by, change), curves[by][change], defaultCurve(by, change));
         curve(rgbKey(by), rgb[by], defaultRgbCurve());
     }
+    curve(QStringLiteral("curve_alpha"), alpha, defaultRgbCurve());
     auto point = [&config](const char *name, const QPointF &value) {
         const QString a = QLatin1String(name) + QStringLiteral("_a");
         const QString b = QLatin1String(name) + QStringLiteral("_b");
@@ -240,7 +243,7 @@ void Settings::writeTo(KisPropertiesConfiguration &config) const
 bool Settings::operator==(const Settings &other) const
 {
     auto near = [](const QPointF &a, const QPointF &b) { return std::abs(a.x() - b.x()) < 1e-5 && std::abs(a.y() - b.y()) < 1e-5; };
-    return curves == other.curves && rgb == other.rgb && near(balance, other.balance) && near(shadows, other.shadows)
+    return curves == other.curves && rgb == other.rgb && alpha == other.alpha && near(balance, other.balance) && near(shadows, other.shadows)
         && near(highlights, other.highlights) && map == other.map && shift == other.shift
         && (map.isEmpty() || (mapSteps == other.mapSteps && mapKeepsLightness == other.mapKeepsLightness && mapStrength == other.mapStrength));
 }
@@ -268,6 +271,7 @@ Recipe::Recipe(const Settings &settings)
             m_anyRgb = true;
         }
     }
+    if (settings.alpha != defaultRgbCurve()) m_alpha = sampled(settings.alpha, false, true, size);
     m_byHue = m_used[Hue][Lightness] || m_used[Hue][Chroma] || m_used[Hue][Hue];
     m_turns = m_used[Hue][Hue] || m_used[Lightness][Hue] || m_used[Chroma][Hue];
     if (!m_shadows.isNull() || !m_highlights.isNull()) m_oklch = true;
@@ -305,6 +309,11 @@ inline void fitted(float lab[3], float rgb[3], bool inSrgb)
     } else {
         KoMixing::oklabToLinear(lab, rgb);
     }
+}
+
+float Recipe::alphaOf(float a) const
+{
+    return m_alpha.isEmpty() ? a : std::clamp(read(m_alpha, std::clamp(a, 0.0f, 1.0f)), 0.0f, 1.0f);
 }
 
 void Recipe::apply(float rgb[3], bool fit, bool inSrgb) const
