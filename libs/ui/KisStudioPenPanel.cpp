@@ -6,132 +6,179 @@
 #include "KisStudioPenPanel.h"
 
 #include <QApplication>
-#include <QDrag>
-#include <QDragEnterEvent>
 #include <QElapsedTimer>
-#include <QHBoxLayout>
 #include <QMenu>
-#include <QMimeData>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
 #include <QPointer>
 #include <QTabletEvent>
-#include <QToolTip>
+#include <QtMath>
 
 #include <KSharedConfig>
 #include <KConfigGroup>
-#include <KoCanvasResourcesIds.h>
-#include <KoColorSpaceRegistry.h>
+#include <KoColor.h>
+#include <KoColorSpaceConstants.h>
 #include <klocalizedstring.h>
 
-#include "KisColorDrop.h"
 #include "KisMainWindow.h"
 #include "KisModernStyle.h"
 #include "KisSettingsRegistry.h"
 #include "KisStudioBrushPicker.h"
 #include "KisStudioFind.h"
-#include "KisStudioGradientDrag.h"
-#include "KisStudioItemCard.h"
+#include "KisStudioGlass.h"
 #include "KisViewManager.h"
 #include "canvas/kis_canvas2.h"
 #include "kis_canvas_resource_provider.h"
-#include "kis_icon_utils.h"
+#include "kis_coordinates_converter.h"
+#include "kis_image.h"
+#include "kis_paint_device.h"
+#include "kis_paintop_preset.h"
+#include "kis_selection.h"
 #include "widgets/KisStudioPopup.h"
 
 namespace
 {
-const QString itemsKey = QStringLiteral("StudioPenPanelItems");
-constexpr int tile = 40;
-constexpr int columns = 5;
+const QString slotsKey = QStringLiteral("StudioRadialSlots");
+const QString colorSlot = QStringLiteral("radial:color");
+const QString recentSlot = QStringLiteral("radial:recent:");
+constexpr int slotSize = 40;
+constexpr int ringSlots = 9;
+constexpr qreal ringRadius = 70;
+constexpr qreal outerRadius = ringRadius + slotSize + KisModernStyle::space2;
+/// Released this close to where it was pressed, the press was a tap
+constexpr qreal hubRadius = 22;
 
-QStringList savedItems()
+/// The ring clockwise from the top, then the selection's commands above it
+QStringList defaultSlots()
 {
-    const KConfigGroup group = KSharedConfig::openConfig()->group(QString());
-    if (group.hasKey(itemsKey)) return group.readEntry(itemsKey, QStringList());
-    // a first panel: the brushes kept first, the eraser and undo and redo, which a pen can't reach otherwise
-    QStringList items;
-    Q_FOREACH (const QString &brush, KisStudioBrushPicker::yourBrushes().mid(0, 7)) items << QStringLiteral("brush:") + brush;
-    items << QStringLiteral("slot:erase") << QStringLiteral("action:edit_undo") << QStringLiteral("action:edit_redo");
-    return items;
+    return {colorSlot,
+            QStringLiteral("action:edit_redo"),
+            recentSlot + QStringLiteral("1"),
+            recentSlot + QStringLiteral("2"),
+            recentSlot + QStringLiteral("3"),
+            recentSlot + QStringLiteral("4"),
+            recentSlot + QStringLiteral("5"),
+            QStringLiteral("slot:erase"),
+            QStringLiteral("action:edit_undo"),
+            QStringLiteral("action:invert_selection"),
+            QStringLiteral("action:deselect"),
+            QStringLiteral("action:clear")};
 }
 
-KoAbstractGradientSP gradientOf(const QString &key)
+QStringList savedSlots()
 {
-    QMimeData data;
-    data.setData(QStringLiteral("application/x-skissa-gradient"), key.mid(9).toUtf8());
-    return KisStudioGradientDrag::gradientOf(&data);
+    QStringList slotKeys = defaultSlots();
+    const QStringList saved = KSharedConfig::openConfig()->group(QString()).readEntry(slotsKey, QStringList());
+    for (int i = 0; i < qMin(saved.size(), slotKeys.size()); i++) {
+        if (!saved[i].isEmpty()) slotKeys[i] = saved[i];
+    }
+    return slotKeys;
 }
 
-/// The tiles, drawn and handled in one widget
-class Tiles : public QWidget
+/// The ring, drawn and handled in one widget
+class Ring : public QWidget
 {
 public:
-    Tiles(KisMainWindow *mainWindow, KisStudioPopup *popup)
+    Ring(KisMainWindow *mainWindow, KisStudioPopup *popup)
         : QWidget(popup)
         , m_mainWindow(mainWindow)
         , m_popup(popup)
     {
         setMouseTracking(true);
-        setAcceptDrops(true);
-        setAttribute(Qt::WA_Hover);
-        reload();
-        connect(KisSettingsRegistry::instance(), &KisSettingsRegistry::valueChanged, this, [this](const QString &id) {
-            if (id == itemsKey) reload();
-        });
     }
 
-    /// When the panel opened, so the copy Windows makes of the opening pen press isn't taken as a press here
+    /// When it opened, so the copy Windows makes of the opening pen press isn't taken as a press here
     QElapsedTimer opened;
+    /// The middle of the ring, in this widget
+    QPointF middle;
 
-    void reload()
+    /// Fills the slots for an opening: the color under the pointer, the recent brushes, whether there is a selection
+    void prepare(const KoColor &sampled, bool sampledAny, bool selection)
     {
-        m_items = savedItems();
+        m_slots = savedSlots();
+        m_sampled = sampled;
+        m_sampledAny = sampledAny;
+        m_selection = selection;
+        m_recent.clear();
+        KisViewManager *view = m_mainWindow->viewManager();
+        KisCanvasResourceProvider *resources = view ? view->canvasResourceProvider() : nullptr;
+        const QString current = resources && resources->currentPreset() ? resources->currentPreset()->name() : QString();
+        Q_FOREACH (const QString &brush, KisStudioBrushPicker::recentBrushes()) {
+            if (brush != current) m_recent << brush;
+        }
         m_pictures.clear();
-        const int count = m_items.size() + 1;
-        const int rows = (count + columns - 1) / columns;
-        const int across = qMin(count, columns);
-        setFixedSize(across * tile + (across - 1) * KisModernStyle::space1, rows * tile + (rows - 1) * KisModernStyle::space1);
-        if (m_popup && m_popup->isVisible()) m_popup->adjustSize();
+        m_hover = -1;
         update();
     }
 
+    int count() const
+    {
+        return m_selection ? m_slots.size() : ringSlots;
+    }
+
+    /// The slot nearest the pointer once it has left the middle, or -1
+    int slotAt(const QPointF &pos) const
+    {
+        if (QLineF(pos, middle).length() < hubRadius) return -1;
+        int nearest = -1;
+        qreal best = 0;
+        for (int i = 0; i < count(); i++) {
+            if (keyOf(i).isEmpty()) continue;
+            const qreal distance = QLineF(pos, centerOf(i)).length();
+            if (nearest < 0 || distance < best) {
+                nearest = i;
+                best = distance;
+            }
+        }
+        return nearest;
+    }
+
+    void hoverAt(const QPoint &global)
+    {
+        const int at = slotAt(mapFromGlobal(global));
+        if (at == m_hover) return;
+        m_hover = at;
+        update();
+    }
+
+    /// The press that opened it ends: a drag picks the slot it went toward, a tap leaves the ring open
+    void released(const QPoint &global)
+    {
+        const int at = slotAt(mapFromGlobal(global));
+        if (at >= 0) use(at);
+    }
+
 protected:
-    QRect rectOf(int index) const
+    QPointF centerOf(int index) const
     {
-        return QRect((index % columns) * (tile + KisModernStyle::space1), (index / columns) * (tile + KisModernStyle::space1), tile, tile);
+        if (index < ringSlots) {
+            const qreal angle = qDegreesToRadians(-90.0 + 360.0 * index / ringSlots);
+            return middle + ringRadius * QPointF(qCos(angle), qSin(angle));
+        }
+        // the selection's commands in an arc over the top of the ring
+        const qreal step = qRadiansToDegrees(2 * qAsin((slotSize + KisModernStyle::space1) / (2 * outerRadius)));
+        const qreal angle = qDegreesToRadians(-90.0 + (index - ringSlots - (m_slots.size() - ringSlots - 1) / 2.0) * step);
+        return middle + outerRadius * QPointF(qCos(angle), qSin(angle));
     }
 
-    /// The tile at \p pos, the + after the items (m_items.size()), or -1
-    int tileAt(const QPoint &pos) const
+    /// What the slot does now: a recent brush as that brush, nothing for one not there yet
+    QString keyOf(int index) const
     {
-        for (int i = 0; i <= m_items.size(); i++) {
-            if (rectOf(i).contains(pos)) return i;
+        if (index < 0 || index >= m_slots.size()) return QString();
+        const QString &key = m_slots[index];
+        if (key.startsWith(recentSlot)) {
+            const int nth = key.mid(recentSlot.size()).toInt() - 1;
+            return nth >= 0 && nth < m_recent.size() ? QStringLiteral("brush:") + m_recent[nth] : QString();
         }
-        return -1;
-    }
-
-    QImage pictureOf(const QString &key)
-    {
-        if (m_pictures.contains(key)) return m_pictures.value(key);
-        QImage picture;
-        if (key.startsWith(QLatin1String("brush:"))) {
-            picture = KisStudioBrushPicker::strokePicture(key.mid(6));
-        } else if (key.startsWith(QLatin1String("gradient:"))) {
-            if (KoAbstractGradientSP gradient = gradientOf(key)) picture = gradient->generatePreview(tile * 2, tile * 2);
-        }
-        m_pictures.insert(key, picture);
-        return picture;
+        if (key == colorSlot && !m_sampledAny) return QString();
+        return key;
     }
 
     QString titleOf(const QString &key) const
     {
+        if (key == colorSlot) return i18nc("@info the radial's color slot", "Color here");
         if (key.startsWith(QLatin1String("brush:"))) return KisStudioBrushPicker::title(key.mid(6));
-        if (key.startsWith(QLatin1String("color:"))) return key.mid(6);
-        if (key.startsWith(QLatin1String("gradient:"))) {
-            KoAbstractGradientSP gradient = gradientOf(key);
-            return gradient ? gradient->name() : QString();
-        }
         KisStudioFind::Item item;
         KisStudioFind *find = m_mainWindow->studioFind();
         return find && find->item(key, &item) ? item.title : QString();
@@ -147,30 +194,29 @@ protected:
             color.setAlphaF(alpha);
             return color;
         };
-        for (int i = 0; i <= m_items.size(); i++) {
-            if (i == m_dragged && m_dragging) continue;
-            const QRectF r = QRectF(rectOf(i)).adjusted(0.5, 0.5, -0.5, -0.5);
-            const QPainterPath shape = KisModernStyle::squircle(r, KisModernStyle::tileRadius);
+        // where it was pressed
+        painter.setPen(QPen(withAlpha(ink, 0.3), 1.5));
+        painter.setBrush(Qt::NoBrush);
+        painter.drawEllipse(middle, 3, 3);
+        for (int i = 0; i < count(); i++) {
+            const QString key = keyOf(i);
+            const qreal size = i == m_hover ? slotSize + KisModernStyle::space1 : slotSize;
+            const QRectF r(centerOf(i) - QPointF(size, size) / 2, QSizeF(size, size));
+            const QPainterPath shape = KisModernStyle::squircle(r, size / 2);
             painter.setPen(Qt::NoPen);
-            painter.setBrush(withAlpha(ink, i == m_hover ? 0.14 : 0.06));
+            painter.setBrush(withAlpha(ink, key.isEmpty() ? 0.03 : i == m_hover ? 0.18 : 0.07));
             painter.drawPath(shape);
-            if (i == m_items.size()) {
-                // add: a plus
-                painter.setPen(QPen(withAlpha(ink, 0.6), 1.5, Qt::SolidLine, Qt::RoundCap));
-                painter.drawLine(r.center() - QPointF(6, 0), r.center() + QPointF(6, 0));
-                painter.drawLine(r.center() - QPointF(0, 6), r.center() + QPointF(0, 6));
-                continue;
-            }
-            const QString &key = m_items[i];
-            if (key.startsWith(QLatin1String("color:"))) {
-                // a drop of paint
+            if (key.isEmpty()) continue;
+            if (key == colorSlot) {
+                // a drop of the paint under the pointer
                 painter.setPen(QPen(withAlpha(ink, 0.25), 1));
-                painter.setBrush(QColor(key.mid(6)));
-                painter.drawEllipse(r.center(), tile * 0.3, tile * 0.3);
+                painter.setBrush(m_sampled.toQColor());
+                painter.drawEllipse(r.center(), size * 0.3, size * 0.3);
                 continue;
             }
-            const QImage picture = pictureOf(key);
-            if (!picture.isNull()) {
+            if (key.startsWith(QLatin1String("brush:"))) {
+                const QImage picture = pictureOf(key.mid(6));
+                if (picture.isNull()) continue;
                 painter.save();
                 painter.setClipPath(shape);
                 const qreal scale = qMax(r.width() / picture.width(), r.height() / picture.height());
@@ -182,172 +228,87 @@ protected:
             KisStudioFind::Item item;
             KisStudioFind *find = m_mainWindow->studioFind();
             if (find && find->item(key, &item)) {
-                item.icon.paint(&painter, QRect(rectOf(i).center() - QPoint(11, 11), QSize(22, 22)));
+                item.icon.paint(&painter, QRect(r.center().toPoint() - QPoint(11, 11), QSize(22, 22)));
             }
         }
-        if (m_dragging && m_dragged >= 0 && m_dragged < m_items.size()) {
-            // the tile lifted, under the pointer
-            painter.setOpacity(0.85);
-            const QRectF r(m_dragAt - QPointF(tile / 2.0, tile / 2.0), QSizeF(tile, tile));
-            painter.setPen(Qt::NoPen);
-            painter.setBrush(withAlpha(ink, 0.2));
-            painter.drawPath(KisModernStyle::squircle(r, KisModernStyle::tileRadius));
+        // the name of the slot the pointer is toward, in the middle
+        const QString name = m_hover >= 0 ? titleOf(keyOf(m_hover)) : QString();
+        if (!name.isEmpty()) {
+            painter.setPen(ink);
+            const QRectF text(middle - QPointF(ringRadius - slotSize / 2, 9) + QPointF(0, 18), QSizeF(2 * (ringRadius - slotSize / 2), 18));
+            painter.drawText(text, Qt::AlignCenter, fontMetrics().elidedText(name, Qt::ElideRight, text.width()));
         }
-    }
-
-    bool event(QEvent *event) override
-    {
-        if (event->type() == QEvent::ToolTip) {
-            auto *help = static_cast<QHelpEvent *>(event);
-            const int at = tileAt(help->pos());
-            const QString text = at == m_items.size() ? i18nc("@info:tooltip the pen panel's last tile", "Add")
-                                 : at >= 0          ? titleOf(m_items[at])
-                                                    : QString();
-            if (text.isEmpty()) QToolTip::hideText();
-            else QToolTip::showText(help->globalPos(), text, this, rectOf(at));
-            return true;
-        }
-        if (event->type() == QEvent::HoverLeave) {
-            m_hover = -1;
-            update();
-        }
-        return QWidget::event(event);
     }
 
     void mousePressEvent(QMouseEvent *event) override
     {
-        // the copy of the pen press that opened the panel lands here
-        if (event->button() == Qt::RightButton && opened.isValid() && opened.elapsed() < QApplication::doubleClickInterval()) {
-            event->accept();
-            return;
-        }
-        const int at = tileAt(event->pos());
-        if (event->button() == Qt::RightButton) {
-            if (at >= 0 && at < m_items.size()) menuFor(at, event->globalPos());
-            event->accept();
-            return;
-        }
-        if (event->button() != Qt::LeftButton) return;
-        m_dragged = at;
-        m_pressAt = event->pos();
-        m_dragging = false;
         event->accept();
+        // the copy of the pen press that opened it lands here
+        if (opened.isValid() && opened.elapsed() < QApplication::doubleClickInterval()) return;
+        const int at = slotAt(event->pos());
+        if (event->button() == Qt::RightButton && at >= 0) menuFor(at, event->globalPos());
+        else if (event->button() == Qt::LeftButton && at >= 0 && QLineF(event->pos(), centerOf(at)).length() <= slotSize) use(at);
     }
 
     void mouseMoveEvent(QMouseEvent *event) override
     {
-        const int hover = tileAt(event->pos());
-        if (hover != m_hover) {
-            m_hover = hover;
-            update();
-        }
-        if (m_dragged < 0 || m_dragged >= m_items.size() || !(event->buttons() & Qt::LeftButton)) return;
-        if (!m_dragging && (event->pos() - m_pressAt).manhattanLength() < KisModernStyle::dragDistance(event)) return;
-        m_dragging = true;
-        m_dragAt = event->pos();
+        const int at = slotAt(event->pos());
+        const int hover = at >= 0 && QLineF(event->pos(), centerOf(at)).length() <= slotSize ? at : -1;
+        if (hover == m_hover) return;
+        m_hover = hover;
         update();
     }
 
-    void mouseReleaseEvent(QMouseEvent *event) override
+    void leaveEvent(QEvent *) override
     {
-        if (event->button() != Qt::LeftButton || m_dragged < 0) return;
-        const int from = m_dragged;
-        m_dragged = -1;
-        if (!m_dragging) {
-            if (from == m_items.size()) add();
-            else if (from == tileAt(event->pos())) use(m_items[from]);
-            return;
-        }
-        m_dragging = false;
-        QStringList items = m_items;
-        // dragged off the panel it goes; onto another tile it takes that place
-        if (!rect().adjusted(-tile / 2, -tile / 2, tile / 2, tile / 2).contains(event->pos())) {
-            items.removeAt(from);
-        } else {
-            const int to = tileAt(event->pos());
-            if (to >= 0 && to != from) items.move(from, qMin(to, items.size() - 1));
-        }
-        save(items);
+        m_hover = -1;
         update();
-    }
-
-    void dragEnterEvent(QDragEnterEvent *event) override
-    {
-        const QMimeData *data = event->mimeData();
-        if (KisColorDrop::carriesColor(data) || KisStudioGradientDrag::carries(data)
-            || data->hasFormat(KisStudioShortcuts::itemMimeType())) {
-            event->acceptProposedAction();
-        }
-    }
-
-    void dropEvent(QDropEvent *event) override
-    {
-        const QMimeData *data = event->mimeData();
-        QString key;
-        KoColor color;
-        if (data->hasFormat(KisStudioShortcuts::itemMimeType())) {
-            key = QString::fromUtf8(data->data(KisStudioShortcuts::itemMimeType()));
-        } else if (KoAbstractGradientSP gradient = KisStudioGradientDrag::gradientOf(data)) {
-            key = QStringLiteral("gradient:") + KisStudioGradientDrag::xmlOf(gradient);
-        } else if (KisColorDrop::colorOf(data, &color)) {
-            key = QStringLiteral("color:") + color.toQColor().name(QColor::HexArgb);
-        }
-        if (key.isEmpty()) return;
-        QStringList items = m_items;
-        items.removeAll(key);
-        const int at = tileAt(event->pos());
-        items.insert(at >= 0 ? qMin(at, items.size()) : items.size(), key);
-        save(items);
-        event->acceptProposedAction();
     }
 
 private:
-    void save(const QStringList &items)
+    QImage pictureOf(const QString &brush)
     {
-        KisSettingsRegistry::writeItems(itemsKey, items);
-        reload();
-    }
-
-    void add()
-    {
-        KisStudioFind *find = m_mainWindow->studioFind();
-        if (!find) return;
-        if (!m_popup->property("pinned").toBool()) m_popup->hide();
-        QPointer<Tiles> self(this);
-        find->pick(i18nc("@info:placeholder", "Add to the pen panel"), [self](const QString &key) {
-            if (!self || key.isEmpty()) return;
-            QStringList items = self->m_items;
-            items.removeAll(key);
-            items << key;
-            self->save(items);
-        });
+        if (!m_pictures.contains(brush)) m_pictures.insert(brush, KisStudioBrushPicker::strokePicture(brush));
+        return m_pictures.value(brush);
     }
 
     void menuFor(int index, const QPoint &global)
     {
         QMenu menu(this);
-        QAction *remove = menu.addAction(i18nc("@action:inmenu a tile of the pen panel", "Remove"));
-        if (menu.exec(global) == remove) {
-            QStringList items = m_items;
-            items.removeAt(index);
-            save(items);
+        QAction *change = menu.addAction(i18nc("@action:inmenu a slot of the right-click radial", "Change…"));
+        QAction *reset = menu.addAction(i18nc("@action:inmenu a slot of the right-click radial", "Reset"));
+        reset->setEnabled(m_slots[index] != defaultSlots().value(index));
+        QAction *chosen = menu.exec(global);
+        if (chosen == reset) {
+            save(index, defaultSlots().value(index));
+        } else if (chosen == change) {
+            KisStudioFind *find = m_mainWindow->studioFind();
+            if (!find) return;
+            m_popup->hide();
+            find->pick(i18nc("@info:placeholder", "Put in the radial"), [index](const QString &key) {
+                if (!key.isEmpty()) save(index, key);
+            });
         }
     }
 
-    void use(const QString &key)
+    static void save(int index, const QString &key)
     {
+        QStringList slotKeys = savedSlots();
+        if (index < 0 || index >= slotKeys.size()) return;
+        slotKeys[index] = key;
+        KisSettingsRegistry::writeItems(slotsKey, slotKeys);
+    }
+
+    void use(int index)
+    {
+        const QString key = keyOf(index);
+        m_popup->hide();
+        if (key.isEmpty()) return;
         KisViewManager *view = m_mainWindow->viewManager();
-        KisCanvasResourceProvider *resources = view ? view->canvasResourceProvider() : nullptr;
-        if (!m_popup->property("pinned").toBool()) m_popup->hide();
-        if (key.startsWith(QLatin1String("brush:"))) {
+        if (key == colorSlot) {
+            if (view && view->canvasResourceProvider()) view->canvasResourceProvider()->setFGColor(m_sampled);
+        } else if (key.startsWith(QLatin1String("brush:"))) {
             if (view) KisStudioBrushPicker::use(view, key.mid(6));
-        } else if (key.startsWith(QLatin1String("color:"))) {
-            if (resources) resources->setFGColor(KoColor(QColor(key.mid(6)), KoColorSpaceRegistry::instance()->rgb8()));
-        } else if (key.startsWith(QLatin1String("gradient:"))) {
-            KoAbstractGradientSP gradient = gradientOf(key);
-            if (resources && gradient) {
-                resources->resourceManager()->setResource(KoCanvasResource::CurrentGradient, QVariant::fromValue(gradient));
-            }
         } else if (KisStudioFind *find = m_mainWindow->studioFind()) {
             find->run(key);
         }
@@ -355,68 +316,62 @@ private:
 
     KisMainWindow *m_mainWindow {nullptr};
     KisStudioPopup *m_popup {nullptr};
-    QStringList m_items;
+    QStringList m_slots;
+    QStringList m_recent;
+    KoColor m_sampled;
+    bool m_sampledAny {false};
+    bool m_selection {false};
     QHash<QString, QImage> m_pictures;
     int m_hover {-1};
-    int m_dragged {-1};
-    QPoint m_pressAt;
-    QPoint m_dragAt;
-    bool m_dragging {false};
 };
 
-/// The panel's window: its edge moves it, and moved it stays (pinned) until a right click on the edge
+/// The ring's window: a round pane of glass
 class Panel : public KisStudioPopup
 {
 public:
     explicit Panel(KisMainWindow *mainWindow)
         : KisStudioPopup(mainWindow)
     {
-        auto *layout = new QHBoxLayout(this);
-        tiles = new Tiles(mainWindow, this);
-        layout->addWidget(tiles);
-        fitLayout(layout, KisModernStyle::space2);
+        ring = new Ring(mainWindow, this);
     }
 
-    Tiles *tiles {nullptr};
+    Ring *ring {nullptr};
+
+    /// Opens with its middle at \p global, as big as its slots need
+    void openAt(const QPoint &global, bool selection, QWidget *anchor)
+    {
+        const int margin = shadowMargin();
+        const int half = qCeil((selection ? outerRadius : ringRadius) + slotSize / 2.0 + KisModernStyle::space3);
+        setFixedSize(2 * (half + margin), 2 * (half + margin));
+        ring->setGeometry(rect());
+        popupAt(global - QPoint(half, half), anchor);
+        // kept on screen near an edge, the middle stays where the pointer is
+        ring->middle = QPointF(ring->mapFromGlobal(global));
+        ring->opened.start();
+    }
 
 protected:
-    void mousePressEvent(QMouseEvent *event) override
+    void paintEvent(QPaintEvent *) override
     {
-        if (event->button() == Qt::RightButton) {
-            // let go: it closes, and opens at the pointer again next time
-            setPinned(false);
-            setProperty("pinned", false);
-            hide();
-            return;
-        }
-        m_grab = event->globalPos() - pos();
-        m_moving = event->button() == Qt::LeftButton;
+        QPainter painter(this);
+        painter.setRenderHint(QPainter::Antialiasing, true);
+        const int margin = shadowMargin();
+        const QRectF disc = QRectF(rect()).adjusted(margin, margin, -margin, -margin);
+        const qreal radius = disc.width() / 2;
+        if (margin) KisStudioGlass::paintShadow(painter, disc, radius, margin, 34, 4);
+        const QPainterPath shape = KisStudioGlass::paint(painter, this, disc.adjusted(0.5, 0.5, -0.5, -0.5), radius);
+        QColor border = palette().color(QPalette::WindowText);
+        border.setAlphaF(0.08);
+        KisStudioGlass::paintBorder(painter, this, shape, border);
     }
-
-    void mouseMoveEvent(QMouseEvent *event) override
-    {
-        if (!m_moving) return;
-        if (!property("pinned").toBool()) {
-            setPinned(true);
-            setProperty("pinned", true);
-        }
-        move(event->globalPos() - m_grab);
-    }
-
-    void mouseReleaseEvent(QMouseEvent *) override
-    {
-        m_moving = false;
-    }
-
-private:
-    QPoint m_grab;
-    bool m_moving {false};
 };
 } // namespace
 
 struct KisStudioPenPanel::Private {
     KisMainWindow *mainWindow {nullptr};
     QPointer<Panel> panel;
+    /// The press that opened the ring is still down: moves aim, its release picks
+    bool holding {false};
     /// The button of a pen press taken here: Windows sends a mouse press of its own after it, swallowed with its release
     Qt::MouseButton penPress {Qt::NoButton};
     QElapsedTimer penPressed;
@@ -440,6 +395,26 @@ KisStudioPenPanel::~KisStudioPenPanel()
 bool KisStudioPenPanel::eventFilter(QObject *watched, QEvent *event)
 {
     const QEvent::Type type = event->type();
+    if (d->holding) {
+        Panel *panel = d->panel;
+        if (!panel || !panel->isVisible()) {
+            d->holding = false;
+        } else if (type == QEvent::MouseMove || type == QEvent::TabletMove) {
+            const QPoint global = type == QEvent::TabletMove ? static_cast<QTabletEvent *>(event)->globalPos()
+                                                              : static_cast<QMouseEvent *>(event)->globalPos();
+            panel->ring->hoverAt(global);
+            return true;
+        } else if (type == QEvent::MouseButtonRelease || type == QEvent::TabletRelease) {
+            const bool tablet = type == QEvent::TabletRelease;
+            const Qt::MouseButton button = tablet ? static_cast<QTabletEvent *>(event)->button() : static_cast<QMouseEvent *>(event)->button();
+            if (button == Qt::RightButton) {
+                d->holding = false;
+                if (!tablet) d->eatRelease = Qt::NoButton;
+                panel->ring->released(tablet ? static_cast<QTabletEvent *>(event)->globalPos() : static_cast<QMouseEvent *>(event)->globalPos());
+                return true;
+            }
+        }
+    }
     if (type != QEvent::MouseButtonPress && type != QEvent::MouseButtonRelease && type != QEvent::TabletPress
         && type != QEvent::MouseButtonDblClick) {
         return false;
@@ -466,18 +441,21 @@ bool KisStudioPenPanel::eventFilter(QObject *watched, QEvent *event)
     if (!canvasWidget || watched != canvasWidget) return false;
 
     QPoint global;
+    QPointF local;
     Qt::MouseButton button;
     Qt::MouseButtons buttons;
     Qt::KeyboardModifiers modifiers;
     if (type == QEvent::TabletPress) {
         auto *tablet = static_cast<QTabletEvent *>(event);
         global = tablet->globalPos();
+        local = tablet->posF();
         button = tablet->button();
         buttons = tablet->buttons();
         modifiers = tablet->modifiers();
     } else {
         auto *mouse = static_cast<QMouseEvent *>(event);
         global = mouse->globalPos();
+        local = mouse->localPos();
         button = mouse->button();
         buttons = mouse->buttons();
         modifiers = mouse->modifiers();
@@ -486,19 +464,26 @@ bool KisStudioPenPanel::eventFilter(QObject *watched, QEvent *event)
     if (button != Qt::RightButton || buttons != Qt::RightButton || modifiers != Qt::NoModifier || !KisStudioBrushPicker::paintToolActive()) {
         return false;
     }
+    // the image's color under the pointer, as it shows
+    KoColor sampled;
+    bool sampledAny = false;
+    if (KisImageSP image = canvas->image()) {
+        const QPoint pixel = canvas->coordinatesConverter()->widgetToImage(local).toPoint();
+        if (image->bounds().contains(pixel)) {
+            image->projection()->pixel(pixel.x(), pixel.y(), &sampled);
+            sampled.setOpacity(OPACITY_OPAQUE_U8);
+            sampledAny = true;
+        }
+    }
+    const KisSelectionSP selection = view->selection();
+    const bool hasSelection = selection && !selection->selectedExactRect().isEmpty();
     if (!d->panel) d->panel = new Panel(d->mainWindow);
-    Panel *panel = d->panel;
     if (type == QEvent::TabletPress) {
         d->penPress = button;
         d->penPressed.start();
-    } else {
-        d->eatRelease = button;
     }
-    // pinned, it stays where it was put
-    if (panel->property("pinned").toBool() && panel->isVisible()) return true;
-    panel->tiles->reload();
-    panel->tiles->opened.start();
-    panel->adjustSize();
-    panel->popupAt(global - QPoint(panel->width() / 2, panel->height() / 2), canvasWidget);
+    d->panel->ring->prepare(sampled, sampledAny, hasSelection);
+    d->panel->openAt(global, hasSelection, canvasWidget);
+    d->holding = true;
     return true;
 }

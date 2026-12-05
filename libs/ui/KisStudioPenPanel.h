@@ -13,11 +13,10 @@
 class KisMainWindow;
 
 /**
- * What a pen needs without the keyboard, under the pen: a right press on the canvas with a painting tool opens a
- * small panel of tiles at the pointer (brushes, tools, colors, gradients, commands), arranged by hand: a tile
- * dragged moves, dragged off goes, + adds anything Find knows, and colors, gradients and buttons dropped on it join.
- * Dragged by its edge it stays where it is put (pinned) until a right click on its edge lets it go.
- * Kept as Find keys in `StudioPenPanelItems` (colors as "color:#aarrggbb", gradients as "gradient:" and their XML).
+ * The right-click radial: a right press on the canvas with a painting tool opens a ring of what the hand needs next
+ * around the pointer (undo, redo, the color under the pointer, recent brushes, the eraser, and the selection's
+ * commands while there is one). Press, drag toward a slot and release picks it; a tap leaves the ring open for a click.
+ * A slot's right click changes it to anything Find knows or resets it. Kept as Find keys in `StudioRadialSlots`.
  */
 class KRITAUI_EXPORT KisStudioPenPanel : public QObject
 {

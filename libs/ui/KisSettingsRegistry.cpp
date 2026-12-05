@@ -419,7 +419,7 @@ QVector<Setting> describeAll()
         all << itemList(QStringLiteral("StudioRailItems"), i18nc("setting", "Tools"));
         all << itemList(QStringLiteral("StudioBarItems"), i18nc("setting", "Top bar buttons"));
         all << itemList(QStringLiteral("StudioViewPillItems"), i18nc("setting", "Zoom pill buttons"));
-        all << itemList(QStringLiteral("StudioPenPanelItems"), i18nc("setting", "Pen panel"));
+        all << itemList(QStringLiteral("StudioRadialSlots"), i18nc("setting", "Right-click radial"));
         all << itemList(QStringLiteral("StudioLayoutPanels"), i18nc("setting", "Panel buttons"));
         {
             // where the panels and bars are, one step for each change (KisStudioLayout::arrangementNow)
