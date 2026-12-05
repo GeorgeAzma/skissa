@@ -1578,13 +1578,12 @@ QVector<CardDef> makeCards()
             b.toggle(QStringLiteral("selectionActionBar"), i18nc("selection", "Actions bar"));
         });
     add(QStringLiteral("canvas"), QStringLiteral("zoom"), i18nc("settings card", "Zoom"),
-        {QStringLiteral("zoomSteps"), QStringLiteral("zoomHorizontal"), QStringLiteral("StudioViewPill"), QStringLiteral("OpenGLFilterMode")},
-        QStringLiteral("zooming steps per doubling dragging sideways pill percent status bar corner scaling filtering smooth pixel art nearest"), [](Builder &b) {
+        {QStringLiteral("zoomSteps"), QStringLiteral("StudioViewPill"), QStringLiteral("OpenGLFilterMode")},
+        QStringLiteral("zooming steps per doubling pill percent status bar corner scaling filtering smooth pixel art nearest"), [](Builder &b) {
             b.choice(QStringLiteral("OpenGLFilterMode"), i18nc("zoom", "Zoomed image"));
             Number steps(i18nc("zoom", "Steps"));
             steps.high = 8;
             b.number(QStringLiteral("zoomSteps"), steps);
-            b.toggle(QStringLiteral("zoomHorizontal"));
             b.toggle(QStringLiteral("StudioViewPill"));
         });
     addToggle(QStringLiteral("canvas"), QStringLiteral("messages"), i18nc("settings card", "Messages on the canvas"),

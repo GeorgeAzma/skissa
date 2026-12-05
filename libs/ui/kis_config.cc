@@ -987,7 +987,10 @@ void KisConfig::disableOpenGL() const
 
 int KisConfig::openGLFilteringMode(bool defaultValue) const
 {
-    return (defaultValue ? 3 : m_cfg.readEntry("OpenGLFilterMode", 3));
+    if (defaultValue) return 3;
+    const int mode = m_cfg.readEntry("OpenGLFilterMode", 3);
+    // no bilinear: trilinear samples as cheaply and doesn't shimmer
+    return mode == 1 ? 2 : mode;
 }
 
 void KisConfig::setOpenGLFilteringMode(int filteringMode)

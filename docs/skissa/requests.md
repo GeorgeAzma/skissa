@@ -81,15 +81,15 @@ Every request from the owner's long December list, so none is lost to a new sess
 
 ## Canvas, view, overview
 - [ ] Zoomed-in Lanczos3 looks blurry and rings (halos at edges): fix the high-zoom filter (sharp but not harsh).
-- [ ] Remove the Bilinear zoom option unless it's noticeably faster.
-- [ ] "Zoom by dragging sideways": explain or remove.
-- [ ] Overview: white background too much (dark mode?).
+- [x] Remove the Bilinear zoom option unless it's noticeably faster. (Smooth samples as cheaply; saved Bilinear reads as Smooth.)
+- [x] "Zoom by dragging sideways": explain or remove. (It only turned the zoom drag's axis: out of Settings.)
+- [ ] Overview: white background too much (dark mode?). The overview shows only the picture on the panel's glass; the white is likely the image's own white paper. Need a capture from the owner.
 - [x] Overview: right-click reset gives a different zoom when rotated.
 - [s] Overview rotation by fixed steps (drag up/down) instead of view-dependent; wheel zooms the overview itself.
 - [x] Mirror on the zoom pill mirrors at the view center, not the cursor.
-- [ ] Squint and other pill toggles change icon when on/off.
+- [x] Squint and other pill toggles change icon when on/off.
 - [x] Rotation readout on the pill: same font, wheel changes it.
-- [ ] Tab (canvas only) seems to stop taking input. Not reproduced with mouse or keys (real or posted, peeking at edges too); maybe pen only: ask the owner.
+- [ ] Tab (canvas only) seems to stop taking input. Not reproduced with mouse or keys (real or posted, peeking at edges too); maybe pen only: ask the owner. Tried: Tab by action and by the real key (several in a row), real and posted mouse strokes after it, peeking at the top edge then stroking; the owner's profile covers the screen (ANGLE D3D11), no hang log.
 - [ ] Transform preview blurry: switch to full quality once ready.
 - [ ] On-canvas handles (selection, transform) badly antialiased.
 - [ ] Everything at full refresh rate.

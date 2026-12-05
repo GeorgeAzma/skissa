@@ -161,8 +161,10 @@ ICONS = {
     'select': SELECT_RECT,
     # an eye squeezed to a slit, the corners pinched as in >_<: the picture seen as shapes and values
     # the eye of the value view narrowed, its lids creased above and below
-    'squint': (solid('M2.5 12C5 9.5 8.3 8.4 12 8.4s7 1.1 9.5 3.6c-2.5 2.5-5.8 3.6-9.5 3.6S5 14.5 2.5 12Z' + hole_circle(12, 12, 1.9))
+    'squint': (p('M2.5 12C5 9.5 8.3 8.4 12 8.4s7 1.1 9.5 3.6c-2.5 2.5-5.8 3.6-9.5 3.6S5 14.5 2.5 12Z') + dot(12, 12, 1.6)
                + p('M4.5 6.2C6.8 4.4 9.3 3.6 12 3.6s5.2.8 7.5 2.6M6.5 18.9c1.7 1 3.5 1.5 5.5 1.5s3.8-.5 5.5-1.5')),
+    'squint_on': (solid('M2.5 12C5 9.5 8.3 8.4 12 8.4s7 1.1 9.5 3.6c-2.5 2.5-5.8 3.6-9.5 3.6S5 14.5 2.5 12Z' + hole_circle(12, 12, 1.9))
+                  + p('M4.5 6.2C6.8 4.4 9.3 3.6 12 3.6s5.2.8 7.5 2.6M6.5 18.9c1.7 1 3.5 1.5 5.5 1.5s3.8-.5 5.5-1.5')),
     'move': (p('M12 3v18M3 12h18') + p('M9 5.8 12 3l3 2.8M9 18.2l3 2.8 3-2.8M5.8 9 3 12l2.8 3M18.2 9 21 12l-2.8 3')),
     'fill': (p('M18.5 10.8 10.7 3 3.3 10.4a2 2 0 0 0 0 2.8l5 5a2 2 0 0 0 2.8 0Z') + p('M3 11.6h15.2')
              + p('M21.5 19.2a1.9 1.9 0 1 1-3.8 0c0-1.5 1.6-2.4 1.9-3.9.3 1.5 1.9 2.4 1.9 3.9Z') + p('M5.8 3.2 9 6.4')),
@@ -247,7 +249,10 @@ ICONS = {
     'timelapse': c(12, 12, 8.5) + p('M10.2 8.6v6.8l5.6-3.4Z'),
     'shapes': c(8.2, 8.2, 4.7) + sq(12.3, 12.3, 8.2, 8.2, 2),
     # the view turned around its axis
-    'mirror_view': solid('M10 6.5 3.5 12l6.5 5.5Z') + solid('M14 6.5l6.5 5.5-6.5 5.5Z'),
+    'mirror_view': p('M10 6.5 3.5 12l6.5 5.5Z') + p('M14 6.5l6.5 5.5-6.5 5.5Z'),
+    'mirror_view_on': solid('M10 6.5 3.5 12l6.5 5.5Z') + solid('M14 6.5l6.5 5.5-6.5 5.5Z'),
+    # the value view's disc filled, its halves parted by a sliver
+    'value_on': solid('M3.5 12a8.5 8.5 0 1 0 17 0a8.5 8.5 0 1 0-17 0ZM11.4 3.5h1.2v17h-1.2Z'),
     'tool_options': p('M7 3.5v3M7 10.5v10M12 3.5v10M12 17.5v3M17 3.5v6M17 13.5v7') + c(7, 8.5, 2) + c(12, 15.5, 2) + c(17, 11.5, 2),
 
     # frames in a row and the playhead over them
