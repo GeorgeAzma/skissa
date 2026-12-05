@@ -115,7 +115,7 @@ Every request from the owner's long December list, so none is lost to a new sess
 - [x] Color effect overloaded: icons, layout, fewer presets; multi-channel curves (shift-click R,G,B); alpha curve. Six presets in one row; tabs and axes are ramps (names in tooltips); RGB tab has R, G, B, A with Shift-click for several (Shift not testable with posted input: check by hand); alpha curve `curve_alpha`.
 - [x] UI cut off / tiny sliders at 1080p (Color effect, home screen…). Effect panels take up to 80% of the canvas before scrolling; the start page's large picture fits the room under the tiles and Custom (built, not seen at 1080p).
 - [x] Right-click on a curve point removes it (all graphs). (Studio curves already did; Krita's curve widget now too.)
-- [s] SDF / Jump Flood effects: distance gradients, outlines, glow, etc. (decision 30: the Distance effect)
+- [x] SDF / Jump Flood effects: distance gradients, outlines, glow, etc. (the Distance effect)
 
 ## Time-lapse and animation
 - [x] Recording: Save button with a dropdown/right-click ("Save MP4", "Save frames"…) instead of ⋯.
@@ -142,6 +142,6 @@ Every request from the owner's long December list, so none is lost to a new sess
 ## Decisions area 6 (answers.md 37, 26, 30, 9, then the code review)
 - [x] 37: a snapshot's right click: Save as image… (.kra) and Open as new image.
 - [x] 26: the right-click radial (replaces the pen panel). Verified in the app: tap opens it, drag toward Undo and release undoes.
-- [ ] 30: the Distance effect. Plan in the shared notes (`area6-distance-plan.md`): reuse Shape's exact distance field.
+- [x] 30: the Distance effect (Width, Offset, Falloff, Rings, Near and Far colors). Verified: outline, rings and falloff on a stroke.
 - [ ] 9: linear blending, exactly as answers.md says; nothing changes for existing files or linear images.
 - [ ] Verify `docs/skissa/code-review.md` findings, fix the real ones, delete the false ones.

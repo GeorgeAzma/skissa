@@ -142,6 +142,7 @@ QString groupOf(const QString &id)
         {QStringLiteral("skissa_lens"), QStringLiteral("stylize")},
         {QStringLiteral("skissa_ink"), QStringLiteral("stylize")},
         {QStringLiteral("skissa_shape"), QStringLiteral("stylize")},
+        {QStringLiteral("skissa_distance"), QStringLiteral("stylize")},
         {QStringLiteral("skissa_paint"), QStringLiteral("stylize")},
         {QStringLiteral("skissa_light"), QStringLiteral("stylize")},
         {QStringLiteral("skissa_fewer_colors"), QStringLiteral("stylize")},

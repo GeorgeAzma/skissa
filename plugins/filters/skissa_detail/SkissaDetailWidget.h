@@ -6,6 +6,7 @@
 #ifndef SKISSADETAILWIDGET_H
 #define SKISSADETAILWIDGET_H
 
+#include <QColor>
 #include <QScopedPointer>
 
 #include <KisEffectCanvasEditor.h>
@@ -15,6 +16,7 @@
 #include "SkissaDetail.h"
 #include "SkissaLens.h"
 
+class KisStudioColorField;
 class KisStudioValueRow;
 
 /// One setting of an effect with a few sliders
@@ -31,6 +33,13 @@ struct SkissaSlider {
     const char *follower {nullptr};
 };
 
+/// A color of an effect with a few sliders, kept as "#aarrggbb"
+struct SkissaSliderColor {
+    const char *key;
+    QString name;
+    QColor reset;
+};
+
 /**
  * The slider or two of an effect made of a larger one (Blur of Detail, Grain of Noise). A drag on the image up or
  * down changes its amount, sideways its size.
@@ -40,7 +49,8 @@ class SkissaSliders : public KisConfigWidget, public KisEffectCanvasEditor
     Q_OBJECT
     Q_INTERFACES(KisEffectCanvasEditor)
 public:
-    SkissaSliders(QWidget *parent, const QString &filterId, const QVector<SkissaSlider> &sliders);
+    SkissaSliders(QWidget *parent, const QString &filterId, const QVector<SkissaSlider> &sliders,
+                  const QVector<SkissaSliderColor> &colors = {});
 
     void setConfiguration(const KisPropertiesConfigurationSP config) override;
     KisPropertiesConfigurationSP configuration() const override;
@@ -54,6 +64,7 @@ public:
 private:
     QString m_filterId;
     QVector<QPair<SkissaSlider, KisStudioValueRow *>> m_sliders;
+    QVector<QPair<SkissaSliderColor, KisStudioColorField *>> m_colors;
     /// The settings as they came, so that those not shown go back as they were
     KisPropertiesConfigurationSP m_loaded;
     /// The rows a drag on the image changes up or down and sideways (-1: none), and their values at the press

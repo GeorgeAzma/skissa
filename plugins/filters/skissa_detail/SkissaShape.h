@@ -65,6 +65,13 @@ struct Settings {
     bool changesNothing() const;
 };
 
+/**
+ * How far each of \p w × \p h pixels of \p source (linear red, green, blue and alpha) is from the paint's
+ * edge, negative inside, the edge found between pixels from alpha as a share of \p solid; with which opaque pixel is
+ * nearest each pixel (-1: none) into \p nearestInside
+ */
+std::vector<float> signedDistance(const float *source, int w, int h, float solid, std::vector<int> *nearestInside = nullptr);
+
 /// The shape at \p scale of the image's size (a level of detail)
 class Shape
 {

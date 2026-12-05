@@ -214,23 +214,9 @@ int Shape::reach() const
     return int(std::ceil((edge + shadow) * m_scale)) + 3;
 }
 
-void Shape::apply(const float *source, const QRect &sourceRect, const QRect &rect, float *out) const
+std::vector<float> signedDistance(const float *source, int w, int h, float solid, std::vector<int> *nearestInside)
 {
-    const Settings &s = m_settings;
-    const int w = sourceRect.width(), h = sourceRect.height();
     const size_t count = size_t(w) * h;
-    const QRect inside = rect.translated(-sourceRect.topLeft());
-    if (s.changesNothing() || count == 0) {
-        for (int y = 0; y < rect.height(); y++) {
-            std::copy_n(source + (size_t(inside.top() + y) * w + inside.left()) * 4, rect.width() * 4, out + size_t(y) * rect.width() * 4);
-        }
-        return;
-    }
-    const float grow = float(s.grow * m_scale), width = float(s.outline * m_scale), glow = float(s.glow * m_scale);
-
-    // how far each pixel is from the edge, between pixels from their alpha (as a share of the layer's solid paint):
-    // negative inside
-    const float solid = std::clamp(s.solid, 0.02f, 1.0f);
     auto cover = [source, solid](size_t i) { return std::clamp(source[i * 4 + 3] / solid, 0.0f, 1.0f); };
     std::vector<char> opaque(count), clear(count);
     for (size_t i = 0; i < count; i++) {
@@ -238,7 +224,7 @@ void Shape::apply(const float *source, const QRect &sourceRect, const QRect &rec
         opaque[i] = in;
         clear[i] = !in;
     }
-    const std::vector<int> nearestIn = nearestOf(w, h, opaque);
+    std::vector<int> nearestIn = nearestOf(w, h, opaque);
     const std::vector<int> nearestOut = nearestOf(w, h, clear);
     std::vector<float> distance(count);
     for (int y = 0; y < h; y++) {
@@ -260,6 +246,27 @@ void Shape::apply(const float *source, const QRect &sourceRect, const QRect &rec
             }
         }
     }
+    if (nearestInside) *nearestInside = std::move(nearestIn);
+    return distance;
+}
+
+void Shape::apply(const float *source, const QRect &sourceRect, const QRect &rect, float *out) const
+{
+    const Settings &s = m_settings;
+    const int w = sourceRect.width(), h = sourceRect.height();
+    const size_t count = size_t(w) * h;
+    const QRect inside = rect.translated(-sourceRect.topLeft());
+    if (s.changesNothing() || count == 0) {
+        for (int y = 0; y < rect.height(); y++) {
+            std::copy_n(source + (size_t(inside.top() + y) * w + inside.left()) * 4, rect.width() * 4, out + size_t(y) * rect.width() * 4);
+        }
+        return;
+    }
+    const float grow = float(s.grow * m_scale), width = float(s.outline * m_scale), glow = float(s.glow * m_scale);
+
+    const float solid = std::clamp(s.solid, 0.02f, 1.0f);
+    std::vector<int> nearestIn;
+    const std::vector<float> distance = signedDistance(source, w, h, solid, &nearestIn);
 
     // the shape grown or shrunk, its new pixels the color of the nearest edge; and with an outline outside, the
     // whole silhouette that casts the shadow and glows

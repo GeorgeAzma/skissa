@@ -21,6 +21,7 @@ set(kritaskissadetail_SOURCES
     SkissaRadial.cpp
     SkissaRadialFilter.cpp
     SkissaReplaceFilter.cpp
+    SkissaDistanceFilter.cpp
     SkissaShape.cpp
     SkissaShapeFilter.cpp
     )

@@ -34,6 +34,7 @@
 #include "SkissaInkFilter.h"
 #include "SkissaRadialFilter.h"
 #include "SkissaShapeFilter.h"
+#include "SkissaDistanceFilter.h"
 #include "SkissaLightFilter.h"
 #include "SkissaPaintFilter.h"
 #include "SkissaReplaceFilter.h"
@@ -179,6 +180,7 @@ SkissaDetailPlugin::SkissaDetailPlugin(QObject *parent, const QVariantList &)
     KisFilterRegistry::instance()->add(KisFilterSP(new SkissaInkFilter()));
     KisFilterRegistry::instance()->add(KisFilterSP(new SkissaFewerFilter()));
     KisFilterRegistry::instance()->add(KisFilterSP(new SkissaShapeFilter()));
+    KisFilterRegistry::instance()->add(KisFilterSP(new SkissaDistanceFilter()));
     KisFilterRegistry::instance()->add(KisFilterSP(new SkissaLightFilter()));
     KisFilterRegistry::instance()->add(KisFilterSP(new SkissaPaintFilter()));
     KisFilterRegistry::instance()->add(KisFilterSP(new SkissaFocusFilter()));

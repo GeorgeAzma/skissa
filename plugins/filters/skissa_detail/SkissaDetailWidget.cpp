@@ -165,7 +165,8 @@ QImage zonePlate(const QSize &size)
 
 } // namespace
 
-SkissaSliders::SkissaSliders(QWidget *parent, const QString &filterId, const QVector<SkissaSlider> &sliders)
+SkissaSliders::SkissaSliders(QWidget *parent, const QString &filterId, const QVector<SkissaSlider> &sliders,
+                             const QVector<SkissaSliderColor> &colors)
     : KisConfigWidget(parent)
     , m_filterId(filterId)
 {
@@ -180,6 +181,24 @@ SkissaSliders::SkissaSliders(QWidget *parent, const QString &filterId, const QVe
         layout->addWidget(row);
         m_sliders << qMakePair(spec, row);
         connect(row, &KisStudioValueRow::valueChanged, this, &KisConfigWidget::sigConfigurationItemChanged);
+    }
+    if (!colors.isEmpty()) {
+        auto *row = new QWidget(this);
+        auto *rowLayout = new QHBoxLayout(row);
+        rowLayout->setContentsMargins(0, 0, 0, 0);
+        rowLayout->setSpacing(KisModernStyle::space4);
+        Q_FOREACH (const SkissaSliderColor &spec, colors) {
+            rowLayout->addWidget(new QLabel(spec.name, row), 1);
+            auto *field = new KisStudioColorField(row);
+            field->setAlphaEnabled(true);
+            field->setDefaultColor(spec.reset);
+            const QColor loaded(m_loaded ? m_loaded->getString(spec.key) : QString());
+            field->setColor(loaded.isValid() ? loaded : spec.reset);
+            rowLayout->addWidget(field);
+            m_colors << qMakePair(spec, field);
+            connect(field, &KisStudioColorField::colorChanged, this, &KisConfigWidget::sigConfigurationItemChanged);
+        }
+        layout->addWidget(row);
     }
     // up or down the amount, sideways the size, as in every effect
     for (int i = 0; i < m_sliders.size(); i++) {
@@ -241,6 +260,10 @@ void SkissaSliders::setConfiguration(const KisPropertiesConfigurationSP config)
         const qreal value = config && config->hasProperty(key) ? config->getDouble(key) : defaults->getDouble(key);
         slider.second->setValue(value * slider.first.shownPerValue);
     }
+    for (const auto &color : m_colors) {
+        const QColor value(m_loaded->getString(color.first.key));
+        color.second->setColor(value.isValid() ? value : color.first.reset);
+    }
 }
 
 KisPropertiesConfigurationSP SkissaSliders::configuration() const
@@ -257,6 +280,7 @@ KisPropertiesConfigurationSP SkissaSliders::configuration() const
         const qreal followed = m_loaded->getDouble(slider.first.follower, was);
         config->setProperty(slider.first.follower, was > 0 ? value * followed / was : value);
     }
+    for (const auto &color : m_colors) config->setProperty(color.first.key, color.second->color().name(QColor::HexArgb));
     return config;
 }
 
