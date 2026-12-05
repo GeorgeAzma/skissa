@@ -115,7 +115,12 @@ public Q_SLOTS:
 
     void setImageAnimSettings();
 
+protected:
+    bool event(QEvent *event) override;
+
 private:
+    /// Skissa: the Studio's own timeline in place of Krita's frames and title bar
+    void setStudio(bool studio);
     void establishPlaybackEngineConnections(KisPlaybackEngine *playbackEngine, KisActionManager *actionManager = nullptr);
 
     struct Private;

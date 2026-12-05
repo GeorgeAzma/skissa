@@ -13,6 +13,7 @@ set(KRITA_ANIMATIONDOCKER_SOURCES
     KisAnimTimelineLayersHeader.cpp
     KisAnimTimelineTimeHeader.cpp
     KisAnimTimelineColors.cpp
+    KisStudioTimeline.cpp
 
     KisAnimCurvesDocker.cpp
     KisAnimCurvesModel.cpp

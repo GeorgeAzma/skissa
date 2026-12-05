@@ -115,7 +115,7 @@ Every request from the owner's long December list, so none is lost to a new sess
 - [x] Duration, speed, per-action vs per-time settings, minimal. (Nothing added: the dragged length is the duration and speed; a frame per step beats per-time, which films pauses.)
 - [x] MP4 quality too low; intro transition slower/uglier: faster or remove; no log file unless error; GIF slow.
 - [x] FFV1 MKV? No: it plays almost nowhere; Save frames is the lossless one.
-- [ ] Animation timeline redesign: minimal, intuitive, powerful.
+- [ ] Animation timeline redesign: minimal, intuitive, powerful. Built (`KisStudioTimeline`, layout.md), behind kritarc `StudioTimeline=true`. Checked: opens as a glass panel, + adds drawings (first keeps the picture), blocks show holds, ruler scrubs. Left: dragging a hold's edge (and blocks) gave unexpected keys in one test, so check Move/Hold drags and empty-drawing outlines, then turn it on by default; a wider default size (it opens lane-wide, ~270 px).
 
 ## App-wide look
 - [s] Secondary darker gray for inner surfaces (rows, palette)?

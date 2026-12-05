@@ -9,6 +9,8 @@
 #include "KisAnimTimelineDocker.h"
 
 #include <QPointer>
+#include <QTimer>
+#include <QDynamicPropertyChangeEvent>
 #include "QHBoxLayout"
 #include "QVBoxLayout"
 #include "QFormLayout"
@@ -42,6 +44,9 @@
 
 #include "KisAnimTimelineFramesModel.h"
 #include "KisAnimTimelineFramesView.h"
+#include "KisStudioTimeline.h"
+#include "KisStudioLayout.h"
+#include "kis_config.h"
 #include "kis_time_span.h"
 #include "kis_animation_frame_cache.h"
 #include "kis_image_animation_interface.h"
@@ -273,6 +278,7 @@ struct KisAnimTimelineDocker::Private
         : framesModel(new KisAnimTimelineFramesModel(parent))
         , framesView(new KisAnimTimelineFramesView(parent))
         , titlebar(new KisAnimTimelineDockerTitlebar(parent))
+        , studio(new KisStudioTimeline(parent))
         , mainWindow(nullptr)
     {
         framesView->setModel(framesModel);
@@ -287,6 +293,7 @@ struct KisAnimTimelineDocker::Private
     KisAnimTimelineFramesModel *framesModel;
     KisAnimTimelineFramesView *framesView;
     KisAnimTimelineDockerTitlebar *titlebar;
+    KisStudioTimeline *studio;
 
     QPointer<KisCanvas2> canvas;
     KisPlaybackEngine *playbackEngine {nullptr};
@@ -306,6 +313,9 @@ KisAnimTimelineDocker::KisAnimTimelineDocker()
 
     // Titlebar Widget..
     setTitleBarWidget(m_d->titlebar);
+    m_d->studio->hide();
+    // the Studio takes a panel with a plain title bar as one of its own; its timeline is off until its drags are checked
+    if (KisStudioLayout::isEnabledInConfig() && KisConfig(true).readEntry("StudioTimeline", false)) setStudio(true);
 
     connect(m_d->titlebar->btnOnionSkinsMenu, &QToolButton::released, [this](){
         if (m_d->mainWindow) {
@@ -482,6 +492,7 @@ void KisAnimTimelineDocker::setCanvas(KoCanvasBase * canvas)
 
         m_d->controlsModel.connectAnimationState(m_d->canvas->animationState());
     }
+    m_d->studio->setCanvas(m_d->canvas);
 }
 
 void KisAnimTimelineDocker::handleThemeChange()
@@ -650,6 +661,34 @@ void KisAnimTimelineDocker::updatePlaybackStatistics()
     action->setToolTip(actionText);
 }
 
+bool KisAnimTimelineDocker::event(QEvent *event)
+{
+    if (event->type() == QEvent::DynamicPropertyChange
+        && static_cast<QDynamicPropertyChangeEvent *>(event)->propertyName() == "studioTimeline") {
+        const bool studio = property("studioTimeline").toBool();
+        // after the Studio puts back the title bar it found
+        QTimer::singleShot(0, this, [this, studio]() { setStudio(studio); });
+    }
+    return QDockWidget::event(event);
+}
+
+void KisAnimTimelineDocker::setStudio(bool studio)
+{
+    if (studio == (widget() == m_d->studio)) return;
+    QWidget *shown = studio ? static_cast<QWidget *>(m_d->studio) : m_d->framesView;
+    QWidget *hidden = studio ? static_cast<QWidget *>(m_d->framesView) : m_d->studio;
+    setWidget(shown);
+    hidden->hide();
+    shown->show();
+    if (studio) {
+        if (titleBarWidget() == m_d->titlebar) setTitleBarWidget(nullptr);
+        m_d->titlebar->hide();
+    } else {
+        setTitleBarWidget(m_d->titlebar);
+        m_d->titlebar->show();
+    }
+}
+
 void KisAnimTimelineDocker::unsetCanvas()
 {
     setCanvas(0);
@@ -663,7 +702,7 @@ void KisAnimTimelineDocker::setViewManager(KisViewManager *view)
 
     KisAction *action = 0;
 
-    KisAnimTimelineDockerTitlebar* titleBar = static_cast<KisAnimTimelineDockerTitlebar*>(titleBarWidget());
+    KisAnimTimelineDockerTitlebar* titleBar = m_d->titlebar;
 
     action = actionManager->actionByName("add_blank_frame");
     titleBar->btnAddKeyframe->setIcon(KisIconUtils::loadIcon("addblankframe"));

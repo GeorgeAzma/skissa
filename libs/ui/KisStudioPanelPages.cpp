@@ -229,6 +229,24 @@ std::function<void()> animationTitleBar(QDockWidget *dock)
     };
 }
 
+/// The timeline as a panel of the Studio's own: the docker shows its Studio timeline while this property is set
+std::function<void()> studioTimeline(QDockWidget *dock)
+{
+    QWidget *bar = dock->titleBarWidget();
+    if (bar && bar->inherits("KisUtilityTitleBar")) return animationTitleBar(dock);
+    dock->setProperty("studioTimeline", true);
+    // the onion skins' settings open under its onion button
+    QPointer<QDockWidget> onion = dock->window() ? dock->window()->findChild<QDockWidget *>(QStringLiteral("OnionSkinsDocker")) : nullptr;
+    if (QWidget *button = dock->findChild<QWidget *>(QStringLiteral("btnOnionSkinsMenu")); button && onion) {
+        onion->setProperty("studioAnchor", QVariant::fromValue<QObject *>(button));
+    }
+    QPointer<QDockWidget> timeline = dock;
+    return [timeline, onion]() {
+        if (onion) onion->setProperty("studioAnchor", QVariant());
+        if (timeline) timeline->setProperty("studioTimeline", false);
+    };
+}
+
 /// Lets a right-click put the view back to the whole image
 /// Keeps a widget over the whole of the one it watches
 class Cover : public QObject
@@ -579,6 +597,7 @@ std::function<void()> KisStudioPanelPages::apply(QDockWidget *dock)
     if (id == QLatin1String("OverviewDocker")) return overviewPage(dock, content);
     if (id == QLatin1String("ReferencesDocker")) return referencesPage(dock);
     if (id == QLatin1String("StudioColor")) return colorPage(dock);
-    if (id == QLatin1String("TimelineDocker") || id == QLatin1String("AnimationCurvesDocker")) return animationTitleBar(dock);
+    if (id == QLatin1String("TimelineDocker")) return studioTimeline(dock);
+    if (id == QLatin1String("AnimationCurvesDocker")) return animationTitleBar(dock);
     return {};
 }
