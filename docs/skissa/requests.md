@@ -4,15 +4,15 @@ Every request from the owner's long December list, so none is lost to a new sess
 
 ## Crashes and data (first)
 - [ ] Effects crash when opened with a similar-color selection active. The app must never crash. Not reproduced on sunset.png; the Dec 4 dump was an exception escaping a worker thread: jobs now catch and log it (`A job threw …` in the usage log), so the next one names its type. Push crashes (Dec 3) fixed.
-- [ ] After reopening from an autosave, Save asks for a name again; it should save over the file the autosave came from.
+- [x] After reopening from an autosave, Save asks for a name again; it should save over the file the autosave came from.
 - [ ] Home screen preview is sometimes blurry (maybe after a crash, from an autosave thumbnail).
 
 ## Layers panel
-- [ ] Layer right-click: while a submenu is open the main menu can't be clicked; submenus should open on hover.
+- [x] Layer right-click: while a submenu is open the main menu can't be clicked; submenus should open on hover.
 - [ ] More submenu (Flatten layer, Isolate, Pin to timeline) is mostly useless: Isolate to the eye's right click, drop Pin to timeline, Flatten as a button somewhere handy.
 - [ ] Convert to: "Alpha into mask" vs "Transparency mask": explain, merge if sensible.
 - [ ] Wrong color at the rounded right end of a color-tagged row.
-- [ ] Blend mode text on rows unreadable, especially when selected.
+- [x] Blend mode text on rows unreadable, especially when selected.
 - [ ] Thumbnail hover preview: use Lanczos3?
 - [s] Lock / inherit alpha / alpha lock: one set beside "+" for the active layer instead of on every row; eye left or right; drop "New layer" text; drop "+ New" from the row menu; what to do with Convert to; Flatten as a button.
 - [ ] Clicking between layers creates layers by accident: find a better gesture.
@@ -34,11 +34,11 @@ Every request from the owner's long December list, so none is lost to a new sess
 - [ ] Creating a new tag: spacing issues.
 - [x] "★" tag when adding brushes reads odd: call it "All".
 - [ ] Selected tag: a background, not just bolder text (emoji names can't look bolder).
-- [ ] Brush search seems to only search the hidden tag.
-- [ ] Brush list wheel scroll skips brushes: sensible step.
+- [x] Brush search seems to only search the hidden tag.
+- [x] Brush list wheel scroll skips brushes: sensible step.
 - [ ] Saved a brush under a new name and can't find it in the panel (bug?).
 - [ ] Brush right-click: make the tags it's in obvious (not just × vs +).
-- [ ] Picking a brush switches to the brush tool.
+- [x] Picking a brush switches to the brush tool.
 - [ ] Shortcuts assignable to brushes (from the brush's right-click / card).
 - [ ] "Fine brush" with a pencil icon: odd name; hide it.
 - [s] Brush renames: suggest simpler names (Super soft → Haze; Incredibly smooth?).
@@ -70,7 +70,7 @@ Every request from the owner's long December list, so none is lost to a new sess
 - [s] Is the Fill tool needed with color drops?
 
 ## Selection
-- [ ] Selection additive without Shift (bug).
+- [x] Selection additive without Shift (bug).
 - [ ] Soft edge ugly: wider, softer; outline ugly/hard to see; sometimes not visible at all; "Mask color" useful?
 - [ ] Drawn lasso line easier to see without being louder.
 - [ ] Lasso smoothing like brush smoothing.
@@ -95,7 +95,7 @@ Every request from the owner's long December list, so none is lost to a new sess
 - [ ] Drawing outside layer bounds: a way to clean what's outside (suggest).
 
 ## Tools
-- [ ] Push: should act like a brush; picking it sometimes changes the layer (never); strokes not in history (must undo); stays sharp?
+- [ ] Push never changes the layer (done). Left: act like a brush; strokes not in history (must undo); stays sharp?
 - [ ] Push/Liquify on several selected layers; everything should work on multiple layers.
 - [s] Shapes, lines as brushes with special engines; all tools as brushes / one panel (groups idea).
 - [s] Right click redesigned from intent; remove useless Krita rings/popups.
