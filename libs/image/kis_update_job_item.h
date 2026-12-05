@@ -18,6 +18,9 @@
 #include "kis_async_merger.h"
 #include "kis_updater_context.h"
 #include <KoAlwaysInline.h>
+#include <KisUsageLogger.h>
+#include <exception>
+#include <typeinfo>
 
 //#define DEBUG_JOBS_SEQUENCE
 
@@ -80,6 +83,8 @@ private:
                 m_updaterContext->m_exclusiveJobLock.lockForRead();
             }
 
+            // a job that throws loses its own work, not the whole app: unhandled, it ends the thread and the program
+            try {
             if(m_atomicType == Type::MERGE) {
                 runMergeJob();
             } else {
@@ -99,6 +104,11 @@ private:
 
                     m_runnableJob->run();
                 }
+            }
+            } catch (const std::exception &e) {
+                KisUsageLogger::log(QString("A job threw %1: %2").arg(typeid(e).name(), e.what()));
+            } catch (...) {
+                KisUsageLogger::log(QStringLiteral("A job threw an unknown exception"));
             }
 
             setDone();

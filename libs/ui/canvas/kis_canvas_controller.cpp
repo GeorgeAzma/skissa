@@ -225,7 +225,8 @@ void KisCanvasController::mirrorCanvasImpl(const std::optional<KoViewTransformSt
 
 void KisCanvasController::mirrorCanvas(bool enable)
 {
-    mirrorCanvasImpl(std::nullopt, enable);
+    // about what is in the middle of the view now: the remembered zoom center could be far from it
+    mirrorCanvasImpl(m_d->coordinatesConverter->makeWidgetStillPoint(m_d->coordinatesConverter->widgetCenterPoint()), enable);
 }
 
 void KisCanvasController::mirrorCanvasAroundCursor(bool enable)

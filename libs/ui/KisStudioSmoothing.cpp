@@ -847,13 +847,13 @@ void KisStudioStrokePage::rebuild()
         more->setToolTip(i18nc("@info:tooltip", "More snapping"));
         more->setPopupMode(QToolButton::InstantPopup);
         auto *menu = new QMenu(more);
-        QAction *single = menu->addAction(i18n("Snap to Single Line"));
+        QAction *single = menu->addAction(i18nc("@action:inmenu", "Snap to single line"));
         single->setCheckable(true);
         single->setChecked(tool->property("onlyOneAssistant").toBool());
         connect(single, &QAction::toggled, this, [target](bool on) {
             if (target) target->setProperty("onlyOneAssistant", on);
         });
-        QAction *eraser = menu->addAction(i18n("Snap Eraser"));
+        QAction *eraser = menu->addAction(i18nc("@action:inmenu", "Snap eraser"));
         eraser->setCheckable(true);
         eraser->setChecked(tool->property("snapEraser").toBool());
         connect(eraser, &QAction::toggled, this, [target](bool on) {

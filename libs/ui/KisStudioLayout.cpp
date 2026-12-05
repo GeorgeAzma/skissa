@@ -726,7 +726,10 @@ void KisStudioLayout::updateDocumentButton()
             return window->windowTitle();
         }
         const QString path = document->path();
-        QString name = path.isEmpty() ? i18nc("a document that was never saved", "Untitled") : QFileInfo(path).fileName();
+        // a .kra is the usual case, so only other formats show their extension
+        const QFileInfo file(path);
+        QString name = path.isEmpty() ? i18nc("a document that was never saved", "Untitled")
+            : file.suffix().compare(QLatin1String("kra"), Qt::CaseInsensitive) == 0 ? file.completeBaseName() : file.fileName();
         if (document->isModified()) {
             name += QStringLiteral(" •");
         }

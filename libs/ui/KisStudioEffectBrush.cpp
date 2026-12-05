@@ -180,7 +180,7 @@ bool KisStudioEffectBrush::bake(KisImageSP image, KisNodeSP maskNode)
     KisNodeSP mask = maskNode;
 
     // the effect where it was painted, as the layer's pixels, and the mask gone: one step
-    KisStrokeStrategyUndoCommandBased *strategy = new KisStrokeStrategyUndoCommandBased(kundo2_i18n("Apply Effect"), false, image.data());
+    KisStrokeStrategyUndoCommandBased *strategy = new KisStrokeStrategyUndoCommandBased(kundo2_i18n("Apply effect"), false, image.data());
     KisStrokeId stroke = image->startStroke(strategy);
     image->addJob(stroke, new KisStrokeStrategyUndoCommandBased::Data(
                               KUndo2CommandSP(new KisCommandUtils::LambdaCommand([node, filter, config, selection, rect]() mutable -> KUndo2Command * {

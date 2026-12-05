@@ -17,6 +17,7 @@
 #include <QtMath>
 
 #include <KisMainWindow.h>
+#include <KisFrameRate.h>
 #include <KisModernStyle.h>
 #include <kactioncollection.h>
 #include <klocalizedstring.h>
@@ -389,7 +390,7 @@ public:
     {
         setFixedSize(200, 110);
         setToolTip(scene.name);
-        m_frames.setInterval(33);
+        m_frames.setInterval(KisFrameRate::frameMs());
         connect(&m_frames, &QTimer::timeout, this, QOverload<>::of(&QWidget::update));
         m_clock.start();
     }

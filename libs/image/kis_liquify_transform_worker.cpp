@@ -713,7 +713,8 @@ bool KisLiquifyTransformWorker::runChanges(const KisLiquifyTransformWorker &prev
     if (m_d->srcBounds != was.srcBounds ||
         m_d->pixelPrecision != was.pixelPrecision ||
         m_d->gridSize != was.gridSize ||
-        m_d->transformedPoints.size() != was.transformedPoints.size()) {
+        m_d->transformedPoints.size() != was.transformedPoints.size() ||
+        m_d->originalPoints.size() != was.originalPoints.size()) {
         return false;
     }
 

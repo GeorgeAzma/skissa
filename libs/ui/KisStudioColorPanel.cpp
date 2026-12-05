@@ -5,6 +5,7 @@
  */
 #include "KisStudioColorPanel.h"
 
+#include <limits>
 #include <KisValueSteps.h>
 #include "KisStudioTools.h"
 #include "KisColorDrop.h"
@@ -584,9 +585,29 @@ private:
         case PickerShape::Square:
             if (svPicked) svPicked(x, 1.0 - y);
             break;
-        case PickerShape::Oklch:
-            if (planePicked) planePicked(x, y);
+        case PickerShape::Oklch: {
+            // past the gamut's edge, the nearest point on it as the eye measures on screen: dragged past the tip,
+            // the most vivid color, not the one level with the pointer
+            qreal px = x, py = y;
+            if (maxPlaneChroma * x > maxChroma(1.0 - y, m_color.h)) {
+                const QPointF at(x * plane.width(), y * plane.height());
+                qreal nearest = std::numeric_limits<qreal>::max();
+                const int samples = 96;
+                for (int i = 0; i <= samples; i++) {
+                    const qreal row = qreal(i) / samples;
+                    const qreal edge = qMin(1.0, maxChroma(1.0 - row, m_color.h) / maxPlaneChroma);
+                    const QPointF on(edge * plane.width(), row * plane.height());
+                    const qreal distance = QPointF::dotProduct(on - at, on - at);
+                    if (distance < nearest) {
+                        nearest = distance;
+                        px = edge;
+                        py = row;
+                    }
+                }
+            }
+            if (planePicked) planePicked(px, py);
             break;
+        }
         }
     }
 

@@ -136,7 +136,7 @@ void KisResourceOrder::followRename(const QString &type, const QString &before, 
 QString KisResourceOrder::allName()
 {
     const QStringList name = readList(allNameKey);
-    return name.isEmpty() || name.first().isEmpty() ? i18nc("the tag holding every resource", "★") : name.first();
+    return name.isEmpty() || name.first().isEmpty() ? i18nc("the tag holding every resource", "All") : name.first();
 }
 
 void KisResourceOrder::setAllName(const QString &name)

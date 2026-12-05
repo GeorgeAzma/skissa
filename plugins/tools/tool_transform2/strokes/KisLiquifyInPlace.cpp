@@ -24,6 +24,8 @@ struct KisLiquifyInPlace::State {
     bool applied {false};
     // area written in place since the device was last written whole: each write keeps its tiles for undo
     qint64 written {0};
+    // two jobs on one layer (a stroke and its redo) would otherwise swap the worker under each other
+    QMutex lock;
 };
 
 KisLiquifyInPlace::Key KisLiquifyInPlace::keyOf(KisPaintDevice *device, int levelOfDetail)
@@ -60,6 +62,7 @@ QRect KisLiquifyInPlace::transform(const ToolTransformArgs &args, KisPaintDevice
         if (!kept) kept.reset(new State);
         state = kept;
     }
+    QMutexLocker stateLocker(&state->lock);
 
     KisLiquifyTransformWorker &worker = *args.liquifyWorker();
 

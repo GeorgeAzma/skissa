@@ -930,7 +930,7 @@ bool KisStudioEffectOverlay::open(KisFilterSP filter, KisFilterConfigurationSP o
 {
     KisViewManager *viewManager = d->viewManager();
     KisFilterManager *filterManager = d->filterManager();
-    if (!filter || !viewManager || !filterManager || !viewManager->activeNode() || !viewManager->activeNode()->paintDevice()
+    if (!filter || !viewManager || !viewManager->image() || !filterManager || !viewManager->activeNode() || !viewManager->activeNode()->paintDevice()
         || !viewManager->canvasBase()) {
         return false;
     }

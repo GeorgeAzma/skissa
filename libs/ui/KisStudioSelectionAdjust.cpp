@@ -280,7 +280,7 @@ void KisStudioSelectionAdjust::begin()
     m_madeSoft = 0;
     m_busy = std::make_shared<std::atomic<bool>>(false);
     m_applicator = new KisProcessingApplicator(view->image(), KisNodeSP(), KisProcessingApplicator::NONE, KisImageSignalVector(),
-                                               kundo2_i18n("Grow or Soften Selection"));
+                                               kundo2_i18n("Grow or soften selection"));
     // closing the image, saving or undoing mid-drag waits for the strokes there are: this one ends (or is
     // dropped) then, or the wait would never end
     m_interrupted = false;
