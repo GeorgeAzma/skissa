@@ -711,7 +711,7 @@ QWidget* KisToolFill::createOptionWidget()
 
     m_sliderCloseGap = new KisSliderSpinBox;
     m_sliderCloseGap->setPrefix(i18nc("The 'close gap' spinbox prefix in fill tool options", "Close Gap: "));
-    m_sliderCloseGap->setRange(0, 32);
+    m_sliderCloseGap->setRange(0, KisColorDrop::maxGap);
     m_sliderCloseGap->setSuffix(i18n(" px"));
     // Skissa: none is Auto, gaps as wide as the lines (see KisColorDrop::autoGap)
     m_sliderCloseGap->setSpecialValueText(i18nc("fill gap closing: sized from the lines", "Close Gap: Auto"));

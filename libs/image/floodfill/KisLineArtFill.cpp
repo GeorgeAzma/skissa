@@ -36,6 +36,8 @@ constexpr qint64 largestArea = 24'000'000;
 /// A tile of a large fill, and the room around it read too, so what it decides near its edges sees what is beyond
 constexpr int tileSize = 4096;
 constexpr int tileRoom = 2 * reach;
+/// An area at least this many times as large as the square of its width is a strand
+constexpr int strandLength = 8;
 
 template<typename Policy>
 void measure(const Policy &policy, KisPaintDeviceSP device, const QRect &rect, std::vector<quint8> &out)
@@ -101,6 +103,77 @@ void watershed(const std::vector<quint8> &level, std::vector<qint32> &labels, in
     }
 }
 
+constexpr qint32 farAway = 1 << 30;
+
+/// The squared distance along a row from parabolas of heights \p f to the nearest (Felzenszwalb and Huttenlocher)
+void lowerEnvelope(const qint32 *f, qint32 *out, int n, std::vector<int> &v, std::vector<double> &z)
+{
+    int k = -1;
+    for (int q = 0; q < n; q++) {
+        if (f[q] >= farAway) continue;
+        if (k < 0) {
+            k = 0;
+            v[0] = q;
+            z[0] = -1e300;
+            z[1] = 1e300;
+            continue;
+        }
+        double s;
+        while (true) {
+            const int p = v[k];
+            s = ((double(f[q]) + double(q) * q) - (double(f[p]) + double(p) * p)) / (2.0 * (q - p));
+            if (s > z[k]) break;
+            k--;
+        }
+        k++;
+        v[k] = q;
+        z[k] = s;
+        z[k + 1] = 1e300;
+    }
+    if (k < 0) {
+        std::fill(out, out + n, farAway);
+        return;
+    }
+    int j = 0;
+    for (int q = 0; q < n; q++) {
+        while (z[j + 1] < q) j++;
+        out[q] = qint32(qMin<qint64>(farAway, qint64(q - v[j]) * (q - v[j]) + f[v[j]]));
+    }
+}
+
+/// The squared Euclidean distance of every pixel to the nearest pixel with \p source set, on all threads
+std::vector<qint32> distancesSquared(const std::vector<quint8> &source, int width, int height)
+{
+    std::vector<qint32> columns(size_t(width) * height);
+    constexpr int band = 64;
+    KisGridRenderer::forEachOnAllThreads((width + band - 1) / band, [&](int n) {
+        for (int x = n * band; x < qMin(width, (n + 1) * band); x++) {
+            qint32 run = farAway;
+            for (int y = 0; y < height; y++) {
+                const size_t i = size_t(y) * width + x;
+                run = source[i] ? 0 : (run >= farAway ? farAway : run + 1);
+                columns[i] = run;
+            }
+            run = farAway;
+            for (int y = height - 1; y >= 0; y--) {
+                const size_t i = size_t(y) * width + x;
+                run = source[i] ? 0 : (run >= farAway ? farAway : run + 1);
+                const qint32 g = qMin(columns[i], run);
+                columns[i] = g >= farAway ? farAway : g * g;
+            }
+        }
+    });
+    std::vector<qint32> out(size_t(width) * height);
+    KisGridRenderer::forEachOnAllThreads((height + band - 1) / band, [&](int n) {
+        std::vector<int> v(width);
+        std::vector<double> z(width + 1);
+        for (int y = n * band; y < qMin(height, (n + 1) * band); y++) {
+            lowerEnvelope(columns.data() + size_t(y) * width, out.data() + size_t(y) * width, width, v, z);
+        }
+    });
+    return out;
+}
+
 /// The value a share \p quantile of \p values are at most, 0 if there are too few to say.
 int quantile(std::vector<int> &values, qreal quantile, size_t enough)
 {
@@ -112,13 +185,15 @@ int quantile(std::vector<int> &values, qreal quantile, size_t enough)
 
 } // namespace
 
-/// \p region grown within \p room (of the image's \p bounds), written into \p into where it is inside \p written
-static void growArea(KisPixelSelectionSP region, KisPaintDeviceSP reference, const KoColor &seedColor, int threshold,
+/// \p region grown within \p room (of the image's \p bounds), written into \p into where it is inside \p written.
+/// \p strands says the fill began in a strand, or is found to have (then strands near it are taken in too).
+/// Returns whether it took in anything.
+static bool growArea(KisPixelSelectionSP region, KisPaintDeviceSP reference, const KoColor &seedColor, int threshold,
                      bool underLines, int speckSize, int closeGap, const QRect &bounds, KisPaintDeviceSP target,
-                     const QRect &room, KisPixelSelectionSP into, const QRect &written)
+                     const QRect &room, KisPixelSelectionSP into, const QRect &written, bool &strands)
 {
     const QRect filled = region->selectedExactRect() & room;
-    if (filled.isEmpty()) return;
+    if (filled.isEmpty()) return false;
     const QRect area = filled.adjusted(-reach, -reach, reach, reach) & room;
     const int width = area.width(), height = area.height(), count = width * height;
 
@@ -191,8 +266,17 @@ static void growArea(KisPixelSelectionSP region, KisPaintDeviceSP reference, con
     const int cornerArea = closeGap > 0 ? 9 * closeGap * closeGap : 0;
     // while areas are found, their pixels carry a tag below these
     constexpr qint32 fenced = -1, absorbed = -2;
+    struct Found {
+        int start;
+        int size;
+        int inside;
+        bool touchesRegion;
+        double depth;
+        bool strand;
+    };
+    std::vector<Found> found;
     std::vector<qint32> stack, members;
-    qint32 next = 2, tag = absorbed;
+    qint32 tag = absorbed;
     for (int start = 0; start < count; start++) {
         if (labels[start]) continue;
         members.clear();
@@ -221,13 +305,54 @@ static void growArea(KisPixelSelectionSP region, KisPaintDeviceSP reference, con
                 inside++;
             }
         }
-        const int size = int(members.size());
-        const bool says = inside >= speckArea && !(touchesRegion && open(start) && size < cornerArea);
-        for (int i : members) labels[i] = says ? next : absorbed;
-        if (says) next++;
+        found.push_back({start, int(members.size()), inside, touchesRegion, 0, false});
+    }
+    auto foundOf = [&](qint32 label) { return absorbed - 1 - label; };
+
+    // Filled from a strand (paper left between strokes, as in hair drawn strand by strand: long, and thin for its
+    // length), the other strands near it have no say either: the fill takes the whole shape the strokes make.
+    // Filled from a wide area, they keep it, so the shape stays apart from the paper around it.
+    if (underLines && closeGap > 1) {
+        std::vector<quint8> edge(count, 0);
+        for (int i = 0; i < count; i++) {
+            forNeighbors(i, width, height, [&](int j) { edge[i] |= labels[j] != labels[i]; });
+        }
+        // how far its pixels are from its edge, on average a quarter of its width: a strand that fans out at an end
+        // is still as wide as most of it
+        const std::vector<qint32> distance = distancesSquared(edge, width, height);
+        double regionDepth = 0;
+        qint64 regionSize = 0;
+        for (int i = 0; i < count; i++) {
+            if (labels[i] == 1) {
+                regionDepth += std::sqrt(double(distance[i]));
+                regionSize++;
+            } else if (labels[i] < absorbed) {
+                found[foundOf(labels[i])].depth += std::sqrt(double(distance[i]));
+            }
+        }
+        auto strand = [&](qint64 size, double depth) {
+            const double across = 4.0 * depth / qMax<qint64>(1, size) + 1.0;
+            return across <= closeGap || size >= strandLength * across * across;
+        };
+        strands = strands || strand(regionSize, regionDepth);
+        if (strands) {
+            for (Found &f : found) {
+                f.strand = strand(f.size, f.depth);
+            }
+        }
+    }
+
+    std::vector<qint32> labelOf(found.size(), 0);
+    std::vector<qint32> strandLabels;
+    qint32 next = 2;
+    for (size_t n = 0; n < found.size(); n++) {
+        const Found &f = found[n];
+        const bool says = f.inside >= speckArea && !(f.touchesRegion && open(f.start) && f.size < cornerArea);
+        if (says) labelOf[n] = next++;
+        if (says && f.strand) strandLabels.push_back(labelOf[n]);
     }
     for (qint32 &label : labels) {
-        if (label == absorbed) label = 0;
+        if (label < absorbed) label = labelOf[foundOf(label)];
     }
 
     // What lies beyond the edges of the area (but inside the image) belongs to someone else.
@@ -241,6 +366,45 @@ static void growArea(KisPixelSelectionSP region, KisPaintDeviceSP reference, con
 
     watershed(level, labels, width, height);
 
+    // the strands the fill touches join it, and the strands they touch, so it stops only at the areas with a say
+    if (!strandLabels.empty()) {
+        std::vector<char> strandOf(static_cast<size_t>(next), 0), joined(static_cast<size_t>(next), 0);
+        for (qint32 label : strandLabels) strandOf[label] = 1;
+        std::vector<std::vector<qint32>> touching(static_cast<size_t>(next));
+        for (int i = 0; i < count; i++) {
+            const qint32 a = labels[i];
+            if (a <= 0) continue;
+            const int x = i % width;
+            for (const int j : {x < width - 1 ? i + 1 : -1, i + width < count ? i + width : -1}) {
+                if (j < 0) continue;
+                const qint32 b = labels[j];
+                if (b > 0 && b != a && (strandOf[a] || strandOf[b] || a == 1 || b == 1)) {
+                    touching[a].push_back(b);
+                    touching[b].push_back(a);
+                }
+            }
+        }
+        for (std::vector<qint32> &list : touching) {
+            std::sort(list.begin(), list.end());
+            list.erase(std::unique(list.begin(), list.end()), list.end());
+        }
+        std::vector<qint32> reached {1};
+        joined[1] = 1;
+        while (!reached.empty()) {
+            const qint32 a = reached.back();
+            reached.pop_back();
+            for (qint32 b : touching[a]) {
+                if (!joined[b] && strandOf[b]) {
+                    joined[b] = 1;
+                    reached.push_back(b);
+                }
+            }
+        }
+        for (qint32 &label : labels) {
+            if (label > 1 && joined[label]) label = 1;
+        }
+    }
+
     // under lines only where the layer filled has no ink of its own: on the layer of the lines it would cover them
     std::vector<bool> targetInk;
     if (underLines && target) {
@@ -252,13 +416,19 @@ static void growArea(KisPixelSelectionSP region, KisPaintDeviceSP reference, con
         }
     }
     const QRect out = area & written;
-    if (out.isEmpty()) return;
+    if (out.isEmpty()) return false;
+    bool grew = false;
     KisSequentialIterator it(into, out);
     while (it.nextPixel()) {
         const int i = (it.y() - area.y()) * width + it.x() - area.x();
-        if (!own[i] && labels[i] == 1 && (open(i) || (underLines && (targetInk.empty() || !targetInk[i])))) *it.rawData() = MAX_SELECTED;
+        if (!own[i] && labels[i] == 1 && (open(i) || (underLines && (targetInk.empty() || !targetInk[i])))
+            && *it.rawData() != MAX_SELECTED) {
+            *it.rawData() = MAX_SELECTED;
+            grew = true;
+        }
     }
     into->invalidateOutlineCache();
+    return grew;
 }
 
 void KisLineArtFill::grow(KisPixelSelectionSP region, KisPaintDeviceSP reference, const KoColor &seedColor, int threshold,
@@ -271,7 +441,13 @@ void KisLineArtFill::grow(KisPixelSelectionSP region, KisPaintDeviceSP reference
     // without the memory it needs, the fill stays as Krita's flood fill made it
     try {
         if (qint64(area.width()) * area.height() <= largestArea) {
-            growArea(region, reference, seedColor, threshold, underLines, speckSize, closeGap, bounds, target, bounds, region, bounds);
+            // a fill that took strands in reaches as far again from them, until the shape they make is filled
+            bool strands = false;
+            for (int round = 0; round < 16; round++) {
+                const bool grew = growArea(region, reference, seedColor, threshold, underLines, speckSize, closeGap, bounds, target, bounds,
+                                           region, bounds, strands);
+                if (!strands || !grew) break;
+            }
             return;
         }
         // each tile reads the fill as the flood made it, not as the tiles before grew it
@@ -280,7 +456,8 @@ void KisLineArtFill::grow(KisPixelSelectionSP region, KisPaintDeviceSP reference
             for (int x = area.left(); x <= area.right(); x += tileSize) {
                 const QRect tile = QRect(x, y, tileSize, tileSize) & area;
                 const QRect room = tile.adjusted(-tileRoom, -tileRoom, tileRoom, tileRoom) & bounds;
-                growArea(flooded, reference, seedColor, threshold, underLines, speckSize, closeGap, bounds, target, room, region, tile);
+                bool strands = false;
+                growArea(flooded, reference, seedColor, threshold, underLines, speckSize, closeGap, bounds, target, room, region, tile, strands);
             }
         }
     } catch (const std::bad_alloc &) {

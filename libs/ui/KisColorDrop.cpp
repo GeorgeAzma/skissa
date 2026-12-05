@@ -95,7 +95,7 @@ struct Options {
         const KConfigGroup group = KSharedConfig::openConfig()->group("KritaFill/KisToolFill");
         Options o;
         o.threshold = qBound(1, group.readEntry<int>("thresholdAmount", 8), 100);
-        o.closeGap = qBound(0, group.readEntry<int>("closeGapAmount", 0), 32);
+        o.closeGap = qBound(0, group.readEntry<int>("closeGapAmount", 0), KisColorDrop::maxGap);
         o.underLines = group.readEntry<bool>("fillUnderLines", true);
         o.speckSize = qBound(0, group.readEntry<int>("speckSize", 4), 32);
         return o;
@@ -731,7 +731,7 @@ public:
             valueRow->setMinimumWidth(10 * fontMetrics().averageCharWidth() + 120);
             return valueRow;
         };
-        gap = value(i18nc("color drop: openings in the lines it closes", "Gap"), 0, 32, i18nc("unit", " px"), 0);
+        gap = value(i18nc("color drop: openings in the lines it closes", "Gap"), 0, KisColorDrop::maxGap, i18nc("unit", " px"), 0);
         gap->setToolTip(i18nc("@info:tooltip", "Seals breaks in the lines"));
         spread = value(i18nc("color drop: how far into similar colors it fills", "Spread"), 1, 100, QString(), 8);
         {
@@ -1367,6 +1367,16 @@ struct KisColorDrop::Private {
         panel = nullptr;
     }
 
+    /// A color picked while the fill is still open recolors it
+    void colorPicked(const KoColor &color)
+    {
+        if (!panel || !panel->isVisible() || lastPattern || color.toQColor() == lastColor.toQColor()) return;
+        lastColor = color;
+        this->color = color;
+        if (lastWay) coverInBackground(true);
+        else redo.settingChanged();
+    }
+
     /// The panel's values changed: kept for the next drops, and the last drop is made again with them
     void changed()
     {
@@ -1444,6 +1454,9 @@ KisColorDrop::KisColorDrop(KisView *view)
         connect(tools, &KoToolManager::changedTool, this, [this]() {
             if (d->keepFilling) d->hidePanel();
         });
+    }
+    if (KisCanvasResourceProvider *resources = view && view->viewManager() ? view->viewManager()->canvasResourceProvider() : nullptr) {
+        connect(resources, &KisCanvasResourceProvider::sigFGColorChanged, this, [this](const KoColor &color) { d->colorPicked(color); });
     }
 }
 
