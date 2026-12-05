@@ -318,8 +318,18 @@ void NodeDelegate::paint(QPainter *p, const QStyleOptionViewItem &cell, const QM
             p->setClipRect(cell);
             const QPainterPath path = KisModernStyle::squircle(shape, 6);
             if (labelled) {
-                label.setAlphaF(0.42);
-                p->fillPath(path, label);
+                // a stripe at the row's start and a light wash: the hover and selection highlights read on any color
+                QColor wash = label;
+                wash.setAlphaF(0.16);
+                p->fillPath(path, wash);
+                if (eye) {
+                    p->save();
+                    p->setClipPath(path, Qt::IntersectClip);
+                    const qreal stripe = 3;
+                    p->fillRect(leftToRight ? QRectF(shape.left(), shape.top(), stripe, shape.height())
+                                            : QRectF(shape.right() - stripe, shape.top(), stripe, shape.height()), label);
+                    p->restore();
+                }
             }
             if (tint.alpha() > 0) p->fillPath(path, tint);
             p->restore();
@@ -701,11 +711,9 @@ void NodeDelegate::drawText(QPainter *p, const QStyleOptionViewItem &option, con
 }
 QList<OptionalProperty> NodeDelegate::Private::rightmostProperties(const KisBaseNode::PropertyList &props) const
 {
-    QList<OptionalProperty> list;
+    // the locks are set beside "+" for the current layer; a row keeps a mark only for one that is on
+    QList<OptionalProperty> list {OptionalProperty(0), OptionalProperty(0), OptionalProperty(0)};
     QList<OptionalProperty> prependList;
-    list << OptionalProperty(0);
-    list << OptionalProperty(0);
-    list << OptionalProperty(0);
 
     KisBaseNode::PropertyList::const_iterator it = props.constBegin();
     KisBaseNode::PropertyList::const_iterator end = props.constEnd();
@@ -720,15 +728,16 @@ QList<OptionalProperty> NodeDelegate::Private::rightmostProperties(const KisBase
         if (it->id == KisLayerPropertiesIcons::visible.id()) {
             // noop...
         } else if (it->id == KisLayerPropertiesIcons::locked.id()) {
-            list[0] = OptionalProperty(&(*it));
+            if (it->state.toBool()) list[0] = OptionalProperty(&(*it));
         } else if (it->id == KisLayerPropertiesIcons::inheritAlpha.id()) {
-            list[1] = OptionalProperty(&(*it));
+            if (it->state.toBool()) list[1] = OptionalProperty(&(*it));
         } else if (it->id == KisLayerPropertiesIcons::alphaLocked.id()) {
-            list[2] = OptionalProperty(&(*it));
+            if (it->state.toBool()) list[2] = OptionalProperty(&(*it));
         } else {
             prependList.prepend(OptionalProperty(&(*it)));
         }
     }
+    list.removeAll(OptionalProperty(0));
 
     auto putToTheLeft = [] (QList<OptionalProperty> &list, const QString &id) {
         auto it = std::find_if(list.begin(), list.end(), kismpl::mem_equal_to(&KisBaseNode::Property::id, id));
@@ -740,20 +749,6 @@ QList<OptionalProperty> NodeDelegate::Private::rightmostProperties(const KisBase
     putToTheLeft(prependList, KisLayerPropertiesIcons::colorOverlay.id());
     putToTheLeft(prependList, KisLayerPropertiesIcons::layerColorSpaceMismatch.id());
     putToTheLeft(prependList, KisLayerPropertiesIcons::layerError.id());
-
-    {
-        QMutableListIterator<OptionalProperty> i(prependList);
-        i.toBack();
-        while (i.hasPrevious()) {
-            OptionalProperty val = i.previous();
-
-            int emptyIndex = list.lastIndexOf(nullptr);
-            if (emptyIndex < 0) break;
-
-            list[emptyIndex] = val;
-            i.remove();
-        }
-    }
 
     return prependList + list;
 }

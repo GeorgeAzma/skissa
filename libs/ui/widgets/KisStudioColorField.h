@@ -17,7 +17,8 @@
 /**
  * A color as a swatch. A click opens the color panel's picker beside it, with the color written out (typed or
  * pasted in any format the color panel reads), the paint colors to take, an eyedropper that takes one from the image,
- * and its opacity where it may be see-through. Right-click gives back its default.
+ * and its opacity where it may be see-through. Right-click gives back its default; a middle click takes the paint
+ * color; a color dropped on it is taken.
  */
 class KRITAUI_EXPORT KisStudioColorField : public QWidget
 {
@@ -50,6 +51,8 @@ protected:
     void paintEvent(QPaintEvent *event) override;
     void mousePressEvent(QMouseEvent *event) override;
     void contextMenuEvent(QContextMenuEvent *event) override;
+    void dragEnterEvent(QDragEnterEvent *event) override;
+    void dropEvent(QDropEvent *event) override;
 
 private:
     friend class KisStudioColorFieldPopup;

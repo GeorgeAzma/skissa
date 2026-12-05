@@ -444,11 +444,11 @@ LayerCard::LayerCard(LayerBox *box, KisNodeSP node)
             });
         };
     };
-    addRow(QStringLiteral("studio_add"), i18nc("@action:button new layers, in a layer's card", "New"), [this](QMenu *menu) {
-        d->box->fillNewLayerMenu(menu, bool(d->node));
-    });
     if (!node) {
-        // empty rows: what concerns the whole list
+        // empty rows: what concerns the whole list; a layer's own card leaves new layers to "+"
+        addRow(QStringLiteral("studio_add"), i18nc("@action:button new layers, in a layer's card", "New"), [this](QMenu *menu) {
+            d->box->fillNewLayerMenu(menu, false);
+        });
         addRow(QStringLiteral("studio_paste"), i18nc("@action:button layers, in the layer list's card", "Paste"), nullptr,
                trigger(QStringLiteral("paste_layer_from_clipboard")));
         addRow(QStringLiteral("studio_find"), i18nc("@action:button in the layer list's card", "Find a layer"), nullptr, [this](QWidget *) {
@@ -458,36 +458,23 @@ LayerCard::LayerCard(LayerBox *box, KisNodeSP node)
         addRow(QStringLiteral("studio_settings"), i18nc("@action:button the layer list's look", "List"), nullptr, [this](QWidget *row) {
             if (d->box) d->box->m_configureMenu->popup(row->mapToGlobal(QPoint(row->width() + KisModernStyle::space1, 0)));
         });
-    } else {
-        addRow(QStringLiteral("studio_convert"), i18nc("@action:button a layer's menu: turn it into another kind", "Convert to"), [this](QMenu *convert) {
-            LayerBox *box = d->box;
-            box->addMenuEntry(convert, "convert_to_paint_layer", i18nc("@action:inmenu convert to", "Paint layer"), true);
-            box->addMenuEntry(convert, "convert_to_transparency_mask", i18nc("@action:inmenu convert to", "Transparency mask"), true);
-            box->addMenuEntry(convert, "convert_to_filter_mask", i18nc("@action:inmenu convert to", "Filter mask"), true);
-            box->addMenuEntry(convert, "convert_to_selection_mask", i18nc("@action:inmenu convert to", "Local selection"), true);
-            box->addMenuEntry(convert, "convert_to_file_layer", i18nc("@action:inmenu convert to", "File layer"), true);
-            box->addMenuEntry(convert, "convert_to_reference_image", i18nc("@action:inmenu convert to", "Reference image"), true);
-            box->addMenuEntry(convert, "convert_group_to_animated", i18nc("@action:inmenu convert to", "Animated layer"), true);
-            box->addMenuEntry(convert, "layercolorspaceconversion", i18nc("@action:inmenu", "Color space…"), true);
-            convert->addSeparator();
-            box->addMenuEntry(convert, "split_alpha_into_mask", i18nc("@action:inmenu", "Alpha into mask"), true);
-            box->addMenuEntry(convert, "split_alpha_write", i18nc("@action:inmenu", "Write as alpha"), true);
-            box->addMenuEntry(convert, "split_alpha_save_merged", i18nc("@action:inmenu", "Save merged…"), true);
-        });
     }
+    // the rest of Krita's kinds and alpha splits stay in Find
     if (node) addRow(QStringLiteral("studio_more"), i18nc("@action:button a layer's menu", "More"), [this](QMenu *menu) {
         LayerBox *box = d->box;
+        QMenu *convert = menu->addMenu(i18nc("@action:inmenu a layer's menu: turn it into another kind", "Convert to"));
+        box->addMenuEntry(convert, "convert_to_paint_layer", i18nc("@action:inmenu convert to", "Paint layer"), true);
+        box->addMenuEntry(convert, "create_quick_group", i18nc("@action:inmenu convert to", "Group"), true);
+        box->addMenuEntry(convert, "convert_to_filter_mask", i18nc("@action:inmenu convert to", "Filter mask"), true);
+        box->addMenuEntry(convert, "convert_to_transparency_mask", i18nc("@action:inmenu convert to: the layer becomes a transparency mask", "Make a mask of it"), true);
+        box->addMenuEntry(convert, "split_alpha_into_mask", i18nc("@action:inmenu convert to", "Split transparency into a mask"), true);
+        box->addMenuEntry(convert, "convert_to_selection_mask", i18nc("@action:inmenu convert to", "Selection"), true);
+        box->addMenuEntry(menu, "merge_layer", i18nc("@action:inmenu", "Merge down"));
         if (KisLayer *layer = qobject_cast<KisLayer *>(d->node.data())) {
             if (layer->layerStyle()) box->addMenuEntry(menu, "copy_layer_style", i18nc("@action:inmenu", "Copy style"));
             if (KisClipboard::instance()->hasLayerStyles()) box->addMenuEntry(menu, "paste_layer_style", i18nc("@action:inmenu", "Paste style"));
         }
-        box->addMenuEntry(menu, "flatten_layer", i18nc("@action:inmenu", "Flatten layer"));
         if (d->node->inherits("KisCloneLayer")) box->addMenuEntry(menu, box->m_changeCloneSourceAction, i18nc("@action:inmenu", "Clone source…"));
-        menu->addSeparator();
-        if (!d->node->inherits("KisTransformMask")) {
-            box->addMenuEntry(menu, "isolate_active_layer", i18nc("@action:inmenu", "Isolate"));
-        }
-        box->addMenuEntry(menu, "pin_to_timeline", i18nc("@action:inmenu", "Pin to timeline"));
     });
 
     // what changes the layer elsewhere (a key, its row) shows here too, once things settle

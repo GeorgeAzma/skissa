@@ -11,6 +11,9 @@
 #include <QKeyEvent>
 #include <QLineEdit>
 #include <QMouseEvent>
+#include <QMimeData>
+#include <QDragEnterEvent>
+#include <QDropEvent>
 #include <QPainter>
 #include <QPainterPath>
 #include <QPointer>
@@ -340,6 +343,8 @@ KisStudioColorField::KisStudioColorField(QWidget *parent)
     // repainted as the pointer comes and goes
     setAttribute(Qt::WA_Hover);
     setFocusPolicy(Qt::NoFocus);
+    // a color dragged from anywhere (the rail's chip, a palette) lands here
+    setAcceptDrops(true);
 }
 
 KisStudioColorField::~KisStudioColorField()
@@ -430,8 +435,35 @@ void KisStudioColorField::paintEvent(QPaintEvent *)
     }
 }
 
+void KisStudioColorField::dragEnterEvent(QDragEnterEvent *event)
+{
+    if (event->mimeData()->hasColor()) event->acceptProposedAction();
+}
+
+void KisStudioColorField::dropEvent(QDropEvent *event)
+{
+    const QColor dropped = qvariant_cast<QColor>(event->mimeData()->colorData());
+    if (!dropped.isValid()) return;
+    event->acceptProposedAction();
+    QColor color = dropped;
+    if (!d->alpha) color.setAlpha(255);
+    choose(color);
+}
+
 void KisStudioColorField::mousePressEvent(QMouseEvent *event)
 {
+    if (event->button() == Qt::MiddleButton) {
+        // the paint color, at once
+        KisMainWindow *window = KisPart::instance()->currentMainwindow();
+        KisViewManager *view = window ? window->viewManager() : nullptr;
+        if (view && view->canvasResourceProvider()) {
+            QColor color = view->canvasResourceProvider()->fgColor().toQColor();
+            if (!d->alpha) color.setAlpha(255);
+            choose(color);
+        }
+        event->accept();
+        return;
+    }
     if (event->button() != Qt::LeftButton) {
         QWidget::mousePressEvent(event);
         return;

@@ -1188,6 +1188,9 @@ void KisStudioLayout::tidyCommand(QAction *action)
             });
         }
     }
+    if (action->objectName() == QLatin1String("trim_to_image")) {
+        text = i18nc("@action cut every layer's paint outside the canvas", "Crop layers to the canvas");
+    }
     if (text != action->text()) action->setText(text);
 }
 

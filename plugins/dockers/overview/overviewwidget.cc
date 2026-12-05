@@ -30,6 +30,7 @@
 #include <KisModernStyle.h>
 #include <QContextMenuEvent>
 #include <QtMath>
+#include <cmath>
 
 
 OverviewWidget::OverviewWidget(QWidget * parent)
@@ -78,9 +79,9 @@ void OverviewWidget::recalculatePreviewDimensions()
     const qreal hScale = 1.0 * this->width() / imageSize.width();
     const qreal vScale = 1.0 * this->height() / imageSize.height();
 
-    m_previewScale = qMin(hScale, vScale);
+    m_previewScale = qMin(hScale, vScale) * m_zoom;
     m_previewSize = imageSize * m_previewScale;
-    m_previewOrigin = calculatePreviewOrigin(m_previewSize);
+    m_previewOrigin = calculatePreviewOrigin(m_previewSize) + m_zoomOffset;
 
 }
 
@@ -143,7 +144,7 @@ QPolygonF OverviewWidget::previewPolygon()
 QTransform OverviewWidget::previewToCanvasTransform()
 {
     QTransform previewToImage =
-            QTransform::fromTranslate(-this->width() / 2.0, -this->height() / 2.0) *
+            QTransform::fromTranslate(-this->width() / 2.0 - m_zoomOffset.x(), -this->height() / 2.0 - m_zoomOffset.y()) *
             QTransform::fromScale(1.0 / m_previewScale, 1.0 / m_previewScale) *
             QTransform::fromTranslate(m_canvas->image()->width() / 2.0, m_canvas->image()->height() / 2.0);
 
@@ -172,12 +173,6 @@ void OverviewWidget::resizeEvent(QResizeEvent *event)
     }
 }
 
-qreal OverviewWidget::angleAround(const QPointF &pos)
-{
-    const QPointF d = pos - previewPolygon().boundingRect().center();
-    return qRadiansToDegrees(std::atan2(d.y(), d.x()));
-}
-
 void OverviewWidget::contextMenuEvent(QContextMenuEvent *event)
 {
     event->accept();
@@ -189,7 +184,9 @@ void OverviewWidget::mousePressEvent(QMouseEvent* event)
         m_turning = true;
         m_turned = false;
         m_turnPress = event->pos();
-        m_turnAngle = angleAround(event->pos());
+        if (auto *controller = dynamic_cast<KisCanvasController *>(m_canvas->canvasController())) {
+            m_turnAngle = controller->rotation();
+        }
         event->accept();
         return;
     }
@@ -215,13 +212,16 @@ void OverviewWidget::mouseMoveEvent(QMouseEvent* event)
     if (m_turning && m_canvas) {
         if (!m_turned && (event->pos() - m_turnPress).manhattanLength() < KisModernStyle::dragDistance(event)) return;
         m_turned = true;
-        const qreal angle = angleAround(event->pos());
-        qreal delta = angle - m_turnAngle;
-        if (delta > 180.0) delta -= 360.0;
-        if (delta < -180.0) delta += 360.0;
-        m_turnAngle = angle;
-        // the frame follows the pointer around: the canvas turns the other way
-        if (auto *controller = dynamic_cast<KisCanvasController *>(m_canvas->canvasController())) controller->rotateCanvas(-delta);
+        // up or down turns the view in 15° steps, one every few pixels, from the nearest step to where it was
+        const qreal step = 15.0;
+        const int steps = qRound((m_turnPress.y() - event->pos().y()) / 16.0);
+        const qreal target = std::round(m_turnAngle / step) * step + steps * step;
+        if (auto *controller = dynamic_cast<KisCanvasController *>(m_canvas->canvasController())) {
+            qreal delta = std::fmod(target - controller->rotation(), 360.0);
+            if (delta > 180.0) delta -= 360.0;
+            if (delta < -180.0) delta += 360.0;
+            if (qAbs(delta) > 0.01) controller->rotateCanvas(delta);
+        }
         event->accept();
         return;
     }
@@ -243,6 +243,14 @@ void OverviewWidget::mouseReleaseEvent(QMouseEvent* event)
         m_turning = false;
         if (!m_turned && m_canvas) {
             if (auto *controller = dynamic_cast<KisCanvasController *>(m_canvas->canvasController())) controller->resetCanvasRotation();
+            // and the overview shows the whole image again
+            if (m_zoom != 1.0) {
+                m_zoom = 1.0;
+                m_zoomOffset = QPointF();
+                recalculatePreviewDimensions();
+                triggerCacheUpdate();
+                update();
+            }
         }
         event->accept();
         return;
@@ -257,13 +265,24 @@ void OverviewWidget::mouseReleaseEvent(QMouseEvent* event)
 
 void OverviewWidget::wheelEvent(QWheelEvent* event)
 {
-    if (m_canvas) {
-        if (event->angleDelta().y() > 0) {
-            m_canvas->canvasController()->zoomIn();
-        } else {
-            m_canvas->canvasController()->zoomOut();
-        }
+    // the wheel magnifies the overview itself, about the pointer; a right click shows it whole again
+    event->accept();
+    if (!m_canvas || event->angleDelta().y() == 0) return;
+    const qreal notches = event->angleDelta().y() / 120.0;
+    const qreal zoom = qBound<qreal>(1.0, m_zoom * std::pow(1.25, notches), 8.0);
+    if (qFuzzyCompare(zoom, m_zoom)) return;
+    const QPointF center(width() / 2.0, height() / 2.0);
+    const QPointF pointer = event->position();
+    if (zoom == 1.0) {
+        m_zoomOffset = QPointF();
+    } else {
+        m_zoomOffset = pointer - center - (pointer - center - m_zoomOffset) * (zoom / m_zoom);
     }
+    m_zoom = zoom;
+    recalculatePreviewDimensions();
+    if (!m_oldPixmap.isNull()) m_pixmap = m_oldPixmap.scaled(m_previewSize, Qt::KeepAspectRatio, Qt::FastTransformation);
+    triggerCacheUpdate();
+    update();
 }
 
 void OverviewWidget::updateThumbnail(QImage pixmap)

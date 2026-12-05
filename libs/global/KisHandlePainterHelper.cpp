@@ -6,6 +6,8 @@
 
 #include "KisHandlePainterHelper.h"
 
+#include <cmath>
+
 #include <QPainter>
 #include <QPainterPath>
 #include "kis_algebra_2d.h"
@@ -69,6 +71,13 @@ KisHandlePainterHelper::~KisHandlePainterHelper() {
     }
 }
 
+QPointF KisHandlePainterHelper::onPixel(const QPointF &pos) const
+{
+    // a handle's middle on a device pixel's middle: its one-pixel outline lands whole on pixels, crisp, not smeared over two
+    const qreal ratio = m_painter && m_painter->device() ? m_painter->device()->devicePixelRatioF() : 1.0;
+    return QPointF((std::floor(pos.x() * ratio) + 0.5) / ratio, (std::floor(pos.y() * ratio) + 0.5) / ratio);
+}
+
 void KisHandlePainterHelper::setHandleStyle(const KisHandleStyle &style)
 {
     m_handleStyle = style;
@@ -80,7 +89,7 @@ void KisHandlePainterHelper::drawHandleRect(const QPointF &center, qreal radius,
 
     QRectF handleRect(-radius, -radius, 2 * radius, 2 * radius);
     QPolygonF handlePolygon = m_handleTransform.map(QPolygonF(handleRect));
-    handlePolygon.translate(m_painterTransform.map(center));
+    handlePolygon.translate(onPixel(m_painterTransform.map(center)));
 
     handlePolygon.translate(offset);
 
@@ -105,7 +114,7 @@ void KisHandlePainterHelper::drawHandleCircle(const QPointF &center, qreal radiu
     KIS_SAFE_ASSERT_RECOVER_RETURN(m_painter);
 
     QRectF handleRect(-radius, -radius, 2 * radius, 2 * radius);
-    handleRect.translate(m_painterTransform.map(center));
+    handleRect.translate(onPixel(m_painterTransform.map(center)));
 
     Q_FOREACH (KisHandleStyle::IterationStyle it, m_handleStyle.handleIterations) {
         it.stylePair.first.setWidthF(it.stylePair.first.widthF() * m_decorationThickness);
@@ -151,7 +160,7 @@ void KisHandlePainterHelper::drawHandleLine(const QLineF &line, qreal width, QVe
 
 void KisHandlePainterHelper::drawHandleRect(const QPointF &center) {
     KIS_SAFE_ASSERT_RECOVER_RETURN(m_painter);
-    QPolygonF paintingPolygon = m_handlePolygon.translated(m_painterTransform.map(center));
+    QPolygonF paintingPolygon = m_handlePolygon.translated(onPixel(m_painterTransform.map(center)));
 
     Q_FOREACH (KisHandleStyle::IterationStyle it, m_handleStyle.handleIterations) {
         it.stylePair.first.setWidthF(it.stylePair.first.widthF() * m_decorationThickness);

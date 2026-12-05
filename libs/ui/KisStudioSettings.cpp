@@ -88,6 +88,8 @@
 #include "kis_cubic_curve.h"
 #include "kis_icon_utils.h"
 #include "kis_image_config.h"
+#include "kis_node_view_color_scheme.h"
+#include "KisLayerColorNames.h"
 #include "kis_slider_spin_box.h"
 #include "widgets/kis_curve_widget.h"
 
@@ -1657,10 +1659,43 @@ QVector<CardDef> makeCards()
             b.number(QStringLiteral("undoStackLimit"), steps);
         });
     add(QStringLiteral("tools"), QStringLiteral("layers"), i18nc("settings card", "Layers"),
-        {QStringLiteral("StudioLayersRememberBrushes"), QStringLiteral("ConvertToImageColorSpaceOnImport")},
-        QStringLiteral("brush import color space"), [](Builder &b) {
+        {QStringLiteral("StudioLayersRememberBrushes"), QStringLiteral("ConvertToImageColorSpaceOnImport"), KisLayerColorNames::key()},
+        QStringLiteral("brush import color space color by name label rule word"), [](Builder &b) {
             b.toggle(QStringLiteral("StudioLayersRememberBrushes"));
             b.toggle(QStringLiteral("ConvertToImageColorSpaceOnImport"));
+            // a word in a layer's name gives it a color: each color's words beside it
+            b.part(i18nc("settings: a layer's color label from words in its name", "Color by name"));
+            auto *grid = new QGridLayout();
+            grid->setHorizontalSpacing(KisModernStyle::space2);
+            grid->setVerticalSpacing(KisModernStyle::space1);
+            const QVector<QColor> colors = KisNodeViewColorScheme().allColorLabels();
+            for (int label = 1; label < colors.size(); ++label) {
+                const int row = (label - 1) / 2;
+                const int column = (label - 1) % 2 * 2;
+                auto *swatch = new QLabel(b.card);
+                const int side = 14;
+                QPixmap dot(side * swatch->devicePixelRatioF(), side * swatch->devicePixelRatioF());
+                dot.setDevicePixelRatio(swatch->devicePixelRatioF());
+                dot.fill(Qt::transparent);
+                {
+                    QPainter painter(&dot);
+                    painter.setRenderHint(QPainter::Antialiasing, true);
+                    painter.fillPath(KisModernStyle::squircle(QRectF(0, 0, side, side), KisModernStyle::cornerRadius), colors[label]);
+                }
+                swatch->setPixmap(dot);
+                grid->addWidget(swatch, row, column);
+                auto *edit = new QLineEdit(b.card);
+                QObject::connect(edit, &QLineEdit::editingFinished, b.card, [edit, label]() {
+                    KisLayerColorNames::setWords(label, edit->text());
+                });
+                b.follow([edit, label]() {
+                    if (!edit->hasFocus()) edit->setText(KisLayerColorNames::rules().value(label));
+                });
+                grid->addWidget(edit, row, column + 1);
+            }
+            grid->setColumnStretch(1, 1);
+            grid->setColumnStretch(3, 1);
+            b.layout->addLayout(grid);
         });
     add(QStringLiteral("tools"), QStringLiteral("layernames"), i18nc("settings card", "Layer names"),
         {KisImageConfig::layerNameKey(KisImageConfig::CopiedLayer, true), KisImageConfig::layerNameKey(KisImageConfig::CopiedLayer, false),

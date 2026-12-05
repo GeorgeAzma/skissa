@@ -5,6 +5,8 @@
  */
 #include "KisStudioImagePage.h"
 
+#include "kis_layer_utils.h"
+
 #include "kis_node.h"
 
 #include <QAction>
@@ -270,6 +272,16 @@ void KisStudioImagePage::open(KisMainWindow *window, QMdiArea *area, QWidget *an
         if (!bounds.isEmpty() && bounds != image->bounds()) {
             const QImage cropped = sharpThumbnail(image, qRound(picture * dpr), bounds);
             command(change, "resizeimagetolayer", tile(popup, pictureIcon(cropped, dpr), i18nc("@action:button crop the image to the selection", "Crop")));
+        }
+        // paint left outside the canvas (moved or pasted off it) is cut away
+        bool outside = false;
+        KisLayerUtils::recursiveApplyNodes(image->root(), [&outside, &image](KisNodeSP node) {
+            if (!outside && node->paintDevice() && !image->bounds().contains(node->paintDevice()->exactBounds())) outside = true;
+        });
+        if (outside) {
+            QToolButton *trim = tile(popup, KisIconUtils::loadIcon(QStringLiteral("studio_crop")), i18nc("@action:button cut the layers' paint outside the canvas", "Crop layers"));
+            trim->setToolTip(i18nc("@info:tooltip", "Crop layers to the canvas"));
+            command(change, "trim_to_image", trim);
         }
         change->addStretch(1);
     }

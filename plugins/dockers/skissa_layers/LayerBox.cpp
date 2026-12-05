@@ -34,6 +34,8 @@
 #include <QRect>
 #include <QString>
 #include <QToolTip>
+#include <QHelpEvent>
+#include <functional>
 #include <QWidget>
 #include <QComboBox>
 #include <QCheckBox>
@@ -101,6 +103,8 @@
 #include "commands/kis_set_global_selection_command.h"
 #include "commands/kis_node_property_list_command.h"
 #include "kis_layer_properties_icons.h"
+#include <KisLayerColorNames.h>
+#include <QUuid>
 #include "widgets/KisStudioInlineEdit.h"
 #include "KisSelectionActionsAdapter.h"
 #include "KisIdleTasksManager.h"
@@ -293,46 +297,168 @@ protected:
     }
 };
 
-/// Above the list: a click adds a layer above the current one, a right click offers the other kinds
+/// Above the list: "+" adds a layer above the current one (a right click offers the other kinds);
+/// beside it the current layer's locks, so rows carry only a mark for a lock that is on
 class AddLayerStrip : public QAbstractButton
 {
 public:
     explicit AddLayerStrip(QWidget *parent) : QAbstractButton(parent)
     {
         setAttribute(Qt::WA_Hover);
+        setMouseTracking(true);
         setCursor(Qt::PointingHandCursor);
         setFocusPolicy(Qt::NoFocus);
         setContextMenuPolicy(Qt::CustomContextMenu);
-        setText(i18nc("@action:button", "New layer"));
-        setToolTip(i18nc("@info:tooltip", "New layer\nRight-click: other kinds"));
         setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
         auto fit = [this]() { setFixedHeight(KisTouchMode::isActive() ? 34 : 26); };
         fit();
         QObject::connect(KisTouchMode::instance(), &KisTouchMode::changed, this, fit);
     }
 
+    std::function<KisNodeSP()> activeNode;
+    std::function<KisImageSP()> image;
+
 protected:
+    static const KoID &lockId(int slot)
+    {
+        static const KoID *const ids[] = {&KisLayerPropertiesIcons::locked, &KisLayerPropertiesIcons::alphaLocked,
+                                          &KisLayerPropertiesIcons::inheritAlpha};
+        return *ids[slot];
+    }
+
+    int slotWidth() const { return height(); }
+    QRect slotRect(int slot) const { return QRect(width() - (3 - slot) * slotWidth(), 0, slotWidth(), height()); }
+    QRect addRect() const { return QRect(0, 0, width() - 3 * slotWidth(), height()); }
+
+    /// the current layer's own property for that lock, or none when its kind has no such lock
+    bool lockState(int slot, bool *on) const
+    {
+        KisNodeSP node = activeNode ? activeNode() : KisNodeSP();
+        if (!node) return false;
+        const KisBaseNode::PropertyList props = node->sectionModelProperties();
+        for (const KisBaseNode::Property &prop : props) {
+            if (prop.id == lockId(slot).id() && prop.isMutable) {
+                *on = prop.state.toBool();
+                return true;
+            }
+        }
+        return false;
+    }
+
+    int slotAt(const QPoint &pos) const
+    {
+        for (int slot = 0; slot < 3; ++slot) {
+            bool on = false;
+            if (slotRect(slot).contains(pos) && lockState(slot, &on)) return slot;
+        }
+        return -1;
+    }
+
+    bool hitButton(const QPoint &pos) const override { return addRect().contains(pos); }
+
+    void mousePressEvent(QMouseEvent *event) override
+    {
+        m_pressedSlot = event->button() == Qt::LeftButton ? slotAt(event->pos()) : -1;
+        if (m_pressedSlot >= 0) {
+            event->accept();
+            return;
+        }
+        QAbstractButton::mousePressEvent(event);
+    }
+
+    void mouseReleaseEvent(QMouseEvent *event) override
+    {
+        if (m_pressedSlot >= 0) {
+            const int slot = m_pressedSlot;
+            m_pressedSlot = -1;
+            bool on = false;
+            KisNodeSP node = activeNode ? activeNode() : KisNodeSP();
+            KisImageSP img = image ? image() : KisImageSP();
+            if (slotAt(event->pos()) == slot && node && img && lockState(slot, &on)) {
+                KisLayerPropertiesIcons::setNodePropertyAutoUndo(node, lockId(slot), !on, img);
+            }
+            update();
+            event->accept();
+            return;
+        }
+        QAbstractButton::mouseReleaseEvent(event);
+    }
+
+    void mouseMoveEvent(QMouseEvent *event) override
+    {
+        update();
+        QAbstractButton::mouseMoveEvent(event);
+    }
+
+    bool event(QEvent *event) override
+    {
+        if (event->type() == QEvent::ToolTip) {
+            auto *help = static_cast<QHelpEvent *>(event);
+            const int slot = slotAt(help->pos());
+            if (slot >= 0) {
+                const QString tip = slot == 0 ? i18nc("@info:tooltip", "Lock")
+                    : slot == 1 ? i18nc("@info:tooltip", "Lock alpha: paint only where there is paint")
+                                : i18nc("@info:tooltip", "Clip: show only over the layer below");
+                QToolTip::showText(help->globalPos(), tip, this, slotRect(slot));
+            } else if (addRect().contains(help->pos())) {
+                QToolTip::showText(help->globalPos(), i18nc("@info:tooltip", "New layer\nRight-click: other kinds"), this, addRect());
+            } else {
+                QToolTip::hideText();
+            }
+            return true;
+        }
+        if (event->type() == QEvent::Leave) update();
+        return QAbstractButton::event(event);
+    }
+
     void paintEvent(QPaintEvent *) override
     {
         QPainter painter(this);
         painter.setRenderHint(QPainter::Antialiasing, true);
+        const QPoint pointer = mapFromGlobal(QCursor::pos());
+        const bool overAdd = underMouse() && addRect().contains(pointer);
         QColor ink = palette().color(QPalette::WindowText);
-        if (underMouse() || isDown()) {
+        if (overAdd || isDown()) {
             QColor wash = ink;
             wash.setAlphaF(isDown() ? 0.12 : 0.06);
             painter.setPen(Qt::NoPen);
             painter.setBrush(wash);
-            painter.drawPath(KisModernStyle::squircle(QRectF(rect()).adjusted(1, 1, -2, -1), 6));
+            painter.drawPath(KisModernStyle::squircle(QRectF(addRect()).adjusted(1, 1, -1, -1), KisModernStyle::cornerRadius));
         }
-        ink.setAlphaF(underMouse() ? 0.85 : 0.55);
+        ink.setAlphaF(overAdd ? 0.85 : 0.55);
         const qreal y = height() / 2.0;
+        // in line with the rows' eyes, or in the middle when the panel is narrow
+        const qreal x = addRect().width() < 96 ? addRect().center().x() + 0.5 : 17;
         QPen pen(ink, 1.5);
         pen.setCapStyle(Qt::RoundCap);
         painter.setPen(pen);
-        painter.drawLine(QPointF(12, y), QPointF(22, y));
-        painter.drawLine(QPointF(17, y - 5), QPointF(17, y + 5));
-        painter.drawText(QRect(32, 0, width() - 36, height()), Qt::AlignLeft | Qt::AlignVCenter, text());
+        painter.drawLine(QPointF(x - 5, y), QPointF(x + 5, y));
+        painter.drawLine(QPointF(x, y - 5), QPointF(x, y + 5));
+
+        // on: a plate under it; off: faint; hovered: a lighter plate
+        const int iconSize = 16;
+        for (int slot = 0; slot < 3; ++slot) {
+            bool on = false;
+            if (!lockState(slot, &on)) continue;
+            const QRect cell = slotRect(slot);
+            const bool lit = underMouse() && cell.contains(pointer);
+            if (on || lit) {
+                QColor plate = palette().color(QPalette::WindowText);
+                plate.setAlphaF((on ? 0.2 : 0.0) + (lit ? 0.1 : 0.0));
+                painter.setPen(Qt::NoPen);
+                painter.setBrush(plate);
+                painter.drawPath(KisModernStyle::squircle(QRectF(cell).adjusted(2, 2, -2, -2), KisModernStyle::cornerRadius));
+            }
+            const KisBaseNode::Property prop = KisLayerPropertiesIcons::getProperty(lockId(slot), on);
+            painter.setOpacity(on || lit ? 1.0 : 0.45);
+            const QIcon icon = on ? prop.onIcon : prop.offIcon;
+            icon.paint(&painter, QRect(cell.center().x() - iconSize / 2 + 1, cell.center().y() - iconSize / 2 + 1, iconSize, iconSize));
+            painter.setOpacity(1.0);
+        }
     }
+
+private:
+    int m_pressedSlot {-1};
 };
 
 inline void LayerBox::connectActionToButton(KisViewManager* viewManager, QAbstractButton *button, const QString &id)
@@ -391,10 +517,22 @@ LayerBox::LayerBox()
     connect(m_wdgLayerBox->listLayers,
             SIGNAL(contextMenuRequested(QPoint,QModelIndex)),
             this, SLOT(slotContextMenuRequested(QPoint,QModelIndex)));
-    connect(m_wdgLayerBox->listLayers, &NodeView::eyeMenuRequested, this, [this](const QPoint &pos) {
+    connect(m_wdgLayerBox->listLayers, &NodeView::eyeMenuRequested, this, [this](const QPoint &pos, const QModelIndex &index) {
         if (!m_canvas) return;
         auto *menu = new QMenu(this);
         menu->setAttribute(Qt::WA_DeleteOnClose);
+        // the layer whose eye it is, alone
+        QPersistentModelIndex eye(index);
+        QAction *isolate = menu->addAction(i18nc("@action:inmenu show this layer alone, from its eye", "Isolate"));
+        connect(isolate, &QAction::triggered, this, [this, eye]() {
+            if (!m_nodeManager || !m_filteringModel) return;
+            KisNodeSP node = eye.isValid() ? m_filteringModel->nodeFromIndex(eye) : KisNodeSP();
+            if (node && node != m_nodeManager->activeNode()) m_nodeManager->slotNonUiActivatedNode(node);
+            if (KisAction *action = m_canvas ? m_canvas->viewManager()->actionManager()->actionByName("isolate_active_layer") : nullptr) {
+                action->trigger();
+            }
+        });
+        menu->addSeparator();
         addMenuEntry(menu, "select_visible_layers", i18nc("@action:inmenu choose layers, from an eye", "Select visible"));
         addMenuEntry(menu, "select_invisible_layers", i18nc("@action:inmenu choose layers, from an eye", "Select hidden"));
         addMenuEntry(menu, "select_locked_layers", i18nc("@action:inmenu choose layers, from an eye", "Select locked"));
@@ -504,8 +642,19 @@ LayerBox::LayerBox()
         m_gapIndicator = new GapIndicator(ui->listLayers->viewport());
         m_colorDrop = new LayerColorDrop(this);
         m_gapIndicator->hide();
+        m_gapTimer = new QTimer(this);
+        m_gapTimer->setSingleShot(true);
+        m_gapTimer->setInterval(400);
+        connect(m_gapTimer, &QTimer::timeout, this, [this]() {
+            if (!m_gapIndex.isValid()) return;
+            m_gapIndicator->show();
+            m_gapIndicator->raise();
+        });
 
-        m_addStrip = new AddLayerStrip(mainWidget);
+        auto *strip = new AddLayerStrip(mainWidget);
+        strip->activeNode = [this]() { return m_nodeManager ? m_nodeManager->activeNode() : KisNodeSP(); };
+        strip->image = [this]() { return KisImageSP(m_image); };
+        m_addStrip = strip;
         connect(m_addStrip, &QAbstractButton::clicked, this, &LayerBox::slotAddLayerBnClicked);
         connect(m_addStrip, &QWidget::customContextMenuRequested, this, [this](const QPoint &pos) {
             m_newLayerMenu->popup(m_addStrip->mapToGlobal(pos));
@@ -545,6 +694,45 @@ LayerBox::LayerBox()
     connect(m_nodeModel, SIGNAL(rowsMoved(QModelIndex,int,int,QModelIndex,int)), SLOT(updateUI()));
     connect(m_nodeModel, SIGNAL(dataChanged(QModelIndex,QModelIndex)), SLOT(updateUI()));
     connect(m_nodeModel, SIGNAL(modelReset()), SLOT(slotModelReset()));
+
+    // Color by name: new layers and renamed ones, once the model has settled
+    connect(m_nodeModel, &QAbstractItemModel::modelReset, this, [this]() {
+        m_knownNames.clear();
+        if (!m_image) return;
+        KisLayerUtils::recursiveApplyNodes(KisNodeSP(m_image->root()), [this](KisNodeSP node) {
+            m_knownNames.insert(node->uuid(), node->name());
+        });
+    });
+    connect(m_nodeModel, &QAbstractItemModel::rowsInserted, this, [this](const QModelIndex &parent, int first, int last) {
+        for (int row = first; row <= last; ++row) {
+            KisNodeSP node = m_nodeModel->nodeFromIndex(m_nodeModel->index(row, 0, parent));
+            if (!node) continue;
+            m_knownNames.insert(node->uuid(), node->name());
+            KisNodeWSP weak(node);
+            QTimer::singleShot(0, this, [weak]() {
+                if (KisNodeSP alive = weak) KisLayerColorNames::applyToNew(alive);
+            });
+        }
+    });
+    connect(m_nodeModel, &QAbstractItemModel::dataChanged, this, [this](const QModelIndex &topLeft, const QModelIndex &bottomRight) {
+        if (topLeft.parent() != bottomRight.parent()) return;
+        for (int row = topLeft.row(); row <= bottomRight.row(); ++row) {
+            KisNodeSP node = m_nodeModel->nodeFromIndex(m_nodeModel->index(row, 0, topLeft.parent()));
+            if (!node) continue;
+            auto known = m_knownNames.find(node->uuid());
+            if (known == m_knownNames.end()) {
+                m_knownNames.insert(node->uuid(), node->name());
+                continue;
+            }
+            if (known.value() == node->name()) continue;
+            const QString oldName = known.value();
+            known.value() = node->name();
+            KisNodeWSP weak(node);
+            QTimer::singleShot(0, this, [weak, oldName]() {
+                if (KisNodeSP alive = weak) KisLayerColorNames::applyToRenamed(alive, oldName);
+            });
+        }
+    });
 
     connect(m_nodeModel, SIGNAL(rowsInserted(QModelIndex,int,int)), SLOT(slotForgetAboutSavedNodeBeforeEditSelectionMode()));
     connect(m_nodeModel, SIGNAL(rowsRemoved(QModelIndex,int,int)), SLOT(slotForgetAboutSavedNodeBeforeEditSelectionMode()));
@@ -939,6 +1127,7 @@ void LayerBox::updateUI()
     if (!m_nodeManager) return;
 
     KisNodeSP activeNode = m_nodeManager->activeNode();
+    if (m_addStrip) m_addStrip->update();
 
     if (activeNode != m_activeNode) {
         // a blend mode previewed on the previous layer must not stay on it outside undo
@@ -1360,19 +1549,25 @@ bool LayerBox::eventFilter(QObject *watched, QEvent *event)
             // a mouse only: touch adds layers from the strip or the menu
             const QModelIndex gap = (mouse->buttons() == Qt::NoButton && mouse->source() == Qt::MouseEventNotSynthesized)
                                         ? gapAt(mouse->pos(), &y) : QModelIndex();
+            // "+" only once the pointer rests in the gap: passing through or a quick click picks the nearer row
+            if (gap != QModelIndex(m_gapIndex)) {
+                m_gapIndicator->hide();
+                m_gapTimer->stop();
+            }
             m_gapIndex = gap;
             if (gap.isValid()) {
                 const QRect row = view->visualRect(gap);
                 m_gapIndicator->setGeometry(row.left(), y - 6, view->viewport()->width() - row.left(), 12);
-                m_gapIndicator->show();
-                m_gapIndicator->raise();
+                if (!m_gapIndicator->isVisible()) m_gapTimer->start();
             } else {
                 m_gapIndicator->hide();
+                m_gapTimer->stop();
             }
             break;
         }
         case QEvent::Leave:
             m_gapIndicator->hide();
+            m_gapTimer->stop();
             m_gapIndex = QModelIndex();
             m_hoverRow = QModelIndex();
             updateRowShown();

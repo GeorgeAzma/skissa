@@ -39,6 +39,7 @@
 #include <psd.h>
 
 #include "KisStudioLayout.h"
+#include "widgets/KisStudioColorField.h"
 #include "widgets/KisStudioPopup.h"
 #include "widgets/KisStudioValueRow.h"
 
@@ -52,24 +53,26 @@ struct Kind {
     std::function<psd_layer_effects_shadow_base *(KisPSDLayerStyle *)> of;
     /// Shadows are cast some way off; the rest sit on the layer's edge
     bool distance;
+    /// Lit from one side: shadows and the bevel share one light
+    bool angle;
 };
 
 QVector<Kind> kinds()
 {
     return {
-        {i18nc("layer style", "Shadow"), [](KisPSDLayerStyle *s) -> psd_layer_effects_shadow_base * { return s->dropShadow(); }, true},
-        {i18nc("layer style", "Glow"), [](KisPSDLayerStyle *s) -> psd_layer_effects_shadow_base * { return s->outerGlow(); }, false},
-        {i18nc("layer style", "Outline"), [](KisPSDLayerStyle *s) -> psd_layer_effects_shadow_base * { return s->stroke(); }, false},
-        {i18nc("layer style", "Inner shadow"), [](KisPSDLayerStyle *s) -> psd_layer_effects_shadow_base * { return s->innerShadow(); }, true},
-        {i18nc("layer style", "Inner glow"), [](KisPSDLayerStyle *s) -> psd_layer_effects_shadow_base * { return s->innerGlow(); }, false},
-        {i18nc("layer style", "Bevel"), [](KisPSDLayerStyle *s) -> psd_layer_effects_shadow_base * { return s->bevelAndEmboss(); }, false},
+        {i18nc("layer style", "Shadow"), [](KisPSDLayerStyle *s) -> psd_layer_effects_shadow_base * { return s->dropShadow(); }, true, true},
+        {i18nc("layer style", "Glow"), [](KisPSDLayerStyle *s) -> psd_layer_effects_shadow_base * { return s->outerGlow(); }, false, false},
+        {i18nc("layer style", "Outline"), [](KisPSDLayerStyle *s) -> psd_layer_effects_shadow_base * { return s->stroke(); }, false, false},
+        {i18nc("layer style", "Inner shadow"), [](KisPSDLayerStyle *s) -> psd_layer_effects_shadow_base * { return s->innerShadow(); }, true, true},
+        {i18nc("layer style", "Inner glow"), [](KisPSDLayerStyle *s) -> psd_layer_effects_shadow_base * { return s->innerGlow(); }, false, false},
+        {i18nc("layer style", "Bevel"), [](KisPSDLayerStyle *s) -> psd_layer_effects_shadow_base * { return s->bevelAndEmboss(); }, false, true},
     };
 }
 
 constexpr QSize tileSize(72, 56);
 
 /// The layer, small, with only \p kind of \p style on it, sized to show at that size, on light paper
-QImage picture(const QImage &content, KisPSDLayerStyleSP style, int kind)
+QImage picture(const QImage &content, KisPSDLayerStyleSP style, int kind, bool on)
 {
     const KoColorSpace *space = KoColorSpaceRegistry::instance()->rgb8();
     KisImageSP image = new KisImage(nullptr, tileSize.width(), tileSize.height(), space, QStringLiteral("style picture"));
@@ -91,6 +94,10 @@ QImage picture(const QImage &content, KisPSDLayerStyleSP style, int kind)
     made.fill(QColor(232, 232, 232));
     QPainter painter(&made);
     painter.drawImage(0, 0, image->projection()->convertToQImage(nullptr, 0, 0, tileSize.width(), tileSize.height()));
+    if (!on) {
+        // a style that is off shows faded
+        painter.fillRect(made.rect(), QColor(232, 232, 232, 150));
+    }
     return made;
 }
 
@@ -121,6 +128,42 @@ QImage contentOf(KisLayerSP layer)
     }
     return content;
 }
+
+/// A style's picture: pressed it turns on or is chosen; a ring marks the one being changed; a right click turns it off
+class StyleTile : public QToolButton
+{
+public:
+    explicit StyleTile(QWidget *parent) : QToolButton(parent)
+    {
+        setCheckable(true);
+        setAutoRaise(true);
+        setContextMenuPolicy(Qt::CustomContextMenu);
+    }
+
+    void setCurrent(bool current)
+    {
+        if (m_current == current) return;
+        m_current = current;
+        update();
+    }
+
+protected:
+    void paintEvent(QPaintEvent *event) override
+    {
+        QToolButton::paintEvent(event);
+        if (!m_current) return;
+        QPainter painter(this);
+        painter.setRenderHint(QPainter::Antialiasing, true);
+        QColor ring = palette().color(QPalette::WindowText);
+        ring.setAlphaF(0.85);
+        painter.setPen(QPen(ring, 2));
+        painter.setBrush(Qt::NoBrush);
+        painter.drawPath(KisModernStyle::squircle(QRectF(rect()).adjusted(1, 1, -1, -1), KisModernStyle::tileRadius));
+    }
+
+private:
+    bool m_current {false};
+};
 
 class StylesPopup : public KisStudioPopup
 {
@@ -157,13 +200,12 @@ public:
         grid->setSpacing(KisModernStyle::space1);
         const QVector<Kind> all = kinds();
         for (int i = 0; i < all.size(); i++) {
-            auto *tile = new QToolButton(this);
-            tile->setCheckable(true);
-            tile->setAutoRaise(true);
+            auto *tile = new StyleTile(this);
             tile->setToolTip(all[i].name);
             tile->setIconSize(tileSize);
             tile->setChecked(all[i].of(m_style.data())->effectEnabled());
             connect(tile, &QToolButton::clicked, this, [this, i]() { pressTile(i); });
+            connect(tile, &QWidget::customContextMenuRequested, this, [this, i]() { turnOff(i); });
             grid->addWidget(tile, i / 3, i % 3);
             m_tiles << tile;
         }
@@ -174,20 +216,23 @@ public:
         m_size->setRange(pixels);
         m_distance = new KisStudioValueRow(i18nc("layer style, how far a shadow falls", "Distance"), this);
         m_distance->setRange(pixels);
+        m_angle = new KisStudioValueRow(i18nc("layer style, where the light comes from", "Angle"), this);
+        m_angle->setRange({-180, 180, 0, QStringLiteral("°"), false, true});
         m_opacity = new KisStudioValueRow(i18nc("layer style", "Opacity"), this);
         m_opacity->setRange({0, 100, 0, QStringLiteral("%")});
-        for (KisStudioValueRow *row : {m_size, m_distance, m_opacity}) {
+        for (KisStudioValueRow *row : {m_size, m_distance, m_angle, m_opacity}) {
             connect(row, &KisStudioValueRow::valueChanged, this, [this](qreal) { fromRows(); });
             layout->addWidget(row);
         }
         auto *bottom = new QHBoxLayout();
-        m_color = new QToolButton(this);
-        m_color->setAutoRaise(true);
-        m_color->setToolTip(i18nc("@info:tooltip a layer style's color", "Take the current color"));
-        connect(m_color, &QToolButton::clicked, this, [this]() {
+        m_color = new KisStudioColorField(this);
+        m_color->setToolTip(i18nc("@info:tooltip a layer style's color", "Middle-click: the paint color"));
+        connect(m_color, &KisStudioColorField::colorChanged, this, [this](const QColor &color) {
             psd_layer_effects_shadow_base *effect = current();
-            if (!effect || !m_view) return;
-            effect->setColor(m_view->canvasResourceProvider()->fgColor());
+            if (!effect || m_updating) return;
+            KoColor chosen(color, effect->color().colorSpace());
+            effect->setColor(chosen);
+            if (!effect->effectEnabled()) effect->setEffectEnabled(true);
             showValues();
             changed();
         });
@@ -251,15 +296,36 @@ private:
         return m_kind >= 0 ? kinds()[m_kind].of(m_style.data()) : nullptr;
     }
 
+    void turnOff(int kind)
+    {
+        psd_layer_effects_shadow_base *effect = kinds()[kind].of(m_style.data());
+        if (!effect->effectEnabled()) return;
+        effect->setEffectEnabled(false);
+        m_kind = kind;
+        showValues();
+        changed();
+    }
+
     void pressTile(int kind)
     {
         psd_layer_effects_shadow_base *effect = kinds()[kind].of(m_style.data());
         const bool off = effect->effectEnabled() && kind == m_kind;
+        const bool turnedOn = !off && !effect->effectEnabled();
         effect->setEffectEnabled(!off);
         if (!off && kind == 2 && !m_outlineColored && m_view) {
             // an outline is drawn in the color at hand
             effect->setColor(m_view->canvasResourceProvider()->fgColor());
             m_outlineColored = true;
+        }
+        if (turnedOn && kind == 5) {
+            // a soft bevel lit from the shadows' side: a gentle rounding, not chiselled plastic
+            auto *bevel = m_style->bevelAndEmboss();
+            bevel->setTechnique(psd_technique_softer);
+            bevel->setSoften(qMax<qreal>(1, bevel->size() / 2.0));
+            bevel->setDepth(70);
+            bevel->setAltitude(40);
+            bevel->setHighlightOpacity(45);
+            bevel->setShadowOpacity(35);
         }
         m_kind = kind;
         m_style->setEnabled(true);
@@ -272,28 +338,23 @@ private:
         const QVector<Kind> all = kinds();
         for (int i = 0; i < m_tiles.size(); i++) {
             m_tiles[i]->setChecked(all[i].of(m_style.data())->effectEnabled());
+            m_tiles[i]->setCurrent(i == m_kind);
         }
         psd_layer_effects_shadow_base *effect = current();
-        for (KisStudioValueRow *row : {m_size, m_distance, m_opacity}) row->setVisible(effect);
+        for (KisStudioValueRow *row : {m_size, m_distance, m_angle, m_opacity}) row->setVisible(effect);
         m_color->setVisible(effect);
         if (!effect) return;
         m_updating = true;
         m_size->setValue(effect->size());
         m_distance->setVisible(all[m_kind].distance);
         m_distance->setValue(effect->distance());
+        m_angle->setVisible(all[m_kind].angle);
+        m_angle->setValue(effect->angle());
         m_opacity->setValue(effect->opacity());
-        for (KisStudioValueRow *row : {m_size, m_distance, m_opacity}) row->setInactive(!effect->effectEnabled());
+        for (KisStudioValueRow *row : {m_size, m_distance, m_angle, m_opacity}) row->setInactive(!effect->effectEnabled());
+        m_color->setColor(effect->color().toQColor());
         m_updating = false;
-        QPixmap swatch(QSize(20, 20) * devicePixelRatioF());
-        swatch.setDevicePixelRatio(devicePixelRatioF());
-        swatch.fill(Qt::transparent);
-        QPainter painter(&swatch);
-        painter.setRenderHint(QPainter::Antialiasing, true);
-        painter.setPen(QPen(palette().color(QPalette::WindowText), 1));
-        painter.setBrush(effect->color().toQColor());
-        painter.drawPath(KisModernStyle::squircle(QRectF(1.5, 1.5, 17, 17), KisModernStyle::cornerRadius));
-        painter.end();
-        m_color->setIcon(QIcon(swatch));
+        m_render.start();
         adjustSize();
     }
 
@@ -304,6 +365,14 @@ private:
         effect->setSize(m_size->value());
         effect->setDistance(m_distance->value());
         effect->setOpacity(qRound(m_opacity->value()));
+        if (kinds()[m_kind].angle && qRound(m_angle->value()) != effect->angle()) {
+            // one light: the shadows and the bevel that follow it turn together
+            for (const Kind &kind : kinds()) {
+                psd_layer_effects_shadow_base *lit = kind.of(m_style.data());
+                if (kind.angle && (lit == effect || lit->useGlobalLight())) lit->setAngle(qRound(m_angle->value()));
+            }
+        }
+        if (m_kind == 5) m_style->bevelAndEmboss()->setSoften(qMax<qreal>(1, effect->size() / 2.0));
         if (!effect->effectEnabled()) {
             effect->setEffectEnabled(true);
             showValues();
@@ -323,7 +392,7 @@ private:
     void paintTiles()
     {
         for (int i = 0; i < m_tiles.size(); i++) {
-            m_tiles[i]->setIcon(QIcon(QPixmap::fromImage(picture(m_content, m_style, i))));
+            m_tiles[i]->setIcon(QIcon(QPixmap::fromImage(picture(m_content, m_style, i, kinds()[i].of(m_style.data())->effectEnabled()))));
         }
     }
 
@@ -333,11 +402,12 @@ private:
     KisPSDLayerStyleSP m_before;
     KisPSDLayerStyleSP m_style;
     QImage m_content;
-    QVector<QToolButton *> m_tiles;
+    QVector<StyleTile *> m_tiles;
     KisStudioValueRow *m_size {nullptr};
     KisStudioValueRow *m_distance {nullptr};
+    KisStudioValueRow *m_angle {nullptr};
     KisStudioValueRow *m_opacity {nullptr};
-    QToolButton *m_color {nullptr};
+    KisStudioColorField *m_color {nullptr};
     QTimer m_render;
     int m_kind {-1};
     bool m_updating {false};

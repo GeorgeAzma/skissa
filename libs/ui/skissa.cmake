@@ -21,6 +21,7 @@ set(skissa_ui_SRCS
     KisStudioBarButtons.cpp
     KisStudioBrushEditor.cpp
     KisStudioBrushMemory.cpp
+    KisLayerColorNames.cpp
     KisStudioBrushPicker.cpp
     KisStudioBrushTweaks.cpp
     KisStudioCanvasHud.cpp

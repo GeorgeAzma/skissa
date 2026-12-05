@@ -146,6 +146,8 @@ public:
     void drawPixmap(const QPixmap &pixmap, QPointF position, int size, QRectF sourceRect);
 
 private:
+    /// \p pos (in device-independent pixels) moved to the middle of the device pixel it is in
+    QPointF onPixel(const QPointF &pos) const;
 
     /**
      * Draw a single arrow with the tip at position \p pos, directed from \p from,

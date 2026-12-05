@@ -15,6 +15,8 @@
 #include <QDockWidget>
 #include <QPersistentModelIndex>
 #include <QPointer>
+#include <QHash>
+#include <QUuid>
 
 #include <kis_debug.h>
 
@@ -44,6 +46,7 @@ class LayerColorDrop;
 typedef QList<QModelIndex> QModelIndexList;
 
 class QMenu;
+class QTimer;
 class QAbstractButton;
 class KoCompositeOp;
 class KisCanvas2;
@@ -227,6 +230,8 @@ private:
     /// The blend mode's width in the current layer's row
     int m_modeWidth {0};
     QWidget *m_gapIndicator {nullptr};
+    QTimer *m_gapTimer {nullptr};
+    QHash<QUuid, QString> m_knownNames;
     QPersistentModelIndex m_gapIndex;
     QAbstractButton *m_addStrip {nullptr};
     QPersistentModelIndex m_opacityPress;

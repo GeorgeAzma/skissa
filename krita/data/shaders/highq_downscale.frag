@@ -120,7 +120,7 @@ int axisTaps(float center, float scale, float radius, out float at[MAX_TAPS], ou
 }
 
 /**
- * The image made smaller, or up to eight times as large, by a Lanczos-3 filter, as photo editors shrink images: sharper than mipmaps alone, with
+ * The image made smaller by a Lanczos-3 filter, as photo editors shrink images: sharper than mipmaps alone, with
  * faint rings by hard edges. It filters the finest mipmap level at most twice as large as the screen, so a pixel
  * reads at most about 7 x 7 fetches; the kernel is kept inside the texels a tile shares with its neighbors, or tiles
  * would show seams (from 25% down it is cut short there, and gets a little softer).
@@ -164,6 +164,19 @@ vec4 filterLanczos(sampler2D tex, vec2 texcoord)
     return col;
 }
 
+/**
+ * The image magnified as crisp pixel squares whose edges blend over one screen pixel: pixel art stays exact and line
+ * art keeps its antialiasing, with none of a wider filter's blur or rings. One linear fetch, moved toward the
+ * nearest texel center everywhere but across that last screen pixel.
+ */
+vec4 filterSharpBilinear(sampler2D tex, vec2 texcoord)
+{
+    vec2 texel = texcoord / texelSize - 0.5;
+    vec2 base = floor(texel);
+    vec2 f = clamp((texel - base - 0.5) * viewportScale + 0.5, 0.0, 1.0);
+    return textureLod(tex, (base + f + 0.5) * texelSize, 0.0);
+}
+
 #endif /* HIGHQ_SCALING */
 
 void main() {
@@ -176,8 +189,10 @@ void main() {
     } else
 #endif /* DIRECT_LOD_FETCH */
 #ifdef HIGHQ_SCALING
-    // from 800% each pixel shows as a square (the canvas switches to nearest there): that close, pixels are being placed
-    if (viewportScale < 8.0 - eps) {
+    // magnified, sharp pixel squares; from 800% plain squares (the canvas switches to nearest there): that close, pixels are being placed
+    if (viewportScale > 1.0 + eps && viewportScale < 8.0 - eps) {
+        col = filterSharpBilinear(texture0, v_textureCoordinate.st);
+    } else if (viewportScale < 8.0 - eps) {
         col = filterLanczos(texture0, v_textureCoordinate.st);
     } else
 #endif /* HIGHQ_SCALING */

@@ -92,7 +92,9 @@ private:
     bool m_turned {false};
     QPointF m_turnPress;
     qreal m_turnAngle {0.0};
-    qreal angleAround(const QPointF &pos);
+    /// The overview's own magnification and where the image's middle sits from the widget's
+    qreal m_zoom {1.0};
+    QPointF m_zoomOffset;
     QPointF m_lastPos {QPointF(0, 0)};
 
     QColor m_outlineColor;

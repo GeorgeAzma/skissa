@@ -37,7 +37,7 @@ Q_SIGNALS:
      */
     void contextMenuRequested(const QPoint &globalPos, const QModelIndex &index);
     /// A right click on an eye: choosing layers by what they show
-    void eyeMenuRequested(const QPoint &globalPos);
+    void eyeMenuRequested(const QPoint &globalPos, const QModelIndex &index);
     void selectionChanged(const QModelIndexList &);
     /// The selected layers were dropped outside the panel, where nothing took them
     void draggedOff();

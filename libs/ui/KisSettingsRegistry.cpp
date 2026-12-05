@@ -709,7 +709,9 @@ QVector<Setting> describeAll()
                 }
             }
         }
-        all << toggle(QStringLiteral("StudioLayersRememberBrushes"), true, i18nc("setting", "Layers remember their brush"), R::Fork | R::OwnNotice);
+        all << toggle(QStringLiteral("StudioLayersRememberBrushes"), false, i18nc("setting", "Layers remember their brush"), R::Fork | R::OwnNotice);
+        // a layer's color label by a word in its name: "label=words;label=words", label as Krita's index
+        all << text(QStringLiteral("StudioLayerColorNames"), QStringLiteral("1=line ink;2=color flat;3=light;7=shadow;8=sketch"), i18nc("setting", "Color by name"), R::Fork);
         all << toggle(QStringLiteral("StudioEffectsEditable"), false, i18nc("setting", "Effects stay editable"), R::Fork | R::OwnNotice);
         all << toggle(QStringLiteral("autoPinLayers"), true, i18nc("setting", "Pin new layers to the timeline"));
         all << toggle(QStringLiteral("adaptivePlaybackRange"), true, i18nc("setting", "Playback range follows keyframes"));

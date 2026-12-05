@@ -32,7 +32,7 @@ KisStudioBrushMemory::KisStudioBrushMemory(KisMainWindow *mainWindow)
 
 bool KisStudioBrushMemory::layersRememberBrushes()
 {
-    return KisConfig(true).readEntry<bool>(QStringLiteral("StudioLayersRememberBrushes"), true);
+    return KisConfig(true).readEntry<bool>(QStringLiteral("StudioLayersRememberBrushes"), false);
 }
 
 void KisStudioBrushMemory::setLayersRememberBrushes(bool on)
