@@ -433,10 +433,7 @@ struct SkissaColorWidget::Private {
         };
         const Curve tone = autoTone();
         presets = {
-            {i18nc("color effect preset", "Original"), Settings()},
             {i18nc("color effect preset", "Auto"), with([tone](Settings &s) { s.curves[Lightness][Lightness] = tone; })},
-            {i18nc("color effect preset", "Brighter"), with([](Settings &s) { s.curves[Lightness][Lightness] = curveOf({{0, 0}, {0.45, 0.58}, {1, 1}}); })},
-            {i18nc("color effect preset", "Darker"), with([](Settings &s) { s.curves[Lightness][Lightness] = curveOf({{0, 0}, {0.55, 0.42}, {1, 1}}); })},
             {i18nc("color effect preset", "Punchy"), with([](Settings &s) {
                  s.curves[Lightness][Lightness] = curveOf({{0, 0}, {0.25, 0.19}, {0.75, 0.81}, {1, 1}});
                  s.curves[Chroma][Chroma] = curveOf({{0, 0}, {0.3, 0.36}, {1, 1}});
@@ -446,13 +443,7 @@ struct SkissaColorWidget::Private {
                  s.curves[Chroma][Chroma] = curveOf({{0, 0}, {1, 0.8}});
              })},
             {i18nc("color effect preset", "Vivid"), with([](Settings &s) { s.curves[Chroma][Chroma] = curveOf({{0, 0}, {0.25, 0.38}, {1, 1}}); })},
-            {i18nc("color effect preset", "Muted"), with([](Settings &s) { s.curves[Chroma][Chroma] = curveOf({{0, 0}, {1, 0.55}}); })},
             {i18nc("color effect preset", "Warm"), with([](Settings &s) { s.balance = QPointF(0.012, 0.03); })},
-            {i18nc("color effect preset", "Cool"), with([](Settings &s) { s.balance = QPointF(-0.012, -0.03); })},
-            {i18nc("color effect preset", "Split"), with([](Settings &s) {
-                 s.shadows = QPointF(-0.035, -0.035);
-                 s.highlights = QPointF(0.02, 0.04);
-             })},
             {i18nc("color effect preset", "Mono"), with([](Settings &s) { s.curves[Chroma][Chroma] = curveOf({{0, 0}, {1, 0}}); })},
         };
         presetPictures.clear();

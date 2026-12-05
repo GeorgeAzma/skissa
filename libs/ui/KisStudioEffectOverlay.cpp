@@ -1010,7 +1010,7 @@ bool KisStudioEffectOverlay::begin(KisFilterSP filter, KisFilterConfigurationSP 
     {
         // read each time, as Settings may have changed it
         QSignalBlocker blocker(d->editable);
-        d->editable->setChecked(KisConfig(true).readEntry<bool>(editableKey, true));
+        d->editable->setChecked(KisConfig(true).readEntry<bool>(editableKey, false));
     }
     d->editable->setVisible(d->maskPossible());
     d->paint->setVisible(d->maskPossible());

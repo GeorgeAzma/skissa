@@ -23,7 +23,7 @@ Every request from the owner's long December list, so none is lost to a new sess
 - [ ] Layer styles: clicking a selected style again doesn't always deselect; the selected highlight is too weak.
 - [ ] Layer styles: right click disables a style; inner shadow needs distance and angle (Shape effect too); many styles lack angle; Bevel is ugly, make it principled and soft.
 - [ ] Layer styles color swatch: click opens the picker; another way (middle click?) sets the current color; dragging the current color onto any swatch must work without closing popups.
-- [ ] Ctrl+E on a filter mask merges it into its parent; easier flatten for masks.
+- [x] Ctrl+E on a filter mask merges it into its parent; easier flatten for masks. (The action was disabled on masks; now any mask merges into its layer, groups and vector layers flatten.)
 - [s] CSP-style clipping as an option over Krita's groups (same data underneath).
 - [s] Layer name rules → colors ("color" green, "lines" blue) in Settings; other automation of repeated chores; stripe vs full row color option.
 - [s] Linear-light / OKLab layer blending for Multiply and the like; linear as default?
@@ -101,12 +101,12 @@ Every request from the owner's long December list, so none is lost to a new sess
 - [s] Right click redesigned from intent; remove useless Krita rings/popups.
 - [s] Shortcuts review; shortcuts for common effects.
 - [ ] Vector layers: drawing feels slow; ideas.
-- [s] Default effects as filter masks: owner prefers direct pixel change.
+- [x] Default effects as filter masks: owner prefers direct pixel change. (Pixels by default; the mask button and Settings keep masks. A profile that saved the old default keeps it.)
 
 ## Effects
-- [ ] Color effect overloaded: icons, layout, fewer presets; multi-channel curves (shift-click R,G,B); alpha curve.
-- [ ] UI cut off / tiny sliders at 1080p (Color effect, home screen…).
-- [ ] Right-click on a curve point removes it (all graphs).
+- [ ] Color effect overloaded: icons, layout, fewer presets; multi-channel curves (shift-click R,G,B); alpha curve. Done: six presets in one row. Left: tabs and By chips as ramps (pictures, name in tooltip); RGB tab R,G,B,A with Shift-click selecting several (edit copies to all, read modifiers in the clicked handler: KisStudioChips is another session's); alpha curve (`Settings::alpha`, key `curve_alpha`, Recipe table, applied to src[3] and pixels[4i+3]). Untested visually.
+- [ ] UI cut off / tiny sliders at 1080p (Color effect, home screen…). Left: one preset row saves ~70 px on Color; panel cap is `mostOfCanvas` 0.65 in KisStudioEffectOverlay.cpp (consider ~0.8 when only a little is cut); start page not looked at.
+- [x] Right-click on a curve point removes it (all graphs). (Studio curves already did; Krita's curve widget now too.)
 - [s] SDF / Jump Flood effects: distance gradients, outlines, glow, etc.
 
 ## Time-lapse and animation

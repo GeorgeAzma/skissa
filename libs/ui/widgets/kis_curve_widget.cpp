@@ -389,6 +389,20 @@ void KisCurveWidget::mousePressEvent(QMouseEvent * e)
 {
     if (d->m_readOnlyMode) return;
 
+    if (e->button() == Qt::RightButton && d->state() == ST_NORMAL) {
+        const QPointF at(e->pos().x() / (double)(width() - 1), 1.0 - e->pos().y() / (double)(height() - 1));
+        const int index = d->nearestPointInRange(at, width(), height());
+        // the ends stay: a curve needs two points
+        if (index > 0 && index < d->m_curve.curvePoints().count() - 1) {
+            d->m_curve.removePoint(index);
+            d->m_grab_point_index = qMin(index, d->m_curve.curvePoints().count() - 1);
+            Q_EMIT pointSelectedChanged();
+            d->setCurveModified();
+        }
+        e->accept();
+        return;
+    }
+
     if (e->button() != Qt::LeftButton)
         return;
 

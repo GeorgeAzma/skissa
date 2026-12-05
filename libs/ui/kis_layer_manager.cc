@@ -198,7 +198,10 @@ void KisLayerManager::updateGUI()
     const bool isGroupLayer = layer && layer->inherits("KisGroupLayer");
 
     QString mergeLayerText;
-    if (m_view->nodeManager()->selectedNodes().size() > 1) {
+    KisNodeSP activeNode = m_view->activeNode();
+    if (activeNode && activeNode->inherits("KisMask") && !activeNode->inherits("KisSelectionMask")) {
+        mergeLayerText = i18nc("@action:inmenu a mask's effect written into its layer's pixels", "Merge into layer");
+    } else if (m_view->nodeManager()->selectedNodes().size() > 1) {
         mergeLayerText = i18nc("@action:inmenu", "Merge Selected Layers");
     } else if (isGroupLayer) {
         mergeLayerText = i18nc("@action:inmenu", "Merge Group");
@@ -930,13 +933,25 @@ void KisLayerManager::mergeLayer()
     }
     if (!masks.isEmpty()) {
         if (!m_view->blockUntilOperationsFinished(image)) return;
-        bool refused = false;
-        Q_FOREACH (KisNodeSP mask, masks) refused |= !KisStudioEffectBrush::bake(image, mask);
-        if (refused) {
-            m_view->showFloatingMessage(i18nc("floating message: a filter mask on a group or vector layer can't be merged into it",
-                                              "Only a paint layer can take an effect into its pixels"),
-                                        QIcon(), 2500, KisFloatingMessage::Low);
+        // a layer that has no pixels of its own (a group, a vector layer) becomes a paint layer with its masks in it
+        KisNodeList flattened;
+        Q_FOREACH (KisNodeSP mask, masks) {
+            KisNodeSP parent = mask->parent();
+            if (KisStudioEffectBrush::bake(image, mask) || !parent || flattened.contains(parent)) continue;
+            if (!m_view->nodeManager()->canModifyLayer(parent)) continue;
+            flattened << parent;
+            convertNodeToPaintLayer(parent);
         }
+        return;
+    }
+
+    // any other mask but a selection goes into its layer, as the layer flattened shows it
+    KisNodeSP active = m_view->activeNode();
+    if (active && active->inherits("KisMask") && !active->inherits("KisSelectionMask")) {
+        KisNodeSP parent = active->parent();
+        if (!parent || !m_view->blockUntilOperationsFinished(image) || !m_view->nodeManager()->canModifyLayer(parent)) return;
+        convertNodeToPaintLayer(parent);
+        m_view->updateGUI();
         return;
     }
 
