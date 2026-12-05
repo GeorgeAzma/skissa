@@ -138,3 +138,10 @@ Every request from the owner's long December list, so none is lost to a new sess
 
 ## Housekeeping
 - [x] Haiku scan of the repo (its null guards, 30 Hz clip timer and Title Case strings fixed): outdated docs, quick bugs, cleanups, text, todo items, full refresh rate, crashes.
+
+## Decisions area 6 (answers.md 37, 26, 30, 9, then the code review)
+- [x] 37: a snapshot's right click: Save as image… (.kra) and Open as new image.
+- [x] 26: the right-click radial (replaces the pen panel). Verified in the app: tap opens it, drag toward Undo and release undoes.
+- [ ] 30: the Distance effect. Plan in the shared notes (`area6-distance-plan.md`): reuse Shape's exact distance field.
+- [ ] 9: linear blending, exactly as answers.md says; nothing changes for existing files or linear images.
+- [ ] Verify `docs/skissa/code-review.md` findings, fix the real ones, delete the false ones.
