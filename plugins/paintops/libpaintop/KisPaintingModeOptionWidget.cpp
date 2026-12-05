@@ -126,7 +126,10 @@ QWidget *KisPaintingModeOptionWidget::createQuickPage(PaintopCategory category, 
         KisStudioChips::Chip buildup;
         buildup.text = i18nc("painting mode", "Build up");
         buildup.on = model->effectivePaintingMode() == int(enumPaintingMode::BUILDUP);
-        buildup.toolTip = i18nc("@info:tooltip", "Dabs pile up within a stroke");
+        // a brush with a mask always paints as a wash
+        buildup.disabled = model->maskingBrushEnabled.get();
+        buildup.toolTip = buildup.disabled ? i18nc("@info:tooltip", "Brushes with a mask always wash")
+                                           : i18nc("@info:tooltip", "Dabs pile up within a stroke");
         buildup.picture = picture(false);
         KisStudioChips::Chip wash;
         wash.text = i18nc("painting mode", "Wash");
@@ -141,6 +144,7 @@ QWidget *KisPaintingModeOptionWidget::createQuickPage(PaintopCategory category, 
         refresh();
     });
     connect(model, &KisPaintingModeOptionModel::effectivePaintingModeChanged, modes, refresh);
+    connect(model, &KisPaintingModeOptionModel::paintingModeStateChanged, modes, refresh);
     refresh();
     return modes;
 }

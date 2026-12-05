@@ -84,10 +84,53 @@ QStringList importableFiles(const QMimeData *mime)
 
 } // namespace
 
+namespace
+{
+/// The lists open, whose tags a copy of a brush joins
+QList<QPointer<KisBrushListArranger>> &arrangers()
+{
+    static QList<QPointer<KisBrushListArranger>> all;
+    return all;
+}
+}
+
+void KisBrushListArranger::placeCopy(int original, const QString &originalFile, int copy, const QString &copyFile)
+{
+    const QString type = ResourceType::PaintOpPresets;
+    if (copy < 0) return;
+    QVector<KisTagSP> tags = KisResourceModel(type).tagsForResource(original);
+    // the tag shown, too: the user is looking there
+    arrangers().removeAll(nullptr);
+    Q_FOREACH (const QPointer<KisBrushListArranger> &arranger, arrangers()) {
+        const KisTagSP shown = arranger->userTag();
+        if (!shown) continue;
+        bool known = false;
+        Q_FOREACH (const KisTagSP &tag, tags) known = known || tag->url() == shown->url();
+        if (!known) tags << shown;
+    }
+    KisTagResourceModel model(type);
+    Q_FOREACH (const KisTagSP &tag, tags) {
+        model.tagResources(tag, {copy});
+        // a tag with an order of its own gets it beside the original, else it goes last
+        QStringList order = KisResourceOrder::inTag(type, tag->url());
+        if (order.isEmpty()) continue;
+        order.removeAll(copyFile);
+        const int at = order.indexOf(originalFile);
+        order.insert(at >= 0 ? at + 1 : order.size(), copyFile);
+        KisResourceOrder::setInTag(type, tag->url(), order);
+    }
+    QStringList all = KisResourceOrder::inTag(type, KisAllTagsModel::urlAll());
+    if (all.contains(originalFile) && !all.contains(copyFile)) {
+        all.insert(all.indexOf(originalFile) + 1, copyFile);
+        KisResourceOrder::setInTag(type, KisAllTagsModel::urlAll(), all);
+    }
+}
+
 KisBrushListArranger::KisBrushListArranger(KisResourceItemChooser *chooser, QObject *parent)
     : QObject(parent)
     , m_chooser(chooser)
 {
+    arrangers() << this;
     m_tags = chooser->findChild<KisTagChooserWidget *>();
     // the user's tags are where brushes are found; "All" and "All untagged" only while there are none
     if (m_tags) m_tags->setHidesAllRows(true);

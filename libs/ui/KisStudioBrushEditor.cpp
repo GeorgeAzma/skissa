@@ -570,6 +570,27 @@ private:
     QPointer<QWidget> m_page;
 };
 
+/// Starts \p timer whenever what it watches is laid out again: a page whose parts grew or shrank
+class LayoutWatch : public QObject
+{
+public:
+    LayoutWatch(QTimer *timer, QObject *parent)
+        : QObject(parent)
+        , m_timer(timer)
+    {
+    }
+
+protected:
+    bool eventFilter(QObject *, QEvent *event) override
+    {
+        if (event->type() == QEvent::LayoutRequest) m_timer->start();
+        return false;
+    }
+
+private:
+    QTimer *m_timer;
+};
+
 } // namespace
 
 struct KisStudioBrushEditor::Private
@@ -603,6 +624,8 @@ struct KisStudioBrushEditor::Private
     /// The settings to add are shown, until another part is picked
     bool adding {false};
     QTimer refreshPage;
+    /// The page fitted again after a part of it changed size (more choices shown, rows shown or hidden)
+    QTimer refitPage;
     /// Settings at their defaults the user added as rows while the editor is open
     QSet<KisPaintOpOption *> added;
     /// The options shown as rows and as ones to add, to see whether a change moves any
@@ -1046,6 +1069,11 @@ KisStudioBrushEditor::KisStudioBrushEditor(KisMainWindow *mainWindow)
     layout->addWidget(d->pageScroll);
 
     setFixedWidth(contentWidth + 2 * (shadowMargin() + KisModernStyle::space3));
+
+    // a part that changed size leaves the page as tall as before: its rows spread apart to fill it
+    d->refitPage.setSingleShot(true);
+    connect(&d->refitPage, &QTimer::timeout, this, [this]() { fitPage(); });
+    d->page->installEventFilter(new LayoutWatch(&d->refitPage, d->page));
 
     d->refreshPage.setSingleShot(true);
     connect(&d->refreshPage, &QTimer::timeout, this, [this]() {

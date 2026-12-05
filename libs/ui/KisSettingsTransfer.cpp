@@ -738,7 +738,10 @@ void hideNicheBrushes()
 void curateBrushes()
 {
     KConfigGroup group = KSharedConfig::openConfig()->group(QString());
-    if (group.readEntry("StudioBrushCuration", 0) >= 1) return;
+    const int done = group.readEntry("StudioBrushCuration", 0);
+    if (done >= 2) return;
+    // brushes kept by the first curation and hidden since, by the name it gave them
+    static const QStringList hiddenSince = {"Fine Brush"};
     // by name as Krita's lists show it (underscores as spaces); an empty new name keeps it
     static const QVector<QPair<QString, QString>> renames = {
         {"d) Ink-3 Gpen", "G-Pen"}, {"d) Ink-7 Brush Rough", "Brush Ink"}, {"c) Pencil-2", "Graphite"},
@@ -753,7 +756,7 @@ void curateBrushes()
         {"l) Adjust Multiply", "Shade"}, {"l) Adjust Color", "Recolor"}, {"x) Filter Sharpen", "Sharpen"},
         {"rbl) Concept", "Concept Blend"}, {"rbl) Smoothgrit", "Grit Blend"}, {"rbl) Blur Noisy", "Noisy Blur"},
         {"rbs) Bomullsmjuk", "Cotton"}, {"rbs) Havbris", "Sea Breeze"}, {"rpe) Soft Pencil", "Soft Graphite"},
-        {"rpe) Finpensel", "Fine Brush"}, {"rin) Sensei", "Brush Pen"}, {"rin) Velvety Ink", "Velvet Ink"},
+        {"rin) Sensei", "Brush Pen"}, {"rin) Velvety Ink", "Velvet Ink"},
         {"rch) Softchalk", "Pastel"}, {"rkn) Smoothscape", "Palette Knife"}, {"rai) Supersoft", "Haze"},
         {"rwa) Watercloud", "Clouds"}, {"rsm) Smoke", "Smoke"}, {"rfr) Hairy Edge", "Hair Edge"},
         {"rfo) Leaves Shaded 1", "Leaves"}, {"rfo) Grassbrush Thin", "Grass"}, {"rsx) Stardust", "Stardust"},
@@ -784,7 +787,9 @@ void curateBrushes()
     for (int row = 0; row < model.rowCount(); row++) {
         const QModelIndex index = model.index(row, 0);
         const QString name = shown(index.data(Qt::UserRole + KisAbstractResourceModel::Name).toString());
-        if (newName.contains(name)) {
+        if (done >= 1) {
+            if (hiddenSince.contains(name)) hide << QPersistentModelIndex(index);
+        } else if (newName.contains(name)) {
             if (newName[name] != name) rename.append({index.data(Qt::UserRole + KisAbstractResourceModel::Id).toInt(), newName[name]});
         } else if (hidden.contains(name) || rakurri.match(name).hasMatch()) {
             hide << QPersistentModelIndex(index);
@@ -799,7 +804,7 @@ void curateBrushes()
         const QString before = resource->filename();
         if (model.renameResource(resource, item.second)) KisResourceOrder::followRename(type, before, resource->filename());
     }
-    group.writeEntry("StudioBrushCuration", 1);
+    group.writeEntry("StudioBrushCuration", 2);
     KisSettingsRegistry::instance()->scheduleSync();
 }
 

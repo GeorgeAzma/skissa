@@ -19,6 +19,7 @@
 #include "KisResourceServerProvider.h"
 #include <kis_paintop_preset_icon_library.h>
 #include <KisResourceUserOperations.h>
+#include "widgets/KisBrushListArranger.h"
 
 #include <kstandardguiitem.h>
 
@@ -186,6 +187,8 @@ void KisPresetSaveWidget::savePreset()
         if (!KisResourceUserOperations::addResourceWithUserInput(this, newPreset)) {
             success = false;
         }
+        // found where the brush it came from is
+        if (success) KisBrushListArranger::placeCopy(curPreset->resourceId(), curPreset->filename(), newPreset->resourceId(), newPreset->filename());
 
         // trying to get brush preset to load after it is created
         if (success) Q_EMIT resourceSelected(newPreset);

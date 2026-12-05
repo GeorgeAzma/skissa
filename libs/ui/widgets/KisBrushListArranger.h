@@ -41,6 +41,9 @@ public:
     void importFiles(const QStringList &files);
     void chooseFilesToImport();
 
+    /// A brush saved as a new one from \p original: in the original's tags and the tag a list shows, right after it
+    static void placeCopy(int original, const QString &originalFile, int copy, const QString &copyFile);
+
 protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
 

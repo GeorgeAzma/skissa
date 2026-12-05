@@ -25,7 +25,7 @@
 // The tag chooser's list: its rows, and the "New tag…" row after them
 
 /**
- * List rows drawn as the Studio's lists are: a soft squircle under the pointer, the tag in use in bold, a delete
+ * List rows drawn as the Studio's lists are: a soft squircle under the pointer, the tag in use selected, a delete
  * button on the hovered tag (on every tag in touch mode) and the last row, "New tag…", quieter with a plus
  */
 class KisTagItemDelegate : public QStyledItemDelegate
@@ -60,7 +60,9 @@ public:
     {
         painter->save();
         painter->setRenderHint(QPainter::Antialiasing, true);
-        const QColor ink = option.palette.color(QPalette::Text);
+        const bool shown = current && current(index);
+        // the tag in use on the selected rows' fill: an emoji name can't look bolder
+        const QColor ink = shown ? KisModernStyle::selectedRowInk(option.palette) : option.palette.color(QPalette::Text);
         auto faded = [&ink](qreal alpha) {
             QColor c = ink;
             c.setAlphaF(alpha);
@@ -68,10 +70,10 @@ public:
         };
         const QRectF row = QRectF(option.rect).adjusted(4, 1, -4, -1);
         const bool pointed = option.state & (QStyle::State_MouseOver | QStyle::State_Selected);
+        if (shown) painter->fillPath(KisModernStyle::squircle(row, KisModernStyle::cornerRadius + 1), KisModernStyle::selectedRow(option.palette));
         if (pointed) painter->fillPath(KisModernStyle::squircle(row, KisModernStyle::cornerRadius + 1), faded(0.09));
 
         const bool add = adding && adding(index);
-        const bool shown = current && current(index);
         QFont font = option.font;
         if (shown) font.setWeight(QFont::DemiBold);
         painter->setFont(font);

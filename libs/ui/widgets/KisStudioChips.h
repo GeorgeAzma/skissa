@@ -32,6 +32,8 @@ public:
         bool on {false};
         /// A dot before the text: in use
         bool dot {false};
+        /// Shown faded and not pressable; its tooltip says why
+        bool disabled {false};
         /// Names the picture (its image's QImage::cacheKey()): chips set again unchanged, these keys too, aren't
         /// repainted, as a drag sets them at every step; 0: unknown, always repainted
         qint64 pictureKey {0};
@@ -74,6 +76,8 @@ protected:
 private:
     QVector<QRectF> layoutFor(int width) const;
     int at(const QPoint &pos) const;
+    /// The chip at \p pos that can be pressed; -1: none or a disabled one
+    int live(const QPoint &pos) const;
     int chipHeight() const;
 
     QVector<Chip> m_chips;

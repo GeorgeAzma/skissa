@@ -275,18 +275,31 @@ void KisTagChooserWidget::startNewTag()
     editor->setProperty(KisModernStyle::quietFieldProperty, true);
     editor->setFont(d->comboBox->font());
     const QRect here(mapTo(line, QPoint()), size());
-    editor->setGeometry(QRect(here.left(), here.top(), line->width() - here.left(), here.height()));
+    // as far in from the right as the tag is from the left
+    editor->setGeometry(QRect(here.left(), here.top(), line->width() - 2 * here.left(), here.height()));
     // the field's fill is see-through: what it covers is put away while it is open, or its text shows through
     QList<QPointer<QWidget>> covered;
     Q_FOREACH (QWidget *sibling, line->findChildren<QWidget *>(QString(), Qt::FindDirectChildrenOnly)) {
-        if (sibling != editor && sibling->isVisible() && sibling->geometry().intersects(editor->geometry())) {
+        // only the tag's own row: the list under it stays
+        const QRect at = sibling->geometry();
+        if (sibling != editor && sibling->isVisible() && at.intersects(editor->geometry()) && at.top() >= here.top() - KisModernStyle::space1
+            && at.bottom() <= here.bottom() + KisModernStyle::space1) {
             covered << sibling;
+            // keeping its room: the list under it stays where it is
+            QSizePolicy policy = sibling->sizePolicy();
+            sibling->setProperty("keptRoom", policy.retainSizeWhenHidden());
+            policy.setRetainSizeWhenHidden(true);
+            sibling->setSizePolicy(policy);
             sibling->hide();
         }
     }
     connect(editor, &QObject::destroyed, line, [covered]() {
         Q_FOREACH (const QPointer<QWidget> &sibling, covered) {
-            if (sibling) sibling->show();
+            if (!sibling) continue;
+            sibling->show();
+            QSizePolicy policy = sibling->sizePolicy();
+            policy.setRetainSizeWhenHidden(sibling->property("keptRoom").toBool());
+            sibling->setSizePolicy(policy);
         }
     });
     editor->setProperty("newTag", true);

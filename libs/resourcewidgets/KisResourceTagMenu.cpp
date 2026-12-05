@@ -7,6 +7,7 @@
 
 #include <QMouseEvent>
 #include <QPainter>
+#include <QPainterPath>
 #include <QRegularExpression>
 #include <QKeyEvent>
 #include <QLineEdit>
@@ -30,7 +31,7 @@
 
 namespace {
 
-/// A tag in the menu: its name, and ✕ to take the resource out of it or + to put it in
+/// A tag in the menu: selected and checked when the resource is in it; ✕ takes it out, + puts it in
 class TagRow : public QWidget
 {
     // a class of its own: a press on it toggles the tag
@@ -45,7 +46,7 @@ public:
         setMouseTracking(true);
         setAttribute(Qt::WA_Hover);
         setFixedHeight(28);
-        setMinimumWidth(qMax(180, fontMetrics().horizontalAdvance(tag->name()) + 64));
+        setMinimumWidth(qMax(180, fontMetrics().horizontalAdvance(tag->name()) + 80));
     }
 
 protected:
@@ -53,22 +54,31 @@ protected:
     {
         QPainter painter(this);
         painter.setRenderHint(QPainter::Antialiasing, true);
-        const QColor ink = palette().color(QPalette::Text);
         const QRectF box = QRectF(rect()).adjusted(KisModernStyle::space1, 1, -KisModernStyle::space1, -1);
+        const QPainterPath shape = KisModernStyle::squircle(box, KisModernStyle::cornerRadius);
+        // the tags it is in selected, with a check; the others quiet
+        if (m_in) painter.fillPath(shape, KisModernStyle::selectedRow(palette()));
+        const QColor ink = m_in ? KisModernStyle::selectedRowInk(palette()) : palette().color(QPalette::Text);
         if (underMouse()) {
             QColor hover = ink;
             hover.setAlphaF(0.08);
-            painter.fillPath(KisModernStyle::squircle(box, KisModernStyle::cornerRadius), hover);
+            painter.fillPath(shape, hover);
         }
-        // the ones it is in in ink, the others quiet
         const QColor text = m_in ? ink : KisModernStyle::secondaryInk(ink);
+        const QPointF check(box.left() + KisModernStyle::space2 + 5, box.center().y());
+        if (m_in) {
+            painter.setPen(QPen(ink, 1.5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+            painter.drawPolyline(QPolygonF({check + QPointF(-4, 0.5), check + QPointF(-1.2, 3.2), check + QPointF(4, -3)}));
+        }
         painter.setPen(text);
-        const QRectF name = box.adjusted(KisModernStyle::space2, 0, -28, 0);
+        const QRectF name = box.adjusted(KisModernStyle::space2 + 16, 0, -28, 0);
         painter.drawText(name, Qt::AlignLeft | Qt::AlignVCenter, fontMetrics().elidedText(m_tag->name(), Qt::ElideRight, int(name.width())));
 
+        // what a click does, under the pointer: ✕ takes it out, + puts it in
+        if (!underMouse()) return;
         const QPointF mark(box.right() - 14, box.center().y());
         const qreal arm = m_in ? 3.5 : 4.5;
-        painter.setPen(QPen(underMouse() ? ink : text, 1.5, Qt::SolidLine, Qt::RoundCap));
+        painter.setPen(QPen(ink, 1.5, Qt::SolidLine, Qt::RoundCap));
         if (m_in) {
             painter.drawLine(mark + QPointF(-arm, -arm), mark + QPointF(arm, arm));
             painter.drawLine(mark + QPointF(-arm, arm), mark + QPointF(arm, -arm));

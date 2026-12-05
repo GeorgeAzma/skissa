@@ -450,6 +450,17 @@ private:
         QString plain = widget->toolTip();
         auto *button = qobject_cast<QAbstractButton *>(widget);
         const bool keyOnly = plain.isEmpty() && button && button->property("keyOnlyTip").toBool();
+        // a list row's own tip that tells gestures gets them drawn too; other rows' tips stay the list's (brush cards)
+        if (QAbstractItemView *view = plain.isEmpty() ? viewOf(widget) : nullptr) {
+            const QString row = view->indexAt(event->pos()).data(Qt::ToolTipRole).toString();
+            Line line;
+            const QStringList lines = row.split(QLatin1Char('\n'));
+            if (Qt::mightBeRichText(row) || std::none_of(lines.begin(), lines.end(), [&line](const QString &each) { return readLine(each, &line); })) {
+                return false;
+            }
+            QToolTip::showText(event->globalPos(), KisStudioTips::html(row), widget, view->visualRect(view->indexAt(event->pos())));
+            return true;
+        }
         if (plain.isEmpty() && !keyOnly) return false;
         const QKeySequence keys = button && shortcutOf ? shortcutOf(button) : QKeySequence();
         QString keyText = keys.toString(QKeySequence::NativeText);

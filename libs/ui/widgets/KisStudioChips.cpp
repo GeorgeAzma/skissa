@@ -36,7 +36,7 @@ KisStudioChips::KisStudioChips(QWidget *parent)
 void KisStudioChips::setChips(const QVector<Chip> &chips)
 {
     const bool same = chips.size() == m_chips.size() && std::equal(chips.begin(), chips.end(), m_chips.begin(), [](const Chip &a, const Chip &b) {
-        return a.text == b.text && a.toolTip == b.toolTip && a.on == b.on && a.dot == b.dot && a.pictureKey == b.pictureKey
+        return a.text == b.text && a.toolTip == b.toolTip && a.on == b.on && a.dot == b.dot && a.disabled == b.disabled && a.pictureKey == b.pictureKey
             && (a.pictureKey || (!a.picture && !b.picture));
     });
     m_chips = chips;
@@ -164,6 +164,12 @@ int KisStudioChips::at(const QPoint &pos) const
     return -1;
 }
 
+int KisStudioChips::live(const QPoint &pos) const
+{
+    const int index = at(pos);
+    return index >= 0 && !m_chips[index].disabled ? index : -1;
+}
+
 void KisStudioChips::paintEvent(QPaintEvent *)
 {
     QPainter painter(this);
@@ -181,6 +187,7 @@ void KisStudioChips::paintEvent(QPaintEvent *)
     }
     for (int i = 0; i < m_chips.size(); i++) {
         const Chip &chip = m_chips[i];
+        painter.setOpacity(chip.disabled ? 0.4 : 1.0);
         const QRectF box = rects[i].adjusted(0.5, 0.5, -0.5, -0.5);
         const QPainterPath shape = KisModernStyle::squircle(box, KisModernStyle::tileRadius);
         QColor ground = ink;
@@ -253,13 +260,13 @@ void KisStudioChips::mousePressEvent(QMouseEvent *event)
 {
     // taken here, so the release comes here too (not to a window being dragged by its background)
     event->setAccepted(at(event->pos()) >= 0);
-    m_pressed = event->button() == Qt::LeftButton ? at(event->pos()) : -1;
+    m_pressed = event->button() == Qt::LeftButton ? live(event->pos()) : -1;
     if (m_pressed >= 0) update();
 }
 
 void KisStudioChips::mouseMoveEvent(QMouseEvent *event)
 {
-    const int hovered = at(event->pos());
+    const int hovered = live(event->pos());
     if (hovered != m_hovered) {
         m_hovered = hovered;
         setCursor(hovered >= 0 ? Qt::PointingHandCursor : Qt::ArrowCursor);
@@ -275,10 +282,10 @@ void KisStudioChips::mouseReleaseEvent(QMouseEvent *event)
         update();
     }
     if (event->button() == Qt::LeftButton) {
-        const int index = at(event->pos());
+        const int index = live(event->pos());
         if (index >= 0) Q_EMIT clicked(index);
     } else if (event->button() == Qt::RightButton) {
-        const int index = at(event->pos());
+        const int index = live(event->pos());
         if (index >= 0) Q_EMIT rightClicked(index);
     }
     QWidget::mouseReleaseEvent(event);
