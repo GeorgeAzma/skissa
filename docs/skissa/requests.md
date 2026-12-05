@@ -111,10 +111,10 @@ Every request from the owner's long December list, so none is lost to a new sess
 - [s] SDF / Jump Flood effects: distance gradients, outlines, glow, etc.
 
 ## Time-lapse and animation
-- [ ] Recording: Save button with a dropdown/right-click ("Save MP4", "Save frames"…) instead of ⋯.
-- [ ] Duration, speed, per-action vs per-time settings, minimal.
-- [ ] MP4 quality too low; intro transition slower/uglier: faster or remove; no log file unless error; GIF slow.
-- [s] FFV1 MKV?
+- [x] Recording: Save button with a dropdown/right-click ("Save MP4", "Save frames"…) instead of ⋯.
+- [x] Duration, speed, per-action vs per-time settings, minimal. (Nothing added: the dragged length is the duration and speed; a frame per step beats per-time, which films pauses.)
+- [x] MP4 quality too low; intro transition slower/uglier: faster or remove; no log file unless error; GIF slow.
+- [x] FFV1 MKV? No: it plays almost nowhere; Save frames is the lossless one.
 - [ ] Animation timeline redesign: minimal, intuitive, powerful.
 
 ## App-wide look

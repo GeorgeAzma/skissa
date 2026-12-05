@@ -57,6 +57,8 @@
 #include <QPushButton>
 #include <QRegularExpression>
 #include <QSignalBlocker>
+#include <QStyleOptionButton>
+#include <QStylePainter>
 #include <QTimer>
 #include <QToolButton>
 #include <QUrl>
@@ -514,10 +516,14 @@ private:
 };
 
 /// The export button, filling as the video is encoded.
+/// Save: a click saves in the usual format; its chevron or a right-click lists the formats
 class ExportButton : public QPushButton
 {
 public:
     using QPushButton::QPushButton;
+
+    /// Lists the formats under the button
+    std::function<void()> menuRequested;
 
     void setProgress(qreal progress)
     {
@@ -525,13 +531,49 @@ public:
         update();
     }
 
-protected:
-    void paintEvent(QPaintEvent *event) override
+    QSize sizeHint() const override
     {
-        QPushButton::paintEvent(event);
-        if (m_progress <= 0) return;
-        QPainter painter(this);
+        return QPushButton::sizeHint() + QSize(chevronWidth, 0);
+    }
+
+protected:
+    static constexpr int chevronWidth = 14;
+
+    QRect chevronRect() const
+    {
+        return QRect(width() - chevronWidth - KisModernStyle::space1, 0, chevronWidth, height());
+    }
+
+    void mousePressEvent(QMouseEvent *event) override
+    {
+        if (menuRequested && isEnabled()
+            && (event->button() == Qt::RightButton || (event->button() == Qt::LeftButton && chevronRect().contains(event->pos())))) {
+            menuRequested();
+            event->accept();
+            return;
+        }
+        QPushButton::mousePressEvent(event);
+    }
+
+    void paintEvent(QPaintEvent *) override
+    {
+        QStylePainter painter(this);
+        QStyleOptionButton option;
+        initStyleOption(&option);
+        const QString text = option.text;
+        option.text.clear();
+        painter.drawControl(QStyle::CE_PushButton, option);
         painter.setRenderHint(QPainter::Antialiasing, true);
+        const QColor ink = palette().color(isEnabled() ? QPalette::Active : QPalette::Disabled, QPalette::ButtonText);
+        QRect textRect = rect().adjusted(KisModernStyle::space2, 0, -chevronWidth - KisModernStyle::space1, 0);
+        painter.setPen(ink);
+        painter.drawText(textRect, Qt::AlignCenter, text);
+        if (menuRequested) {
+            const QPointF c = QRectF(chevronRect()).center();
+            painter.setPen(QPen(KisModernStyle::secondaryInk(ink), 1.5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+            painter.drawPolyline(QPolygonF({c + QPointF(-3.5, -1.5), c + QPointF(0, 2), c + QPointF(3.5, -1.5)}));
+        }
+        if (m_progress <= 0) return;
         QRectF bar = QRectF(rect()).adjusted(3, height() - 5, -3, -2);
         bar.setWidth(bar.width() * qMin<qreal>(1, m_progress));
         painter.setPen(Qt::NoPen);
@@ -545,6 +587,7 @@ private:
 
 /// The format that saves frames, which has no profile
 constexpr int framesProfile = -1;
+constexpr int gifProfile = 1;
 
 /// Where the profiles of RecorderExportConfig keep each format.
 struct VideoFormat {
@@ -558,7 +601,7 @@ const QVector<VideoFormat> &videoFormats()
 {
     static const QVector<VideoFormat> formats = {
         {QStringLiteral("MP4"), 0, i18nc("@info:tooltip video format", "Plays anywhere")},
-        {QStringLiteral("GIF"), 1, i18nc("@info:tooltip video format", "Loops in chats, in large files")},
+        {QStringLiteral("GIF"), gifProfile, i18nc("@info:tooltip video format", "Loops in chats, in large files")},
         {i18nc("time-lapse saved as pictures", "Frames"), framesProfile, i18nc("@info:tooltip time-lapse format", "Saves each frame as a picture in a folder")}};
     return formats;
 }
@@ -570,35 +613,79 @@ bool savesFrames()
 }
 
 #ifndef Q_OS_ANDROID
-/// Splits ffmpeg arguments as the export dialog does: quotes group, three quotes are a quote.
-QStringList splitCommand(const QString &command)
+/// What ffmpeg is asked to make of the frames
+struct VideoJob {
+    QString inputDirectory;
+    QString extension;
+    int frames = 0;
+    /// the seconds the painting itself takes, between the stills
+    int paintingSeconds = 1;
+    int fps = 30;
+    QSize size;
+    /// the finished picture shown first, for a moment, then dissolving into the blank start
+    bool intro = true;
+    int endSeconds = 0;
+    bool gif = false;
+    QString encoder;
+};
+
+/// How long the finished picture is shown first, and how long it dissolves into the painting
+constexpr qreal introSeconds = 1.0;
+constexpr qreal dissolveSeconds = 0.4;
+
+/// ffmpeg's arguments for a video of the frames: the painting at exactly the chosen length, the finished picture
+/// held at its start and end, colors as the image shows them
+QStringList videoArguments(const VideoJob &job)
 {
-    QStringList args;
-    QString token;
-    int quotes = 0;
-    bool inQuote = false;
-    for (const QChar ch : command) {
-        if (ch == QLatin1Char('"')) {
-            if (++quotes == 3) {
-                quotes = 0;
-                token += ch;
-            }
-            continue;
-        }
-        if (quotes) {
-            if (quotes == 1) inQuote = !inQuote;
-            quotes = 0;
-        }
-        if (!inQuote && ch.isSpace()) {
-            if (!token.isEmpty()) {
-                args += token;
-                token.clear();
-            }
-        } else {
-            token += ch;
-        }
+    const QString width = QString::number(job.size.width());
+    const QString height = QString::number(job.size.height());
+    const QString fps = QString::number(job.fps);
+    // frames of another size (the image was resized) are fitted and centered
+    const QString fit = QStringLiteral("scale=%1:%2:force_original_aspect_ratio=decrease:flags=lanczos:eval=frame,"
+                                       "pad=%1:%2:(ow-iw)/2:(oh-ih)/2:eval=frame,setsar=1").arg(width, height);
+    const auto still = [&](const QString &in, qreal seconds, const QString &out) {
+        return QStringLiteral("[%1]tpad=stop_mode=clone:stop_duration=%2,setpts=PTS-STARTPTS,fps=%3[%4];").arg(in).arg(seconds).arg(fps, out);
+    };
+
+    QString graph = QStringLiteral("[1]%1,split=%2[intro0][end0]%3;").arg(fit).arg(job.gif ? 3 : 2).arg(job.gif ? QStringLiteral("[palette0]") : QString());
+    graph += QStringLiteral("[0]fps=%1,%2[main];").arg(fps, fit);
+    graph += still(QStringLiteral("end0"), job.endSeconds, QStringLiteral("end"));
+    if (job.intro) {
+        graph += still(QStringLiteral("intro0"), introSeconds + dissolveSeconds, QStringLiteral("intro"));
+        graph += QStringLiteral("[intro][main]xfade=transition=fade:duration=%1:offset=%2[painting];").arg(dissolveSeconds).arg(introSeconds);
+    } else {
+        graph += QStringLiteral("[intro0]nullsink;[main]null[painting];");
     }
-    if (!token.isEmpty()) args += token;
+    graph += QStringLiteral("[painting][end]concat=n=2");
+    if (job.gif) {
+        // the colors from the finished picture alone: they are nearly all the painting's, and nothing waits for the
+        // whole video to be read before the first frame is written
+        graph += QStringLiteral("[all];[palette0]palettegen=stats_mode=full[palette];[all][palette]paletteuse=diff_mode=rectangle");
+    } else {
+        // the matrix players assume for video, so colors come out as painted
+        graph += QStringLiteral(",scale=out_color_matrix=bt709:out_range=tv,format=yuv420p");
+    }
+
+    const QString frames = job.inputDirectory + QStringLiteral("%07d.") + job.extension;
+    // frames of another size go through the same graph, not a new one
+    QStringList args = {QStringLiteral("-reinit_filter"), QStringLiteral("0"),
+                        QStringLiteral("-framerate"), QStringLiteral("%1/%2").arg(job.frames).arg(job.paintingSeconds),
+                        QStringLiteral("-i"), frames,
+                        QStringLiteral("-framerate"), fps, QStringLiteral("-start_number"), QString::number(job.frames - 1),
+                        QStringLiteral("-i"), frames,
+                        QStringLiteral("-filter_complex"), graph,
+                        QStringLiteral("-stats"), QStringLiteral("-loglevel"), QStringLiteral("error")};
+    if (job.gif) return args;
+    if (job.encoder == QLatin1String("libx264")) {
+        args << QStringLiteral("-c:v") << job.encoder << QStringLiteral("-crf") << QStringLiteral("16") << QStringLiteral("-preset") << QStringLiteral("slow");
+    } else {
+        // OpenH264 has no quality setting and aims at 0.2 Mbit/s unless told: ample bits, which still frames don't use
+        const qint64 bitrate = qint64(job.size.width()) * job.size.height() * job.fps * 2 / 5;
+        args << QStringLiteral("-c:v") << job.encoder << QStringLiteral("-profile:v") << QStringLiteral("high") << QStringLiteral("-coder")
+             << QStringLiteral("cabac") << QStringLiteral("-b:v") << QString::number(bitrate);
+    }
+    args << QStringLiteral("-colorspace") << QStringLiteral("bt709") << QStringLiteral("-color_primaries") << QStringLiteral("bt709")
+         << QStringLiteral("-color_trc") << QStringLiteral("bt709") << QStringLiteral("-movflags") << QStringLiteral("+faststart");
     return args;
 }
 #endif
@@ -747,6 +834,8 @@ public:
     QScopedPointer<KisFFMpegWrapper> exporter;
     /// The seconds the painting takes in the video, between the stills at its start and end
     int paintingSeconds {1};
+    /// frames a second of the video being made
+    int outFps {30};
     QString exportedFile;
 #endif
     QTimer pausedTimer;
@@ -795,7 +884,8 @@ public:
         // a frame for each step: long thinking shows nothing, a quick run of strokes shows each one
         captureInterval = 0;
         format = config.format();
-        quality = config.quality();
+        // frames are what the video is made from: JPEG's blocks show at less
+        quality = qMax(92, config.quality());
         compression = config.compression();
         writer.recorderThreads.set(config.threads());
         realTimeCaptureMode = config.realTimeCaptureMode();
@@ -816,10 +906,10 @@ public:
     void updateWriterSettings()
     {
         outputDirectory = snapshotDirectory % QDir::separator() % prefix % QDir::separator();
-        // frames as large as a video shows well, kept small for huge images: full, half, a quarter
+        // frames at least as large as a 4K video, kept smaller for huge images: full, half, a quarter
         if (canvas && canvas->image()) {
             const int longest = qMax(canvas->image()->width(), canvas->image()->height());
-            resolution = longest > 6000 ? 2 : longest > 3000 ? 1 : 0;
+            resolution = longest > 12000 ? 2 : longest > 6000 ? 1 : 0;
         }
         writer.setup({
             outputDirectory,
@@ -1032,7 +1122,7 @@ public:
         menuButton->setAutoRaise(true);
         menuButton->setIcon(KisIconUtils::loadIcon(QStringLiteral("studio_more")));
         menuButton->setPopupMode(QToolButton::InstantPopup);
-        menuButton->setToolTip(i18nc("@info:tooltip", "More"));
+        menuButton->setToolTip(i18nc("@info:tooltip the time-lapse recordings kept", "Recordings"));
         menuButton->setStyleSheet(QStringLiteral("QToolButton::menu-indicator { image: none; }"));
         top->addWidget(menuButton);
         rows->addLayout(top);
@@ -1087,24 +1177,30 @@ public:
 
     void buildMenu()
     {
-        auto *menu = new QMenu(menuButton);
-        formatActions = new QActionGroup(menu);
+        // the formats, under Save: picking one saves in it and makes it what a click on Save does
+        auto *formats = new QMenu(exportButton);
+        formatActions = new QActionGroup(formats);
         for (const VideoFormat &videoFormat : videoFormats()) {
-            QAction *action = menu->addAction(videoFormat.name);
+            QAction *action = formats->addAction(KisSentenceCase::of(i18nc("Save the time-lapse video as MP4, GIF or frames", "Save %1", videoFormat.name)));
             action->setToolTip(videoFormat.toolTip);
             action->setCheckable(true);
             formatActions->addAction(action);
             QObject::connect(action, &QAction::triggered, q, [this, videoFormat]() {
                 KisConfig(false).writeEntry(QStringLiteral("StudioTimelapseFrames"), videoFormat.profile == framesProfile);
                 if (videoFormat.profile != framesProfile) RecorderExportConfig(false).setProfileIndex(videoFormat.profile);
-                if (exportButton->isEnabled()) exportButton->setText(saveText());
+                exportedFile.clear();
+                exportButton->setText(saveText());
+                q->onExportButtonClicked();
             });
         }
-        menu->setToolTipsVisible(true);
+        formats->setToolTipsVisible(true);
+        exportButton->menuRequested = [this, formats]() {
+            formatActions->actions()[formatIndex()]->setChecked(true);
+            formats->popup(exportButton->mapToGlobal(QPoint(0, exportButton->height())));
+        };
 
-        menu->addSeparator();
         // where they are kept, and each one kept: its last frame to know it by, how much room it takes
-        QMenu *recordings = menu->addMenu(i18nc("@title:menu the time-lapse recordings kept", "Recordings"));
+        auto *recordings = new QMenu(menuButton);
         recordings->setToolTipsVisible(true);
         QObject::connect(recordings, &QMenu::aboutToShow, q, [this, recordings]() {
             recordings->clear();
@@ -1137,10 +1233,7 @@ public:
             QObject::connect(recordings, &QMenu::aboutToHide, scanner, [scanner]() { scanner->requestInterruption(); });
             scanner->start();
         });
-        QObject::connect(menu, &QMenu::aboutToShow, q, [this]() {
-            formatActions->actions()[formatIndex()]->setChecked(true);
-        });
-        menuButton->setMenu(menu);
+        menuButton->setMenu(recordings);
     }
 
 #ifndef Q_OS_ANDROID
@@ -1161,28 +1254,6 @@ public:
         return path;
     }
 
-    QString applyVariables(const QString &templateArguments) const
-    {
-        const RecorderExportSettings *settings = q->exportSettings;
-        const QSize &outSize = settings->resize ? settings->size : settings->imageSize;
-        const int previewLength = settings->resultPreview ? settings->firstFrameSec : 0;
-        const int resultLength = settings->extendResult ? settings->lastFrameSec : 0;
-        const float transitionLength = settings->resultPreview ? 0.7 : 0;
-        return QString(templateArguments)
-            // exactly as many frames a second as fit the chosen length
-            .replace("$IN_FPS", QStringLiteral("%1/%2").arg(settings->framesCount).arg(paintingSeconds))
-            .replace("$OUT_FPS", QString::number(settings->fps))
-            .replace("$WIDTH", QString::number(outSize.width()))
-            .replace("$HEIGHT", QString::number(outSize.height()))
-            .replace("$FRAMES", QString::number(settings->framesCount))
-            .replace("$INPUT_DIR", settings->inputDirectory)
-            .replace("$FIRST_FRAME_SEC", QString::number(previewLength))
-            .replace("$TRANSITION_LENGTH", QString::number(transitionLength))
-            .replace("$H264_ENCODER", settings->h264Encoder)
-            .replace("$LAST_FRAME_SEC", QString::number(resultLength))
-            .replace("$EXT", RecorderFormatInfo::fileExtension(settings->format));
-    }
-
     /// Encodes the frames into the chosen format and length, with the export dialog's other settings.
     void exportVideo()
     {
@@ -1196,7 +1267,7 @@ public:
         }
         settings->ffmpegPath = ffmpeg["path"].toString();
         const QJsonArray encoders = ffmpeg["codecs"].toObject()["h264"].toObject()["encoders"].toArray();
-        settings->h264Encoder = encoders.contains("libopenh264") ? "libopenh264" : "libx264";
+        settings->h264Encoder = encoders.contains("libx264") ? "libx264" : "libopenh264";
 
         settings->inputDirectory = outputDirectory;
         settings->format = format;
@@ -1212,21 +1283,27 @@ public:
             saveFrames(all);
             return;
         }
-        settings->imageSize = QImageReader(all.last()).size();
-        settings->imageSize.rwidth() &= ~1;
-        settings->imageSize.rheight() &= ~1;
-        // videos over 1920 pixels often fail to encode or upload
-        constexpr int limit = 1920;
-        settings->resize = true;
-        settings->size = settings->imageSize.scaled(QSize(limit, limit), Qt::KeepAspectRatio).boundedTo(settings->imageSize);
-        settings->size.rwidth() &= ~1;
-        settings->size.rheight() &= ~1;
+        VideoJob job;
+        job.gif = videoFormats()[formatIndex()].profile == gifProfile;
+        job.inputDirectory = outputDirectory;
+        job.extension = RecorderFormatInfo::fileExtension(format);
+        job.frames = all.size();
+        job.encoder = settings->h264Encoder;
+        // a GIF is for chats: small and fewer frames, so it is quick to make and to send
+        job.fps = job.gif ? 15 : settings->fps;
+        const int limit = job.gif ? 720 : 3840;
+        const QSize image = QImageReader(all.last()).size();
+        job.size = image.scaled(QSize(limit, limit), Qt::KeepAspectRatio).boundedTo(image);
+        job.size.rwidth() &= ~1;
+        job.size.rheight() &= ~1;
+        job.intro = settings->resultPreview;
+        job.endSeconds = settings->extendResult ? settings->lastFrameSec : 0;
         // as many frames a second as fit the chosen length, after the stills at the start and the end
-        const int stills = (settings->resultPreview ? settings->firstFrameSec : 0) + (settings->extendResult ? settings->lastFrameSec : 0);
-        paintingSeconds = qMax(1, lengthValue->seconds() - stills);
-        settings->profileIndex = RecorderExportConfig(true).profileIndex();
-        const RecorderProfile &profile = settings->profiles[qBound(0, settings->profileIndex, int(settings->profiles.size()) - 1)];
-        settings->videoFilePath = videoPath(profile.extension);
+        const qreal stills = (job.intro ? introSeconds : 0) + job.endSeconds;
+        paintingSeconds = qMax(1, qRound(lengthValue->seconds() - stills));
+        job.paintingSeconds = paintingSeconds;
+        outFps = job.fps;
+        settings->videoFilePath = videoPath(job.gif ? QStringLiteral("gif") : QStringLiteral("mp4"));
 
         exporter.reset(new KisFFMpegWrapper(q));
         connect(exporter.data(), SIGNAL(sigStarted()), q, SLOT(onExporterStarted()));
@@ -1235,14 +1312,7 @@ public:
         connect(exporter.data(), SIGNAL(sigProgressUpdated(int)), q, SLOT(onExporterProgressUpdated(int)));
         KisFFMpegWrapperSettings run;
         run.processPath = settings->ffmpegPath;
-        QString arguments = profile.arguments;
-        if (settings->profileIndex == 2) {
-            // Lossless: the frames' own size, every pixel as it was
-            settings->resize = false;
-            settings->size = settings->imageSize;
-            arguments.replace(QStringLiteral("-pix_fmt yuv420p"), QStringLiteral("-c:v libx264rgb\n-crf 0\n-preset veryfast"));
-        }
-        run.args = splitCommand(applyVariables(arguments));
+        run.args = videoArguments(job);
         run.outputFile = settings->videoFilePath;
         run.batchMode = true;
         exportButton->setText(i18nc("the time-lapse video is being made", "Saving…"));
@@ -1590,6 +1660,8 @@ void RecorderDockerDock::onExporterFinished()
 #ifndef Q_OS_ANDROID
     d->exportedFile = exportSettings->videoFilePath;
     d->finishExport();
+    // ffmpeg's log beside the video is kept only when something went wrong
+    QFile::remove(d->exportedFile + QStringLiteral(".log"));
     d->exportButton->setText(i18nc("show the saved time-lapse video in its folder", "Show"));
     d->exportButton->setToolTip(QFileInfo(d->exportedFile).fileName());
     d->showTimer.start();
@@ -1613,7 +1685,7 @@ void RecorderDockerDock::onExporterFinishedWithError(QString error)
 
 void RecorderDockerDock::onExporterProgressUpdated(int frameNo)
 {
-    const qreal frames = qreal(d->paintingSeconds) * exportSettings->fps;
+    const qreal frames = qreal(d->paintingSeconds) * d->outFps;
     d->exportButton->setProgress(qBound<qreal>(0.01, frameNo / qMax<qreal>(1, frames), 1));
 }
 
