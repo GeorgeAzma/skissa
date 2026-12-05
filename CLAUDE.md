@@ -160,6 +160,8 @@ The build environment is outside the repo, in `C:\code\krita-deps`: llvm-mingw, 
 
 Proposed and not built yet; build from the top when there is nothing else, remove what is done or declined.
 
+- **The owner's December list** lives in [`docs/skissa/requests.md`](docs/skissa/requests.md): work through it before the items below, tick what is done.
+
 - **Approved by the owner (November 2026), in this order** (and later all the items below but Fewer settings, Vector and the small ones; the selection outline is wanted visible but easy to hide, now a zoom pill switch):
   1. Drag onto what it should change: colors, gradients, patterns and effects drop on the canvas, a selection and layer rows (`KisStudioItemDrop`, `KisStudioPatternDrag`; patterns fill the area under the pointer as colors do); left: layer styles, and gradients onto the area under the pointer.
   7. Retire Krita dialogs: Image size, Color space, Layer properties and Export are done; left: Preferences pages Settings doesn't cover.
