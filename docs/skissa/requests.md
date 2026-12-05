@@ -3,7 +3,7 @@
 Every request from the owner's long December list, so none is lost to a new session or compaction. Mark `[x]` when done, `[s]` when answered with suggestions only (waiting for the owner to pick), remove a line when the owner declines it. Kept in the owner's order, grouped by area.
 
 ## Crashes and data (first)
-- [ ] Effects crash when opened with a similar-color selection active. The app must never crash.
+- [ ] Effects crash when opened with a similar-color selection active. The app must never crash. Not reproduced on sunset.png; the Dec 4 dump was an exception escaping a worker thread: jobs now catch and log it (`A job threw …` in the usage log), so the next one names its type. Push crashes (Dec 3) fixed.
 - [ ] After reopening from an autosave, Save asks for a name again; it should save over the file the autosave came from.
 - [ ] Home screen preview is sometimes blurry (maybe after a crash, from an autosave thumbnail).
 
@@ -32,7 +32,7 @@ Every request from the owner's long December list, so none is lost to a new sess
 ## Tags, brushes, brush editor
 - [ ] Tag tooltip (Ctrl+click add, Alt+click leave out…) as icons and bold keys instead of a text block.
 - [ ] Creating a new tag: spacing issues.
-- [ ] "★" tag when adding brushes reads odd: call it "All".
+- [x] "★" tag when adding brushes reads odd: call it "All".
 - [ ] Selected tag: a background, not just bolder text (emoji names can't look bolder).
 - [ ] Brush search seems to only search the hidden tag.
 - [ ] Brush list wheel scroll skips brushes: sensible step.
@@ -54,7 +54,7 @@ Every request from the owner's long December list, so none is lost to a new sess
 - [ ] Erase brush vs per-layer brush memory confusing; check eraser follows layer changes.
 
 ## Color
-- [ ] OKLCH triangle: dragging past the tip should pick the most saturated color (nearest point, Euclidean).
+- [x] OKLCH triangle: dragging past the tip should pick the most saturated color (nearest point, Euclidean).
 - [ ] Palette panel: resizable or sized to content.
 - [ ] Color tool inside the color panel?
 - [ ] Color lists everywhere start with "no color".
@@ -76,7 +76,7 @@ Every request from the owner's long December list, so none is lost to a new sess
 - [ ] Lasso smoothing like brush smoothing.
 - [ ] Selection bar: include all options, simpler; redesign selection UI.
 - [ ] In isolate mode, sampling (similar color etc.) only from that layer; all/one layer switch easier to reach.
-- [ ] Soft/Grow wheel step 1 px, not 3.
+- [x] Soft/Grow wheel step 1 px, not 3.
 
 ## Canvas, view, overview
 - [ ] Zoomed-in Lanczos3 looks blurry and rings (halos at edges): fix the high-zoom filter (sharp but not harsh).
@@ -85,7 +85,7 @@ Every request from the owner's long December list, so none is lost to a new sess
 - [ ] Overview: white background too much (dark mode?).
 - [ ] Overview: right-click reset gives a different zoom when rotated.
 - [s] Overview rotation by fixed steps (drag up/down) instead of view-dependent; wheel zooms the overview itself.
-- [ ] Mirror on the zoom pill mirrors at the view center, not the cursor.
+- [x] Mirror on the zoom pill mirrors at the view center, not the cursor.
 - [ ] Squint and other pill toggles change icon when on/off.
 - [ ] Rotation readout on the pill: same font, wheel changes it.
 - [ ] Tab (canvas only) seems to stop taking input.
@@ -123,10 +123,10 @@ Every request from the owner's long December list, so none is lost to a new sess
 - [ ] Sky theme icons hard to see.
 - [s] Icons and widgets instead of text in Settings; simplify Settings.
 - [ ] Interface scale setting; UI looks small at 1440p: check Windows scaling.
-- [ ] Title shows ".kra": hide the extension unless it isn't .kra.
+- [x] Title shows ".kra": hide the extension unless it isn't .kra.
 
 ## History
 - [s] Snapshots: how they work, recover a snapshot (as .kra?).
 
 ## Housekeeping
-- [ ] Haiku scan of the repo: outdated docs, quick bugs, cleanups, text, todo items, full refresh rate, crashes.
+- [x] Haiku scan of the repo (its null guards, 30 Hz clip timer and Title Case strings fixed): outdated docs, quick bugs, cleanups, text, todo items, full refresh rate, crashes.
