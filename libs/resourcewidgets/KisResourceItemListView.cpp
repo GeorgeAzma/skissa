@@ -15,6 +15,7 @@
 #include <QScroller>
 #include <QScrollBar>
 #include <QHelpEvent>
+#include <QWheelEvent>
 
 #include "KisIconToolTip.h"
 #include <KisResourceModel.h>
@@ -31,6 +32,8 @@ struct  Q_DECL_HIDDEN KisResourceItemListView::Private
 
     QScroller* scroller {0};
     QString prev_scrollbar_style;
+    /// Wheel turns short of a notch (touchpads), kept for the next
+    int wheelRest {0};
 
     QSize requestedItemSize = QSize(56, 56);
     /// Where the pointer is over the items, while it is
@@ -301,4 +304,27 @@ void KisResourceItemListView::resizeEvent(QResizeEvent *event)
     }
     }
     scrollTo(currentIndex(), QAbstractItemView::PositionAtCenter);
+}
+
+void KisResourceItemListView::wheelEvent(QWheelEvent *event)
+{
+    // a notch moves the list by whole items, at most a third of what shows: three a notch skipped past
+    // brushes in a short panel
+    const QModelIndex first = indexAt(QPoint(1, 1));
+    const int step = first.isValid() ? visualRect(first).height() + spacing() : 0;
+    if (event->modifiers() != Qt::NoModifier || step <= 0 || flow() != QListView::TopToBottom || event->angleDelta().y() == 0) {
+        QListView::wheelEvent(event);
+        return;
+    }
+    m_d->wheelRest += event->angleDelta().y();
+    const int notches = m_d->wheelRest / 120;
+    if (!notches) {
+        event->accept();
+        return;
+    }
+    m_d->wheelRest -= notches * 120;
+    const int items = qBound(1, viewport()->height() / step / 3, 3);
+    setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
+    verticalScrollBar()->setValue(verticalScrollBar()->value() - notches * items * step);
+    event->accept();
 }

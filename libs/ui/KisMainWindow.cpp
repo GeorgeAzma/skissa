@@ -1465,7 +1465,9 @@ bool KisMainWindow::saveDocument(KisDocument *document, bool saveas, bool isExpo
         saveas = true;
     }
 
-    if (document->isRecovered()) {
+    // opened from its autosave, an image that has a file of its own saves over it: what was recovered is the work
+    // the file was missing (one never saved has no path and is asked for a name below)
+    if (document->isRecovered() && QFileInfo(document->path()).fileName().contains(QLatin1String("autosave"))) {
         saveas = true;
     }
 

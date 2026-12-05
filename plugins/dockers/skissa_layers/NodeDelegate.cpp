@@ -640,7 +640,8 @@ void NodeDelegate::drawText(QPainter *p, const QStyleOptionViewItem &option, con
             QFont small = p->font();
             small.setPointSizeF(small.pointSizeF() * 0.9);
             p->setFont(small);
-            p->setPen(KisModernStyle::secondaryInk(option.palette.color(QPalette::Text)));
+            const QColor ink = option.palette.color(QPalette::Text);
+            p->setPen(KisModernStyle::mix(KisModernStyle::secondaryInk(ink), ink, 0.5));
             // what is unusual: a mode other than Normal, an opacity below full; the current layer's row has its
             // mode's control, and shows both on hover
             const bool usualMode = mode == KoCompositeOpRegistry::instance().getKoID(COMPOSITE_OVER).name();
@@ -682,7 +683,9 @@ void NodeDelegate::drawText(QPainter *p, const QStyleOptionViewItem &option, con
         const Qt::Alignment end = option.direction == Qt::RightToLeft ? Qt::AlignLeft : Qt::AlignRight;
         p->drawText(rc, start | Qt::AlignVCenter, name);
         if (!info.isEmpty()) {
-            p->setPen(KisModernStyle::secondaryInk(option.palette.color(QPalette::Text)));
+            // halfway to quiet: a color label under the row took the rest
+            const QColor ink = option.palette.color(QPalette::Text);
+            p->setPen(KisModernStyle::mix(KisModernStyle::secondaryInk(ink), ink, 0.5));
             p->drawText(rc, end | Qt::AlignVCenter, p->fontMetrics().elidedText(info, Qt::ElideRight, infoWidth - scm.textMargin()));
         }
         // the current layer's opacity beside its mode, when below full or hovered

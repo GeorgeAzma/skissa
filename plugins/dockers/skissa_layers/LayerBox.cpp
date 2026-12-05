@@ -1195,8 +1195,8 @@ void LayerBox::quietenMode()
     QComboBox *mode = m_wdgLayerBox->cmbComposite;
     QPalette palette = m_wdgLayerBox->listLayers->viewport()->palette();
     for (QPalette::ColorRole role : {QPalette::ButtonText, QPalette::Text, QPalette::WindowText}) {
-        // halfway to the quiet ink: on the current row's highlight the quiet ink itself read too faint
-        palette.setColor(role, KisModernStyle::mix(KisModernStyle::secondaryInk(palette.color(role)), palette.color(role), 0.5));
+        // nearly the name's own ink: over the current row's highlight and a color label any quieter faded away
+        palette.setColor(role, KisModernStyle::mix(KisModernStyle::secondaryInk(palette.color(role)), palette.color(role), 0.8));
     }
     mode->setPalette(palette);
 }

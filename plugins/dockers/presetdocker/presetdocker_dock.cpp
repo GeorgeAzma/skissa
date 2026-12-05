@@ -6,6 +6,8 @@
 
 #include "presetdocker_dock.h"
 
+#include <KisStudioTools.h>
+
 #include <QHBoxLayout>
 
 #include <klocalizedstring.h>
@@ -48,6 +50,9 @@ void PresetDockerDock::setCanvas(KoCanvasBase *canvas)
             m_canvas->viewManager()->paintOpBox(), SLOT(resourceSelected(KoResourceSP )));
     connect(m_presetChooser, SIGNAL(resourceClicked(KoResourceSP )),
             m_canvas->viewManager()->paintOpBox(), SLOT(resourceSelected(KoResourceSP )));
+    connect(m_presetChooser, &KisPaintOpPresetsChooserPopup::resourceClicked, this, [this]() {
+        if (m_canvas && m_canvas->viewManager()) KisStudioTools::brushPicked(m_canvas->viewManager()->mainWindow());
+    });
     connect(canvas->resourceManager(), SIGNAL(canvasResourceChanged(int,QVariant)),
             this, SLOT(canvasResourceChanged(int,QVariant)));
 

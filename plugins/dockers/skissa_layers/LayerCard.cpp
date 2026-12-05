@@ -6,8 +6,10 @@
 #include "LayerCard.h"
 
 #include <QAbstractButton>
+#include <QApplication>
 #include <QHBoxLayout>
 #include <QMenu>
+#include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
 #include <QPointer>
@@ -102,8 +104,19 @@ public:
     }
 
     QSize sizeHint() const override { return QSize(contentWidth, 30); }
+    bool opensMenu() const { return m_opensMenu; }
 
 protected:
+    // a menu opens where the pointer rests, as menus do; a click still opens it at once
+    void enterEvent(QEvent *event) override
+    {
+        Flat::enterEvent(event);
+        if (!m_opensMenu || !isEnabled()) return;
+        QTimer::singleShot(KisModernStyle::enterDuration + 70, this, [this]() {
+            if (underMouse() && !QApplication::activePopupWidget()) click();
+        });
+    }
+
     void paintEvent(QPaintEvent *) override
     {
         QPainter painter(this);
@@ -127,6 +140,54 @@ protected:
 
 private:
     bool m_opensMenu {false};
+};
+
+/**
+ * While a row's menu is open beside the card, the card still answers: resting on another row opens its menu
+ * instead, and a click on the card closes the menu and lands where it was aimed (a menu alone takes that click).
+ */
+class MenuBeside : public QObject
+{
+public:
+    MenuBeside(QMenu *menu, QWidget *card, QWidget *row)
+        : m_menu(menu)
+        , m_card(card)
+        , m_row(row)
+    {
+        menu->installEventFilter(this);
+    }
+
+    QPointer<Row> openNext;
+    QPointer<QWidget> clickOn;
+    QPoint clickAt;
+
+    bool eventFilter(QObject *, QEvent *event) override
+    {
+        if (event->type() != QEvent::MouseMove && event->type() != QEvent::MouseButtonPress) return false;
+        const QPoint global = static_cast<QMouseEvent *>(event)->globalPos();
+        if (!m_card || m_menu->geometry().contains(global)) return false;
+        const QPoint local = m_card->mapFromGlobal(global);
+        if (!m_card->rect().contains(local)) return false;
+        QWidget *under = m_card->childAt(local);
+        Row *row = nullptr;
+        for (QWidget *widget = under; widget && widget != m_card && !row; widget = widget->parentWidget()) row = dynamic_cast<Row *>(widget);
+        if (event->type() == QEvent::MouseMove) {
+            if (row && row != m_row && row->opensMenu()) {
+                openNext = row;
+                m_menu->close();
+            }
+            return false;
+        }
+        clickOn = under ? under : m_card.data();
+        clickAt = global;
+        m_menu->close();
+        return true;
+    }
+
+private:
+    QMenu *m_menu;
+    QPointer<QWidget> m_card;
+    QWidget *m_row;
 };
 
 /// A color label: the color, or for none an empty outline; the layer's own ringed
@@ -349,7 +410,28 @@ LayerCard::LayerCard(LayerBox *box, KisNodeSP node)
                     });
                 }
             }
-            if (menu.exec(row->mapToGlobal(QPoint(row->width() + KisModernStyle::space1, 0))) && card) card->close();
+            MenuBeside beside(&menu, this, row);
+            if (menu.exec(row->mapToGlobal(QPoint(row->width() + KisModernStyle::space1, 0))) && card) {
+                card->close();
+                return;
+            }
+            if (!card) return;
+            if (beside.openNext) {
+                QPointer<Row> next = beside.openNext;
+                QTimer::singleShot(0, this, [next]() {
+                    if (next && next->underMouse()) next->click();
+                });
+            } else if (QPointer<QWidget> target = beside.clickOn) {
+                if (auto *button = qobject_cast<QAbstractButton *>(target.data())) {
+                    button->click();
+                } else {
+                    const QPoint at = target->mapFromGlobal(beside.clickAt);
+                    QMouseEvent press(QEvent::MouseButtonPress, at, beside.clickAt, Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+                    QMouseEvent release(QEvent::MouseButtonRelease, at, beside.clickAt, Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
+                    QApplication::sendEvent(target.data(), &press);
+                    if (target) QApplication::sendEvent(target.data(), &release);
+                }
+            }
         });
         layout->addWidget(row);
     };

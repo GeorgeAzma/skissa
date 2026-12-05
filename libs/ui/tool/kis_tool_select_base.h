@@ -372,9 +372,17 @@ public:
         }
     }
 
+    /// The keys held as the pointer says: a Shift let go over a panel never reaches the tool as a key, and the
+    /// mode it chose would stay
+    void followHeldKeys(const KoPointerEvent *event)
+    {
+        m_currentModifiers = event->modifiers() & (Qt::ControlModifier | Qt::ShiftModifier | Qt::AltModifier);
+    }
+
     void mouseMoveEvent(KoPointerEvent *event) override
     {
         m_currentPos = this->convertToPixelCoord(event->point);
+        if (!isSelecting() && !isMovingSelection()) followHeldKeys(event);
 
         if (isSelecting()) {
             BaseClass::mouseMoveEvent(event);
@@ -419,6 +427,8 @@ public:
         }
 
         m_didMove = false;
+        followHeldKeys(event);
+        setAlternateSelectionAction(KisSelectionModifierMapper::map(m_currentModifiers));
         BaseClass::beginPrimaryAction(event);
     }
 

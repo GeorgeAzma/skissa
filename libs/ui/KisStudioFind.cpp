@@ -1139,6 +1139,7 @@ void KisStudioFind::rebuildIndex()
                                    KisPaintOpPresetSP preset = KisResourceServerProvider::instance()->paintOpPresetServer()->resource(md5, QString(), name);
                                    if (!preset || !viewManager) return;
                                    // through the paintop box, which switches the editors to the brush's engine
+                                   KisStudioTools::brushPicked(viewManager->mainWindow());
                                    if (KisPaintopBox *box = viewManager->paintOpBox()) {
                                        box->resourceSelected(preset);
                                    } else if (viewManager->canvasResourceProvider()) {

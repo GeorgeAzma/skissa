@@ -38,3 +38,11 @@ void KisStudioTools::focusCanvas(QWidget *from)
     KisCanvas2 *canvas = view ? view->canvasBase() : nullptr;
     if (canvas && canvas->canvasWidget()) canvas->canvasWidget()->setFocus(Qt::OtherFocusReason);
 }
+
+void KisStudioTools::brushPicked(KisMainWindow *window)
+{
+    // Krita's painting tools (brush, shapes, lines, multibrush) are the ones it names KritaShape
+    const QString active = activeToolId(window);
+    if (active.isEmpty() || active.startsWith(QLatin1String("KritaShape/"))) return;
+    switchTo(QStringLiteral("KritaShape/KisToolBrush"), window);
+}

@@ -23,6 +23,8 @@ KRITAUI_EXPORT KoToolManager *manager(KisMainWindow *window = nullptr);
 KRITAUI_EXPORT QString activeToolId(KisMainWindow *window = nullptr);
 /// Switches that window to the tool \p id
 KRITAUI_EXPORT void switchTo(const QString &id, KisMainWindow *window = nullptr);
+/// A brush was picked to paint with: from a tool that doesn't paint (a selection, Move), to the brush tool
+KRITAUI_EXPORT void brushPicked(KisMainWindow *window = nullptr);
 /**
  * Gives the keys back to the canvas of the window \p from is in (or of the window in use): after a field is done
  * with, or a panel holding the focus goes, so that the painter's keys (B, E, Space, Tab) reach the canvas again

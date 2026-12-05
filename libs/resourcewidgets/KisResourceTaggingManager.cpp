@@ -66,8 +66,8 @@ KisResourceTaggingManager::KisResourceTaggingManager(QString resourceType, KisTa
     d->tagChooser = new KisTagChooserWidget(d->tagModel, resourceType, parent);
     d->tagFilter = new KisTagFilterWidget(d->tagModel, parent);
 
-    // a search stays within the chosen tag
-    d->model->setFilterInCurrentTag(true);
+    // a search looks through everything: a brush asked for by name is found whatever tag is open
+    d->model->setFilterInCurrentTag(false);
 
     connect(d->tagChooser, SIGNAL(sigTagChosen(KisTagSP)), this, SLOT(tagChooserIndexChanged(KisTagSP)));
 

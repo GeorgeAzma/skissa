@@ -77,6 +77,7 @@ protected:
 
 private:
     void resizeEvent(QResizeEvent *event) override;
+    void wheelEvent(QWheelEvent *event) override;
 
 private:
     struct Private;

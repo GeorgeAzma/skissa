@@ -1177,46 +1177,14 @@ void KisStudioLayout::tidyCommand(QAction *action)
     // the transform tool's liquify mode, as its own command, is called what the bar calls it
     if (action->objectName() == QLatin1String("KisToolTransformLiquify")) {
         text = i18nc("@action the transform tool's liquify mode", "Push");
-        // on a layer with nothing on it, Push takes the topmost one that has paint
+        // on a layer with nothing on it, Push says so; it never picks another layer itself
         if (!action->property("skissaPushFindsPaint").toBool()) {
             action->setProperty("skissaPushFindsPaint", true);
-            connect(action, &QAction::triggered, this, [this, action]() {
+            connect(action, &QAction::triggered, this, [this]() {
                 KisViewManager *view = d->mainWindow ? d->mainWindow->viewManager() : nullptr;
-                KisImageSP image = view ? view->image() : nullptr;
-                if (!image) return;
-                // Push again after picking a layer goes ahead whatever is active by then: looking again could pick
-                // and Push once more, round and round while the layer change hasn't landed
-                if (action->property("skissaPushAgain").toBool()) {
-                    action->setProperty("skissaPushAgain", false);
-                    return;
-                }
-                auto painted = [](KisNodeSP node) {
-                    return node && node->paintDevice() && qobject_cast<KisLayer *>(node.data()) && !node->paintDevice()->exactBounds().isEmpty();
-                };
-                if (painted(view->activeNode())) return;
-                std::function<KisNodeSP(KisNodeSP)> topmost = [&](KisNodeSP parent) -> KisNodeSP {
-                    for (KisNodeSP child = parent->lastChild(); child; child = child->prevSibling()) {
-                        if (!child->visible() || !qobject_cast<KisLayer *>(child.data())) continue;
-                        if (child->childCount() && !qobject_cast<KisPaintLayer *>(child.data())) {
-                            if (KisNodeSP inside = topmost(child)) return inside;
-                        } else if (painted(child)) {
-                            return child;
-                        }
-                    }
-                    return nullptr;
-                };
-                if (KisNodeSP found = topmost(image->root())) {
-                    // the transform tool started on the empty layer: put away, the layer picked, and Push again, so it
-                    // starts afresh on it in Push (a layer picked under it would restart it in its first mode)
-                    KisStudioTools::switchTo(QStringLiteral("KritaShape/KisToolBrush"));
-                    view->nodeManager()->slotNonUiActivatedNode(found);
-                    QTimer::singleShot(0, action, [action]() {
-                        action->setProperty("skissaPushAgain", true);
-                        action->trigger();
-                    });
-                } else {
-                    view->showFloatingMessage(i18nc("@info:status", "Nothing to push"), KisIconUtils::loadIcon(QStringLiteral("studio_push")), 2000);
-                }
+                KisNodeSP node = view ? view->activeNode() : KisNodeSP();
+                if (!node || !node->paintDevice() || !node->paintDevice()->exactBounds().isEmpty()) return;
+                view->showFloatingMessage(i18nc("@info:status", "Nothing to push"), KisIconUtils::loadIcon(QStringLiteral("studio_push")), 2000);
             });
         }
     }
