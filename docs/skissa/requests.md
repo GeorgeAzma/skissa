@@ -9,25 +9,28 @@ Every request from the owner's long December list, so none is lost to a new sess
 
 ## Layers panel
 - [x] Layer right-click: while a submenu is open the main menu can't be clicked; submenus should open on hover.
-- [ ] More submenu (Flatten layer, Isolate, Pin to timeline) is mostly useless: Isolate to the eye's right click, drop Pin to timeline, Flatten as a button somewhere handy.
-- [ ] Convert to: "Alpha into mask" vs "Transparency mask": explain, merge if sensible.
-- [ ] Wrong color at the rounded right end of a color-tagged row.
+- [x] More submenu (Flatten layer, Isolate, Pin to timeline) is mostly useless: Isolate to the eye's right click, drop Pin to timeline, Flatten as a button somewhere handy. (Isolate on the eye's right click, for that row; Merge down on ⋯; Pin to timeline left the menu, still in Find.)
+- [ ] Pin to timeline inside the Studio timeline (answer 3), once that timeline is on by default.
+- [x] Convert to: "Alpha into mask" vs "Transparency mask": explain, merge if sensible. (Under ⋯: Paint layer, Group, Filter mask, Make a mask of it, Split transparency into a mask, Selection.)
+- [x] Wrong color at the rounded right end of a color-tagged row.
 - [x] Blend mode text on rows unreadable, especially when selected.
 - [ ] Thumbnail hover preview: use Lanczos3?
-- [s] Lock / inherit alpha / alpha lock: one set beside "+" for the active layer instead of on every row; eye left or right; drop "New layer" text; drop "+ New" from the row menu; what to do with Convert to; Flatten as a button.
-- [ ] Clicking between layers creates layers by accident: find a better gesture.
+- [x] Lock / inherit alpha / alpha lock: one set beside "+" for the active layer instead of on every row; eye left or right; drop "New layer" text; drop "+ New" from the row menu; what to do with Convert to; Flatten as a button.
+- [x] Clicking between layers creates layers by accident: find a better gesture. ("+" in a gap only after a 400 ms rest; a quick click picks the nearer row.)
 - [s] Blend mode as icons (icons / icons+text / text).
-- [ ] Wasted space at the left of rows (eye column).
-- [ ] "+ New layer" centered? and the text when the panel is minimized.
-- [ ] Colored rows: hover/selected highlight must stay clear on any color.
-- [ ] Layer styles: clicking a selected style again doesn't always deselect; the selected highlight is too weak.
-- [ ] Layer styles: right click disables a style; inner shadow needs distance and angle (Shape effect too); many styles lack angle; Bevel is ugly, make it principled and soft.
-- [ ] Layer styles color swatch: click opens the picker; another way (middle click?) sets the current color; dragging the current color onto any swatch must work without closing popups.
+- [ ] Wasted space at the left of rows (eye column). (The eye column is already the icon's width, 22 px; check a capture.)
+- [x] "+ New layer" centered? and the text when the panel is minimized.
+- [x] Colored rows: hover/selected highlight must stay clear on any color. (A stripe and a light wash.)
+- [x] Layer styles: clicking a selected style again doesn't always deselect; the selected highlight is too weak. (A ring marks the one being changed; off styles show faded.)
+- [x] Layer styles: right click disables a style; inner shadow needs distance and angle (Shape effect too); many styles lack angle; Bevel is ugly, make it principled and soft. (Angle dial for shadows and bevel, one light; soft bevel defaults.)
+- [ ] Shape effect: inner shadow distance and angle.
+- [x] Layer styles color swatch: click opens the picker; another way (middle click?) sets the current color; dragging the current color onto any swatch must work without closing popups. (Any color field: middle click takes the paint color, a dropped color is taken.)
+- [ ] A color drag started outside an open popup closes it on the press (KisPopupCloser); keep popups open for color drags.
 - [x] Ctrl+E on a filter mask merges it into its parent; easier flatten for masks. (The action was disabled on masks; now any mask merges into its layer, groups and vector layers flatten.)
 - [s] CSP-style clipping as an option over Krita's groups (same data underneath).
-- [s] Layer name rules → colors ("color" green, "lines" blue) in Settings; other automation of repeated chores; stripe vs full row color option.
+- [x] Layer name rules → colors ("color" green, "lines" blue) in Settings; other automation of repeated chores; stripe vs full row color option.
 - [s] Linear-light / OKLab layer blending for Multiply and the like; linear as default?
-- [ ] Paste into the same layer (Ctrl+Shift+V?).
+- [x] Paste into the same layer (Ctrl+Shift+V?). (Krita's paste_into already does it as a floating transform.)
 
 ## Tags, brushes, brush editor
 - [x] Tag tooltip (Ctrl+click add, Alt+click leave out…) as icons and bold keys instead of a text block.
@@ -42,6 +45,8 @@ Every request from the owner's long December list, so none is lost to a new sess
 - [ ] Shortcuts assignable to brushes (from the brush's right-click / card).
 - [x] "Fine brush" with a pencil icon: odd name; hide it.
 - [s] Brush renames: suggest simpler names (Super soft → Haze; Incredibly smooth?).
+- [ ] Answer 11 renames conflict with the owner's ticked curation (brush-curation.md, `curateBrushes`): "Soft" vs "Airbrush", Pencil-2 "Graphite" vs "Pencil", the erasers hidden; Capital Case per the owner's note. Ask which wins before renaming.
+- [x] Per-layer brush memory off by default, on in Settings (answer 38).
 - [s] G-Pen like CSP's: is Krita's the same? differs from Size?
 - [x] Texture tab: bugged large gaps between sliders.
 - [x] Color tab: "Build up" sometimes does nothing: grey it out with the reason or remove.
@@ -80,7 +85,9 @@ Every request from the owner's long December list, so none is lost to a new sess
 - [x] Soft/Grow wheel step 1 px, not 3.
 
 ## Canvas, view, overview
-- [ ] Zoomed-in Lanczos3 looks blurry and rings (halos at edges): fix the high-zoom filter (sharp but not harsh).
+- [x] Zoomed-in Lanczos3 looks blurry and rings (halos at edges): fix the high-zoom filter (sharp but not harsh). (Sharp bilinear above 100%; still to check on the owner's halo image.)
+- [x] Overview: vertical right-drag turns the view in 15° steps; the wheel zooms the overview itself; a right click shows it whole again (answer 21).
+- [x] Crop layers to the canvas in the image page (when paint lies outside) and Find (answer 23).
 - [x] Remove the Bilinear zoom option unless it's noticeably faster. (Smooth samples as cheaply; saved Bilinear reads as Smooth.)
 - [x] "Zoom by dragging sideways": explain or remove. (It only turned the zoom drag's axis: out of Settings.)
 - [ ] Overview: white background too much (dark mode?). The overview shows only the picture on the panel's glass; the white is likely the image's own white paper. Need a capture from the owner.
@@ -90,8 +97,8 @@ Every request from the owner's long December list, so none is lost to a new sess
 - [x] Squint and other pill toggles change icon when on/off.
 - [x] Rotation readout on the pill: same font, wheel changes it.
 - [ ] Tab (canvas only) seems to stop taking input. Not reproduced with mouse or keys (real or posted, peeking at edges too); maybe pen only: ask the owner. Tried: Tab by action and by the real key (several in a row), real and posted mouse strokes after it, peeking at the top edge then stroking; the owner's profile covers the screen (ANGLE D3D11), no hang log.
-- [ ] Transform preview blurry: switch to full quality once ready.
-- [ ] On-canvas handles (selection, transform) badly antialiased.
+- [ ] Transform preview blurry: switch to full quality once ready. (Answer 40. The blur is Krita's LoD preview, used for big transforms; its full-size jobs only run when the stroke ends, so a rest-time full-quality pass needs a change in the LoD stroke framework. Not started.)
+- [x] On-canvas handles (selection, transform) badly antialiased. (Handles centered on device pixels so their 1 px outlines are crisp; GL drawing not done.)
 - [ ] Everything at full refresh rate.
 - [ ] Drawing outside layer bounds: a way to clean what's outside (suggest).
 
@@ -108,7 +115,7 @@ Every request from the owner's long December list, so none is lost to a new sess
 - [x] Color effect overloaded: icons, layout, fewer presets; multi-channel curves (shift-click R,G,B); alpha curve. Six presets in one row; tabs and axes are ramps (names in tooltips); RGB tab has R, G, B, A with Shift-click for several (Shift not testable with posted input: check by hand); alpha curve `curve_alpha`.
 - [x] UI cut off / tiny sliders at 1080p (Color effect, home screen…). Effect panels take up to 80% of the canvas before scrolling; the start page's large picture fits the room under the tiles and Custom (built, not seen at 1080p).
 - [x] Right-click on a curve point removes it (all graphs). (Studio curves already did; Krita's curve widget now too.)
-- [s] SDF / Jump Flood effects: distance gradients, outlines, glow, etc.
+- [s] SDF / Jump Flood effects: distance gradients, outlines, glow, etc. (decision 30: the Distance effect)
 
 ## Time-lapse and animation
 - [x] Recording: Save button with a dropdown/right-click ("Save MP4", "Save frames"…) instead of ⋯.
@@ -127,7 +134,7 @@ Every request from the owner's long December list, so none is lost to a new sess
 - [x] Title shows ".kra": hide the extension unless it isn't .kra.
 
 ## History
-- [s] Snapshots: how they work, recover a snapshot (as .kra?).
+- [x] Snapshots: how they work, recover a snapshot (as .kra?). A snapshot's right click: Save as image… and Open as new image.
 
 ## Housekeeping
 - [x] Haiku scan of the repo (its null guards, 30 Hz clip timer and Title Case strings fixed): outdated docs, quick bugs, cleanups, text, todo items, full refresh rate, crashes.

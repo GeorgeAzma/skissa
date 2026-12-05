@@ -8,14 +8,18 @@
 #include <QAbstractItemView>
 #include <QBoxLayout>
 #include <QContextMenuEvent>
+#include <QDir>
 #include <QDockWidget>
+#include <QFileInfo>
 #include <QListView>
 #include <QMenu>
+#include <QMessageBox>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPointer>
 #include <QSet>
 #include <QSharedPointer>
+#include <QStandardPaths>
 #include <QStyledItemDelegate>
 #include <QToolButton>
 
@@ -24,6 +28,10 @@
 #include <kundo2stack.h>
 
 #include <KisModernStyle.h>
+#include <KoDocumentInfo.h>
+#include <KoFileDialog.h>
+#include <KisImageBarrierLock.h>
+#include <kis_image.h>
 #include <kis_icon_utils.h>
 
 #include "KisDocument.h"
@@ -155,6 +163,50 @@ KUndo2Stack *currentHistory()
     KisMainWindow *window = KisPart::instance()->currentMainwindow();
     KisView *view = window ? window->activeView() : nullptr;
     return view && view->document() ? view->document()->undoStack() : nullptr;
+}
+
+/// A copy of a snapshot as an image of its own, with no file yet
+KisDocument *copyOf(KisDocument *snapshot, const QString &name)
+{
+    if (!snapshot || !snapshot->image()) return nullptr;
+    KisDocument *copy = nullptr;
+    {
+        KisImageReadOnlyBarrierLock lock(snapshot->image());
+        copy = snapshot->clone(true);
+    }
+    if (!copy) return nullptr;
+    copy->documentInfo()->setAboutInfo("title", name);
+    copy->resetPath();
+    return copy;
+}
+
+void openSnapshot(KisDocument *snapshot, const QString &name)
+{
+    KisMainWindow *window = KisPart::instance()->currentMainwindow();
+    KisDocument *copy = window ? copyOf(snapshot, name) : nullptr;
+    if (!copy) return;
+    KisPart::instance()->addDocument(copy);
+    window->addViewAndNotifyLoadingCompleted(copy);
+}
+
+void saveSnapshot(KisDocument *snapshot, const QString &name)
+{
+    KisMainWindow *window = KisPart::instance()->currentMainwindow();
+    if (!window || !snapshot) return;
+    KoFileDialog dialog(window, KoFileDialog::SaveFile, QStringLiteral("SkissaSnapshot"));
+    dialog.setCaption(i18nc("@title:window", "Save as image"));
+    dialog.setMimeTypeFilters({QStringLiteral("application/x-krita")}, QStringLiteral("application/x-krita"));
+    const QString folder = snapshot->path().isEmpty() ? QStandardPaths::writableLocation(QStandardPaths::PicturesLocation)
+                                                      : QFileInfo(snapshot->path()).absolutePath();
+    dialog.setDefaultDir(QDir(folder).filePath(name + QStringLiteral(".kra")));
+    QString path = dialog.filename();
+    if (path.isEmpty()) return;
+    if (!path.endsWith(QStringLiteral(".kra"), Qt::CaseInsensitive)) path += QStringLiteral(".kra");
+    QScopedPointer<KisDocument> copy(copyOf(snapshot, name));
+    if (!copy || !copy->exportDocumentSync(path, "application/x-krita")) {
+        QMessageBox::warning(window, i18nc("@title:window", "Save as image"),
+                             i18nc("@info", "Could not save %1", QFileInfo(path).fileName()));
+    }
 }
 
 /// History as a line to drag along, with the snapshots on it: a snapshot is a point of the history kept to go back to
@@ -457,9 +509,18 @@ std::function<void()> KisStudioHistoryPage::apply(QDockWidget *history)
                                               i18nc("@action history panel", "Go back to this snapshot"));
             QAction *forget = choices.addAction(KisIconUtils::loadIcon(QStringLiteral("studio_delete")),
                                                 i18nc("@action history panel", "Delete snapshot"));
+            choices.addSeparator();
+            QAction *save = choices.addAction(KisIconUtils::loadIcon(QStringLiteral("studio_save")),
+                                              i18nc("@action history panel", "Save as image…"));
+            QAction *open = choices.addAction(i18nc("@action history panel", "Open as new image"));
             QAction *chosen = choices.exec(QCursor::pos());
+            const QModelIndex index = kept ? kept->model()->index(mark, 0) : QModelIndex();
+            QPointer<KisDocument> snapshot = qobject_cast<KisDocument *>(index.data(Qt::UserRole).value<QObject *>());
+            const QString name = index.data(Qt::DisplayRole).toString();
             if (chosen == back) goBack(mark, step);
             else if (chosen == forget) drop(mark);
+            else if (chosen == save) saveSnapshot(snapshot, name);
+            else if (chosen == open) openSnapshot(snapshot, name);
         });
     };
     *refreshMarks = refresh;

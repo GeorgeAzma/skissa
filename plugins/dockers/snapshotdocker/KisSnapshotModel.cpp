@@ -102,6 +102,9 @@ QVariant KisSnapshotModel::data(const QModelIndex &index, int role) const
     case Qt::EditRole:
         return m_d->curDocList[i].first;
         break;
+    case Qt::UserRole:
+        // the snapshot itself, for saving or opening it
+        return QVariant::fromValue<QObject *>(m_d->curDocList[i].second.data());
     }
     return QVariant();
 }
