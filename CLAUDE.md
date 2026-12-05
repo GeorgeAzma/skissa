@@ -1,6 +1,6 @@
 # Skissa: how we build it
 
-This is the working guide for this fork. Read it before changing anything; it explains what we value, how the main systems fit together and how to work with the owner. **It is a living document: when you learn something that a future agent needs (a principle the owner states, a mistake worth not repeating, a system you added), add it here in the right section, briefly, and remove what has become false.**
+The working guide for this fork: what we value, how we work, where things are. It loads on every call of every session, so it holds only what every session needs; each area's detail is in `docs/skissa/`. **Keep it true and small:** when the owner states a principle or you learn what a future agent needs, add it briefly in the right place (here if every session needs it, else the area's doc) and remove what has become false.
 
 ## What this is
 
@@ -10,26 +10,25 @@ The owner works fast and reviews results afterwards. They mostly talk about how 
 
 ## How to work with the owner
 
-- **Automate; don't ask what you can decide.** Build, install, relaunch, test and commit without checking in. Ask only for decisions that are really theirs (design direction they reserved, outward-facing actions like pushing or publishing).
-- **"Give me suggestions" means text only.** Don't implement suggestions until they say "implement", "do it", or pick numbers. When they pick, do exactly those.
-- **Finish every task in a message**, including ones sent mid-turn. Keep a list.
-- **Verify visually.** Launch the dev build and capture the window (see Dev workflow) before saying a UI change works. Say plainly what you could not verify.
-- **Report like a person:** what changed, what they'll notice, what's left. Short.
-- When the owner says something feels wrong, believe it and find the cause; don't argue from the code.
-- Before changing a look the owner has opinions on (glass, glow), get a reference image of what they want; don't iterate on numbers blind.
+- **Automate; don't ask what you can decide.** Build, install, test and commit without checking in. Ask only what is really theirs: a design direction they reserved, outward-facing actions (pushing, publishing).
+- **"Give me suggestions" means text only.** Implement only when they say "implement", "do it", or pick numbers; then do exactly those.
+- **Nothing they ask is dropped.** Every request ends done, answered, or written into `docs/skissa/requests.md` for a session to do.
+- **It never crashes.** A crash is the first thing fixed. Guard what can be missing (image, node, canvas, selection), never let an exception leave a thread, and read the crash log or dump before guessing.
+- **Believe "it feels wrong"** and find the cause; don't argue from the code.
+- **Verify what you changed,** in the app, with a cropped capture of what is new or risky; say plainly what you could not verify.
+- Before changing a look they have opinions on (glass, glow), get a reference image of what they want; don't iterate on numbers blind.
+- **Report like a person:** what changed, what they'll notice, what's left. A few lines.
 
 ## Sessions and usage
 
-The owner's usage runs out, and most of it is context read again: every call re-reads the whole conversation, this file included, so a session costs roughly its length times its size. Keep both small.
+The owner's usage runs out, and most of it is context read again: every call re-reads the whole conversation and this file, so a session costs about its length times its size. Keep both small; spend tokens on the work, not on rereading.
 
-- **One session, one area.** A session takes one section of `docs/skissa/requests.md` (Layers, Brushes, Selection…) or one feature, reads only CLAUDE.md and that area's doc, finishes, ticks the items, commits and reports in a few lines. Then it ends: the next area starts fresh (`start_session`, context "fresh", a brief naming the section and the doc to read), not as more turns here.
-- **A long list from the owner** goes into `requests.md` first and is committed, so nothing is lost. Then this session takes one area and starts fresh sessions for the others (up to three running at once), each told to read `requests.md`'s section, not the conversation.
-- **Hand off early.** Past about 60 tool calls, or once the context is large, or when the next item is in another area: commit, note what is left in `requests.md`, start a fresh session for it and stop.
-- **Parallel sessions share this checkout** (no worktrees: each would need its own full build of about 15 minutes). Each touches only its own files and commits only its own hunks. `dev.ps1` holds a lock, so builds wait their turn and each build carries everyone's edits; a build closes every dev Krita, so test in an apart twin (`KRITA_DEV_APART=1`, `KRITA_DEV_PID`, a scratch image with a name of its own) and start it again if it went.
-- **Never idle on a build.** Start it in the background and keep coding the next item, or start the next area's session; never poll.
-- **Subagents** (Haiku) only for read-only sweeps (scans, finding code) with a cap on tool calls: only their report enters the context. Editing stays in sessions.
-- **Read little.** grep with line numbers and slices, never whole files; captures cropped and scaled; build output's last lines; no rereading what is already in context.
-- **Keep this file small.** It loads on every call of every session: details belong in `docs/skissa/<area>.md`, and only what every session needs stays here.
+- **A request's path.** (1) Record: a list of more than a few items goes into `docs/skissa/requests.md` and is committed first, so nothing can be lost. (2) Split by area (files that change together). (3) This session keeps one area, or only coordinates, and starts a fresh session per other area (`start_session`, context "fresh"), its brief naming the `requests.md` section, the doc to read and the files it must not touch. (4) Each session finishes its area, ticks it in `requests.md`, commits and reports in a few lines. (5) The coordinator checks results by `git log --stat`, not by rereading, and tells the owner.
+- **One session, one area.** Read CLAUDE.md, the area's doc and the code at hand; nothing else. Past about 60 tool calls, a large context, or work in another area: commit, write what is left into `requests.md`, start a fresh session for it and stop.
+- **Parallel sessions share this checkout** (a worktree would need its own build of about 15 minutes). Edit only your area's files, stage only your own hunks, and **never `git stash`, `reset`, `checkout --`, `clean` or `rebase`**: they would wipe another session's work. Several at once are fine when their files don't overlap; work that touches files another session holds waits for its commit.
+- **Builds:** `dev.ps1 -NoLaunch` in the background (it holds a lock, so builds take turns and each carries everyone's edits). Keep coding while it runs, or start the next session; never poll. A build closes every dev Krita, so test in an apart twin (`KRITA_DEV_APART=1`, `KRITA_DEV_PID`, a scratch image with a name of its own) and start it again if it went.
+- **Subagents** (Haiku) only for extremely simple tasks that need a lot of reading (a sweep of many files for one pattern), with a cap on tool calls: only their report enters the context. Otherwise avoid them; editing stays in sessions.
+- **Read little.** grep with line numbers and slices, never whole files; captures cropped and scaled; build output's last lines; nothing reread that is already in context.
 
 ## Design principles
 
@@ -64,14 +63,12 @@ All tokens live in `libs/widgetutils/KisModernStyle.h`. Use them; don't invent n
 - **Fields:** a framed combo box is drawn as a field too (an opaque button fill read as old and pasted on). A text field is a soft fill of the text's color at low alpha with `tileRadius` corners, as value rows are (an opaque Button fill read as a pasted-on box on glass); focused, a little more of it with a soft edge, never a bright accent ring.
 - **Ink:** text in the palette's text color; quiet values in `secondaryInk()`; fills and tracks as text color at low alpha (works on any theme and on glass). The accent is optional (themes can have none).
 - **Selected rows:** use `KisModernStyle::selectedRow()` / `selectedRowInk()`, never a mix toward `QPalette::Highlight`: a theme without an accent has a gray Highlight made for checks and slider fills (dark on light themes), which made selected rows a heavy mid-gray with white text.
-- **Glass:** panels, popups and dialogs are frosted glass over the canvas. See Glass below before touching any panel painting.
-- **Icons:** `krita/pics/svg/{dark,light}_studio_*.svg`, generated by `krita/pics/svg/make_studio_icons.py` (24 px grid, round strokes; a switch that is on is drawn solid). The app icon is a bare pencil S (white with a soft shadow on dark, ink on light; Krita names icons by their own color, so `dark_krita-branding` is the ink one). The window icon follows Windows' light/dark setting live (`taskbarIcon()` in `KisApplication`); the .exe gets the white S with a stronger shadow at small sizes. Every icon file (file icons, macOS, Android, Windows Store tiles) comes from `krita/pics/branding/make_icon.py`; the splash wordmark is `krita/data/splash/banner.svg`.
+- **Glass:** panels, popups and dialogs are frosted glass over the canvas; read `docs/skissa/glass.md` before touching any panel painting.
+- **Icons:** `krita/pics/svg/{dark,light}_studio_*.svg`, generated by `krita/pics/svg/make_studio_icons.py` (24 px grid, round strokes; a switch that is on is drawn solid), readable on every theme. App icon and branding: `docs/skissa/release.md`.
 
 ## Main systems
 
-A map of where things are. Files are in `libs/ui/` unless noted.
-
-**Detailed notes live in `docs/skissa/`; read the file for the area you touch before changing it, and update it after.**
+Read the doc for the area you touch before changing it, and update it after. Files are in `libs/ui/` unless noted.
 
 - [`docs/skissa/layout.md`](docs/skissa/layout.md): Studio layout (rail, top bar, placement, lanes, glide; which of its files holds what), panel columns and groups, tags and brush list order, zoom pill, start page and Custom image.
 - [`docs/skissa/settings.md`](docs/skissa/settings.md): Settings registry, undo journal, writeList/writeLater, arrangement, Settings panel, Take Krita's settings, themes.
@@ -93,7 +90,7 @@ A map of where things are. Files are in `libs/ui/` unless noted.
 The essentials; the rest (driving quirks, latency, profiling, UI tour, tests, updating from Krita) is in [`docs/skissa/devtools.md`](docs/skissa/devtools.md).
 
 - The build environment is `C:\code\krita-deps` (llvm-mingw, Qt deps in `env\_install`, build dir `build`, helpers in `devtools`). The fork's `libs/ui` files are listed in `libs/ui/skissa.cmake` (form headers in `kritaui_skissa_forms`).
-- `devtools\dev.ps1` builds, closes the dev Krita, installs and launches (`-NoLaunch`, `-NoBuild`); run it in the background, `| Select-Object -Last 3`. Check the installed DLL's time after.
+- `devtools\dev.ps1` builds, closes the dev Krita, installs and (without `-NoLaunch`) launches; in the background, `| Select-Object -Last 3`. Check the installed DLL's time after.
 - Run the dev build only through `run-krita.bat` / `launchdev.ps1` (its own profile in `qttest`). **Never touch the owner's real profile** or installed app. Back up the dev profile before a test that writes to it.
 - Drive it with posted messages, never typing: `action.ps1 -Name <action id>`, `devinput.ps1 -Mode click|key|drag -X -Y -K`, `shot.ps1 -Out f.png -X -Y -W -H -Scale 0.5` (cropped, small). Captures miss QPainter-only canvas decorations.
 - Kill only processes under `C:\code\krita-deps`; after a kill delete the image's `-autosave.kra`.
