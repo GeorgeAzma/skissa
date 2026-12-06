@@ -176,3 +176,18 @@ Work in this order; tick as you go. Read `docs/skissa/devtools.md` "Testing besi
 - [ ] Heavy effects off the GUI thread (`KisFilterManager::apply`), only if nothing is lost (undo order, preview, cancel).
 - [ ] Color drop: reuse the preview's fill when the selection and antialiasing are the same; only if results are identical.
 - [ ] Pinned brush settings re-reading the whole editor; picking layers reading every layer: fix if safe, else write why not.
+
+## Ratings list, second round (Dec 6; numbers from the sorted list in the ratings session)
+Approved:
+- [ ] 2. Move what's selected: with a selection tool, a drag inside the selection lifts and moves its pixels (no switch to Move). A drag outside still starts a new selection.
+- [ ] 8. Zoom pill tidy, keeping it as the place to show/hide things and change the canvas for a while: badges (isolated, wrap around, soft proofing) shown on what they describe or merged into one quiet state row; grid as a switch with its spacing on its card. Bring the owner a mockup before building.
+- [ ] 10. A gradient dropped on an area fills it, as colors and patterns do; the drag sets its direction.
+- [ ] 12. (maybe) One gap closer for the Fill tool and Area, one law; the failing fill image.
+- [ ] 13. Restyle Move's, Fill's and the colorize mask's option forms (`tuck`, Studio rows).
+- [ ] 14. Detail and Blur averaging in linear light, so blurs between saturated colors don't darken.
+- [ ] 15. (probably) Selection gestures: while a rough shape is held still, show the clean shape it will snap to as a faint ghost, so the gesture is found and its result seen before letting go.
+- [ ] 16. Tweaked brushes marked where brushes are listed (lists, rail pins) with a small dot; right click resets. The editor's reload button already shows for the brush in use.
+- [ ] 17. Trim "Convert to" only if no function is lost. Isolate stays as it is.
+- [ ] 20. Glass cost: measure GPU time while painting; cache the frost while the canvas under it is still. Only with no regression and few tokens; skip if it's already cheap.
+Wanted, held: 18. Shader effects: so well made that a few lines can recreate any Skissa effect. Design first, with the owner.
+Not decided (owner unsure; bring a proposal, don't build): 3 one brush sorting (keep colors for recognizing kinds), 4 one deform tool (only if strictly better; perspective stays), 5 one brush editor (owner thinks of widgets as on-canvas editors), 6 blend mode grouping (not principled enough as proposed), 11 palette with pinned colors (palette not always shown), 19 tap picks similar color (feels odd).
