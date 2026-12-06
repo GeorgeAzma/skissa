@@ -213,7 +213,8 @@ Not decided (owner unsure; bring a proposal, don't build): 3 one brush sorting (
 - [x] Squint blur breaks past 300% zoom; zooming in/out with it on feels slow and laggy (fix, or at least smooth the transition).
 - [x] Layer row blend mode label: too little gap before the clip icon; the label looks too defined and ugly.
 - [ ] Settings, the owner's picks (read `settings.md` first; no regressions, no visual glitches; principled, minimal, in the common theme):
-  1. Each card shows what it changes, live, beside its rows: the pressure curve with a stroke drawn under it that follows the curve as it is edited (like the brush editor's smoothing preview), cursor settings as the cursor over a sample stroke, look settings as swatches.
+  1. Each card shows what it changes, live, beside its rows: the pressure curve with a stroke drawn under it that follows the curve as it is edited (like the brush editor's smoothing preview; done: `KisStudioPenPreview::pressureStroke`, the pen pad), cursor settings as the cursor over a sample stroke, look settings as swatches.
   2. Many settings are fine if they are easy to browse and find: rare rows fold under a "More" in their card (remembered), Find stays the way in; better than VS Code's long searchable list.
   3. A "Changed" view: only what differs from the default, each with its reset.
   4. Fewer, larger sections; lighter section headers than the caps (BRUSH, ERASER).
+  Still to check: squint at 300–800% zoom in the app (`KisStudioPeek.cpp`). The pad's degree sign was fixed in source after the last build; check it shows "°", not "Â°".
