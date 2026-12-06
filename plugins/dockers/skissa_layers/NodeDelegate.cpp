@@ -696,7 +696,9 @@ void NodeDelegate::drawText(QPainter *p, const QStyleOptionViewItem &option, con
             // halfway to quiet: a color label under the row took the rest
             const QColor ink = option.palette.color(QPalette::Text);
             p->setPen(KisModernStyle::mix(KisModernStyle::secondaryInk(ink), ink, 0.5));
-            p->drawText(rc, end | Qt::AlignVCenter, p->fontMetrics().elidedText(info, Qt::ElideRight, infoWidth - scm.textMargin()));
+            // a gap before the marks by the icons
+            const QRect infoAt = option.direction == Qt::RightToLeft ? rc.adjusted(KisModernStyle::space2, 0, 0, 0) : rc.adjusted(0, 0, -KisModernStyle::space2, 0);
+            p->drawText(infoAt, end | Qt::AlignVCenter, p->fontMetrics().elidedText(info, Qt::ElideRight, infoWidth - scm.textMargin() - KisModernStyle::space2));
         }
         // the current layer's opacity beside its mode, when below full or hovered
         const QRect opacityAt = opacityRect(index, option.rect, option.direction);
@@ -1041,13 +1043,13 @@ void NodeDelegate::drawIcons(QPainter *p, const QStyleOptionViewItem &option, co
             const bool on = prop->state.toBool();
             if (on || lit) {
                 QColor plate = option.palette.color(QPalette::Text);
-                plate.setAlphaF((on ? 0.2 : 0.0) + (lit ? 0.1 : 0.0));
+                plate.setAlphaF((on ? 0.09 : 0.0) + (lit ? 0.08 : 0.0));
                 p->save();
                 p->setRenderHint(QPainter::Antialiasing, true);
                 p->setPen(Qt::NoPen);
                 p->setBrush(plate);
                 p->drawPath(KisModernStyle::squircle(QRectF(x - scm.iconMargin() + 1, y - scm.iconMargin() + 1, scm.iconSize() + 2 * scm.iconMargin() - 2,
-                                                            scm.iconSize() + 2 * scm.iconMargin() - 2), 4));
+                                                            scm.iconSize() + 2 * scm.iconMargin() - 2), KisModernStyle::cornerRadius));
                 p->restore();
             }
             if (fullColor || lit) {

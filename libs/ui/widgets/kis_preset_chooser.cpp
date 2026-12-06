@@ -285,7 +285,8 @@ void KisPresetDelegate::paintItem(QPainter * painter, const QStyleOptionViewItem
     auto marks = [&](const QRectF &tile) {
         // changed and not saved: a dot in the corner
         if (dirty) {
-            const QPointF dot = tile.topRight() + QPointF(-6, 6);
+            // top left: the brush pictures reach in from the right
+            const QPointF dot = tile.topLeft() + QPointF(6, 6);
             painter->setPen(QPen(option.palette.color(QPalette::Base), 1.5));
             painter->setBrush(accent);
             painter->drawEllipse(dot, 3.5, 3.5);

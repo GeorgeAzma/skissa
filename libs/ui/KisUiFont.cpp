@@ -110,8 +110,6 @@ QFont normalFont()
     const bool cjk = script == QLocale::SimplifiedHanScript || script == QLocale::TraditionalHanScript
         || script == QLocale::JapaneseScript || script == QLocale::KoreanScript || script == QLocale::HanScript;
     font.setHintingPreference(cjk ? QFont::PreferFullHinting : QFont::PreferVerticalHinting);
-    // grayscale edges everywhere: glass can't take ClearType's colored fringes, and text should look the same on both
-    font.setStyleStrategy(QFont::StyleStrategy(font.styleStrategy() | QFont::NoSubpixelAntialias));
 #endif
     return font;
 }

@@ -912,7 +912,17 @@ void KisStudioLayout::updateToolChip()
     // a brush shows its own picture, a click on which opens the brushes
     auto *chip = static_cast<ToolChip *>(d->toolChip.data());
     if (!brush.isEmpty() && !resources->currentPreset()->image().isNull()) {
-        d->toolChip->setIcon(QIcon(QPixmap::fromImage(resources->currentPreset()->image())));
+        // in a squircle, as the brushes are in their list
+        const QImage picture = resources->currentPreset()->image();
+        QImage rounded(picture.size(), QImage::Format_ARGB32_Premultiplied);
+        rounded.fill(Qt::transparent);
+        QPainter painter(&rounded);
+        painter.setRenderHint(QPainter::Antialiasing, true);
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(QBrush(picture));
+        painter.drawPath(KisModernStyle::squircle(QRectF(rounded.rect()), rounded.width() * 0.22));
+        painter.end();
+        d->toolChip->setIcon(QIcon(QPixmap::fromImage(rounded)));
     }
     if (brush.isEmpty()) {
         chip->pictureClicked = nullptr;

@@ -110,7 +110,7 @@ public:
         m_watch.setInterval(50);
         QObject::connect(&m_watch, &QTimer::timeout, this, [this]() {
             if (!m_canvas || m_busy) return;
-            if (m_sinceRead.elapsed() < 120) return;
+            if (m_sinceRead.elapsed() < 60) return;
             // the image goes before the canvas when a view closes
             const KisImageSP image = m_canvas->image();
             if (!image) return;
@@ -120,6 +120,14 @@ public:
             // read again when the image changed, or the view shows another part or at another size
             const bool moved = rect != m_rect || qAbs(shownSize - m_shownSize) > 0.5;
             if (m_dirty || moved) refresh();
+        });
+        m_fadeTick.setInterval(16);
+        QObject::connect(&m_fadeTick, &QTimer::timeout, this, [this]() {
+            if (m_fade.elapsed() >= KisModernStyle::changeDuration) {
+                m_fadeTick.stop();
+                m_previous = QImage();
+            }
+            if (m_canvas) m_canvas->updateCanvas();
         });
         QObject::connect(canvas->image().data(), &KisImage::sigImageUpdated, this, [this]() { m_dirty = true; });
     }
@@ -138,8 +146,10 @@ public:
     void stop()
     {
         m_watch.stop();
+        m_fadeTick.stop();
         setVisible(false);
         m_picture = QImage();
+        m_previous = QImage();
         if (m_canvas) m_canvas->updateCanvas();
     }
 
@@ -151,6 +161,12 @@ protected:
         gc.setTransform(converter->imageToWidgetTransform());
         gc.setRenderHint(QPainter::SmoothPixmapTransform, true);
         // see-through parts as the checkers look from afar, so nothing sharp shows through
+        const qreal fade = m_previous.isNull() ? 1.0 : KisModernStyle::motionCurve().valueForProgress(qMin<qreal>(1.0, m_fade.elapsed() / qreal(KisModernStyle::changeDuration)));
+        if (fade < 1.0) {
+            gc.fillRect(QRectF(m_previousRect), m_checkers);
+            gc.drawImage(QRectF(m_previousRect), m_previous);
+            gc.setOpacity(fade);
+        }
         gc.fillRect(QRectF(m_pictureRect), m_checkers);
         // blurred already: the GPU's smooth stretch is enough
         gc.drawImage(QRectF(m_pictureRect), m_picture);
@@ -175,19 +191,33 @@ private:
         }
         // a fifth of the view across: big shapes and values, little detail
         const int across = qMax(8, int(qMax(shown.width(), shown.height()) / 5));
-        const QRect rect = m_rect;
+        // a margin around the view, so a zoom out or a pan shows the blur while the next one is read
+        const QRect rect = m_rect.adjusted(-m_rect.width() / 4, -m_rect.height() / 4, m_rect.width() / 4, m_rect.height() / 4) & image->bounds();
+        const int wide = qMax(8, across * 3 / 2);
         KisPaintDeviceSP projection = image->projection();
         m_busy = true;
         QPointer<KisCanvas2> canvas = m_canvas;
         QPointer<Squint> self(this);
-        QThreadPool::globalInstance()->start([self, canvas, projection, across, rect]() mutable {
-            QImage picture = projection->createThumbnailUncached(across, across, rect).convertToFormat(QImage::Format_ARGB32_Premultiplied);
-            blur(picture, 2);
+        QThreadPool::globalInstance()->start([self, canvas, projection, wide, rect]() mutable {
+            // read at three times the size and averaged down: nearest samples alone shimmer as the zoom changes
+            QImage picture = projection->createThumbnailUncached(wide * 3, wide * 3, rect).convertToFormat(QImage::Format_ARGB32_Premultiplied);
+            const QSize size = picture.size().scaled(QSize(wide, wide), Qt::KeepAspectRatio).expandedTo(QSize(1, 1));
+            if (size.width() < picture.width()) {
+                picture = picture.scaled(size, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+            }
+            blur(picture, 3);
             QMetaObject::invokeMethod(qApp, [self, canvas, picture, rect]() {
                 if (!self) return;
                 Squint *squint = self.data();
                 squint->m_busy = false;
                 if (!squint->visible() || !canvas) return;
+                // the new picture fades in over the last one
+                if (!squint->m_picture.isNull()) {
+                    squint->m_previous = squint->m_picture;
+                    squint->m_previousRect = squint->m_pictureRect;
+                    squint->m_fade.restart();
+                    squint->m_fadeTick.start();
+                }
                 squint->m_picture = picture;
                 squint->m_pictureRect = rect;
                 canvas->updateCanvas();
@@ -205,6 +235,11 @@ private:
     /// The picture drawn and where in the image it is
     QImage m_picture;
     QRect m_pictureRect;
+    /// The picture before, fading out under the new one
+    QImage m_previous;
+    QRect m_previousRect;
+    QElapsedTimer m_fade;
+    QTimer m_fadeTick;
     bool m_dirty {false};
     bool m_busy {false};
 };
