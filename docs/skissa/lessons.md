@@ -70,3 +70,5 @@ Append newest last. Skim before debugging something odd: most entries are traps 
 - Captures don't show the selection actions bar: its buttons are drawn on the canvas, like guides. Switch tools before a test drag on the canvas: with the brush active it paints.
 - A cache cleared from `valueChanged` can be read stale by listeners connected before it (the rail rebuilt with the old item colors): cache by the saved text instead, so whoever hears first reads the new value.
 - A dev build started by `dev.ps1` once ignored every posted dev message (captures timed out) while its event loop was idle; `dev.ps1 -NoBuild` started one that answered. Restart before suspecting a hang (lldb: `--batch -o "process attach -p N" -k "thread select 1" -k "bt"`).
+
+- Never set `QFont::NoSubpixelAntialias` on the UI font: in Qt 5 it takes a DirectWrite grayscale path that draws stems about twice as wide and soft. Qt already falls back to thin, gamma-correct grayscale where ClearType cannot work (glass, translucent popups). Compare text options with a tiny Qt program rendering them side by side (`krita-deps/texttest`).
