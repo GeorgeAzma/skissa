@@ -22,8 +22,8 @@ Retire or restyle (still Krita's forms, colons, Title Case, small type):
 - Line tool: the "?" help button is tucked on every paint tool (done); left: grey "Snap eraser" (principle 3).
 - Bezier and magnetic selection: "Path options" header, "Activate angle snap", "Filter Radius"/"Search Radius" Title Case, Complete/Discard buttons that are greyed until a path exists.
 - Transform: "Filter: Smooth" with greyed Reset/Apply (the bar's ⋯ has them).
-- Colorize mask: Krita's dense form at small type.
-- Fill tool panel at small type with "Use custom blending options".
+- Colorize mask: Update on the bar, its switches behind ⋯ (done).
+- Fill tool: its switches and Reset behind ⋯ (done).
 - On-canvas brush editor: "No settings chosen for this brush" grey text; "Opacity: 1" not a percent.
 - Measure: "Distance 0.0 Pixels (px)" then an empty "Angle".
 - Arrange: its panel tooltip prints over the panel's own content.
