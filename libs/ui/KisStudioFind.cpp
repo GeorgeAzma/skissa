@@ -452,6 +452,7 @@ QHash<QString, QStringList> aliasTable()
         {"action:skissa_restart_to_update", i18nc("@info find aliases, comma separated", "install update, update now, upgrade")},
         {"action:help_about_app", i18nc("@info find aliases, comma separated", "about, version, credits")},
         {"action:options_configure", i18nc("@info find aliases, comma separated", "settings, preferences, options, configure, setup")},
+        {"action:studio_krita_check", i18nc("@info find aliases, comma separated", "krita, upstream, compatibility, compatible, check file, will it open, lost, fallback")},
         {"action:studio_compare_layers", i18nc("@info find aliases, comma separated", "compare, versions, before and after, a/b, flip between, difference")},
         {"action:studio_gestures", i18nc("@info find aliases, comma separated", "how to, how do I, help, tips, tutorial, mouse, pen, hold, drag, right-click, hidden")},
         {"action:find_anything", i18nc("@info find aliases, comma separated", "command palette, search, quick actions, spotlight")},

@@ -7,6 +7,7 @@
 #include "KisStudioGestures.h"
 
 #include "KisStudioKeyHints.h"
+#include "KisStudioKritaCheck.h"
 #include "KisStudioPeek.h"
 #include <kis_image.h>
 #include <kis_image_animation_interface.h>
@@ -451,6 +452,15 @@ KisStudioCanvasHud::KisStudioCanvasHud(KisMainWindow *mainWindow)
             if (view) KisStudioSolo::compare(view->image(), KisNodeList());
         });
     }
+    // what of the image upstream Krita shows otherwise; only when asked
+    auto *kritaCheck = new QAction(i18nc("@action how the image opens in upstream Krita", "Opens in Krita"), mainWindow);
+    kritaCheck->setObjectName(QStringLiteral("studio_krita_check"));
+    kritaCheck->setShortcutContext(Qt::WindowShortcut);
+    KisStudioShortcuts::restore(kritaCheck);
+    mainWindow->actionCollection()->addAction(kritaCheck->objectName(), kritaCheck);
+    connect(kritaCheck, &QAction::triggered, this, [mainWindow]() {
+        KisStudioKritaCheck::show(mainWindow->viewManager());
+    });
     // the whole picture, upright, in one key
     auto *fit = new QAction(i18nc("@action fit the image in the view and turn it upright", "Fit and straighten"), mainWindow);
     fit->setObjectName(QStringLiteral("studio_fit_view"));

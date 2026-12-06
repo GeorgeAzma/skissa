@@ -14,6 +14,7 @@
 #include <QEvent>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QMenu>
 #include <QMdiArea>
 #include <QMdiSubWindow>
 #include <QPainter>
@@ -249,6 +250,20 @@ void KisStudioImagePage::open(KisMainWindow *window, QMdiArea *area, QWidget *an
         size->setToolTip(i18nc("@info:tooltip", "Image size"));
         command(keep, "imagesize", size);
         keep->addStretch(1);
+        if (QAction *check = actions->action(QStringLiteral("studio_krita_check"))) {
+            auto *more = new QToolButton(popup);
+            more->setAutoRaise(true);
+            more->setFocusPolicy(Qt::NoFocus);
+            more->setIcon(KisIconUtils::loadIcon(QStringLiteral("studio_more")));
+            more->setToolTip(i18nc("@info:tooltip more of the image's commands", "More"));
+            more->setPopupMode(QToolButton::InstantPopup);
+            auto *menu = new QMenu(more);
+            QObject::connect(menu->addAction(check->text()), &QAction::triggered, popup, [trigger]() {
+                trigger(QStringLiteral("studio_krita_check"));
+            });
+            more->setMenu(menu);
+            keep->addWidget(more);
+        }
 
         // keeping it, then changing all of it, shown on the picture
         QHBoxLayout *change = row(column, KisModernStyle::space1);
