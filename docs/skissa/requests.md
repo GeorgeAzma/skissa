@@ -2,6 +2,9 @@
 
 Every request from the owner's long December list, so none is lost to a new session or compaction. Mark `[x]` when done, `[s]` when answered with suggestions only (waiting for the owner to pick), remove a line when the owner declines it. Kept in the owner's order, grouped by area.
 
+Decisions areas 1–5: done
+Decisions area 6: done
+
 ## Crashes and data (first)
 - [ ] Effects crash when opened with a similar-color selection active. The app must never crash. Not reproduced on sunset.png; the Dec 4 dump was an exception escaping a worker thread: jobs now catch and log it (`A job threw …` in the usage log), so the next one names its type. Push crashes (Dec 3) fixed.
 - [x] After reopening from an autosave, Save asks for a name again; it should save over the file the autosave came from.
