@@ -426,21 +426,27 @@ KisStudioCanvasHud::KisStudioCanvasHud(KisMainWindow *mainWindow)
         KisStudioPeek::setSquint(view ? view->canvasBase() : nullptr, on);
     });
     KisStudioPeek::springBack(squint);
-    // two layers chosen: each tap shows one in place of the other; picking another layer ends it
+    // two layers chosen: on shows the lower in place of the upper, held it is a look; picking another layer ends it
     auto *compare = new QAction(i18nc("@action show one of two chosen layers in place of the other, in turn", "Compare layers"), mainWindow);
     compare->setObjectName(QStringLiteral("studio_compare_layers"));
+    compare->setCheckable(true);
     compare->setShortcut(QKeySequence(Qt::ALT | Qt::Key_C));
     compare->setShortcutContext(Qt::WindowShortcut);
     KisStudioShortcuts::restore(compare);
     mainWindow->actionCollection()->addAction(compare->objectName(), compare);
-    connect(compare, &QAction::triggered, this, [mainWindow]() {
+    connect(compare, &QAction::toggled, this, [mainWindow](bool on) {
         KisView *view = mainWindow->activeView();
         KisViewManager *manager = mainWindow->viewManager();
         if (!view || !manager || !manager->nodeManager()) return;
-        KisStudioSolo::compare(view->image(), manager->nodeManager()->selectedNodes());
+        KisStudioSolo::compare(view->image(), on ? manager->nodeManager()->selectedNodes() : KisNodeList());
     });
+    KisStudioPeek::springBack(compare);
     if (KisViewManager *manager = mainWindow->viewManager()) {
-        connect(manager->canvasResourceProvider(), &KisCanvasResourceProvider::sigNodeChanged, this, [mainWindow]() {
+        connect(manager->canvasResourceProvider(), &KisCanvasResourceProvider::sigNodeChanged, this, [mainWindow, compare]() {
+            if (compare->isChecked()) {
+                compare->setChecked(false);
+                return;
+            }
             KisView *view = mainWindow->activeView();
             if (view) KisStudioSolo::compare(view->image(), KisNodeList());
         });

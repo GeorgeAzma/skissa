@@ -95,8 +95,8 @@ Verdicts: **keep** · **polish** (small fixes) · **rework** (right idea, wrong 
 | The plan by what an effect does to a pixel | 5 | 5 | 5 | 4 | 4 | keep |
 | Color, Detail | 5 | 5 | 5 | 4 | 4 | keep; Detail and Blur average in gamma, not light |
 | Noise, Lens blur, Replace color | 4 | 4 | 4 | 4 | 4 | keep |
-| Lens, Radial blur, Light | 4 | 4 | 4 | 4 | 3 | merge rays: Radial's light rays and Light's spikes are one effect |
-| Shape, Distance | 3 | 4 | 3 | 3 | 3 | merge: both read the layer's alpha into a ramp; Shape as Distance's first picture |
+| Lens, Radial blur, Light | 4 | 4 | 4 | 4 | 4 | keep: Radial's rays (one middle) and Light's Star (each light) are different light |
+| Shape, Distance | 3 | 4 | 3 | 3 | 3 | keep both: Shape's Grow, Bevel and moved Shadow have no ramp form |
 | Drawing, Painting, Fewer colors | 3 | 3 | 3 | 4 | 4 | keep as "looks"; low use |
 | Paint an effect (effect brush) | 5 | 5 | 4 | 4 | 5 | keep |
 | Baking a filter mask | 4 | 4 | 4 | 3 | 4 | keep |
