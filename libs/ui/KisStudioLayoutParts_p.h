@@ -275,6 +275,8 @@ inline QString railIconName(const QString &id)
         {QStringLiteral("SvgSymbolCollectionDocker"), QStringLiteral("studio_symbols")},
         {QStringLiteral("TextProperties"), QStringLiteral("studio_text_properties")},
     };
+    // the further references panels, made by dragging a picture out of one
+    if (id.startsWith(QLatin1String("ReferencesDocker"))) return QStringLiteral("studio_reference");
     return icons.value(id);
 }
 

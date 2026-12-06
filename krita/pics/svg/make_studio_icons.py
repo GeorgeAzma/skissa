@@ -270,8 +270,8 @@ ICONS = {
     'histogram': p('M3.5 20.5h17') + p('M6.5 20.5v-5M10 20.5v-10M13.5 20.5V6M17 20.5v-8'),
     # the screen, half of it the colors as seen through the display's transform
     'lut': sq(3.5, 4.5, 17, 12, 2) + p('M9 20.5h6M12 16.5v4') + '<path d="M12 4.5h6.5a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H12Z" fill="INK" stroke="none"/>',
-    # the whole picture and the part in view
-    'overview': sq(3.5, 4.5, 17, 15, 2.4) + sq(8, 8.5, 8, 7, 1),
+    # a folded map: the whole picture to find your way in
+    'overview': p('M3.5 6.5 9 4.5l6 2 5.5-2v13l-5.5 2-6-2-5.5 2Z') + p('M9 4.5v13M15 6.5v13'),
     # a tile repeated
     'patterns': ''.join(p('M%s %sl3.6 3.6-3.6 3.6-3.6-3.6Z' % (f(x), f(y - 3.6))) for x, y in ((7.6, 7.6), (16.4, 7.6), (7.6, 16.4), (16.4, 16.4))),
     'snapshots': sq(3.5, 7, 17, 13, 2.4) + p('M8.5 7 10 4.5h4L15.5 7') + c(12, 13.5, 3.5),
@@ -294,8 +294,11 @@ ICONS = {
     'timelapse_on': solid('M3.5 12a8.5 8.5 0 1 0 17 0a8.5 8.5 0 1 0-17 0ZM9.4 7.4v9.2l7.6-4.6Z'),
     'shapes_on': solid('M3.5 8.2a4.7 4.7 0 1 0 9.4 0a4.7 4.7 0 1 0-9.4 0Z') + solid(outline_of(sq(12.3, 12.3, 8.2, 8.2, 2))),
     'tool_options_on': p('M7 3.5v3M7 10.5v10M12 3.5v10M12 17.5v3M17 3.5v6M17 13.5v7') + dot(7, 8.5, 2.6) + dot(12, 15.5, 2.6) + dot(17, 11.5, 2.6),
-    # the part in view cut out of the whole picture
-    'overview_on': solid(outline_of(sq(3.5, 4.5, 17, 15, 2.4)) + outline_of(sq(8, 8.5, 8, 7, 1))),
+    # the map's three leaves solid, apart at the folds
+    'overview_on': (solid('M3.5 6.5 7.65 5v13l-4.15 1.5Z') + solid('M10.35 4.95 13.65 6.05v13l-3.3-1.1Z')
+                    + solid('M16.35 6 20.5 4.5v13l-4.15 1.5Z')),
+    # the picture solid, its hill and sun cut out
+    'reference_on': solid(outline_of(sq(3.5, 5, 17, 14.5, 2.6)) + 'M5.2 17.9 9 12.4l3.3 3.6 2.7-2.8 3.8 4.7Z' + hole_circle(15.3, 9.3, 2.3)),
     'symbols_on': solid('M12 4c4.7 0 8.5 3 8.5 6.8s-3.8 6.7-8.5 6.7c-1 0-2-.1-2.9-.4L4.5 19.5l1.4-3.9C4.4 14.4 3.5 12.7 3.5 10.8 3.5 7 7.3 4 12 4Z'),
     # the frames solid, cut apart where they meet and where the playhead is
     'timeline_on': (solid(outline_of(sq(3.5, 9.5, 17, 10, 2.2)) + 'M7.4 9.5h1.2v10h-1.2ZM15.4 9.5h1.2v10h-1.2ZM11.4 9.5h1.2v10h-1.2Z')

@@ -387,6 +387,27 @@ void KisStudioLayout::enter()
             if (QDockWidget *panel = d->mainWindow->dockWidget(id)) togglePanel(panel, false);
         };
         grip->clicked = [this, id]() { gripClicked(id); };
+        // the panel's own content moves it as its grip does (a reference tab dragged out): the point in the action's data
+        auto panelMove = [dock](const QString &name) {
+            QAction *action = dock->findChild<QAction *>(name, Qt::FindDirectChildrenOnly);
+            if (!action) {
+                action = new QAction(dock);
+                action->setObjectName(name);
+            }
+            return action;
+        };
+        QAction *moving = panelMove(QStringLiteral("studioPanelDrag"));
+        d->connections << connect(moving, &QAction::triggered, this, [this, id, moving]() { d->showPanelDrop(moving->data().toPoint(), id); });
+        QAction *placed = panelMove(QStringLiteral("studioPanelDrop"));
+        d->connections << connect(placed, &QAction::triggered, this, [this, id, placed]() {
+            const QPoint pos = placed->data().toPoint();
+            QTimer::singleShot(0, this, [this, id, pos]() {
+                dropPanel(id, pos, false);
+                // dropped away from the columns: shown where it would open from the rail
+                QDockWidget *panel = d->mainWindow->dockWidget(id);
+                if (panel && panel->isHidden()) showPanel(panel);
+            });
+        });
         d->grips.insert(id, grip);
         dock->setTitleBarWidget(grip);
         // Krita's panels that run their contents to their edges (the color selectors, the mixer) get the panels' padding,

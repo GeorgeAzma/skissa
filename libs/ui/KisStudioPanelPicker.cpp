@@ -144,7 +144,9 @@ KisStudioPicker::Source panelsSource(KisMainWindow *mainWindow, const KisStudioP
         QHash<QString, QDockWidget *> result;
         if (!window) return result;
         Q_FOREACH (QDockWidget *dock, window->dockWidgets()) {
-            if (!dock->objectName().isEmpty() && !KisStudioPanelPicker::isRetired(dock->objectName()) && !dock->windowTitle().isEmpty()) {
+            // a spare panel (a further references panel with nothing in it) is offered only once it holds something
+            if (!dock->objectName().isEmpty() && !KisStudioPanelPicker::isRetired(dock->objectName()) && !dock->windowTitle().isEmpty()
+                && !dock->property("studioSpare").toBool()) {
                 result.insert(dock->objectName(), dock);
             }
         }

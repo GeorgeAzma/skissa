@@ -49,6 +49,14 @@ const QString listKey = QStringLiteral("StudioReferences");
 const QString currentKey = QStringLiteral("StudioReferenceCurrent");
 const QString onOverviewKey = QStringLiteral("StudioReferenceOnOverview");
 constexpr int tabSize = 28;
+/// How many references panels there can be: the first, and those made by dragging a picture out
+constexpr int panelCount = 4;
+
+/// The \p number th references panel's id (from 1)
+QString panelId(int number)
+{
+    return number == 1 ? QStringLiteral("ReferencesDocker") : QStringLiteral("ReferencesDocker%1").arg(number);
+}
 
 QColor withAlpha(QColor color, qreal alpha)
 {
@@ -61,8 +69,15 @@ QColor withAlpha(QColor color, qreal alpha)
 class ReferencesView : public QWidget
 {
 public:
-    explicit ReferencesView(QWidget *parent)
+    /// Told after the pictures change: whether there are any now
+    std::function<void(bool)> changed;
+
+    /// The \p number th panel's pictures (from 1), each panel's kept apart
+    ReferencesView(QWidget *parent, int number)
         : QWidget(parent)
+        , m_number(number)
+        , m_listKey(number == 1 ? listKey : listKey + QString::number(number))
+        , m_currentKey(number == 1 ? currentKey : currentKey + QString::number(number))
     {
         m_fade.setEasingCurve(KisModernStyle::motionCurve());
         m_fade.setDuration(KisModernStyle::exitDuration);
@@ -82,13 +97,15 @@ public:
         m_layer = new TabsLayer(this, [this](QPainter &painter) { paintTabs(painter); });
         m_layer->hide();
         const KConfigGroup group = KSharedConfig::openConfig()->group(QString());
-        Q_FOREACH (const QString &path, group.readEntry(listKey, QStringList())) {
+        Q_FOREACH (const QString &path, group.readEntry(m_listKey, QStringList())) {
             if (QFileInfo::exists(path)) m_paths << path;
         }
-        m_current = qBound(0, group.readEntry(currentKey, 0), qMax(0, m_paths.size() - 1));
+        m_current = qBound(0, group.readEntry(m_currentKey, 0), qMax(0, m_paths.size() - 1));
         m_onOverview = group.readEntry(onOverviewKey, true);
         load();
     }
+
+    bool hasPictures() const { return !m_paths.isEmpty(); }
 
 protected:
     QRect tabRect(int index) const
@@ -314,6 +331,16 @@ protected:
             if (QObject *out = property("studioOverviewOut").value<QObject *>()) QMetaObject::invokeMethod(out, "trigger", Qt::QueuedConnection);
             return;
         }
+        // a picture's tab dragged out: it goes into a panel of its own, which lands where it is let go
+        if (m_pressedTab >= first() && m_pressedTab < plusTab() && !m_carrying && !rect().adjusted(-8, -8, 8, 8).contains(event->pos())) {
+            m_carrying = true;
+            m_carryTo = panelForCarry();
+            setCursor(Qt::ClosedHandCursor);
+        }
+        if (m_carrying) {
+            if (QDockWidget *to = m_carryTo) movePanel(to, QStringLiteral("studioPanelDrag"), event->globalPos());
+            return;
+        }
         if (!m_pressed) return;
         if (!m_panning && (event->pos() - m_pressAt).manhattanLength() < KisModernStyle::dragDistance(event)) return;
         m_panning = true;
@@ -324,6 +351,21 @@ protected:
 
     void mouseReleaseEvent(QMouseEvent *event) override
     {
+        if (m_carrying) {
+            m_carrying = false;
+            unsetCursor();
+            const int index = m_pressedTab - first();
+            m_pressedTab = -1;
+            QDockWidget *to = m_carryTo;
+            if (!to || index < 0 || index >= m_paths.size()) return;
+            if (to != ownPanel()) {
+                auto *view = static_cast<ReferencesView *>(to->findChild<QWidget *>(QStringLiteral("SkissaReferencesView")));
+                if (!view) return;
+                view->add({take(index)});
+            }
+            movePanel(to, QStringLiteral("studioPanelDrop"), event->globalPos());
+            return;
+        }
         m_pressedTab = -1;
         if (!m_pressed || event->button() != Qt::LeftButton) return;
         m_pressed = false;
@@ -471,9 +513,10 @@ private:
     void save()
     {
         KConfigGroup group = KSharedConfig::openConfig()->group(QString());
-        group.writeEntry(listKey, m_paths);
-        group.writeEntry(currentKey, m_current);
-        group.writeEntry(onOverviewKey, m_onOverview);
+        group.writeEntry(m_listKey, m_paths);
+        group.writeEntry(m_currentKey, m_current);
+        if (m_number == 1) group.writeEntry(onOverviewKey, m_onOverview);
+        if (changed) changed(!m_paths.isEmpty());
     }
 
     void load()
@@ -506,15 +549,67 @@ private:
         place();
     }
 
-    void removeAt(int index)
+    /// The picture at \p index out of this panel, its file kept
+    QString take(int index)
     {
         const QString path = m_paths.takeAt(index);
         m_thumbs.remove(path);
-        // pictures kept only here (pasted or dropped as data) go with their tab
-        if (QFileInfo(path).absolutePath() == QDir(folder()).absolutePath()) QFile::remove(path);
         m_current = qBound(0, m_current >= index ? m_current - 1 : m_current, qMax(0, m_paths.size() - 1));
+        // with nothing left but the overview, the overview shows
+        if (m_paths.isEmpty() && m_overview) m_onOverview = true;
         save();
         load();
+        place();
+        return path;
+    }
+
+    void removeAt(int index)
+    {
+        const QString path = take(index);
+        // pictures kept only here (pasted or dropped as data) go with their tab
+        if (QFileInfo(path).absolutePath() == QDir(folder()).absolutePath()) QFile::remove(path);
+    }
+
+    QDockWidget *ownPanel() const
+    {
+        for (QWidget *up = parentWidget(); up; up = up->parentWidget()) {
+            if (auto *dock = qobject_cast<QDockWidget *>(up)) return dock;
+        }
+        return nullptr;
+    }
+
+    /// Where a picture dragged out goes: this panel itself when the picture is all it holds (and it is not the first),
+    /// else a further references panel with nothing in it, closed ones first
+    QDockWidget *panelForCarry() const
+    {
+        QDockWidget *own = ownPanel();
+        if (own && m_number > 1 && m_paths.size() == 1) return own;
+        KisMainWindow *window = nullptr;
+        for (QWidget *up = parentWidget(); up && !window; up = up->parentWidget()) window = qobject_cast<KisMainWindow *>(up);
+        if (!window) return nullptr;
+        QDockWidget *shownEmpty = nullptr;
+        for (int number = 2; number <= panelCount; number++) {
+            QDockWidget *dock = window->dockWidget(panelId(number));
+            if (!dock || dock == own) continue;
+            auto *view = static_cast<ReferencesView *>(dock->findChild<QWidget *>(QStringLiteral("SkissaReferencesView")));
+            if (!view || !view->m_paths.isEmpty()) continue;
+            if (dock->isHidden()) return dock;
+            if (!shownEmpty) shownEmpty = dock;
+        }
+        return shownEmpty;
+    }
+
+    /// Moves \p dock as its title bar would (the Studio's panels), to \p globalPos
+    static void movePanel(QDockWidget *dock, const QString &how, const QPoint &globalPos)
+    {
+        QAction *action = dock->findChild<QAction *>(how, Qt::FindDirectChildrenOnly);
+        if (!action) {
+            // Krita's own layout: the panel just opens
+            if (how == QLatin1String("studioPanelDrop")) dock->show();
+            return;
+        }
+        action->setData(globalPos);
+        action->trigger();
     }
 
     void add(const QStringList &paths)
@@ -580,6 +675,11 @@ private:
         }
     }
 
+    const int m_number;
+    const QString m_listKey;
+    const QString m_currentKey;
+    bool m_carrying {false}; ///< a picture's tab is being dragged out
+    QPointer<QDockWidget> m_carryTo;
     QStringList m_paths;
     QPointer<QWidget> m_overview; ///< the overview's page, while the Studio has put it here as the first tab
     TabsLayer *m_layer {nullptr};
@@ -603,31 +703,49 @@ private:
 class ReferencesDock : public QDockWidget
 {
 public:
-    ReferencesDock()
-        : QDockWidget(i18nc("@title:window pictures to look at while drawing", "References"))
+    explicit ReferencesDock(int number)
+        : QDockWidget(number == 1 ? i18nc("@title:window pictures to look at while drawing", "References")
+                                  : i18nc("@title:window a further panel of pictures to look at, its number", "References %1", number))
     {
         auto *page = new QWidget(this);
         auto *layout = new QVBoxLayout(page);
         layout->setContentsMargins(KisModernStyle::space2, KisModernStyle::space2, KisModernStyle::space2, KisModernStyle::space2);
-        layout->addWidget(new ReferencesView(page));
+        auto *view = new ReferencesView(page, number);
+        layout->addWidget(view);
         setWidget(page);
+        if (number > 1) {
+            // a further panel is offered (in the panel list, in Find) only while it holds pictures
+            view->changed = [this](bool any) {
+                setProperty("studioSpare", !any);
+                toggleViewAction()->setVisible(any);
+            };
+            view->changed(view->hasPictures());
+        }
     }
 };
 
 class ReferencesDockFactory : public KoDockFactoryBase
 {
 public:
+    explicit ReferencesDockFactory(int number)
+        : m_number(number)
+    {
+    }
+
     QString id() const override
     {
-        return QStringLiteral("ReferencesDocker");
+        return panelId(m_number);
     }
 
     QDockWidget *createDockWidget() override
     {
-        auto *dock = new ReferencesDock();
+        auto *dock = new ReferencesDock(m_number);
         dock->setObjectName(id());
         return dock;
     }
+
+private:
+    const int m_number;
 
     DockPosition defaultDockPosition() const override
     {
@@ -643,7 +761,7 @@ public:
     SkissaReferencesPlugin(QObject *parent, const QVariantList &)
         : QObject(parent)
     {
-        KoDockRegistry::instance()->add(new ReferencesDockFactory());
+        for (int number = 1; number <= panelCount; number++) KoDockRegistry::instance()->add(new ReferencesDockFactory(number));
     }
 };
 
