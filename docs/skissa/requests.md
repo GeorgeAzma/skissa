@@ -194,3 +194,12 @@ Not decided (owner unsure; bring a proposal, don't build): 3 one brush sorting (
 
 ## Opens in Krita (Dec 6, approved)
 - [x] A check of the open image against upstream Krita, opened deliberately (Find, the image page's ⋯; never shown unasked, no badge for artists who don't use Krita). Each layer or mask that differs, with its thumbnail: **error** (no fallback: lost or can't be read), **warning** (falls back or looks different: Skissa effects on masks, OKLCH and Glow modes falling to Normal, linear blends mixing in gamma), **info** (written differently but looks the same). One-click fixes where there is one (bake the mask, nearest Krita mode, bake the layer). A preview of the image as Krita would show it (each layer with its fallback). Sweep `kis_kra_savexml_visitor.cpp` and the filters' ids for every Skissa-only attribute, not from memory; a dev round-trip test against `C:\code\krita-deps\build-upstream` keeps the list honest.
+
+## Text, polish and squint (Dec 6)
+
+- [ ] Text looks heavy, loaded and blurry everywhere (settings, menus, rail key badges): find what changed (hinting, weight, gamma, ink) and make it as crisp as it can be without ClearType.
+- [ ] Test the pen and Tablet area: rehaul, maybe one widget in Settings instead of two buttons.
+- [ ] Brush icon in the brush row (top bar "Flow" pill): squircle corners, not square.
+- [ ] Changed dot on brush tiles: on the left, since brushes come from the right.
+- [ ] Squint blur breaks past 300% zoom; zooming in/out with it on feels slow and laggy (fix, or at least smooth the transition).
+- [ ] Layer row blend mode label: too little gap before the clip icon; the label looks too defined and ugly.
