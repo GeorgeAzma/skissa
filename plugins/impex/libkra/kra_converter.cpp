@@ -289,12 +289,14 @@ QDomDocument KraConverter::createDomDocument()
 
 KisImportExportErrorCode KraConverter::savePreview(KoStore *store)
 {
-    QPixmap pix = m_doc->generatePreview(QSize(256, 256));
+    // an autosave has no merged image: its preview is the picture Home shows of unsaved work, as large as its largest tile
+    const int side = m_doc->isAutosaving() ? 1024 : 256;
+    QPixmap pix = m_doc->generatePreview(QSize(side, side));
     QImage preview(pix.toImage().convertToFormat(QImage::Format_ARGB32, Qt::ColorOnly));
     if (preview.size().isEmpty()) {
         QSize newSize = m_doc->savingImage()->bounds().size();
         // make sure dimensions are at least one pixel, because extreme aspect ratios may cause rounding to zero
-        newSize = newSize.scaled(QSize(256, 256), Qt::KeepAspectRatio).expandedTo({1, 1});
+        newSize = newSize.scaled(QSize(side, side), Qt::KeepAspectRatio).expandedTo({1, 1});
         preview = QImage(newSize, QImage::Format_ARGB32);
         preview.fill(QColor(0, 0, 0, 0));
     }
