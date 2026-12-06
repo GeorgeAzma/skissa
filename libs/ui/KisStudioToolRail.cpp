@@ -238,6 +238,8 @@ public:
     bool hasVariants {false};
     /// The color the artist gave it, filling its tile; invalid: none
     QColor tint;
+    /// a pinned brush changed and not saved, as brush lists mark it
+    std::function<bool()> tweaked;
     QPointer<QAction> shortcutAction;
     /// The number key for its place on the rail, shown when it has no key of its own
     std::function<QAction *()> placeAction;
@@ -309,6 +311,11 @@ protected:
             // a picture (a pinned brush or pattern) covers the tile: its color as a band along its bottom too
             const QRectF picture(QPointF(rect().center()) - QPointF(iconSize().width(), iconSize().height()) / 2 + QPointF(0.5, 0.5), QSizeF(iconSize()));
             KisStudioTints::paintStripe(&painter, picture, KisModernStyle::cornerRadius + 1, tint);
+        }
+        if (tweaked && tweaked()) {
+            painter.setPen(QPen(palette().color(QPalette::Base), 1.5));
+            painter.setBrush(palette().color(QPalette::Highlight));
+            painter.drawEllipse(QPointF(width() - 7, 7), 3.5, 3.5);
         }
         if (hasVariants) {
             QColor mark = palette().color(QPalette::ButtonText);
@@ -1424,6 +1431,14 @@ void KisStudioToolRail::rebuild()
 
         auto *button = new RailButton(this);
         button->tint = KisStudioTints::of(key);
+        if (key.startsWith(brushPrefix)) {
+            const QString name = key.mid(brushPrefix.size());
+            button->tweaked = [name]() {
+                KisPaintOpPresetResourceServer *server = KisResourceServerProvider::instance()->paintOpPresetServer();
+                KisPaintOpPresetSP preset = server ? server->resource(QString(), QString(), name) : KisPaintOpPresetSP();
+                return preset && preset->isDirty();
+            };
+        }
         if (pinned || key.startsWith(colorPrefix)) {
             button->setIconSize(QSize(28, 28));
         }

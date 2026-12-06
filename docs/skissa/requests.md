@@ -186,7 +186,7 @@ Approved:
 - [ ] 13. Restyle Move's, Fill's and the colorize mask's option forms (`tuck`, Studio rows). Move: the bar mirrors two of its three layer choices (`KisStudioToolStrip.cpp` ~1380); mirror Group too before tucking `grpSelectionMethod`, and keep the nudge step (`grpMoveStep`) reachable. Check each in the app.
 - [x] 14. Detail, Blur and Smooth average in linear light: new effects carry `light` (old masks and Krita's own blur ids keep their look); 8- and 16-bit images are decoded as sRGB unless their profile is linear. Not compared by eye yet.
 - [x] 15. Selection gestures: the snapped shape already shows while held (`KisSelectionGestures`); a ghost before the 350 ms would flicker while drawing.
-- [x] 16. Tweaked brushes: lists already show a dot (`kis_preset_chooser.cpp`). Left, small: the dot on brushes pinned to the rail.
+- [x] 16. Tweaked brushes: lists show a dot (`kis_preset_chooser.cpp`), and so do brushes pinned to the rail (`RailButton::tweaked`, drawn when the rail repaints). Not checked in the app.
 - [x] 17. Trim "Convert to" only if no function is lost. Isolate stays as it is. Nothing to trim: its six entries (Paint layer, Group, Filter mask, Make a mask of it, Split transparency into a mask, Selection) each do something the others can't.
 - [ ] 20. Glass cost: measure GPU time while painting; cache the frost while the canvas under it is still. Only with no regression and few tokens; skip if it's already cheap.
 Wanted, held: 18. Shader effects: so well made that a few lines can recreate any Skissa effect. Design first, with the owner.
