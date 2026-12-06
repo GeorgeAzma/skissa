@@ -198,8 +198,13 @@ Not decided (owner unsure; bring a proposal, don't build): 3 one brush sorting (
 ## Text, polish and squint (Dec 6)
 
 - [ ] Text looks heavy, loaded and blurry everywhere (settings, menus, rail key badges): find what changed (hinting, weight, gamma, ink) and make it as crisp as it can be without ClearType.
-- [ ] Test the pen and Tablet area: rehaul, maybe one widget in Settings instead of two buttons.
+- [ ] Test the pen and Tablet area: rehaul, maybe one widget in Settings instead of two buttons. Design: in the Tablet card (`KisStudioSettings.cpp`, "pen"/"tablet"), replace both buttons. (1) A pen pad: a soft squircle area (~120 px tall) to scribble on; strokes are drawn with width from pressure run through `tabletPressureCurve` (so the Pressure card's curve shows its effect live), a short line from the tip shows the tilt with `tiltDirectionOffset` applied (so Tilt offset visibly turns it), quiet values in a corner (pressure %, tilt °); strokes fade a couple of seconds after the lift; right-click clears. Mouse works too (full pressure). (2) Tablet area as a choice row in Settings (registry, kritadisplayrc `wintabResolutionMode`: `wintab` "Tablet's own", `virtual-screen` "All screens", `custom` "Custom"), shown only while Windows Ink is off; Custom reveals X, Y, Width, Height rows (`wintabCustomResolution*`); a change calls `KisDlgCustomTabletResolution::applyConfiguration` at once. Keep TabletTestDialog reachable from Find only if something still needs it.
 - [ ] Brush icon in the brush row (top bar "Flow" pill): squircle corners, not square.
 - [ ] Changed dot on brush tiles: on the left, since brushes come from the right.
 - [ ] Squint blur breaks past 300% zoom; zooming in/out with it on feels slow and laggy (fix, or at least smooth the transition).
 - [ ] Layer row blend mode label: too little gap before the clip icon; the label looks too defined and ugly.
+- [ ] Settings, the owner's picks (read `settings.md` first; no regressions, no visual glitches; principled, minimal, in the common theme):
+  1. Each card shows what it changes, live, beside its rows: the pressure curve with a stroke drawn under it that follows the curve as it is edited (like the brush editor's smoothing preview), cursor settings as the cursor over a sample stroke, look settings as swatches.
+  2. Many settings are fine if they are easy to browse and find: rare rows fold under a "More" in their card (remembered), Find stays the way in; better than VS Code's long searchable list.
+  3. A "Changed" view: only what differs from the default, each with its reset.
+  4. Fewer, larger sections; lighter section headers than the caps (BRUSH, ERASER).
