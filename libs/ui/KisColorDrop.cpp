@@ -1186,7 +1186,7 @@ struct KisColorDrop::Private {
                     result.rect = result.region->selectedExactRect();
                     result.overlay = tintedOverlay(result.region, result.rect, fill.toQColor());
                 }
-            } catch (const std::bad_alloc &) {
+            } catch (const std::exception &) {
                 result = Result();
             }
             return result;
@@ -1302,7 +1302,7 @@ struct KisColorDrop::Private {
             try {
                 result.areas = known ? known : QSharedPointer<KisColorAreas>::create(reference, bounds, earlier.data());
                 result.covered = coveredAt(*result.areas, at, pointer, t, all);
-            } catch (const std::bad_alloc &) {
+            } catch (const std::exception &) {
                 result = Result();
             }
             return result;
@@ -1858,7 +1858,7 @@ void KisColorDrop::autoFlats(KisViewManager *viewManager)
         // an exception thrown here would be thrown again in the window's event loop, and end the app
         try {
             return KisLineArtFill::flats(lines, bounds, gapFor(options, lines, bounds.center(), bounds, 0.75), options.speckSize, colorSpace);
-        } catch (const std::bad_alloc &) {
+        } catch (const std::exception &) {
             return nullptr;
         }
     }));

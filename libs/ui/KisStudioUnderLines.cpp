@@ -21,6 +21,7 @@
 #include "kis_selection.h"
 #include "kis_paintop_preset.h"
 #include "kis_processing_applicator.h"
+#include <KisUsageLogger.h>
 #include <brushengine/kis_paintop_settings.h>
 
 QString KisStudioUnderLines::settingName()
@@ -61,7 +62,17 @@ void KisStudioUnderLines::prepare(KisImageSP image, KisPaintOpPresetSP preset, K
     d = Decision();
     d.layer = current.data();
     d.brush = preset.data();
-    d.found = QtConcurrent::run([image, current, point]() { return KisColorDrop::fillTarget(image, current, point); });
+    d.found = QtConcurrent::run([image, current, point]() {
+        // out of memory on a huge image paints on the current layer instead of leaving the thread
+        try {
+            return KisColorDrop::fillTarget(image, current, point);
+        } catch (const std::exception &e) {
+            KisUsageLogger::log(QString("Behind lines threw %1: %2").arg(typeid(e).name(), e.what()));
+        } catch (...) {
+            KisUsageLogger::log(QStringLiteral("Behind lines threw an unknown exception"));
+        }
+        return KisColorDrop::FillTarget{current, {}, {}, {}};
+    });
 }
 
 KisNodeSP KisStudioUnderLines::target(KisImageSP image, KisPaintOpPresetSP preset, KisNodeSP current, const QPoint &point)

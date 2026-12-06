@@ -137,9 +137,8 @@ Verdicts: **keep** · **polish** (small fixes) · **rework** (right idea, wrong 
 
 ## Bugs and limitations found
 
-- **Crash risk, Under lines** (`KisStudioUnderLines.cpp:80`): `d.found.result()` rethrows whatever `KisColorDrop::fillTarget` threw on the worker (it can run out of memory: the drop's other workers catch `bad_alloc`). Nothing catches it there, so a huge image can crash a stroke. A press without hover also blocks on it.
-- **Crash risk, parallel loops**: `QtConcurrent::blockingMap` in `KisColorAreas.cpp:127,431`, `KisColorDrop.cpp:400` and `KisStudioSelectionAdjust.cpp:152–162` allocate per band; an exception there comes back to the caller as `QUnhandledException`. Check that every caller catches it.
-- **Reentrancy** (`KisStudioEffectOverlay.cpp:1326`): `processEvents` while closing runs timers and queued signals inside the close; one that touches the closing view or image would crash. Better: wait for the undo step's own signal.
+- **Fixed:** Behind lines' background decision (`KisStudioUnderLines`) and the color drop's three workers catch every exception (a parallel loop's turns into `QUnhandledException`, which their `bad_alloc` catches missed). Selection adjust runs in a stroke job, whose runner already catches.
+- **Not a risk:** `processEvents` in `KisStudioEffectOverlay::keepBeforeClosing` runs no deferred deletes and nothing after it reads state.
 - Open from `requests.md`: effects crash with a similar-color selection; blurry home preview.
 - Known and kept (`backlog.md`): Light and Radial not reclipped; Feather's cut gaussian; a Find of a group's effect does nothing silently; WinTab refused by some drivers.
 

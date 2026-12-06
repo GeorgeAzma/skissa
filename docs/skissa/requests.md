@@ -168,7 +168,7 @@ Work in this order; tick as you go. Read `docs/skissa/devtools.md` "Testing besi
 - [ ] At the end, one short list of questions for the owner: a failing fill image, whether the Tab freeze happens with the pen, a capture of the white overview, answer 11 renames vs curation.
 
 ## Ratings picks (Dec 6; `ratings.md`)
-- [ ] Crash risks: Under lines' `d.found.result()` uncaught; `blockingMap` callers in KisColorAreas, KisColorDrop, KisStudioSelectionAdjust; `processEvents` in `KisStudioEffectOverlay::keepBeforeClosing`.
+- [x] Crash risks (fixed, see `ratings.md`): Under lines' `d.found.result()` uncaught; `blockingMap` callers in KisColorAreas, KisColorDrop, KisStudioSelectionAdjust; `processEvents` in `KisStudioEffectOverlay::keepBeforeClosing`.
 - [ ] Merge overlapping effects without losing function or quality: Shape into Distance (Shape as its first picture), Radial blur's rays with Light's spikes. Old ids must still open (keep the filter ids registered, retired from pickers).
 - [ ] Linear on by default for the light blend modes in new layers (the switch remembers; existing layers untouched). Upstream reads the plain mode already (`skissa-linear` attribute), so files stay compatible.
 - [ ] Retire what upstream compatibility allows: digital colors mixer, LUT management (Settings only), Measure, Compare layers (into a peek), Krita filters a Skissa effect covers (out of pickers, in Find only; ids stay so files open), Bezier and magnetic selection forms. Check first which are already gone.
