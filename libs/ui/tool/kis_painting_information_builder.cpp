@@ -8,6 +8,9 @@
 
 #include <KoPointerEvent.h>
 
+#include <cmath>
+#include <QtMath>
+
 #include "kis_config.h"
 #include "kis_config_notifier.h"
 
@@ -67,6 +70,7 @@ KisPaintInformation KisPaintingInformationBuilder::startStroke(KoPointerEvent *e
     }
 
     m_startPoint = event->point;
+    m_rotationStarted = false;
     return createPaintingInformation(event, timeElapsed);
 
 }
@@ -118,6 +122,37 @@ bool KisPaintingInformationBuilder::canvasMirroredY() const
     return false;
 }
 
+qreal KisPaintingInformationBuilder::filteredRotation(qreal rotation, quint64 time)
+{
+    // one-euro filter (Casiez et al.): the cutoff rises with the speed of turning, so there is no lag in a turn
+    const qreal minCutoff = 1.0;
+    const qreal beta = 0.01;
+    const qreal speedCutoff = 1.0;
+    auto smoothing = [](qreal cutoff, qreal dt) {
+        const qreal tau = 1.0 / (2.0 * M_PI * cutoff);
+        return 1.0 / (1.0 + tau / dt);
+    };
+    if (!m_rotationStarted || time <= m_rotationTime) {
+        if (!m_rotationStarted) {
+            m_rotation = rotation;
+            m_rotationSpeed = 0;
+        }
+        m_rotationStarted = true;
+        m_rotationTime = time;
+        return m_rotation;
+    }
+    const qreal dt = qMin<qreal>(0.1, (time - m_rotationTime) / 1000.0);
+    m_rotationTime = time;
+    // the shorter way round, in degrees
+    qreal change = std::fmod(rotation - m_rotation + 540.0, 360.0) - 180.0;
+    const qreal speed = change / dt;
+    m_rotationSpeed += (speed - m_rotationSpeed) * smoothing(speedCutoff, dt);
+    m_rotation += change * smoothing(minCutoff + beta * qAbs(m_rotationSpeed), dt);
+    m_rotation = std::fmod(m_rotation + 540.0, 360.0) - 180.0;
+    // in the pen's own range: the nearest turn of the filtered angle to the reading
+    return rotation + std::fmod(m_rotation - rotation + 540.0, 360.0) - 180.0;
+}
+
 KisPaintInformation KisPaintingInformationBuilder::createPaintingInformation(KoPointerEvent *event,
                                                                              int timeElapsed)
 {
@@ -130,7 +165,7 @@ KisPaintInformation KisPaintingInformationBuilder::createPaintingInformation(KoP
     KisPaintInformation pi(imagePoint,
                            !m_pressureDisabled ? 1.0 : pressureToCurve(event->pressure()),
                            event->xTilt(), event->yTilt(),
-                           event->rotation(),
+                           filteredRotation(event->rotation(), event->time()),
                            event->tangentialPressure(),
                            perspective,
                            timeElapsed,

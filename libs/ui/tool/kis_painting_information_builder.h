@@ -73,6 +73,12 @@ private:
     bool m_pressureDisabled;
     int m_maxAllowedSpeedValue = 30;
     qreal m_tiltDirectionOffset = 0;  // [0, 360) degrees
+    /// The pen's barrel rotation through a one-euro filter: still jitter is evened out, a quick turn goes through
+    qreal filteredRotation(qreal rotation, quint64 time);
+    bool m_rotationStarted = false;
+    qreal m_rotation = 0;
+    qreal m_rotationSpeed = 0;
+    quint64 m_rotationTime = 0;
 };
 
 class KRITAUI_EXPORT KisConverterPaintingInformationBuilder : public KisPaintingInformationBuilder

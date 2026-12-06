@@ -4,6 +4,7 @@
  *  SPDX-License-Identifier: GPL-2.0-or-later
  */
 #include "KisStudioLayout.h"
+#include "KisStudioBrushKeys.h"
 #include "KisStudioCommandPreview.h"
 #include "KisStudioLayout_p.h"
 
@@ -14,6 +15,7 @@ KisStudioLayout::KisStudioLayout(KisMainWindow *mainWindow)
     , d(new Private)
 {
     d->mainWindow = mainWindow;
+    KisStudioBrushKeys::install(mainWindow);
     everyLayout() << this;
     // snapshot the settings at startup, so later changes that need a restart show as pending
     KisSettingsRegistry::instance();

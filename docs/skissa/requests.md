@@ -45,7 +45,13 @@ Decisions area 6: done
 - [x] Saved a brush under a new name and can't find it in the panel (bug?).
 - [x] Brush right-click: make the tags it's in obvious (not just × vs +).
 - [x] Picking a brush switches to the brush tool.
-- [ ] Shortcuts assignable to brushes (from the brush's right-click / card).
+- [x] Shortcuts assignable to brushes (from the brush's right-click / card). (Key… on a brush's right click; `KisStudioBrushKeys`, setting `StudioBrushKeys`.)
+- [x] Pressure smoothing starts from the pen's first real reading and keeps the last real one at the lift (answer 16).
+- [x] One-euro filter on the pen's barrel rotation (answer 17, `KisPaintingInformationBuilder::filteredRotation`).
+- [x] Eyedropper button in the color panel, the color sampler tool's action (answer 28).
+- [x] Shift+E for the Fill tool (answer 27). 1–9 stay Tool 1–9 on the rail: moving them to effects would take them from the tools; ask the owner which keys effects get.
+- [ ] One picker that searches tips and patterns together (answer 13): not started.
+- [ ] Push in the brush list (answer 25): each Push stroke is now kept at once as one undo step (no apply); the brush-list entry is not built.
 - [x] "Fine brush" with a pencil icon: odd name; hide it.
 - [s] Brush renames: suggest simpler names (Super soft → Haze; Incredibly smooth?).
 - [ ] Answer 11 renames conflict with the owner's ticked curation (brush-curation.md, `curateBrushes`): "Soft" vs "Airbrush", Pencil-2 "Graphite" vs "Pencil", the erasers hidden; Capital Case per the owner's note. Ask which wins before renaming.
@@ -64,11 +70,11 @@ Decisions area 6: done
 ## Color
 - [x] OKLCH triangle: dragging past the tip should pick the most saturated color (nearest point, Euclidean).
 - [ ] Palette panel: resizable or sized to content.
-- [ ] Color tool inside the color panel?
+- [x] Color tool inside the color panel? (The eyedropper button.)
 - [ ] Color lists everywhere start with "no color".
-- [ ] Fill with transparent color / color alpha.
+- [x] Fill with transparent color / color alpha. (Opacity strip in the color panel, from the picker's style menu: answer 41. Fills with it are unchecked.)
 - [x] Changing color while a color drop is live recolors the live fill.
-- [ ] Middle click on swatches sets the current color (see layer styles).
+- [x] Middle click on swatches sets the current color (see layer styles). (Every color field; palette swatches not yet.)
 
 ## Fill
 - [x] Gap size goes to 64 px.
@@ -106,7 +112,7 @@ Decisions area 6: done
 - [ ] Drawing outside layer bounds: a way to clean what's outside (suggest).
 
 ## Tools
-- [ ] Push never changes the layer (done). Left: act like a brush; strokes not in history (must undo); stays sharp?
+- [ ] Push never changes the layer (done). Left: act like a brush; strokes not in history (must undo); stays sharp? (Each stroke is now one undo step, applied on release.)
 - [ ] Push/Liquify on several selected layers; everything should work on multiple layers.
 - [s] Shapes, lines as brushes with special engines; all tools as brushes / one panel (groups idea).
 - [s] Right click redesigned from intent; remove useless Krita rings/popups.
@@ -129,11 +135,13 @@ Decisions area 6: done
 
 ## App-wide look
 - [s] Secondary darker gray for inner surfaces (rows, palette)?
-- [ ] Text: nicer, more modern font / ClearType / slightly bolder.
+- [x] Text: nicer, more modern font / ClearType / slightly bolder. (Segoe UI Variable Text, grayscale antialiasing: answer 35.)
 - [s] Rounded rectangles / antialiasing polish (skip if not significant); ClearType for icons?
-- [ ] Sky theme icons hard to see.
+- [ ] Sky theme icons hard to see. (Needs a capture: Sky is a light theme like Paper, so its icons are the light set.)
 - [s] Icons and widgets instead of text in Settings; simplify Settings.
-- [ ] Interface scale setting; UI looks small at 1440p: check Windows scaling.
+- [x] Interface scale setting; UI looks small at 1440p: check Windows scaling. (Size slider 75–200% in Settings → Appearance → Interface: answer 36. Snapping to whole device pixels not done: the screen's scale isn't known before Qt starts.)
+- [x] Cursor shapes as pictures in Settings → Cursors (answer 34). Pressure curve and smoothing preview pictures: not done.
+- [ ] Inner surfaces at 4% text alpha (answer 32, Try): needs captures on every theme; not tried.
 - [x] Title shows ".kra": hide the extension unless it isn't .kra.
 
 ## History

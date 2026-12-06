@@ -13,6 +13,9 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QMenu>
+#include <QPointer>
+
+#include "KisStudioBrushKeys.h"
 #include <QMimeData>
 #include <QPainter>
 #include <QPainterPath>
@@ -816,6 +819,14 @@ bool KisBrushListArranger::eventFilter(QObject *watched, QEvent *event)
             KisResourceTagMenu brushMenu(resource, m_tags);
             // under its picture and name
             KisStudioTints::addRow(&brushMenu, QStringLiteral("brush:") + name, 1);
+            const QKeySequence own = KisStudioBrushKeys::keyOf(name);
+            QAction *keyRow = brushMenu.addAction(own.isEmpty() ? i18nc("@action:inmenu give a brush its own key", "Key…")
+                                                                : i18nc("@action:inmenu a brush's own key", "Key: %1", own.toString(QKeySequence::NativeText)));
+            const QPoint at = menu->globalPos();
+            QPointer<QWidget> owner(view);
+            connect(keyRow, &QAction::triggered, this, [name, at, owner]() {
+                if (owner) KisStudioBrushKeys::edit(name, at, owner->window());
+            });
             brushMenu.exec(menu->globalPos());
             return true;
         }

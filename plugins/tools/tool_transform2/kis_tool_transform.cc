@@ -428,6 +428,12 @@ void KisToolTransform::endActionImpl(KoPointerEvent *event, bool usePrimaryActio
 
     updateOptionWidget();
     updateApplyResetAvailability();
+
+    // Push works as a brush: each stroke is kept at once, one step to undo, with nothing to apply
+    if (usePrimaryAction && m_strokeId && m_currentArgs.mode() == ToolTransformArgs::LIQUIFY) {
+        KisCursorOverrideLock cursorLock(KisCursor::waitCursor());
+        endStroke();
+    }
 }
 
 void KisToolTransform::slotBendSourceReady(KisPaintDeviceSP source)

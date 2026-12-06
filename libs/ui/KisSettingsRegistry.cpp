@@ -608,9 +608,7 @@ QVector<Setting> describeAll()
         all << inDisplayrc(toggle(QStringLiteral("useWin8PointerInput"), true, i18nc("setting", "Windows Ink"), R::Machine | R::Restart));
         // everything around the canvas larger or smaller, read before the window is made (main.cc); this screen's
         // own, as how big things should look depends on it
-        all << inDisplayrc(choice(QStringLiteral("StudioInterfaceSize"), 100,
-                                  {{90, i18nc("interface size", "90%")}, {100, i18nc("interface size", "100%")}, {110, i18nc("interface size", "110%")},
-                                   {125, i18nc("interface size", "125%")}, {150, i18nc("interface size", "150%")}},
+        all << inDisplayrc(number(QStringLiteral("StudioInterfaceSize"), 100, 75, 200,
                                   i18nc("setting: how large buttons, rows and text around the canvas are", "Interface size"),
                                   R::Fork | R::Machine | R::Restart));
 #endif
@@ -711,6 +709,8 @@ QVector<Setting> describeAll()
         }
         all << toggle(QStringLiteral("StudioLayersRememberBrushes"), false, i18nc("setting", "Layers remember their brush"), R::Fork | R::OwnNotice);
         // a layer's color label by a word in its name: "label=words;label=words", label as Krita's index
+        // brushes' own keys, as JSON: preset name → key
+        all << text(QStringLiteral("StudioBrushKeys"), QStringLiteral("{}"), i18nc("setting", "Brush keys"), R::Fork);
         all << text(QStringLiteral("StudioLayerColorNames"), QStringLiteral("1=line ink;2=color flat;3=light;7=shadow;8=sketch"), i18nc("setting", "Color by name"), R::Fork);
         all << toggle(QStringLiteral("StudioEffectsEditable"), false, i18nc("setting", "Effects stay editable"), R::Fork | R::OwnNotice);
         all << toggle(QStringLiteral("autoPinLayers"), true, i18nc("setting", "Pin new layers to the timeline"));

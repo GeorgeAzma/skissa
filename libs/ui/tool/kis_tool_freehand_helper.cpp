@@ -59,6 +59,12 @@ const qreal SPACING_UPDATE_INTERVAL = 50.0;
 // used when airbrushing.
 const qreal TIMING_UPDATE_INTERVAL = 50.0;
 
+namespace
+{
+/// Below this a pen's reading is the touch or the lift, not pressure put on it
+constexpr qreal realPressure = 0.02;
+}
+
 struct KisToolFreehandHelper::Private
 {
     /// What a stroke painted, piece by piece, to paint it again
@@ -142,6 +148,8 @@ struct KisToolFreehandHelper::Private
     /// The pen's pressure evened out over time (see KisSmoothingOptions::pressureStrength), and when it was
     qreal evenPressure {1};
     qreal evenPressureTime {0};
+    /// Whether the pen has reported a real pressure yet: the touch and the lift read near zero
+    bool pressureSeen {false};
 
     QVector<KisFreehandStrokeInfo*> strokeInfos;
     KisResourcesSnapshotSP resources;
@@ -392,6 +400,7 @@ void KisToolFreehandHelper::initPaintImpl(qreal startAngle,
     m_d->previousPaintInformation = pi;
     m_d->evenPressure = pi.pressure();
     m_d->evenPressureTime = pi.currentTime();
+    m_d->pressureSeen = pi.pressure() > realPressure;
 
     m_d->resources = new KisResourcesSnapshot(image,
                                               currentNode,
@@ -608,9 +617,18 @@ void KisToolFreehandHelper::paint(KisPaintInformation &info)
 
     // pressure evened out on its own, whatever smooths the line
     if (m_d->smoothingOptions->pressureStrength() > 0) {
-        const qreal follow = KisSmoothingOptions::pressureFollow(m_d->smoothingOptions->pressureStrength(), info.currentTime() - m_d->evenPressureTime);
-        m_d->evenPressure += (info.pressure() - m_d->evenPressure) * follow;
-        info.setPressure(m_d->evenPressure);
+        if (!m_d->pressureSeen) {
+            // it starts from the pen's first real reading, not from the touch's near zero: starts as thick as drawn
+            if (info.pressure() > realPressure) {
+                m_d->evenPressure = info.pressure();
+                m_d->pressureSeen = true;
+            }
+        } else if (info.pressure() > realPressure) {
+            const qreal follow = KisSmoothingOptions::pressureFollow(m_d->smoothingOptions->pressureStrength(), info.currentTime() - m_d->evenPressureTime);
+            m_d->evenPressure += (info.pressure() - m_d->evenPressure) * follow;
+        }
+        // the lift's readings near zero keep the last real pressure: ends as thick as drawn
+        if (m_d->pressureSeen) info.setPressure(m_d->evenPressure);
     }
     m_d->evenPressureTime = info.currentTime();
 

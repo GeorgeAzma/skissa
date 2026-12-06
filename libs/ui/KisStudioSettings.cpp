@@ -88,6 +88,7 @@
 #include "kis_cubic_curve.h"
 #include "kis_icon_utils.h"
 #include "kis_image_config.h"
+#include <kis_global.h>
 #include "kis_node_view_color_scheme.h"
 #include "KisLayerColorNames.h"
 #include "kis_slider_spin_box.h"
@@ -571,6 +572,90 @@ Slider *quietSlider(QWidget *parent)
 // ---------------------------------------------------------------------------
 // Cards
 
+/// A choice drawn as what it gives, for the cursors' shapes; a null icon where words are clearer
+QIcon choicePicture(const QString &id, int value, const QColor &ink, qreal ratio)
+{
+    const bool pointer = id == QLatin1String("newCursorStyle") || id == QLatin1String("eraserCursorStyle");
+    const bool outline = id == QLatin1String("newOutlineStyle") || id == QLatin1String("eraserOutlineStyle");
+    if (!pointer && !outline) return QIcon();
+    const QSize size(20, 20);
+    QPixmap picture(size * ratio);
+    picture.setDevicePixelRatio(ratio);
+    picture.fill(Qt::transparent);
+    QPainter painter(&picture);
+    painter.setRenderHint(QPainter::Antialiasing, true);
+    QPen pen(ink, 1.5);
+    pen.setCapStyle(Qt::RoundCap);
+    pen.setJoinStyle(Qt::RoundJoin);
+    painter.setPen(pen);
+    const QPointF c(10, 10);
+    if (outline) {
+        switch (value) {
+        case OUTLINE_CIRCLE:
+            painter.drawEllipse(c, 7, 7);
+            break;
+        case OUTLINE_FULL: {
+            // a brush tip's own shape
+            QPainterPath tip;
+            tip.moveTo(4, 12);
+            tip.cubicTo(3, 5, 12, 2, 16, 6);
+            tip.cubicTo(19, 10, 15, 17, 9, 16);
+            tip.cubicTo(6, 16, 4.5, 14.5, 4, 12);
+            painter.drawPath(tip);
+            break;
+        }
+        case OUTLINE_TILT:
+            painter.drawEllipse(c, 8, 4.5);
+            painter.drawLine(c, QPointF(17, 3));
+            break;
+        default:
+            break;
+        }
+        return QIcon(picture);
+    }
+    switch (value) {
+    case CURSOR_STYLE_POINTER: {
+        QPolygonF arrow({QPointF(6, 3), QPointF(6, 16), QPointF(9.5, 12.5), QPointF(12, 17.5), QPointF(14, 16.5), QPointF(11.5, 11.5), QPointF(16, 11.5)});
+        painter.drawPolygon(arrow);
+        break;
+    }
+    case CURSOR_STYLE_SMALL_ROUND:
+        painter.drawEllipse(c, 2.5, 2.5);
+        break;
+    case CURSOR_STYLE_CROSSHAIR:
+        painter.drawLine(QPointF(10, 3), QPointF(10, 7.5));
+        painter.drawLine(QPointF(10, 12.5), QPointF(10, 17));
+        painter.drawLine(QPointF(3, 10), QPointF(7.5, 10));
+        painter.drawLine(QPointF(12.5, 10), QPointF(17, 10));
+        break;
+    case CURSOR_STYLE_TRIANGLE_RIGHTHANDED:
+        painter.drawPolygon(QPolygonF({QPointF(5, 5), QPointF(15, 9), QPointF(9, 15)}));
+        break;
+    case CURSOR_STYLE_TRIANGLE_LEFTHANDED:
+        painter.drawPolygon(QPolygonF({QPointF(15, 5), QPointF(5, 9), QPointF(11, 15)}));
+        break;
+    case CURSOR_STYLE_BLACK_PIXEL:
+    case CURSOR_STYLE_WHITE_PIXEL:
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(value == CURSOR_STYLE_BLACK_PIXEL ? QColor(Qt::black) : QColor(Qt::white));
+        painter.drawRect(QRectF(8.5, 8.5, 3, 3));
+        painter.setPen(QPen(ink, 0.8));
+        painter.setBrush(Qt::NoBrush);
+        painter.drawRect(QRectF(8.5, 8.5, 3, 3));
+        break;
+    case CURSOR_STYLE_TOOLICON:
+        painter.drawLine(QPointF(5, 15), QPointF(15, 5));
+        painter.drawEllipse(QPointF(5, 15), 1.5, 1.5);
+        break;
+    case CURSOR_STYLE_ERASER:
+        painter.drawPath(KisModernStyle::squircle(QRectF(5, 7, 10, 6), 2));
+        break;
+    default:
+        return QIcon(picture);
+    }
+    return QIcon(picture);
+}
+
 /// How a number setting is shown: the stored value times \p scale (e.g. 1/60 shows seconds as minutes)
 struct Number {
     Number(const QString &label = QString(), qreal scale = 1, int decimals = 0, const QString &suffix = QString(), qreal step = 1)
@@ -794,7 +879,9 @@ struct Builder {
             return -1;
         };
         const QString name = label.isEmpty() ? s->label : label;
-        if (choices.size() <= 4 && Segmented::widthFor(texts, card->fontMetrics()) <= 300) {
+        const qreal ratio = card->devicePixelRatioF();
+        const bool pictured = !choicePicture(id, choices.isEmpty() ? 0 : choices.first().value.toInt(), Qt::black, ratio).isNull();
+        if (!pictured && choices.size() <= 4 && Segmented::widthFor(texts, card->fontMetrics()) <= 300) {
             auto *control = new Segmented(texts, card);
             QStringList tips;
             Q_FOREACH (const R::Choice &c, choices) tips << c.tip;
@@ -805,7 +892,8 @@ struct Builder {
         }
         auto *combo = new QComboBox(card);
         Q_FOREACH (const R::Choice &c, choices) {
-            combo->addItem(c.text, c.value);
+            const QIcon picture = pictured ? choicePicture(id, c.value.toInt(), card->palette().color(QPalette::Text), ratio) : QIcon();
+            combo->addItem(picture, c.text, c.value);
             if (!c.tip.isEmpty()) combo->setItemData(combo->count() - 1, c.tip, Qt::ToolTipRole);
         }
         combo->setMaximumWidth(controlWidth + 30);
@@ -1471,7 +1559,9 @@ QVector<CardDef> makeCards()
     add(QStringLiteral("appearance"), QStringLiteral("font"), i18nc("settings card", "Interface"),
         {QStringLiteral("StudioInterfaceSize"), QStringLiteral("use_custom_system_font"), QStringLiteral("custom_system_font"), QStringLiteral("custom_font_size")},
         QStringLiteral("text size typeface font interface size scale density bigger smaller zoom ui chrome buttons"), [](Builder &b) {
-            b.choice(QStringLiteral("StudioInterfaceSize"), i18nc("how large the interface is", "Size"));
+            Number interfaceSize(i18nc("how large the interface is", "Size"), 1, 0, QStringLiteral("%"), 5);
+            interfaceSize.onRelease = true;
+            b.number(QStringLiteral("StudioInterfaceSize"), interfaceSize);
             b.toggle(QStringLiteral("use_custom_system_font"));
             auto *family = new QFontComboBox(b.card);
             family->setMaximumWidth(controlWidth + 30);

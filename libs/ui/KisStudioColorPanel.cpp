@@ -15,6 +15,9 @@
 #include <array>
 
 #include <QActionGroup>
+#include <kactioncollection.h>
+#include "KisMainWindow.h"
+#include "KisPart.h"
 #include <QApplication>
 #include <QClipboard>
 #include <QKeyEvent>
@@ -25,6 +28,7 @@
 #include <QMap>
 #include <QMenu>
 #include <QMouseEvent>
+#include <QContextMenuEvent>
 #include <QPainter>
 #include <QPainterPath>
 #include <QPointer>
@@ -1175,6 +1179,87 @@ private:
  * How many stops brighter than white the color is painted, for images that can hold it (floating point):
  * a sun and the number. +1 is twice as bright as white, +2 four times. Dragged, typed, reset by a right click.
  */
+/// The color's opacity as a strip from clear to solid over checks: drag or turn the wheel; right click makes it solid
+class AlphaTrack : public QWidget
+{
+public:
+    explicit AlphaTrack(QWidget *parent) : QWidget(parent)
+    {
+        setFixedHeight(14);
+        setCursor(Qt::PointingHandCursor);
+        setToolTip(i18nc("@info:tooltip the current color's opacity", "Opacity"));
+    }
+
+    std::function<void(qreal)> changed;
+
+    void show(const QColor &color, qreal alpha)
+    {
+        m_color = color;
+        m_alpha = alpha;
+        update();
+    }
+
+protected:
+    void set(qreal alpha)
+    {
+        m_alpha = qBound(0.0, alpha, 1.0);
+        update();
+        if (changed) changed(m_alpha);
+    }
+    qreal alphaAt(const QPoint &pos) const { return qreal(pos.x() - 4) / qMax(1, width() - 8); }
+    void mousePressEvent(QMouseEvent *event) override
+    {
+        if (event->button() == Qt::LeftButton) set(alphaAt(event->pos()));
+    }
+    void mouseMoveEvent(QMouseEvent *event) override
+    {
+        if (event->buttons() & Qt::LeftButton) set(alphaAt(event->pos()));
+    }
+    void contextMenuEvent(QContextMenuEvent *event) override
+    {
+        event->accept();
+        set(1.0);
+    }
+    void wheelEvent(QWheelEvent *event) override
+    {
+        event->accept();
+        if (event->angleDelta().y()) set(m_alpha + (event->angleDelta().y() > 0 ? 0.05 : -0.05));
+    }
+    void paintEvent(QPaintEvent *) override
+    {
+        QPainter painter(this);
+        painter.setRenderHint(QPainter::Antialiasing, true);
+        const QRectF track = QRectF(rect()).adjusted(0.5, 2.5, -0.5, -2.5);
+        const QPainterPath shape = KisModernStyle::squircle(track, track.height() / 2);
+        painter.save();
+        painter.setClipPath(shape);
+        const qreal cell = track.height() / 2;
+        for (int i = 0; i * cell < track.width(); i++) {
+            for (int j = 0; j < 2; j++) {
+                painter.fillRect(QRectF(track.left() + i * cell, track.top() + j * cell, cell, cell), (i + j) % 2 ? QColor(200, 200, 200) : QColor(255, 255, 255));
+            }
+        }
+        QColor clear = m_color;
+        clear.setAlphaF(0.0);
+        QColor solid = m_color;
+        solid.setAlphaF(1.0);
+        QLinearGradient ramp(track.topLeft(), track.topRight());
+        ramp.setColorAt(0, clear);
+        ramp.setColorAt(1, solid);
+        painter.fillRect(track, ramp);
+        painter.restore();
+        // the value: a ring on the strip
+        const qreal x = 4 + m_alpha * (width() - 8);
+        painter.setPen(QPen(palette().color(QPalette::WindowText), 1.5));
+        painter.setBrush(Qt::NoBrush);
+        painter.drawEllipse(QPointF(x, height() / 2.0), height() / 2.0 - 1.5, height() / 2.0 - 1.5);
+    }
+
+private:
+    QColor m_color {Qt::black};
+    qreal m_alpha {1.0};
+};
+
 class IntensityChip : public QWidget
 {
 public:
@@ -1372,9 +1457,14 @@ struct KisStudioColorPanel::Private
 
     /// Set while the panel sets the color itself, so that its echo isn't taken for an outside change
     bool applying {false};
+    AlphaTrack *alphaTrack {nullptr};
+    qreal alpha {1.0};
 
-    void applyColor(const KoColor &color)
+    void applyColor(const KoColor &picked)
     {
+        // the opacity on the alpha track stays as hues and shades are picked
+        KoColor color = picked;
+        if (alphaTrack && alphaTrack->isVisible()) color.setOpacity(alpha);
         currentColor = color;
         if (!canvas || !canvas->resourceManager()) return;
         applying = true;
@@ -1693,6 +1783,21 @@ KisStudioColorPanel::KisStudioColorPanel()
         styles->popup(d->styleButton->mapToGlobal(QPoint(0, d->styleButton->height())));
     });
     row->addWidget(d->styleButton);
+    // the eyedropper: the color sampler tool, whose action carries its key; Alt on the canvas samples too
+    auto *sampler = new QToolButton(contents);
+    sampler->setAutoRaise(true);
+    sampler->setFocusPolicy(Qt::NoFocus);
+    sampler->setIconSize(QSize(20, 20));
+    sampler->setIcon(KisIconUtils::loadIcon(QStringLiteral("studio_sampler")));
+    auto samplerAction = []() -> QAction * {
+        KisMainWindow *window = KisPart::instance()->currentMainwindow();
+        return window ? window->actionCollection()->action(QStringLiteral("KritaSelected/KisToolColorSampler")) : nullptr;
+    };
+    sampler->setToolTip(i18nc("@info:tooltip", "Sample a color"));
+    connect(sampler, &QToolButton::clicked, this, [samplerAction]() {
+        if (QAction *action = samplerAction()) action->trigger();
+    });
+    row->addWidget(sampler);
     d->intensityChip = new IntensityChip(contents);
     d->intensityChip->hide();
     d->intensityChip->started = [this]() { d->remember(); };
@@ -1767,6 +1872,32 @@ KisStudioColorPanel::KisStudioColorPanel()
         connect(gradientAction, &QAction::toggled, gradientLine, [gradientLine](bool on) {
             gradientLine->setVisible(on);
             KisConfig(false).writeEntry("StudioColorGradient", on);
+        });
+    }
+
+    {
+        // the color's opacity, for fills and drops (brushes have their own); shown when chosen, as the gradient is
+        d->alphaTrack = new AlphaTrack(contents);
+        d->alphaTrack->changed = [this](qreal alpha) {
+            d->alpha = alpha;
+            if (!d->canvas || !d->canvas->resourceManager()) return;
+            KoColor color = d->canvas->resourceManager()->foregroundColor();
+            color.setOpacity(alpha);
+            d->applying = true;
+            d->canvas->resourceManager()->setForegroundColor(color);
+            d->applying = false;
+        };
+        layout->addWidget(d->alphaTrack);
+        const bool shown = KisConfig(true).readEntry<bool>("StudioColorAlpha", false);
+        d->alphaTrack->setVisible(shown);
+        QAction *alphaAction = styles->addAction(i18nc("@item:inmenu color picker, the opacity strip", "Opacity"));
+        alphaAction->setCheckable(true);
+        alphaAction->setChecked(shown);
+        connect(alphaAction, &QAction::toggled, d->alphaTrack, [this](bool on) {
+            d->alphaTrack->setVisible(on);
+            KisConfig(false).writeEntry("StudioColorAlpha", on);
+            // hidden, colors are solid again
+            if (!on && d->alpha < 1.0 && d->alphaTrack->changed) d->alphaTrack->changed(1.0);
         });
     }
 
@@ -2040,6 +2171,11 @@ void KisStudioColorPanel::setCanvas(KoCanvasBase *canvas)
                                     [this](int key, const QVariant &value) {
                                         if (key == KoCanvasResource::ForegroundColor && !d->applying) {
                                             d->showColor(value.value<KoColor>());
+                                        }
+                                        if (key == KoCanvasResource::ForegroundColor && d->alphaTrack) {
+                                            const KoColor color = value.value<KoColor>();
+                                            d->alpha = color.opacityF();
+                                            d->alphaTrack->show(color.toQColor(), d->alpha);
                                         }
                                     });
     d->showColor(canvas->resourceManager()->foregroundColor());
