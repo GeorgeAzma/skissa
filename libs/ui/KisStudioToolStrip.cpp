@@ -1479,6 +1479,24 @@ void KisStudioToolStrip::setOptionWidgets(const QList<QPointer<QWidget>> &widget
             addGutter(widget);
         }
 
+        // the colorize mask: coloring it again on the bar, its switches behind ⋯; its colors and amounts stay in its form
+        if (QAbstractButton *update = widget->findChild<QAbstractButton *>(QStringLiteral("btnUpdate"))) {
+            if (widget->findChild<QWidget *>(QStringLiteral("colorView"))) {
+                addGap();
+                QToolButton *again = addButton(KisIconUtils::loadIcon(QStringLiteral("studio_refresh")),
+                                               i18nc("@info:tooltip colorize mask: color it again from its strokes", "Update"));
+                again->setCheckable(false);
+                QPointer<QAbstractButton> target = update;
+                connect(again, &QToolButton::clicked, this, [target]() {
+                    if (target) target->click();
+                });
+                tuckOption(update);
+                for (const char *name : {"chkAutoUpdates", "chkShowKeyStrokes", "chkShowOutput", "chkLimitToDevice"}) {
+                    addMoreSwitch(widget->findChild<QAbstractButton *>(QLatin1String(name)));
+                }
+            }
+        }
+
         if (QObject *manager = widget->property("studioTextOptions").value<QObject *>()) text = manager;
 
         // guides: their kinds, the chosen one's switches, showing them
@@ -1521,6 +1539,13 @@ void KisStudioToolStrip::setOptionWidgets(const QList<QPointer<QWidget>> &widget
             if (QSpinBox *threshold = withId<QSpinBox>(widget, QStringLiteral("sliderThreshold"))) {
                 addGap();
                 mirrorSpin(threshold, int(KisStudioScrubber::Kind::Threshold), i18nc("@info:tooltip how alike colors are filled as one", "Threshold"), 8);
+            }
+            // switches set now and then, behind ⋯ (enclose and fill puts its own there)
+            if (!withId<QWidget>(widget, QStringLiteral("sectionEnclosingMethod"))) {
+                for (const char *id : {"checkBoxAntiAlias", "checkBoxSelectionAsBoundary", "checkBoxCustomBlendingOptions"}) {
+                    addMoreSwitch(withId<QAbstractButton>(widget, QLatin1String(id)));
+                }
+                addMoreCommand(withId<QAbstractButton>(widget, QStringLiteral("buttonReset")), i18nc("fill: its options as they first were", "Reset"));
             }
         }
     }
