@@ -133,6 +133,20 @@ QIcon layersIcon(const QColor &ink, bool pointer)
     });
 }
 
+/// Two layers inside their group's frame: the whole group moves
+QIcon groupIcon(const QColor &ink)
+{
+    return drawnIcon([ink](QPainter &p, qreal s) {
+        p.setPen(line(ink, 1.4 * s));
+        p.setBrush(Qt::NoBrush);
+        p.drawPath(KisModernStyle::squircle(QRectF(2 * s, 2 * s, 16 * s, 16 * s), 3.5 * s));
+        p.setPen(Qt::NoPen);
+        p.setBrush(ink);
+        p.drawPath(KisModernStyle::squircle(QRectF(5 * s, 5 * s, 6 * s, 6 * s), 1.5 * s));
+        p.drawPath(KisModernStyle::squircle(QRectF(9 * s, 9 * s, 6 * s, 6 * s), 1.5 * s));
+    });
+}
+
 /// A frame of \p ratio (width over height), dashed when free (0)
 QIcon aspectIcon(const QColor &ink, qreal ratio)
 {
@@ -1380,10 +1394,16 @@ void KisStudioToolStrip::setOptionWidgets(const QList<QPointer<QWidget>> &widget
         if (widget->objectName() == QLatin1String("WdgMoveTool") || widget->findChild<QAbstractButton *>(QStringLiteral("radioFirstLayer"))) {
             QAbstractButton *underPointer = widget->findChild<QAbstractButton *>(QStringLiteral("radioFirstLayer"));
             QAbstractButton *current = widget->findChild<QAbstractButton *>(QStringLiteral("radioSelectedLayer"));
+            QAbstractButton *group = widget->findChild<QAbstractButton *>(QStringLiteral("radioGroup"));
             if (underPointer && current) {
                 addGap();
                 mirror(underPointer, layersIcon(ink, true));
                 mirror(current, layersIcon(ink, false));
+                // all three on the bar, the form's box of them goes
+                if (group) {
+                    mirror(group, groupIcon(ink));
+                    tuck(widget->findChild<QWidget *>(QStringLiteral("grpSelectionMethod")));
+                }
             }
         }
 
