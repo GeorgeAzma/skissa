@@ -19,6 +19,8 @@
 #include "KisResourceServerProvider.h"
 #include <kis_paintop_preset_icon_library.h>
 #include <KisResourceUserOperations.h>
+#include <KisResourceModel.h>
+#include <QRegularExpression>
 #include "widgets/KisBrushListArranger.h"
 
 #include <kstandardguiitem.h>
@@ -177,22 +179,7 @@ void KisPresetSaveWidget::savePreset()
     bool success = true;
 
     if (m_useNewBrushDialog) {
-        KisPaintOpPresetSP newPreset = curPreset->clone().dynamicCast<KisPaintOpPreset>();
-        newPreset->setResourceId(-1); // so it won't confuse anything into overwriting
-        newPreset->setFilename(presetFileName);
-        newPreset->setName(m_useNewBrushDialog ? newBrushNameTexField->text() : curPreset->name());
-        newPreset->setImage(brushPresetThumbnailWidget->cutoutOverlay());
-        newPreset->setValid(true);
-        newPreset->setStorageLocation("");
-        if (!KisResourceUserOperations::addResourceWithUserInput(this, newPreset)) {
-            success = false;
-        }
-        // found where the brush it came from is
-        if (success) KisBrushListArranger::placeCopy(curPreset->resourceId(), curPreset->filename(), newPreset->resourceId(), newPreset->filename());
-
-        // trying to get brush preset to load after it is created
-        if (success) Q_EMIT resourceSelected(newPreset);
-
+        success = addCopy(curPreset, newBrushNameTexField->text(), brushPresetThumbnailWidget->cutoutOverlay());
     }
     else { // saving a preset that is replacing an existing one
         curPreset->setName(m_useNewBrushDialog ? newBrushNameTexField->text() : curPreset->name());
@@ -220,6 +207,58 @@ void KisPresetSaveWidget::savePreset()
 }
 
 
+
+bool KisPresetSaveWidget::addCopy(KisPaintOpPresetSP preset, const QString &name, const QImage &image)
+{
+    QString presetFileName = QString(name).replace(' ', '_').replace('.', '_');
+    const QString extension = preset->defaultFileExtension();
+    if (!presetFileName.endsWith(extension)) {
+        presetFileName.append(extension);
+    }
+    KisPaintOpPresetSP newPreset = preset->clone().dynamicCast<KisPaintOpPreset>();
+    newPreset->setResourceId(-1); // so it won't confuse anything into overwriting
+    newPreset->setFilename(presetFileName);
+    newPreset->setName(name);
+    newPreset->setImage(image);
+    newPreset->setValid(true);
+    newPreset->setStorageLocation("");
+    if (!KisResourceUserOperations::addResourceWithUserInput(this, newPreset)) {
+        return false;
+    }
+    // found where the brush it came from is
+    KisBrushListArranger::placeCopy(preset->resourceId(), preset->filename(), newPreset->resourceId(), newPreset->filename());
+    // trying to get brush preset to load after it is created
+    Q_EMIT resourceSelected(newPreset);
+    return true;
+}
+
+void KisPresetSaveWidget::saveCopy()
+{
+    KisPaintOpPresetSP preset = m_resourceProvider ? m_resourceProvider->currentPreset() : KisPaintOpPresetSP();
+    if (!preset) return;
+    // "Flow 2", or the next number neither a brush's name nor a file holds
+    QString base = preset->name();
+    const QRegularExpression numbered(QStringLiteral("^(.*\\S) (\\d+)$"));
+    int n = 2;
+    const QRegularExpressionMatch match = numbered.match(base);
+    if (match.hasMatch()) {
+        base = match.captured(1);
+        n = match.captured(2).toInt() + 1;
+    }
+    KisResourceModel model(ResourceType::PaintOpPresets);
+    model.setResourceFilter(KisResourceModel::ShowAllResources);
+    QString name;
+    for (;; n++) {
+        name = QStringLiteral("%1 %2").arg(base).arg(n);
+        const QString file = QString(name).replace(' ', '_').replace('.', '_') + preset->defaultFileExtension();
+        if (!KisResourceUserOperations::resourceNameIsAlreadyUsed(&model, name) && model.resourcesForFilename(file).isEmpty()) {
+            break;
+        }
+    }
+    if (addCopy(preset, name, preset->image()) && m_favoriteResourceManager) {
+        m_favoriteResourceManager->updateFavoritePresets();
+    }
+}
 
 void KisPresetSaveWidget::saveScratchPadThumbnailArea(QImage image)
 {

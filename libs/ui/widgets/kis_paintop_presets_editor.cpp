@@ -846,6 +846,11 @@ void KisPaintOpPresetsEditor::slotSaveNewBrushPreset() {
     saveDialog->showDialog();
 }
 
+void KisPaintOpPresetsEditor::slotSaveBrushCopy()
+{
+    saveDialog->saveCopy();
+}
+
 void KisPaintOpPresetsEditor::slotToggleDetach(bool detach)
 {
     Q_EMIT toggleDetachState(detach);

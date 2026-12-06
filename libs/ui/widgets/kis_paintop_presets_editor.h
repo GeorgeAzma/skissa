@@ -105,6 +105,7 @@ private Q_SLOTS:
     void slotSwitchShowPresets(bool visible);
     void slotSaveBrushPreset();
     void slotSaveNewBrushPreset();
+    void slotSaveBrushCopy();
     void slotToggleDetach(bool detach);
     void slotUpdateEffectiveLodAvailable(bool value);
 

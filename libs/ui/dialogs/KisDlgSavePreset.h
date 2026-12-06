@@ -51,12 +51,15 @@ public Q_SLOTS:
 
     void loadImageFromFile();
     void savePreset();
+    /// A copy of the current brush saved at once, with its picture, named by the next free number
+    void saveCopy();
     void loadScratchpadThumbnail();
     void loadExistingThumbnail();
     void loadImageFromLibrary();
 
 
 private:
+    bool addCopy(KisPaintOpPresetSP preset, const QString &name, const QImage &image);
     bool m_useNewBrushDialog {false};
     KisFavoriteResourceManager * m_favoriteResourceManager {0};
     QImage scratchPadThumbnailArea;

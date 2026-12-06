@@ -670,7 +670,7 @@ void KisPaintopBox::showFullEditor()
 
 void KisPaintopBox::savePreset(bool asNew)
 {
-    QMetaObject::invokeMethod(m_presetsEditor, asNew ? "slotSaveNewBrushPreset" : "slotSaveBrushPreset");
+    QMetaObject::invokeMethod(m_presetsEditor, asNew ? "slotSaveBrushCopy" : "slotSaveBrushPreset");
 }
 
 QWidget *KisPaintopBox::presetChip() const
