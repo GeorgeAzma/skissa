@@ -786,8 +786,14 @@ void KisTagChooserWidget::cacheSelectedTag()
 void KisTagChooserWidget::restoreTagFromCache()
 {
     if (d->cachedTag && d->included.isEmpty()) {
+        const int before = currentIndex();
         setCurrentItem(d->cachedTag->url());
         d->cachedTag = nullptr;
+        // the same row kept sends no change, but the list under it was reset too (an image's resources added): it
+        // filters again, or it stays empty
+        if (currentIndex() == before) {
+            if (KisTagSP tag = currentlySelectedTag()) Q_EMIT sigTagChosen(tag);
+        }
     }
 }
 

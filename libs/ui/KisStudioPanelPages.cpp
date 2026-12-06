@@ -311,11 +311,11 @@ public:
             QPainter painter(m_fade);
             QLinearGradient fade(0, 0, 0, m_fade->height());
             QColor ink = m_fade->palette().color(QPalette::Window);
-            ink.setAlphaF(0.0);
-            fade.setColorAt(0, ink);
-            ink.setAlphaF(0.85);
-            fade.setColorAt(0.45, ink);
-            fade.setColorAt(1, ink);
+            for (int i = 0; i <= 4; i++) {
+                const qreal t = i / 4.0;
+                ink.setAlphaF(0.6 * t * t);
+                fade.setColorAt(t, ink);
+            }
             painter.fillRect(m_fade->rect(), fade);
             return true;
         }
@@ -357,7 +357,7 @@ private:
         const int height = m_controls->sizeHint().height();
         const QRect at(side, m_picture->height() - height - side, m_picture->width() - 2 * side, height);
         m_controls->setGeometry(at);
-        if (m_fade) m_fade->setGeometry(0, at.top() - height, m_picture->width(), m_picture->height() - at.top() + height);
+        if (m_fade) m_fade->setGeometry(0, at.top() - side, m_picture->width(), m_picture->height() - at.top() + side);
     }
 
     void update()

@@ -1557,11 +1557,11 @@ QVector<CardDef> makeCards()
             b.showWhen(b.color(QStringLiteral("canvasBorderColor"), false, i18nc("around the image", "Color")), [current]() { return current() == 1; });
         });
     add(QStringLiteral("appearance"), QStringLiteral("font"), i18nc("settings card", "Interface"),
-        {QStringLiteral("StudioInterfaceSize"), QStringLiteral("use_custom_system_font"), QStringLiteral("custom_system_font"), QStringLiteral("custom_font_size")},
+        {QStringLiteral("kritadisplayrc StudioInterfaceSize"), QStringLiteral("use_custom_system_font"), QStringLiteral("custom_system_font"), QStringLiteral("custom_font_size")},
         QStringLiteral("text size typeface font interface size scale density bigger smaller zoom ui chrome buttons"), [](Builder &b) {
             Number interfaceSize(i18nc("how large the interface is", "Size"), 1, 0, QStringLiteral("%"), 5);
             interfaceSize.onRelease = true;
-            b.number(QStringLiteral("StudioInterfaceSize"), interfaceSize);
+            b.number(QStringLiteral("kritadisplayrc StudioInterfaceSize"), interfaceSize);
             b.toggle(QStringLiteral("use_custom_system_font"));
             auto *family = new QFontComboBox(b.card);
             family->setMaximumWidth(controlWidth + 30);
