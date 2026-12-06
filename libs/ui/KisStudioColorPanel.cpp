@@ -3,6 +3,7 @@
  *
  *  SPDX-License-Identifier: GPL-2.0-or-later
  */
+#include "widgets/KisPopupCloser.h"
 #include "KisStudioColorPanel.h"
 
 #include <limits>
@@ -784,6 +785,7 @@ public:
     Swatches(int chipSize, QWidget *parent) : QWidget(parent), m_chip(chipSize)
     {
         setFixedHeight(chipSize);
+        KisPopupCloser::markDragSource(this);
     }
 
     void setColors(const QVector<QColor> &colors)

@@ -30,6 +30,10 @@ public:
     /// For every popup and menu: a press on what opened it closes it, and doesn't open it again
     static void installToggle();
 
+    /// Things are dragged out of \p source (colors, items): a press on it closes popups only when let go
+    /// without a drag, so what is dragged can be dropped on an open popup
+    static void markDragSource(QWidget *source);
+
     /// Off: the popup stays when the pointer goes elsewhere (pinned)
     void setEnabled(bool enabled) { m_enabled = enabled; }
     /// What opened the popup, if it wasn't known when the closer was made
@@ -48,6 +52,8 @@ private:
     int m_reach = -1;
     bool m_wasActive = false;
     bool m_enabled = true;
+    /// Pressed on a drag source: the popup closes when that press is let go, unless a drag took it
+    bool m_closeOnRelease = false;
 };
 
 #endif // KISPOPUPCLOSER_H

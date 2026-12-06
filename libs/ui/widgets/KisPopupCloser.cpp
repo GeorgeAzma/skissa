@@ -331,10 +331,27 @@ bool KisPopupCloser::isInside(QWidget *widget) const
     return false;
 }
 
+void KisPopupCloser::markDragSource(QWidget *source)
+{
+    if (source) source->setProperty("skissaDragSource", true);
+}
+
+namespace {
+bool isDragSource(QWidget *widget)
+{
+    for (; widget; widget = widget->parentWidget()) {
+        if (widget->property("skissaDragSource").toBool()) return true;
+        if (widget->isWindow()) break;
+    }
+    return false;
+}
+}
+
 bool KisPopupCloser::eventFilter(QObject *watched, QEvent *event)
 {
     if (!m_popup->isVisible() || !m_enabled) {
         m_wasActive = false;
+        m_closeOnRelease = false;
         return false;
     }
 
@@ -375,9 +392,24 @@ bool KisPopupCloser::eventFilter(QObject *watched, QEvent *event)
         // the mouse press Windows makes from a pen's comes after the popup is gone: it must not open it again
         if (onAnchor && event->type() == QEvent::TabletPress) AnchorGuard::instance()->arm(m_anchor, m_shownAt, m_reach);
         if (onAnchor && event->type() == QEvent::MouseButtonPress) AnchorGuard::instance()->swallowRelease(widget);
+        if (!onAnchor && isDragSource(widget)) {
+            m_closeOnRelease = true;
+            break;
+        }
         m_popup->close();
         return onAnchor;
     }
+    case QEvent::MouseButtonRelease:
+    case QEvent::TabletRelease:
+        // a drag ends without a release reaching here, so a popup a drop went to stays
+        if (m_closeOnRelease) {
+            m_closeOnRelease = false;
+            m_popup->close();
+        }
+        break;
+    case QEvent::DragEnter:
+        m_closeOnRelease = false;
+        break;
     default:
         break;
     }

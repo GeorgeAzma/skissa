@@ -3,6 +3,7 @@
  *
  *  SPDX-License-Identifier: GPL-2.0-or-later
  */
+#include "widgets/KisPopupCloser.h"
 #include "KisStudioBarButtons.h"
 #include "KisStudioTools.h"
 
@@ -255,6 +256,7 @@ KisStudioBarButtons::KisStudioBarButtons(KisMainWindow *mainWindow, QWidget *par
     d->place = place;
     setObjectName(place == TopBar ? QStringLiteral("studioBarButtons") : QStringLiteral("studioPillButtons"));
     setAcceptDrops(true);
+    KisPopupCloser::markDragSource(this);
     d->layout = new QHBoxLayout(this);
     if (place == TopBar) {
         d->layout->setContentsMargins(KisModernStyle::space2, 0, KisModernStyle::space1, 0);

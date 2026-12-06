@@ -170,9 +170,9 @@ Work in this order; tick as you go. Read `docs/skissa/devtools.md` "Testing besi
 
 ## Ratings picks (Dec 6; `ratings.md`)
 - [x] Crash risks (fixed, see `ratings.md`): Under lines' `d.found.result()` uncaught; `blockingMap` callers in KisColorAreas, KisColorDrop, KisStudioSelectionAdjust; `processEvents` in `KisStudioEffectOverlay::keepBeforeClosing`.
-- [ ] Merge overlapping effects without losing function or quality: Shape into Distance (Shape as its first picture), Radial blur's rays with Light's spikes. Old ids must still open (keep the filter ids registered, retired from pickers).
+- [x] Merge overlapping effects: neither is lossless, so both stay. Radial blur's rays stream from one middle (god rays), Light's Star is each light's diffraction; they already share `shineOf`. Shape's Grow, Bevel and moved Shadow have no ramp form, so folding Shape into Distance would lose them; the overlap is only that both draw outlines and glows.
 - [x] Linear on by default for the light blend modes in new layers (the switch remembers; existing layers untouched). Upstream reads the plain mode already (`skissa-linear` attribute), so files stay compatible.
-- [ ] Retire what upstream compatibility allows: digital colors mixer, LUT management (Settings only), Measure, Compare layers (into a peek), Krita filters a Skissa effect covers (out of pickers, in Find only; ids stay so files open), Bezier and magnetic selection forms. Check first which are already gone.
+- [x] Retire: the mixer, LUT, compositions and grid panels were already not built; Bezier and magnetic selection already off the Select slot; Krita's covered filters already in `KisRetiredEffects`. Measure left the Guides slot (Find opens it). Compare layers is a peek: Alt+C tapped shows the lower layer in place of the upper, held it goes back when let go.
 - [ ] Heavy effects off the GUI thread (`KisFilterManager::apply`), only if nothing is lost (undo order, preview, cancel).
 - [ ] Color drop: reuse the preview's fill when the selection and antialiasing are the same; only if results are identical.
 - [ ] Pinned brush settings re-reading the whole editor; picking layers reading every layer: fix if safe, else write why not.

@@ -3,6 +3,7 @@
  *
  *  SPDX-License-Identifier: GPL-2.0-or-later
  */
+#include "widgets/KisPopupCloser.h"
 #include "KisStudioToolRail.h"
 
 #include <algorithm>
@@ -173,7 +174,7 @@ QVector<ToolSlot> toolSlots()
         {QStringLiteral("text"), i18nc("@info:tooltip tool slot", "Text"), QStringLiteral("studio_text"), BrushMode::None,
          {QStringLiteral("SvgTextTool")}},
         {QStringLiteral("guides"), i18nc("@info:tooltip tool slot", "Guides"), QStringLiteral("studio_guides"), BrushMode::None,
-         {QStringLiteral("KisAssistantTool"), QStringLiteral("KritaShape/KisToolMeasure")}},
+         {QStringLiteral("KisAssistantTool")}},
     };
 }
 
@@ -788,6 +789,7 @@ KisStudioToolRail::KisStudioToolRail(KisMainWindow *mainWindow, QWidget *parent)
     connect(mainWindow, &KisMainWindow::themeChanged, this, [this]() { QTimer::singleShot(0, this, &KisStudioToolRail::rebuild); });
     setAcceptDrops(true);
     setMouseTracking(true);
+    KisPopupCloser::markDragSource(this);
 
     d->layout = new QVBoxLayout(this);
     d->layout->setContentsMargins(KisModernStyle::space1, KisModernStyle::space1, KisModernStyle::space1, KisModernStyle::space1);
