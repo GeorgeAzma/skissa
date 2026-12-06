@@ -55,6 +55,8 @@ struct Plan {
     QVector<Step> steps;
     /// 0: plain blurs; toward 1, ever weaker edges are held
     qreal edges {0};
+    /// averaged in linear light (an sRGB-encoded integer image decoded first), so blurs don't darken between colors
+    bool light {false};
 
     float coarse() const;
     bool changesNothing() const;

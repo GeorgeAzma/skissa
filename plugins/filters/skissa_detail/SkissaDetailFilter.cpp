@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <KoColorProfile.h>
 
 #include <KoChannelInfo.h>
 #include <KoColorConversionTransformation.h>
@@ -214,7 +215,10 @@ KoID SkissaDetailFilter::idOf(Kind kind, bool earlier)
 Plan SkissaDetailFilter::planAt(const KisFilterConfigurationSP config, int lod) const
 {
     KisLodTransformScalar t(lod);
-    return planOf(m_kind, *config).scaled(t.scale(1.0));
+    Plan plan = planOf(m_kind, *config).scaled(t.scale(1.0));
+    // Krita's own blurs keep Krita's look; Skissa's are in light when made since it was offered
+    plan.light = !m_earlier && m_kind != Kind::HighPass && m_kind != Kind::Sharpen && config->getBool("light", false);
+    return plan;
 }
 
 QRect SkissaDetailFilter::neededRect(const QRect &rect, const KisFilterConfigurationSP config, int lod) const
@@ -350,6 +354,30 @@ std::vector<quint8> SkissaDetailFilter::rendered(const Plan &plan, KisPaintDevic
     // integers hold 0 to 1; floats keep what goes past
     const bool fit = type != KoChannelInfo::FLOAT16 && type != KoChannelInfo::FLOAT32 && type != KoChannelInfo::FLOAT64;
 
+    // an integer image is taken as sRGB-encoded unless its profile says linear
+    const bool decode = plan.light && (layout == Layout::U8 || layout == Layout::U16) && !(cs->profile() && cs->profile()->isLinear());
+    static const std::vector<float> fromEncoded = [] {
+        std::vector<float> table(65536);
+        for (int i = 0; i < 65536; i++) {
+            const double c = i / 65535.0;
+            table[size_t(i)] = float(c <= 0.04045 ? c / 12.92 : std::pow((c + 0.055) / 1.055, 2.4));
+        }
+        return table;
+    }();
+    static const std::vector<float> toEncoded = [] {
+        std::vector<float> table(4097);
+        for (int i = 0; i <= 4096; i++) {
+            const double c = i / 4096.0;
+            table[size_t(i)] = float(c <= 0.0031308 ? c * 12.92 : 1.055 * std::pow(c, 1 / 2.4) - 0.055);
+        }
+        return table;
+    }();
+    auto encode = [](float v) {
+        const float at = std::clamp(v, 0.0f, 1.0f) * 4096;
+        const int i = std::min(4095, int(at));
+        return toEncoded[size_t(i)] + (toEncoded[size_t(i) + 1] - toEncoded[size_t(i)]) * (at - i);
+    };
+
     const int pixelSize = cs->pixelSize();
     std::vector<quint8> raw(size_t(source.width()) * source.height() * pixelSize);
     SkissaPixels::readOriginal(device, source, raw.data());
@@ -386,6 +414,9 @@ std::vector<quint8> SkissaDetailFilter::rendered(const Plan &plan, KisPaintDevic
         case Layout::Converted: std::copy_n(converted.data() + i * 4, 4, value); break;
         }
         const float alpha = std::clamp(value[3], 0.0f, 1.0f);
+        if (decode) {
+            for (int c = 0; c < 3; c++) value[c] = fromEncoded[size_t(std::lround(std::clamp(value[c], 0.0f, 1.0f) * 65535))];
+        }
         for (int c = 0; c < 3; c++) planes.plane[c][i] = value[c] * alpha;
         planes.plane[3][i] = alpha;
     }
@@ -403,6 +434,7 @@ std::vector<quint8> SkissaDetailFilter::rendered(const Plan &plan, KisPaintDevic
             float v = value[3] > 1e-6f ? result.plane[c][i] / value[3] : 0.0f;
             if (!std::isfinite(v)) v = 0;
             value[c] = fit ? std::clamp(v, 0.0f, 1.0f) : v;
+            if (decode) value[c] = encode(value[c]);
         }
         switch (layout) {
         case Layout::U8: {
@@ -484,6 +516,7 @@ KisFilterConfigurationSP SkissaDetailFilter::defaultConfiguration(KisResourcesIn
         config->setProperty("edges", 0.0);
         break;
     }
+    if (!m_earlier && m_kind != Kind::HighPass && m_kind != Kind::Sharpen) config->setProperty("light", true);
     return config;
 }
 

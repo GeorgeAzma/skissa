@@ -288,6 +288,7 @@ struct SkissaDetailWidget::Private {
     KisPaintDeviceSP original;
     KisStudioCurve curve {flatCurve()};
     qreal edges {0};
+    bool light {true};
     QVector<Preset> presets;
     QVector<QImage> pictures;
 
@@ -393,6 +394,7 @@ void SkissaDetailWidget::setConfiguration(const KisPropertiesConfigurationSP con
 {
     d->curve = config ? KisStudioCurve::fromString(config->getString("curve"), flatCurve()) : flatCurve();
     d->edges = config ? qBound(0.0, config->getDouble("edges", 0), 1.0) : 0;
+    d->light = config ? config->getBool("light", false) : true;
     refresh();
 }
 
@@ -402,6 +404,7 @@ KisPropertiesConfigurationSP SkissaDetailWidget::configuration() const
     KisFilterConfigurationSP config = filter->factoryConfiguration(KisGlobalResourcesInterface::instance());
     config->setProperty("curve", d->curve.toString());
     config->setProperty("edges", d->edges);
+    if (d->light) config->setProperty("light", true);
     return config;
 }
 
