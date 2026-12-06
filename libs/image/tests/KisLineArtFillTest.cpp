@@ -21,6 +21,7 @@
 #include "kis_paint_device.h"
 #include "kis_pixel_selection.h"
 #include "floodfill/kis_scanline_fill.h"
+#include "floodfill/KisLineArtRegions.h"
 
 /**
  * Line-art fills on drawn cases: how much of the shape a fill from inside covers (missed) and how much it
@@ -36,12 +37,15 @@ private Q_SLOTS:
     void testSketchy();
     void testThinShape();
     void testWideGap();
+    void testRegions();
     void testImage();
 };
 
 namespace
 {
 constexpr int side = 400;
+/// Fill by the merge tree of the lines (KisLineArtRegions), with no gap, instead of the gap each case gives
+bool byRegions = false;
 
 struct Result {
     int missed {0};
@@ -62,8 +66,9 @@ KisPixelSelectionSP fill(const QImage &lines, const QPoint &seed, int gap, bool 
     KisFillPainter painter;
     painter.setFillThreshold(8);
     painter.setOpacitySpread(100);
-    painter.setCloseGap(gap);
+    painter.setCloseGap(byRegions ? 0 : gap);
     painter.setLineArt(underLines, 4);
+    painter.setLineArtRegions(byRegions);
     painter.setAntiAlias(false);
     painter.setCareForSelection(false);
     painter.setUseCompositing(true);
@@ -73,8 +78,9 @@ KisPixelSelectionSP fill(const QImage &lines, const QPoint &seed, int gap, bool 
 }
 
 /// Missed: pixels of \p inside left out; spilled: pixels filled outside \p allowed
-Result judge(const QString &name, const QImage &lines, KisPixelSelectionSP filled, const QImage &inside, const QImage &allowed)
+Result judge(const QString &caseName, const QImage &lines, KisPixelSelectionSP filled, const QImage &inside, const QImage &allowed)
 {
+    const QString name = byRegions ? "regions-" + caseName : caseName;
     const QImage mask = filled->convertToQImage(nullptr, 0, 0, side, side);
     Result result;
     QImage picture(side, side, QImage::Format_ARGB32);
@@ -163,11 +169,10 @@ void KisLineArtFillTest::testGaps_data()
     QTest::newRow("thin 2 in 4") << 2 << 1.5 << 4;
 }
 
-void KisLineArtFillTest::testGaps()
+namespace
 {
-    QFETCH(int, opening);
-    QFETCH(qreal, width);
-    QFETCH(int, gap);
+void ringCase(int opening, qreal width, int gap)
+{
     const QImage lines = ring(opening, width);
     QPainterPath circle;
     circle.addEllipse(QPointF(200, 200), 140, 140);
@@ -175,6 +180,16 @@ void KisLineArtFillTest::testGaps()
     const Result r = judge(name, lines, fill(lines, QPoint(200, 200), gap), shrunk(circle, width / 2 + 1), shapeOf(circle, width / 2 + 1));
     QVERIFY2(r.missed < 50, qPrintable(QString("missed %1").arg(r.missed)));
     QVERIFY2(r.spilled < 50, qPrintable(QString("spilled %1").arg(r.spilled)));
+}
+
+} // namespace
+
+void KisLineArtFillTest::testGaps()
+{
+    QFETCH(int, opening);
+    QFETCH(qreal, width);
+    QFETCH(int, gap);
+    ringCase(opening, width, gap);
 }
 
 void KisLineArtFillTest::testHair()
@@ -277,10 +292,24 @@ void KisLineArtFillTest::testWideGap()
     QVERIFY2(r.spilled < 50, qPrintable(QString("spilled %1").arg(r.spilled)));
 }
 
+void KisLineArtFillTest::testRegions()
+{
+    // every drawn case again, its regions found with no gap given
+    byRegions = true;
+    const int rings[][3] = {{0, 3, 6}, {4, 3, 8}, {10, 4, 12}, {20, 4, 24}, {30, 6, 32}, {50, 6, 56}};
+    for (const auto &r : rings) ringCase(r[0], r[1], r[2]);
+    ringCase(2, 1.5, 4);
+    testHair();
+    testSketchy();
+    testThinShape();
+    testWideGap();
+    byRegions = false;
+}
+
 void KisLineArtFillTest::testImage()
 {
-    // a drawing of one's own: KRITA_LINEART_IMAGE, seeds as "x,y,gap;x,y,gap" in KRITA_LINEART_SEEDS, each fill written
-    // to KRITA_LINEART_OUT over the drawing
+    // a drawing of one's own: KRITA_LINEART_IMAGE, seeds as "x,y,gap;x,y,gap" in KRITA_LINEART_SEEDS (gap 0: by the merge
+    // tree of its lines), each fill written to KRITA_LINEART_OUT over the drawing
     const QString path = qEnvironmentVariable("KRITA_LINEART_IMAGE");
     if (path.isEmpty()) QSKIP("no KRITA_LINEART_IMAGE");
     const QImage lines = QImage(path).convertToFormat(QImage::Format_ARGB32);
@@ -297,6 +326,7 @@ void KisLineArtFillTest::testImage()
         painter.setOpacitySpread(100);
         painter.setCloseGap(parts[2].toInt());
         painter.setLineArt(true, 4);
+        painter.setLineArtRegions(true);
         painter.setAntiAlias(false);
         painter.setCareForSelection(false);
         painter.setUseCompositing(true);
@@ -305,7 +335,12 @@ void KisLineArtFillTest::testImage()
         QElapsedTimer timer;
         timer.start();
         KisPixelSelectionSP filled;
-        if (qEnvironmentVariableIsSet("KRITA_LINEART_FLOOD_ONLY")) {
+        if (parts[2].toInt() == 0) {
+            // the area the lines enclose, also from a seed on a line (the area beside it)
+            const QSharedPointer<const KisLineArtRegions> regions = KisLineArtRegions::of(device, lines.rect());
+            QVERIFY(regions);
+            filled = regions->selectionAt(seed, true);
+        } else if (qEnvironmentVariableIsSet("KRITA_LINEART_FLOOD_ONLY")) {
             // Krita's flood alone, before the fill reaches under the lines
             filled = new KisPixelSelection();
             KisScanlineFill flood(device, seed, lines.rect());

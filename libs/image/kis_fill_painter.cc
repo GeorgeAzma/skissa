@@ -40,6 +40,7 @@
 #include <KoCompositeOpRegistry.h>
 #include <floodfill/kis_scanline_fill.h>
 #include <floodfill/KisLineArtFill.h>
+#include <floodfill/KisLineArtRegions.h>
 #include "kis_selection_filters.h"
 #include <kis_perspectivetransform_worker.h>
 #include <kis_sequential_iterator.h>
@@ -369,30 +370,43 @@ KisPixelSelectionSP KisFillPainter::createFloodSelection(KisPixelSelectionSP pix
         return pixelSelection;
     }
 
-    KisScanlineFill gc(sourceDevice, startPoint, fillBoundsRect);
-    gc.setThreshold(m_threshold);
-    gc.setOpacitySpread(m_useCompositing ? m_opacitySpread : 100);
-    gc.setCloseGap(m_closeGap);
-
-    if (m_regionFillingMode == RegionFillingMode_FloodFill) {
-        if (m_useSelectionAsBoundary && !pixelSelection.isNull()) {
-            gc.fillSelection(pixelSelection, existingSelection);
-        } else {
-            gc.fillSelection(pixelSelection);
-        }
-    } else {
-        if (m_useSelectionAsBoundary && !pixelSelection.isNull()) {
-            gc.fillSelectionUntilColor(pixelSelection, m_regionFillingBoundaryColor, existingSelection);
-        } else {
-            gc.fillSelectionUntilColor(pixelSelection, m_regionFillingBoundaryColor);
+    // with no gap set, line art fills the area its lines enclose, whatever openings they leave
+    bool byRegions = false;
+    if (m_lineArtRegions && m_lineArt && m_closeGap == 0 && m_useCompositing && m_regionFillingMode == RegionFillingMode_FloodFill
+        && !(m_useSelectionAsBoundary && existingSelection) && !sourceDevice->defaultBounds()->wrapAroundMode()) {
+        const QSharedPointer<const KisLineArtRegions> regions = KisLineArtRegions::of(sourceDevice, fillBoundsRect);
+        if (regions && !regions->isInk(startPoint)) {
+            pixelSelection->applySelection(regions->selectionAt(startPoint, m_underLines, m_lineArtTarget), SELECTION_ADD);
+            byRegions = true;
         }
     }
 
-    // specks alone change nothing on the layer that is read: there, only open pixels are taken in
-    if (m_useCompositing && m_regionFillingMode == RegionFillingMode_FloodFill && m_lineArt && (m_underLines || m_closeGap > 0)
-        && !sourceDevice->defaultBounds()->wrapAroundMode()) {
-        KisLineArtFill::grow(pixelSelection, sourceDevice, sourceDevice->pixel(startPoint), m_threshold, m_underLines,
-                             m_speckSize, m_closeGap, fillBoundsRect, m_lineArtTarget);
+    if (!byRegions) {
+        KisScanlineFill gc(sourceDevice, startPoint, fillBoundsRect);
+        gc.setThreshold(m_threshold);
+        gc.setOpacitySpread(m_useCompositing ? m_opacitySpread : 100);
+        gc.setCloseGap(m_closeGap);
+
+        if (m_regionFillingMode == RegionFillingMode_FloodFill) {
+            if (m_useSelectionAsBoundary && !pixelSelection.isNull()) {
+                gc.fillSelection(pixelSelection, existingSelection);
+            } else {
+                gc.fillSelection(pixelSelection);
+            }
+        } else {
+            if (m_useSelectionAsBoundary && !pixelSelection.isNull()) {
+                gc.fillSelectionUntilColor(pixelSelection, m_regionFillingBoundaryColor, existingSelection);
+            } else {
+                gc.fillSelectionUntilColor(pixelSelection, m_regionFillingBoundaryColor);
+            }
+        }
+
+        // specks alone change nothing on the layer that is read: there, only open pixels are taken in
+        if (m_useCompositing && m_regionFillingMode == RegionFillingMode_FloodFill && m_lineArt && (m_underLines || m_closeGap > 0)
+            && !sourceDevice->defaultBounds()->wrapAroundMode()) {
+            KisLineArtFill::grow(pixelSelection, sourceDevice, sourceDevice->pixel(startPoint), m_threshold, m_underLines,
+                                 m_speckSize, m_closeGap, fillBoundsRect, m_lineArtTarget);
+        }
     }
 
     if (m_useCompositing) {

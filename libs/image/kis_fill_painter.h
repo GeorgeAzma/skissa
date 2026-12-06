@@ -438,6 +438,11 @@ public:
         m_lineArtTarget = target;
     }
 
+    /// With no gap set, a line-art flood fills the area its lines enclose (KisLineArtRegions), not one bound by a gap size
+    void setLineArtRegions(bool regions) {
+        m_lineArtRegions = regions;
+    }
+
     /// What the last fill covered (the selection taken into account); null for a fill in fast mode
     KisSelectionSP filledArea() const
     {
@@ -487,6 +492,7 @@ private:
     bool m_underLines {false};
     int m_speckSize {0};
     KisPaintDeviceSP m_lineArtTarget;
+    bool m_lineArtRegions {false};
 };
 
 #endif //KIS_FILL_PAINTER_H_
