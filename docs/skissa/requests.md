@@ -160,8 +160,8 @@ Decisions area 6: done
 ## Verify 0.4.16 and finish (Dec 6; resume here)
 Work in this order; tick as you go. Read `docs/skissa/devtools.md` "Testing beside the owner" first: the apart twin now has its own profile (`Skissa dev apart`); before that it shared the installed app's, which the owner keeps open.
 - [x] Checked in the app: layer locks beside +, ⋯ (Convert to, Merge down), color label stripe and wash, the right-click radial (empty recent slots stay faint), the Color effect's R G B A tabs, the layer blend picker's Linear switch, the color picker's eyedropper and Opacity strip, sharp zoom at 300%.
-- [x] Distance effect: one ramp over the distance (From, To, Repeat), Outline / Inline / Glow / Shadow / Rings as ramps. Check in the app: tiles, the bar's stops with alpha (checkerboard), Repeat rings, a drag on the image.
+- [x] Distance effect: one ramp over the distance (From, To, Repeat), Outline / Inline / Glow / Shadow / Rings as ramps. Checked in the app: Outline, Glow and Rings on a circle and a stroke, the bar's checkerboard. Not checked: a drag on the image, editing a stop's alpha.
 - [ ] Still to check in the app: the overview's turning (15° steps) and zooming, brush keys (a brush's right click → Key…), Settings → interface Size slider, a snapshot's right click (Save as image, Open as new), time-lapse Save menu and GIF, brush tooltips, Save as new, the tag menu, Color by name (Settings → Layers).
-- [ ] The Brushes section of the right column showed only its title in the installed app's profile (maybe the shared resource database): check it in the twin's own profile.
+- [x] The Brushes section showed only its title while the twin shared the installed app's profile; in its own profile the brushes show.
 - [ ] Then the open `[ ]` items above, area by area, and answers.md's Later items that need no owner (18, 20 drops carrying patterns, 24, 39). Vectors are skipped.
 - [ ] At the end, one short list of questions for the owner: a failing fill image, whether the Tab freeze happens with the pen, a capture of the white overview, answer 11 renames vs curation.
