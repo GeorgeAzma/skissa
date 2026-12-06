@@ -374,15 +374,18 @@ KisBlendModePicker::KisBlendModePicker(const QString &current, const QSet<QStrin
         Q_EMIT picked(KoCompositeOpRegistry::instance().getKoID(applied(id)));
     });
     if (!linear) return;
-    *linear = KoLinearBlend::isLinear(current);
+    const QString plain = KoLinearBlend::plainOf(current);
+    // a layer in a mode with a twin shows how it mixes; any other layer starts from the last choice, light by default
+    KConfigGroup remembered = KSharedConfig::openConfig()->group(QString());
+    *linear = KoLinearBlend::hasLinear(plain) ? KoLinearBlend::isLinear(current) : remembered.readEntry("StudioBlendLinear", true);
     auto *box = new QCheckBox(i18nc("@option:check blend modes worked out in linear light", "Linear"), this);
     box->setFocusPolicy(Qt::NoFocus);
     box->setChecked(*linear);
     box->setToolTip(i18nc("@info:tooltip", "Multiply, Screen, Add, Overlay and glow mix as light does"));
     layout()->addWidget(box);
-    const QString plain = KoLinearBlend::plainOf(current);
     connect(box, &QCheckBox::toggled, this, [this, linear, applied, plain](bool on) {
         *linear = on;
+        KSharedConfig::openConfig()->group(QString()).writeEntry("StudioBlendLinear", on);
         updatePreviews();
         // the layer's own mode follows at once
         if (KoLinearBlend::hasLinear(plain)) Q_EMIT picked(KoCompositeOpRegistry::instance().getKoID(applied(plain)));
