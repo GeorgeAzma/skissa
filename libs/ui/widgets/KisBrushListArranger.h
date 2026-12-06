@@ -118,7 +118,7 @@ private:
     QWidget *m_dropBar {nullptr};
     KisStudioChips *m_dropTags {nullptr};
     /// A picture of what is carried, under the pointer
-    QLabel *m_ghost {nullptr};
+    QPointer<QLabel> m_ghost;
     /// Where the pointer holds the picture
     QPoint m_ghostGrab;
     QStringList m_dropUrls;

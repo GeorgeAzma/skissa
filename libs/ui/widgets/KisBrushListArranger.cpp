@@ -385,6 +385,7 @@ void KisBrushListArranger::showGhost(const QModelIndex &index, const QPoint &pre
         m_ghost->setAttribute(Qt::WA_TransparentForMouseEvents);
         m_ghost->setAttribute(Qt::WA_ShowWithoutActivating);
         connect(view, &QObject::destroyed, m_ghost, &QObject::deleteLater);
+        connect(this, &QObject::destroyed, m_ghost, &QObject::deleteLater);
     }
     m_ghost->setPixmap(picture);
     m_ghost->resize(row.size());
