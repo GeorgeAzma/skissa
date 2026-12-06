@@ -130,7 +130,7 @@ Verdicts: **keep** · **polish** (small fixes) · **rework** (right idea, wrong 
 1. **Groups** (planned): one container for rail, bars, pill and panels. The largest minimalism win left; most "M 2–3" scores above fall with it.
 2. ~~Move what I selected~~: built (a plain drag inside a selection moves its pixels).
 3. ~~Gradient dropped on an area~~: built, its ends left as handles.
-4. **Versions of the file**: the snapshot list made durable (saved with the .kra, a strip of thumbnails); "go back to before I ruined it" without undo archaeology.
+4. ~~Versions of the file~~: dropped; snapshots, autosave and Krita's incremental save cover it.
 5. **Colors in light** (Detail, Blur and Smooth done; the picker and wide gamut left): Detail, Blur and the picker in linear light and wide gamut, so blurs don't darken edges between saturated colors.
 6. **Shader effects** the owner liked: a GLSL snippet as an effect, its uniforms as rows.
 7. **Pick similar color with a tap** in the lasso: a tap without drag that isn't a corner start (e.g. a tap that ends within 150 ms and doesn't move).

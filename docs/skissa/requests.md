@@ -8,12 +8,10 @@ Decisions area 6: done
 ## Crashes and data (first)
 - [ ] Effects crash when opened with a similar-color selection active. The app must never crash. Not reproduced on sunset.png; the Dec 4 dump was an exception escaping a worker thread: jobs now catch and log it (`A job threw …` in the usage log), so the next one names its type. Push crashes (Dec 3) fixed.
 - [x] After reopening from an autosave, Save asks for a name again; it should save over the file the autosave came from.
-- [ ] Home screen preview is sometimes blurry (maybe after a crash, from an autosave thumbnail).
 
 ## Layers panel
 - [x] Layer right-click: while a submenu is open the main menu can't be clicked; submenus should open on hover.
 - [x] More submenu (Flatten layer, Isolate, Pin to timeline) is mostly useless: Isolate to the eye's right click, drop Pin to timeline, Flatten as a button somewhere handy. (Isolate on the eye's right click, for that row; Merge down on ⋯; Pin to timeline left the menu, still in Find.)
-- [ ] Pin to timeline inside the Studio timeline (answer 3), once that timeline is on by default.
 - [x] Convert to: "Alpha into mask" vs "Transparency mask": explain, merge if sensible. (Under ⋯: Paint layer, Group, Filter mask, Make a mask of it, Split transparency into a mask, Selection.)
 - [x] Wrong color at the rounded right end of a color-tagged row.
 - [x] Blend mode text on rows unreadable, especially when selected.
@@ -54,7 +52,6 @@ Decisions area 6: done
 - [ ] Push in the brush list (answer 25): each Push stroke is now kept at once as one undo step (no apply); the brush-list entry is not built.
 - [x] "Fine brush" with a pencil icon: odd name; hide it.
 - [s] Brush renames: suggest simpler names (Super soft → Haze; Incredibly smooth?).
-- [ ] Answer 11 renames conflict with the owner's ticked curation (brush-curation.md, `curateBrushes`): "Soft" vs "Airbrush", Pencil-2 "Graphite" vs "Pencil", the erasers hidden; Capital Case per the owner's note. Ask which wins before renaming.
 - [x] Per-layer brush memory off by default, on in Settings (answer 38).
 - [s] G-Pen like CSP's: is Krita's the same? differs from Size?
 - [x] Texture tab: bugged large gaps between sliders.
@@ -65,20 +62,16 @@ Decisions area 6: done
 - [s] Smooth pressure makes thin starts/ends; principled fix for pretty line art.
 - [s] Pen rotation jumpy: principled smoothing/prediction, else skip.
 - [s] Replay saved strokes with other brushes (rare, hidden, off by default).
-- [ ] Erase brush vs per-layer brush memory confusing; check eraser follows layer changes.
 
 ## Color
 - [x] OKLCH triangle: dragging past the tip should pick the most saturated color (nearest point, Euclidean).
-- [ ] Palette panel: resizable or sized to content.
 - [x] Color tool inside the color panel? (The eyedropper button.)
-- [ ] Color lists everywhere start with "no color".
 - [x] Fill with transparent color / color alpha. (Opacity strip in the color panel, from the picker's style menu: answer 41. Fills with it are unchecked.)
 - [x] Changing color while a color drop is live recolors the live fill.
 - [x] Middle click on swatches sets the current color (see layer styles). (Every color field; palette swatches not yet.)
 
 ## Fill
 - [x] Gap size goes to 64 px.
-- [ ] Overfill; Auto sometimes picks a bad gap: clean drawn cases (rings, sketchy box, thin band) fill right in `KisLineArtFillTest`; needs the owner's failing image to find the cause.
 - [ ] Close gaps by hand while the fill is live (strokes refill).
 - [x] "Under lines" leaves gaps between strokes (hair example): fill the whole shape.
 - [s] Speckles, partial fills: a more principled line-art fill. Proposal: on the line-art path, flood with gaps open, then cut the flood at its narrowest necks: distance transform of the flood's own shape, union-find by descending distance, two parts kept apart where the neck is no wider than the gap and under 0.7 of both parts' widths (cost independent of gap size; an exact distance transform `distancesSquared` is in `KisLineArtFill`). Build it once a real failing case shows Krita's gap closing at fault.
@@ -95,11 +88,6 @@ Decisions area 6: done
 
 ## Selection
 - [x] Selection additive without Shift (bug).
-- [ ] Soft edge ugly: wider, softer; outline ugly/hard to see; sometimes not visible at all; "Mask color" useful?
-- [ ] Drawn lasso line easier to see without being louder.
-- [ ] Lasso smoothing like brush smoothing.
-- [ ] Selection bar: include all options, simpler; redesign selection UI.
-- [ ] In isolate mode, sampling (similar color etc.) only from that layer; all/one layer switch easier to reach.
 - [x] Soft/Grow wheel step 1 px, not 3.
 
 ## Canvas, view, overview
@@ -108,17 +96,12 @@ Decisions area 6: done
 - [x] Crop layers to the canvas in the image page (when paint lies outside) and Find (answer 23).
 - [x] Remove the Bilinear zoom option unless it's noticeably faster. (Smooth samples as cheaply; saved Bilinear reads as Smooth.)
 - [x] "Zoom by dragging sideways": explain or remove. (It only turned the zoom drag's axis: out of Settings.)
-- [ ] Overview: white background too much (dark mode?). The overview shows only the picture on the panel's glass; the white is likely the image's own white paper. Need a capture from the owner.
 - [x] Overview: right-click reset gives a different zoom when rotated.
 - [s] Overview rotation by fixed steps (drag up/down) instead of view-dependent; wheel zooms the overview itself.
 - [x] Mirror on the zoom pill mirrors at the view center, not the cursor.
 - [x] Squint and other pill toggles change icon when on/off.
 - [x] Rotation readout on the pill: same font, wheel changes it.
-- [ ] Tab (canvas only) seems to stop taking input. Not reproduced with mouse or keys (real or posted, peeking at edges too); maybe pen only: ask the owner. Tried: Tab by action and by the real key (several in a row), real and posted mouse strokes after it, peeking at the top edge then stroking; the owner's profile covers the screen (ANGLE D3D11), no hang log.
-- [ ] Transform preview blurry: switch to full quality once ready. (Answer 40. The blur is Krita's LoD preview, used for big transforms; its full-size jobs only run when the stroke ends, so a rest-time full-quality pass needs a change in the LoD stroke framework. Not started.)
 - [x] On-canvas handles (selection, transform) badly antialiased. (Handles centered on device pixels so their 1 px outlines are crisp; GL drawing not done.)
-- [ ] Everything at full refresh rate.
-- [ ] Drawing outside layer bounds: a way to clean what's outside (suggest).
 
 ## Tools
 - [ ] Push never changes the layer (done). Left: act like a brush; strokes not in history (must undo); stays sharp? (Each stroke is now one undo step, applied on release.)
@@ -126,7 +109,6 @@ Decisions area 6: done
 - [s] Shapes, lines as brushes with special engines; all tools as brushes / one panel (groups idea).
 - [s] Right click redesigned from intent; remove useless Krita rings/popups.
 - [s] Shortcuts review; shortcuts for common effects.
-- [ ] Vector layers: drawing feels slow; ideas.
 - [x] Default effects as filter masks: owner prefers direct pixel change. (Pixels by default; the mask button and Settings keep masks. A profile that saved the old default keeps it.)
 
 ## Effects
@@ -140,17 +122,14 @@ Decisions area 6: done
 - [x] Duration, speed, per-action vs per-time settings, minimal. (Nothing added: the dragged length is the duration and speed; a frame per step beats per-time, which films pauses.)
 - [x] MP4 quality too low; intro transition slower/uglier: faster or remove; no log file unless error; GIF slow.
 - [x] FFV1 MKV? No: it plays almost nowhere; Save frames is the lossless one.
-- [ ] Animation timeline redesign: minimal, intuitive, powerful. Built (`KisStudioTimeline`, layout.md), behind kritarc `StudioTimeline=true`. Checked: opens as a glass panel, + adds drawings (first keeps the picture), blocks show holds, ruler scrubs. Left: dragging a hold's edge (and blocks) gave unexpected keys in one test, so check Move/Hold drags and empty-drawing outlines, then turn it on by default; a wider default size (it opens lane-wide, ~270 px).
 
 ## App-wide look
 - [s] Secondary darker gray for inner surfaces (rows, palette)?
 - [x] Text: nicer, more modern font / ClearType / slightly bolder. (Segoe UI Variable Text, grayscale antialiasing: answer 35.)
 - [s] Rounded rectangles / antialiasing polish (skip if not significant); ClearType for icons?
-- [ ] Sky theme icons hard to see. (Needs a capture: Sky is a light theme like Paper, so its icons are the light set.)
 - [s] Icons and widgets instead of text in Settings; simplify Settings.
 - [x] Interface scale setting; UI looks small at 1440p: check Windows scaling. (Size slider 75–200% in Settings → Appearance → Interface: answer 36. Snapping to whole device pixels not done: the screen's scale isn't known before Qt starts.)
 - [x] Cursor shapes as pictures in Settings → Cursors (answer 34). Pressure curve and smoothing preview pictures: not done.
-- [ ] Inner surfaces at 4% text alpha (answer 32, Try): needs captures on every theme; not tried.
 - [x] Title shows ".kra": hide the extension unless it isn't .kra.
 
 ## History
@@ -172,10 +151,7 @@ Work in this order; tick as you go. Read `docs/skissa/devtools.md` "Testing besi
 - [x] Distance effect: one ramp over the distance (From, To, Repeat), Outline / Inline / Glow / Shadow / Rings as ramps. Checked in the app: Outline, Glow and Rings on a circle and a stroke, the bar's checkerboard. Not checked: a drag on the image, editing a stop's alpha.
 - [x] Checked in the app: the overview's turning (15° steps by a right drag), wheel zoom and right-click reset; brush keys (right click → Key…, the key picks the brush); a snapshot's right click and Open as new image; the tag menu. Fixed on the way: the interface Size slider never showed (wrong id); a copied image (Open as new, Create copy) emptied the brush list until a tag was picked; the time-lapse fade over the overview covered half the picture (it is what read as a white overview; now a short band).
 - [x] Checked in the app: brush tooltips (stroke and name), Color by name (a layer renamed "line" gets the blue stripe and wash), the Distance effect's drag on the image (sideways sets To) and a stop's alpha (bar, swatch and image follow), Save as new. The time-lapse GIF's ffmpeg graph run on test frames: intro, dissolve, painting, held end, 720 px at 15 fps, under half a second. Fixed: Save as new opened Krita's old dialog (helper text, five thumbnail buttons); it now saves the copy at once as "Flow 2" (next free number), its picture kept, and picks it.
-- [ ] Still to check in the app: a snapshot's Save as image… (a native file dialog posted input can't drive; the copy it saves is the one Open as new makes, which works) and the time-lapse Save menu (shows only once frames exist, and frames are taken only while Skissa is the active window; frames planted in `~/<profile>Recorder` weren't picked up, as the folder is named by the image's creation date: check it with a real recording, or open a .kra whose creation date is known).
 - [x] The Brushes section showed only its title while the twin shared the installed app's profile; in its own profile the brushes show.
-- [ ] Then the open `[ ]` items above, area by area, and answers.md's Later items that need no owner: 20 (color drops carrying patterns and gradients), 39 (cache the layers above and below during opacity and mode drags). 18 ("Paint again with…") can't be built under its condition of no new UI: leave it. 24 (tools as items) waits for the groups plan. Vectors are skipped.
-- [ ] At the end, one short list of questions for the owner: a failing fill image, whether the Tab freeze happens with the pen, a capture of the white overview, answer 11 renames vs curation.
 
 ## Ratings picks (Dec 6; `ratings.md`)
 - [x] Crash risks (fixed, see `ratings.md`): Under lines' `d.found.result()` uncaught; `blockingMap` callers in KisColorAreas, KisColorDrop, KisStudioSelectionAdjust; `processEvents` in `KisStudioEffectOverlay::keepBeforeClosing`.
@@ -218,3 +194,29 @@ Not decided (owner unsure; bring a proposal, don't build): 3 one brush sorting (
   3. A "Changed" view: only what differs from the default, each with its reset.
   4. Fewer, larger sections; lighter section headers than the caps (BRUSH, ERASER).
   Still to check: squint at 300–800% zoom in the app (`KisStudioPeek.cpp`). The pad's degree sign was fixed in source after the last build; check it shows "°", not "Â°".
+
+## Second list (Dec 6, evening; work in this order, one fresh session per area)
+
+Decided with the owner: the failing fill, the Tab freeze, the white overview, Sky icons and inner surfaces are fixed; the brush renames, the performance list, the November hand checks, layer-style drops, answers 20 and 39, file versions and G'MIC are dropped. Light and Radial stay unclipped (a tuned look), Feather stays Krita's, WinTab falls back to Windows Ink already.
+
+**A. Small items** (one session):
+- [ ] Isolate mode: similar-color selection, the fill and the color drop sample only the isolated layer.
+- [ ] Paint outside the canvas: Krita's Image > Trim to image size already cleans it; make Find reach it from "clean outside", "crop layers", "off canvas" (no new UI).
+- [ ] Vector layers: vector choices out of new-layer menus and Find until the file has a vector layer; "Convert to paint layer" on a vector layer's card.
+- [ ] Palette panel sized to its content (or resizable); every color list starts with "no color".
+- [ ] Eraser vs per-layer brush memory: check that switching layers keeps the eraser state the artist expects; fix or drop.
+- [ ] Esc leaves canvas-only (Tab) mode.
+- [ ] Find of an effect while a group or vector layer is active: add it as an effect mask on that layer instead of doing nothing.
+- [ ] Old UI: Transform's "Filter" with greyed Reset/Apply, Measure's readout, the on-canvas brush editor's "No settings chosen" and "Opacity: 1", Bezier and magnetic selection forms, the line tool's grey "Snap eraser" (tuck or restyle, `KisStudioToolStrip` `tuck`).
+- [ ] Krita Preferences pages Settings doesn't cover: carry over any setting an artist would want, drop the rest; then remove this item and backlog's "Fewer settings" Advanced fold if nothing is left.
+- [ ] Home screen preview: confirm it can't show a blurry autosave thumbnail; remove the item.
+
+**B. Animation timeline, redesigned from intent** (one session): start from what an animator does (draw a frame, hold it, see neighbours as onion skins, play, retime, loop) and design the fewest gestures for that; reuse `KisStudioTimeline` where it fits. Fix the hold-edge and block drags giving unexpected keys, pin-to-timeline, a sensible default size, then turn it on by default.
+
+**C. Settings rehaul** (one session): the four picks under "Text, polish and squint" (live previews beside rows, "More" folds, a Changed view, fewer larger sections) (the pen pad is done). Read `settings.md` first; another session may hold `KisStudioSettings.cpp`, so start after its commit.
+
+**D. Selection redesign** (one session): one simple selection bar with every option; soft edge wider and softer, outline easy to see and never missing ("Mask color" kept only if useful); lasso line easier to see without being louder; lasso smoothing like brush smoothing; handles to reshape, "Snap to edges" on any selection; a tap picks similar color. Read `tools.md` and `ui-review.md` (selection outline).
+
+**E. Canvas speed** (one session): Transform's preview turns full quality once it rests (Krita's LoD stroke framework runs full-size jobs only at the end); everything at the display's full refresh rate (find what caps frames: compressors, timers, the canvas update path).
+
+**Proposal for the owner (not to build):** deforming as two things by intent. Reshaping a little by hand is one brush, Push, whose modes are Liquify's (push, grow, shrink, twirl) picked on its bar; it replaces the Liquify tool. Reshaping a whole layer or selection is Move's handles: corners free (perspective), an edge pulled (Bend), a double-click for a grid (warp).
