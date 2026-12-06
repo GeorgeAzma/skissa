@@ -48,20 +48,18 @@ void KisStudioBrushMemory::layerChosen(KisNodeSP node)
     }
     KisStrokeLog::Stroke stroke;
     KisCanvasResourceProvider *resources = view->canvasResourceProvider();
-    if (!node->strokeLog().lastBrush(&stroke) || !resources || !resources->currentPreset()) {
+    // the layer remembers what painted it; an eraser in hand stays the eraser
+    if (!resources || resources->eraserMode() || !node->strokeLog().lastBrush(&stroke) || !resources->currentPreset()) {
         return;
     }
     if (resources->currentPreset()->name() == stroke.brush) {
         return;
     }
-    // the eraser stays as it was: Krita keeps it in the brush, so the layer's brush would switch it unasked and the
-    // next press of the eraser key would seem to do nothing
-    const bool erasing = resources->eraserMode();
     KisStudioBrushPicker::use(view, stroke.brush);
-    if (resources->eraserMode() != erasing) resources->setEraserMode(erasing);
+    // Krita keeps an eraser switch in the brush; it painted, so it paints
+    if (resources->eraserMode()) resources->setEraserMode(false);
     if (resources->currentPreset() && resources->currentPreset()->name() == stroke.brush) {
-        // the size it painted with; erasing keeps the eraser's own
-        if (!erasing) resources->setSize(stroke.brushSize);
+        resources->setSize(stroke.brushSize);
         // the brush chip lights; with the bars away, a message says it
         if (!KisStudioFlash::flash(view->mainWindow(), "studioToolChip")) {
             view->showFloatingMessage(i18nc("@info a brush taken from the layer just chosen, %1 its name", "%1 · this layer's brush",
