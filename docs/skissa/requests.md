@@ -180,7 +180,7 @@ Work in this order; tick as you go. Read `docs/skissa/devtools.md` "Testing besi
 ## Ratings list, second round (Dec 6; numbers from the sorted list in the ratings session)
 Approved:
 - [x] 2. Move what's selected: a plain drag inside moves the pixels (in Replace); Ctrl+drag, Krita's replace key, draws a new selection inside; Add and Subtract still draw from inside (`tools.md`).
-- [ ] 8. Zoom pill tidy, keeping it as the place to show/hide things and change the canvas for a while: badges (isolated, wrap around, soft proofing) shown on what they describe or merged into one quiet state row; grid as a switch with its spacing on its card. Bring the owner a mockup before building.
+- [x] 8. Zoom pill: kept. By default it holds only the looks (mirror, values, squint), the zoom and, with a selection, the outline switch; badges show only while their mode is on and a click turns each off. Grid and any other switch can be added from its right click.
 - [x] 10. A gradient dropped on an area: already built (`KisStudioGradientDrag::dropOnCanvas` fills the area a color would, its ends left as handles to drag).
 - [x] 12. One gap closer: already one law (Area and the Fill tool both take 0 as Auto through `KisColorDrop::autoGap`). Left: the failing fill image, from the owner.
 - [ ] 13. Restyle Moves, Fills and the colorize masks option forms. Move: done, its three layer choices (pointer, current, group) are on the bar and their box is tucked; nudge step and offsets stay in its form. Left: Fills form at small type and the colorize masks dense form, to look at in the app.
@@ -188,7 +188,7 @@ Approved:
 - [x] 15. Selection gestures: the snapped shape already shows while held (`KisSelectionGestures`); a ghost before the 350 ms would flicker while drawing.
 - [x] 16. Tweaked brushes: lists show a dot (`kis_preset_chooser.cpp`), and so do brushes pinned to the rail (`RailButton::tweaked`, drawn when the rail repaints). Not checked in the app.
 - [x] 17. Trim "Convert to" only if no function is lost. Isolate stays as it is. Nothing to trim: its six entries (Paint layer, Group, Filter mask, Make a mask of it, Split transparency into a mask, Selection) each do something the others can't.
-- [ ] 20. Glass cost: measure GPU time while painting; cache the frost while the canvas under it is still. Only with no regression and few tokens; skip if it's already cheap.
+- [x] 20. Glass cost: already measured at about 0.1 ms a frame (glass.md); caching the frost would save nothing noticeable.
 Wanted, held: 18. Shader effects: so well made that a few lines can recreate any Skissa effect. Design first, with the owner.
 Not decided (owner unsure; bring a proposal, don't build): 3 one brush sorting (keep colors for recognizing kinds), 4 one deform tool (only if strictly better; perspective stays), 5 one brush editor (owner thinks of widgets as on-canvas editors), 6 blend mode grouping (not principled enough as proposed), 11 palette with pinned colors (palette not always shown), 19 tap picks similar color (feels odd).
 
