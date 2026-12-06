@@ -200,16 +200,16 @@ Not decided (owner unsure; bring a proposal, don't build): 3 one brush sorting (
 Decided with the owner: the failing fill, the Tab freeze, the white overview, Sky icons and inner surfaces are fixed; the brush renames, the performance list, the November hand checks, layer-style drops, answers 20 and 39, file versions and G'MIC are dropped. Light and Radial stay unclipped (a tuned look), Feather stays Krita's, WinTab falls back to Windows Ink already.
 
 **A. Small items** (one session):
-- [ ] Isolate mode: similar-color selection, the fill and the color drop sample only the isolated layer.
-- [ ] Paint outside the canvas: Krita's Image > Trim to image size already cleans it; make Find reach it from "clean outside", "crop layers", "off canvas" (no new UI).
-- [ ] Vector layers: vector choices out of new-layer menus and Find until the file has a vector layer; "Convert to paint layer" on a vector layer's card.
-- [ ] Palette panel sized to its content (or resizable); every color list starts with "no color".
-- [ ] Eraser vs per-layer brush memory: check that switching layers keeps the eraser state the artist expects; fix or drop.
-- [ ] Esc leaves canvas-only (Tab) mode.
-- [ ] Find of an effect while a group or vector layer is active: add it as an effect mask on that layer instead of doing nothing.
-- [ ] Old UI: Transform's "Filter" with greyed Reset/Apply, Measure's readout, the on-canvas brush editor's "No settings chosen" and "Opacity: 1", Bezier and magnetic selection forms, the line tool's grey "Snap eraser" (tuck or restyle, `KisStudioToolStrip` `tuck`).
-- [ ] Krita Preferences pages Settings doesn't cover: carry over any setting an artist would want, drop the rest; then remove this item and backlog's "Fewer settings" Advanced fold if nothing is left.
-- [ ] Home screen preview: confirm it can't show a blurry autosave thumbnail; remove the item.
+- [x] Isolate mode: similar-color selection, the fill and the color drop sample only the isolated layer. (Already so: in isolation `KisImage::projection()` is the isolated layer's, and Solo hides the others from the projection; all three read it.)
+- [x] Paint outside the canvas: Krita's Image > Trim to image size already cleans it; make Find reach it from "clean outside", "crop layers", "off canvas" (no new UI).
+- [x] Vector layers: vector choices out of new-layer menus and Find until the file has a vector layer; "Convert to paint layer" on a vector layer's card.
+- [ ] Palette panel sized to its content (or resizable); every color list starts with "no color". (Done: item colors start with none; layer labels already did. Left: the palette's size.)
+- [x] Eraser vs per-layer brush memory: check that switching layers keeps the eraser state the artist expects; fix or drop. (While erasing, picking a layer swapped the eraser's brush for the layer's: now erasing stays as it is.)
+- [x] Esc leaves canvas-only (Tab) mode. (After a selection: the first Esc deselects.)
+- [x] Find of an effect while a group or vector layer is active: add it as an effect mask on that layer instead of doing nothing.
+- [ ] Old UI: Transform's "Filter" with greyed Reset/Apply, Measure's readout, the on-canvas brush editor's "No settings chosen" and "Opacity: 1", Bezier and magnetic selection forms, the line tool's grey "Snap eraser" (tuck or restyle, `KisStudioToolStrip` `tuck`). (Done: greyed push buttons tucked like greyed switches, the brush HUD shows all a brush has when nothing is chosen and fractions in percent, Measure on one line without captions, the line tool's Snap eraser away while not snapping. Left: Transform's Filter, Bezier and magnetic selection forms, and checking all in the app.)
+- [ ] Krita Preferences pages Settings doesn't cover: carry over any setting an artist would want, drop the rest; then remove this item and backlog's "Fewer settings" Advanced fold if nothing is left. (Moved to area C: it edits `KisStudioSettings.cpp`, which that session holds.)
+- [x] Home screen preview: confirm it can't show a blurry autosave thumbnail; remove the item. (It could: an autosave has no merged image, so Home showed its 256 px preview; autosaves now write it at 1024.)
 
 **B. Animation timeline, redesigned from intent** (one session): start from what an animator does (draw a frame, hold it, see neighbours as onion skins, play, retime, loop) and design the fewest gestures for that; reuse `KisStudioTimeline` where it fits. Fix the hold-edge and block drags giving unexpected keys, pin-to-timeline, a sensible default size, then turn it on by default.
 
