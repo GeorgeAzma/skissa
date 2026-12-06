@@ -156,7 +156,10 @@ private:
     }
     QRectF slotRect(int i) const
     {
-        return QRectF(KisModernStyle::space2 + i * cell, KisModernStyle::space1, cell, cell);
+        // "none" leads, as in every list of colors
+        const int colors = KisStudioTints::offered().size();
+        const int place = i == colors ? 0 : i < colors ? i + 1 : i;
+        return QRectF(KisModernStyle::space2 + place * cell, KisModernStyle::space1, cell, cell);
     }
     int slotAt(const QPoint &pos) const
     {
