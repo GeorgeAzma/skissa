@@ -7,7 +7,9 @@
 
 #include "KisColorMath.h"
 
+#include <QCheckBox>
 #include <QHash>
+#include <QLayout>
 #include <QPainter>
 #include <QPainterPath>
 #include <QRegularExpression>
@@ -23,6 +25,9 @@
 #include <KoCompositeOpRegistry.h>
 #include <compositeops/KoCompositeOpGlow.h>
 #include <compositeops/KoCompositeOpMix.h>
+#include <compositeops/KoLinearBlend.h>
+#include <KoColorModelStandardIds.h>
+#include <KoColorProfile.h>
 #include <KConfigGroup>
 #include <KSharedConfig>
 #include <klocalizedstring.h>
@@ -332,7 +337,8 @@ KisStudioPicker::Source KisBlendModePicker::source(const Pictures &pictures, boo
         // Rendered lazily, the first time each tile is shown
         auto made = std::make_shared<QHash<QString, QImage>>();
         source.tiles = true;
-        source.paintPreview = [pictures, made](QPainter &painter, const QRect &rect, const QString &id) {
+        source.paintPreview = [pictures, made](QPainter &painter, const QRect &rect, const QString &shown) {
+            const QString id = pictures.linear && *pictures.linear ? KoLinearBlend::linearOf(shown) : shown;
             if (!made->contains(id)) {
                 made->insert(id, compositeWith(pictures.backdrop, pictures.source, pictures.sourceOpacity, id));
             }
@@ -354,11 +360,32 @@ KisStudioPicker::Source KisBlendModePicker::source(const Pictures &pictures, boo
 
 KisBlendModePicker::KisBlendModePicker(const QString &current, const QSet<QString> &available, QWidget *parent,
                                        const Pictures &pictures, bool forBrush)
-    : KisStudioPicker(source(pictures, forBrush), current, available, parent)
+    : KisStudioPicker(source(pictures, forBrush), KoLinearBlend::plainOf(current), available, parent)
 {
-    connect(this, &KisStudioPicker::sigPreview, this, &KisBlendModePicker::previewed);
-    connect(this, &KisStudioPicker::sigPicked, this, [this](const QString &id) {
-        Q_EMIT picked(KoCompositeOpRegistry::instance().getKoID(id));
+    std::shared_ptr<bool> linear = forBrush ? nullptr : pictures.linear;
+    // the mode as it applies: in linear light when the switch is on and the mode has a linear twin
+    auto applied = [linear](const QString &id) {
+        return linear && *linear && !id.isEmpty() ? KoLinearBlend::linearOf(id) : id;
+    };
+    connect(this, &KisStudioPicker::sigPreview, this, [this, applied](const QString &id) {
+        Q_EMIT previewed(applied(id));
+    });
+    connect(this, &KisStudioPicker::sigPicked, this, [this, applied](const QString &id) {
+        Q_EMIT picked(KoCompositeOpRegistry::instance().getKoID(applied(id)));
+    });
+    if (!linear) return;
+    *linear = KoLinearBlend::isLinear(current);
+    auto *box = new QCheckBox(i18nc("@option:check blend modes worked out in linear light", "Linear"), this);
+    box->setFocusPolicy(Qt::NoFocus);
+    box->setChecked(*linear);
+    box->setToolTip(i18nc("@info:tooltip", "Multiply, Screen, Add, Overlay and glow mix as light does"));
+    layout()->addWidget(box);
+    const QString plain = KoLinearBlend::plainOf(current);
+    connect(box, &QCheckBox::toggled, this, [this, linear, applied, plain](bool on) {
+        *linear = on;
+        updatePreviews();
+        // the layer's own mode follows at once
+        if (KoLinearBlend::hasLinear(plain)) Q_EMIT picked(KoCompositeOpRegistry::instance().getKoID(applied(plain)));
     });
 }
 
@@ -424,6 +451,11 @@ KisBlendModePicker::Pictures KisBlendModePicker::layerPictures(KisNodeSP node, c
     const QImage layer = node->projection() ? middleOf(node->projection(), image->bounds(), size) : QImage();
     pictures.source = KisStudioPicker::isFlat(layer) ? sampleShape(size, color) : layer;
     pictures.sourceOpacity = node->opacity() / 255.0;
+    // linear light is offered where the image isn't worked in it already
+    const KoColorSpace *space = image->colorSpace();
+    if (space && space->colorModelId() == RGBAColorModelID && space->profile() && !space->profile()->isLinear()) {
+        pictures.linear = std::make_shared<bool>(false);
+    }
     return pictures;
 }
 

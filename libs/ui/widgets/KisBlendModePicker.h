@@ -11,6 +11,7 @@
 #include <QImage>
 
 #include <functional>
+#include <memory>
 
 #include "kis_types.h"
 
@@ -22,6 +23,8 @@ struct KisBlendModePictures {
     QImage backdrop;
     QImage source;
     qreal sourceOpacity {1.0};
+    /// Whether the modes with a linear twin are worked out in linear light; none: the switch isn't offered
+    std::shared_ptr<bool> linear;
     bool isValid() const { return !backdrop.isNull() && backdrop.size() == source.size(); }
 };
 

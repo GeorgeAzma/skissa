@@ -14,6 +14,7 @@
 #include "KoCompositeOp.h"
 #include "KoColorSpace.h"
 #include "compositeops/KoCompositeOpMix.h"
+#include "compositeops/KoLinearBlend.h"
 #include "compositeops/KoCompositeOpGlow.h"
 
 #include "kis_assert.h"
@@ -197,6 +198,7 @@ KoCompositeOpRegistry::KoCompositeOpRegistry()
 
     KoOklch::addTo(m_categories, m_map);
     KoGlow::addTo(m_categories, m_map);
+    KoLinearBlend::addTo(m_map);
 }
 
 const KoCompositeOpRegistry& KoCompositeOpRegistry::instance()

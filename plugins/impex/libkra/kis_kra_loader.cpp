@@ -19,6 +19,7 @@
 #include <KoColorSpaceRegistry.h>
 #include <KoColorSpaceEngine.h>
 #include <KoColorProfile.h>
+#include <compositeops/KoLinearBlend.h>
 #include <KoDocumentInfo.h>
 #include <KoFileDialog.h>
 #include <KisColorDrop.h>
@@ -1017,7 +1018,11 @@ KisNodeSP KisKraLoader::loadNode(const QDomElement& element, KisImageSP image)
 
     if (node->inherits("KisLayer") || node->inherits("KisColorizeMask")) {
         QString compositeOpName = element.attribute(COMPOSITE_OP, "normal");
-        node->setCompositeOpId(compositeOpName);
+        if (element.attribute(SKISSA_LINEAR_BLEND) == QLatin1String("1") && KoLinearBlend::hasLinear(compositeOpName)) {
+            node->setCompositeOpId(KoLinearBlend::linearOf(compositeOpName));
+        } else {
+            node->setCompositeOpId(compositeOpName);
+        }
 
         if (m_d->kritaVersion < QVersionNumber(5, 2) &&
             colorSpace->colorModelId() == CMYKAColorModelID &&

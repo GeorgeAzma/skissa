@@ -15,6 +15,7 @@
 #include <KoProperties.h>
 #include <KoColorSpace.h>
 #include <KoCompositeOp.h>
+#include <compositeops/KoLinearBlend.h>
 #include <KoColorProfile.h>
 
 #include <kis_debug.h>
@@ -384,7 +385,10 @@ void KisSaveXmlVisitor::saveLayer(QDomElement & el, const QString & layerType, c
     el.setAttribute(CHANNEL_FLAGS, flagsToString(layer->channelFlags()));
     el.setAttribute(NAME, layer->name());
     el.setAttribute(OPACITY, layer->opacity());
-    el.setAttribute(COMPOSITE_OP, layer->compositeOp()->id());
+    // a linear blend is saved as its mode and a mark, so other programs read the mode itself
+    const QString compositeOp = layer->compositeOp()->id();
+    el.setAttribute(COMPOSITE_OP, KoLinearBlend::plainOf(compositeOp));
+    if (KoLinearBlend::isLinear(compositeOp)) el.setAttribute(SKISSA_LINEAR_BLEND, 1);
     el.setAttribute(VISIBLE, layer->visible());
     el.setAttribute(LOCKED, layer->userLocked());
     el.setAttribute(NODE_TYPE, layerType);

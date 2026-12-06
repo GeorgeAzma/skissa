@@ -43,6 +43,8 @@ const QString CLONE_LAYER = "clonelayer";
 const QString CLONE_TYPE = "clonetype";
 const QString COLORSPACE_NAME = "colorspacename";
 const QString COMPOSITE_OP = "compositeop";
+/// Skissa: the blend is worked out in linear light (the mode itself is in COMPOSITE_OP)
+const QString SKISSA_LINEAR_BLEND = "skissa-linear";
 const QString DESCRIPTION = "description";
 const QString ONION_SKIN_ENABLED = "onionskin";
 const QString VISIBLE_IN_TIMELINE = "intimeline";

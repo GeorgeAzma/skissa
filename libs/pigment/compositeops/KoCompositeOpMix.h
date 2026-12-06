@@ -19,6 +19,7 @@
 #include <vector>
 
 #include "KoCompositeOpInLinear.h"
+#include "KoCompositeOpLinear.h"
 #include "KoCompositeOpOklch.h"
 #include "KoCompositeOpRegistry.h"
 #include "KoID.h"
@@ -330,7 +331,7 @@ inline KoID layerMode()
 /// Whether blend mode \p id is only for layers: a brush mixes as pigment by its own setting instead
 inline bool isLayerOnly(const QString &id)
 {
-    return id == opId(Pigment, COMPOSITE_OVER);
+    return id == opId(Pigment, COMPOSITE_OVER) || KoLinearBlend::isLinear(id);
 }
 
 /**
@@ -351,7 +352,8 @@ inline bool isRetired(const QString &id)
         }
         return ids;
     }();
-    return retired.contains(id);
+    // linear twins are a switch in the picker, not modes of their own
+    return retired.contains(id) || KoLinearBlend::isLinear(id);
 }
 
 } // namespace KoMixing
@@ -376,7 +378,7 @@ public:
     {
         return QVector<KoCompositeOp *>{new KoCompositeOpMix(cs, KoMixing::Even, false), new KoCompositeOpMix(cs, KoMixing::Even, true),
                                         new KoCompositeOpMix(cs, KoMixing::Pigment, false), new KoCompositeOpMix(cs, KoMixing::Pigment, true)}
-            + KoCompositeOpOklch::all(cs);
+            + KoCompositeOpOklch::all(cs) + KoCompositeOpLinear::all(cs);
     }
 
     using KoCompositeOp::composite;
