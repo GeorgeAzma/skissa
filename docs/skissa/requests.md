@@ -166,3 +166,12 @@ Work in this order; tick as you go. Read `docs/skissa/devtools.md` "Testing besi
 - [x] The Brushes section showed only its title while the twin shared the installed app's profile; in its own profile the brushes show.
 - [ ] Then the open `[ ]` items above, area by area, and answers.md's Later items that need no owner: 20 (color drops carrying patterns and gradients), 39 (cache the layers above and below during opacity and mode drags). 18 ("Paint again with…") can't be built under its condition of no new UI: leave it. 24 (tools as items) waits for the groups plan. Vectors are skipped.
 - [ ] At the end, one short list of questions for the owner: a failing fill image, whether the Tab freeze happens with the pen, a capture of the white overview, answer 11 renames vs curation.
+
+## Ratings picks (Dec 6; `ratings.md`)
+- [ ] Crash risks: Under lines' `d.found.result()` uncaught; `blockingMap` callers in KisColorAreas, KisColorDrop, KisStudioSelectionAdjust; `processEvents` in `KisStudioEffectOverlay::keepBeforeClosing`.
+- [ ] Merge overlapping effects without losing function or quality: Shape into Distance (Shape as its first picture), Radial blur's rays with Light's spikes. Old ids must still open (keep the filter ids registered, retired from pickers).
+- [ ] Linear on by default for the light blend modes in new layers (the switch remembers; existing layers untouched). Upstream reads the plain mode already (`skissa-linear` attribute), so files stay compatible.
+- [ ] Retire what upstream compatibility allows: digital colors mixer, LUT management (Settings only), Measure, Compare layers (into a peek), Krita filters a Skissa effect covers (out of pickers, in Find only; ids stay so files open), Bezier and magnetic selection forms. Check first which are already gone.
+- [ ] Heavy effects off the GUI thread (`KisFilterManager::apply`), only if nothing is lost (undo order, preview, cancel).
+- [ ] Color drop: reuse the preview's fill when the selection and antialiasing are the same; only if results are identical.
+- [ ] Pinned brush settings re-reading the whole editor; picking layers reading every layer: fix if safe, else write why not.
