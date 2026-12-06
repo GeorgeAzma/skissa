@@ -93,6 +93,13 @@ Result judge(const QString &name, const QImage &lines, KisPixelSelectionSP fille
     }
     const QString out = qEnvironmentVariable("KRITA_LINEART_OUT");
     if (!out.isEmpty()) picture.save(QDir(out).filePath(name + ".png"));
+    // the case itself, for scoring other fills on it
+    const QString cases = qEnvironmentVariable("KRITA_LINEART_CASES");
+    if (!cases.isEmpty()) {
+        lines.save(QDir(cases).filePath(name + "-lines.png"));
+        inside.save(QDir(cases).filePath(name + "-inside.png"));
+        allowed.save(QDir(cases).filePath(name + "-allowed.png"));
+    }
     qInfo().noquote() << name << "missed" << result.missed << "spilled" << result.spilled;
     return result;
 }
