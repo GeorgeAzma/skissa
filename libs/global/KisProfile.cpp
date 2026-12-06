@@ -27,11 +27,17 @@ bool isApart()
     return !qEnvironmentVariableIsSet("KRITA_DEV_PROFILE") || qEnvironmentVariableIsSet("KRITA_DEV_APART");
 }
 
+// the dev build's apart twin keeps a folder of its own: the installed app may be running on the plain one
+static QString folderName()
+{
+    return qEnvironmentVariableIsSet("KRITA_DEV_PROFILE") ? name() + QStringLiteral(" dev apart") : name();
+}
+
 QString configFolder()
 {
     QString folder = QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation);
     if (isApart()) {
-        folder += QLatin1Char('/') + name();
+        folder += QLatin1Char('/') + folderName();
         // made once: settings kept in files of their own ask for the folder at every read
         thread_local QString made;
         if (folder != made) {
@@ -61,7 +67,7 @@ void apply()
 {
     // Qt puts app data in <AppData>/<organization>/<application>
     if (isApart()) {
-        QCoreApplication::setOrganizationName(name());
+        QCoreApplication::setOrganizationName(folderName());
     }
 }
 

@@ -1098,6 +1098,101 @@ KisConfigWidget *gradientMap(QWidget *parent, KisPaintDeviceSP device)
     return panel;
 }
 
+/// The Distance effect's ramp, kept as "position #aarrggbb" separated by ";"
+Stops rampOf(const Config &c)
+{
+    Stops stops;
+    Q_FOREACH (const QString &stop, c.getString("ramp").split(QLatin1Char(';'), Qt::SkipEmptyParts)) {
+        const QStringList parts = stop.split(QLatin1Char(' '), Qt::SkipEmptyParts);
+        bool ok = false;
+        const qreal at = parts.size() == 2 ? parts[0].toDouble(&ok) : 0;
+        const QColor color(parts.value(1));
+        if (ok && color.isValid()) stops << qMakePair(qBound(0.0, at, 1.0), color);
+    }
+    if (stops.isEmpty()) stops = {qMakePair(0.0, QColor(Qt::black)), qMakePair(1.0, QColor(Qt::black))};
+    std::stable_sort(stops.begin(), stops.end(), [](const QPair<qreal, QColor> &a, const QPair<qreal, QColor> &b) { return a.first < b.first; });
+    return stops;
+}
+
+QString rampText(const Stops &stops)
+{
+    QStringList parts;
+    for (const auto &stop : stops) parts << QString::number(stop.first, 'g', 4) + QLatin1Char(' ') + stop.second.name(QColor::HexArgb);
+    return parts.join(QLatin1Char(';'));
+}
+
+void setRamp(Config &c, const Stops &stops)
+{
+    c.setProperty("ramp", rampText(stops));
+}
+
+/// Distance: one ramp of colors laid over the distance from the paint's edge, repeated or not
+KisConfigWidget *distance(QWidget *parent, KisPaintDeviceSP device)
+{
+    auto *panel = new Panel(parent, QStringLiteral("skissa_distance"), device);
+    auto shape = [](const QString &name, qreal from, qreal to, bool repeat, const Stops &stops) {
+        return Tile{name,
+                    [=](Config &c) {
+                        c.setProperty("from", from);
+                        c.setProperty("to", to);
+                        c.setProperty("repeat", repeat);
+                        setRamp(c, stops);
+                    },
+                    [=](const Config &c) {
+                        return qFuzzyCompare(c.getDouble("from", 0) + 1, from + 1) && qFuzzyCompare(c.getDouble("to", 4) + 1, to + 1)
+                            && c.getBool("repeat", false) == repeat && c.getString("ramp") == rampText(stops);
+                    }};
+    };
+    auto argb = [](const char *hex) { return QColor(QLatin1String(hex)); };
+    const QColor ink = argb("#ff000000"), clear = argb("#00000000");
+    const QColor light = argb("#ffffe9a8"), lightClear = argb("#00ffe9a8");
+    panel->addTiles({shape(i18nc("distance effect look", "Outline"), 0, 4, false, {{0, ink}, {1, ink}}),
+                     shape(i18nc("distance effect look: a line inside the paint's edge", "Inline"), -4, 0, false, {{0, ink}, {1, ink}}),
+                     shape(i18nc("distance effect look", "Glow"), 0, 32, false, {{0, light}, {1, lightClear}}),
+                     shape(i18nc("distance effect look", "Shadow"), 0, 16, false, {{0, argb("#b0000000")}, {1, clear}}),
+                     shape(i18nc("distance effect look: contour lines around the paint", "Rings"), 0, 8, true,
+                           {{0, ink}, {0.35, ink}, {0.45, clear}, {1, clear}})});
+
+    auto *bar = new KisStudioGradientBar(panel);
+    auto *colorRow = new QWidget(panel);
+    auto *colorLayout = new QHBoxLayout(colorRow);
+    colorLayout->setContentsMargins(0, 0, 0, 0);
+    colorLayout->addWidget(new QLabel(i18nc("distance effect: the color of the chosen stop", "Color"), colorRow), 1);
+    auto *button = panel->colorField(colorRow);
+    button->setAlphaEnabled(true);
+    colorLayout->addWidget(button);
+    auto showColor = [bar, button]() { button->setColor(bar->stops().value(bar->selected()).second); };
+    panel->addRow(bar, [panel, bar, showColor]() {
+        bar->setStops(rampOf(panel->config()));
+        showColor();
+    });
+    panel->addRow(colorRow, {});
+    QObject::connect(bar, &KisStudioGradientBar::stopsChanged, panel, [panel, bar]() {
+        setRamp(panel->config(), bar->stops());
+        panel->edited();
+    });
+    QObject::connect(bar, &KisStudioGradientBar::selectedChanged, panel, showColor);
+    QObject::connect(button, &KisStudioColorField::colorChanged, panel, [panel, bar](const QColor &color) {
+        Stops stops = bar->stops();
+        if (bar->selected() < 0 || bar->selected() >= stops.size()) return;
+        stops[bar->selected()].second = color;
+        setRamp(panel->config(), stops);
+        panel->edited();
+    });
+
+    KisStudioValueRow *from = panel->addValue({i18nc("distance effect: where the ramp starts, from the paint's edge", "From"),
+                                               range(-256, 256, 0, px), reads("from", 0), writes("from"), {}, 64});
+    from->setToolTip(i18nc("@info:tooltip", "Below 0 is inside the paint"));
+    panel->addValue({i18nc("distance effect: where the ramp ends, from the paint's edge", "To"), range(-256, 256, 0, px), reads("to", 4),
+                     writes("to"), {}, 64});
+    panel->addSwitch(i18nc("distance effect: the ramp again and again, as rings", "Repeat"),
+                     [](const Config &c) { return c.getBool("repeat", false); },
+                     [](Config &c) { c.setProperty("repeat", !c.getBool("repeat", false)); });
+    panel->dragValues(0, 1);
+    panel->finish();
+    return panel;
+}
+
 } // namespace
 
 KisConfigWidget *create(const QString &filterId, QWidget *parent, KisPaintDeviceSP device)
@@ -1113,6 +1208,7 @@ KisConfigWidget *create(const QString &filterId, QWidget *parent, KisPaintDevice
     if (filterId == QLatin1String("desaturate")) return desaturate(parent, device);
     if (filterId == QLatin1String("height to normal")) return heightToNormal(parent, device);
     if (filterId == QLatin1String("gradientmap")) return gradientMap(parent, device);
+    if (filterId == QLatin1String("skissa_distance")) return distance(parent, device);
     return nullptr;
 }
 

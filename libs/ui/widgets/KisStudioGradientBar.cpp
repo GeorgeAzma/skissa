@@ -162,6 +162,16 @@ void KisStudioGradientBar::paintEvent(QPaintEvent *)
         for (int x = 0; x < strip.width(); x++) strip.setPixelColor(x, 0, shownAt((x + 0.5) / strip.width()));
         painter.save();
         painter.setClipPath(KisModernStyle::squircle(bar, KisModernStyle::cornerRadius));
+        // a checkerboard under see-through stops, so they read as such
+        if (std::any_of(m_stops.cbegin(), m_stops.cend(), [](const QPair<qreal, QColor> &stop) { return stop.second.alpha() < 255; })) {
+            painter.fillRect(bar, QColor(200, 200, 200));
+            const qreal cell = KisModernStyle::space1;
+            for (int y = 0; y * cell < bar.height(); y++) {
+                for (int x = 0; x * cell < bar.width(); x++) {
+                    if ((x + y) % 2) painter.fillRect(QRectF(bar.left() + x * cell, bar.top() + y * cell, cell, cell), Qt::white);
+                }
+            }
+        }
         painter.drawImage(bar, strip);
         painter.restore();
     }

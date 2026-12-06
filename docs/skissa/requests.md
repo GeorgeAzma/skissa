@@ -17,16 +17,16 @@ Decisions area 6: done
 - [x] Convert to: "Alpha into mask" vs "Transparency mask": explain, merge if sensible. (Under ⋯: Paint layer, Group, Filter mask, Make a mask of it, Split transparency into a mask, Selection.)
 - [x] Wrong color at the rounded right end of a color-tagged row.
 - [x] Blend mode text on rows unreadable, especially when selected.
-- [ ] Thumbnail hover preview: use Lanczos3?
+- [x] Thumbnail hover preview: use Lanczos3? (Read at twice the size and brought down with Lanczos, as the rows are.)
 - [x] Lock / inherit alpha / alpha lock: one set beside "+" for the active layer instead of on every row; eye left or right; drop "New layer" text; drop "+ New" from the row menu; what to do with Convert to; Flatten as a button.
 - [x] Clicking between layers creates layers by accident: find a better gesture. ("+" in a gap only after a 400 ms rest; a quick click picks the nearer row.)
 - [s] Blend mode as icons (icons / icons+text / text).
-- [ ] Wasted space at the left of rows (eye column). (The eye column is already the icon's width, 22 px; check a capture.)
+- [x] Wasted space at the left of rows (eye column). (Checked in a capture: the column is the eye's width, 22 px.)
 - [x] "+ New layer" centered? and the text when the panel is minimized.
 - [x] Colored rows: hover/selected highlight must stay clear on any color. (A stripe and a light wash.)
 - [x] Layer styles: clicking a selected style again doesn't always deselect; the selected highlight is too weak. (A ring marks the one being changed; off styles show faded.)
 - [x] Layer styles: right click disables a style; inner shadow needs distance and angle (Shape effect too); many styles lack angle; Bevel is ugly, make it principled and soft. (Angle dial for shadows and bevel, one light; soft bevel defaults.)
-- [ ] Shape effect: inner shadow distance and angle.
+- [x] Shape effect: inner shadow distance and angle. (Shape's Shadow tab has distance and angle, and Inside makes it an inner shadow.)
 - [x] Layer styles color swatch: click opens the picker; another way (middle click?) sets the current color; dragging the current color onto any swatch must work without closing popups. (Any color field: middle click takes the paint color, a dropped color is taken.)
 - [ ] A color drag started outside an open popup closes it on the press (KisPopupCloser); keep popups open for color drags.
 - [x] Ctrl+E on a filter mask merges it into its parent; easier flatten for masks. (The action was disabled on masks; now any mask merges into its layer, groups and vector layers flatten.)
@@ -156,3 +156,12 @@ Decisions area 6: done
 - [x] 30: the Distance effect (Width, Offset, Falloff, Rings, Near and Far colors). Verified: outline, rings and falloff on a stroke.
 - [x] 9: linear blending: a Linear switch at the bottom of a layer's blend mode picker (Multiply, Screen, Add, Overlay, Add (glow), Glow dodge), only in images that aren't linear. Verified: the switch shows, a mode picked with it on is kept as the linear twin. Not compared by eye on colored paint; .kra round trip checked in code only.
 - [x] Verify `docs/skissa/code-review.md` findings, fix the real ones, delete the false ones. One fixed (squint poll), two false, one left for the decisions session (KisBrushListArranger, which it holds).
+
+## Verify 0.4.16 and finish (Dec 6; resume here)
+Work in this order; tick as you go. Read `docs/skissa/devtools.md` "Testing beside the owner" first: the apart twin now has its own profile (`Skissa dev apart`); before that it shared the installed app's, which the owner keeps open.
+- [x] Checked in the app: layer locks beside +, ⋯ (Convert to, Merge down), color label stripe and wash, the right-click radial (empty recent slots stay faint), the Color effect's R G B A tabs, the layer blend picker's Linear switch, the color picker's eyedropper and Opacity strip, sharp zoom at 300%.
+- [x] Distance effect: one ramp over the distance (From, To, Repeat), Outline / Inline / Glow / Shadow / Rings as ramps. Check in the app: tiles, the bar's stops with alpha (checkerboard), Repeat rings, a drag on the image.
+- [ ] Still to check in the app: the overview's turning (15° steps) and zooming, brush keys (a brush's right click → Key…), Settings → interface Size slider, a snapshot's right click (Save as image, Open as new), time-lapse Save menu and GIF, brush tooltips, Save as new, the tag menu, Color by name (Settings → Layers).
+- [ ] The Brushes section of the right column showed only its title in the installed app's profile (maybe the shared resource database): check it in the twin's own profile.
+- [ ] Then the open `[ ]` items above, area by area, and answers.md's Later items that need no owner (18, 20 drops carrying patterns, 24, 39). Vectors are skipped.
+- [ ] At the end, one short list of questions for the owner: a failing fill image, whether the Tab freeze happens with the pen, a capture of the white overview, answer 11 renames vs curation.

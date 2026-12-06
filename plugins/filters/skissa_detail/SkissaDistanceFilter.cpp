@@ -10,6 +10,7 @@
 #include <vector>
 
 #include <QColor>
+#include <QStringList>
 
 #include "KisColorMath.h"
 #include <filter/kis_filter_category_ids.h>
@@ -18,49 +19,103 @@
 #include <kis_paint_device.h>
 #include <klocalizedstring.h>
 
-#include "SkissaDetailWidget.h"
 #include "SkissaPixels.h"
 #include "SkissaShape.h"
 
 namespace
 {
-struct Settings {
-    float offset {0};
-    float width {4};
-    float falloff {0};
-    int rings {1};
-    QColor near {Qt::black};
-    QColor far {Qt::black};
+constexpr int rampSize = 1024;
 
-    static Settings from(const KisPropertiesConfiguration &config, qreal scale)
+struct Settings {
+    /// Where the ramp starts and ends, in pixels from the paint's edge (below zero: inside)
+    float from {0};
+    float to {4};
+    bool repeat {false};
+    /// The ramp in linear light, straight alpha
+    std::vector<float> ramp;
+
+    static Settings of(const KisPropertiesConfiguration &config, qreal scale)
     {
         Settings s;
-        s.offset = float(config.getDouble("offset", 0) * scale);
-        s.width = float(std::max(0.0, config.getDouble("width", 4)) * scale);
-        s.falloff = float(std::clamp(config.getDouble("falloff", 0), 0.0, 1.0));
-        s.rings = std::clamp(int(std::lround(config.getDouble("rings", 1))), 1, 32);
-        const QColor near(config.getString("near", QStringLiteral("#ff000000")));
-        const QColor far(config.getString("far", QStringLiteral("#ff000000")));
-        if (near.isValid()) s.near = near;
-        if (far.isValid()) s.far = far;
+        QVector<QPair<qreal, QColor>> stops = SkissaDistanceFilter::stopsOf(config);
+        if (config.hasProperty("ramp") || !config.hasProperty("width")) {
+            s.from = float(config.getDouble("from", 0) * scale);
+            s.to = float(config.getDouble("to", 4) * scale);
+            s.repeat = config.getBool("repeat", false);
+        } else {
+            // a band from before the ramp: its start, its width and its two colors
+            const float offset = float(config.getDouble("offset", 0));
+            s.from = offset * float(scale);
+            s.to = (offset + float(std::max(0.0, config.getDouble("width", 4)))) * float(scale);
+            s.repeat = config.getDouble("rings", 1) > 1.5;
+            const QColor near(config.getString("near", QStringLiteral("#ff000000")));
+            const QColor far(config.getString("far", QStringLiteral("#ff000000")));
+            if (near.isValid() && far.isValid()) stops = {qMakePair(0.0, near), qMakePair(1.0, far)};
+        }
+        s.ramp.resize(rampSize * 4);
+        for (int i = 0; i < rampSize; i++) {
+            const QColor c = blended(stops, qreal(i) / (rampSize - 1));
+            float *to = s.ramp.data() + i * 4;
+            to[0] = float(KisColorMath::toLinear(c.redF()));
+            to[1] = float(KisColorMath::toLinear(c.greenF()));
+            to[2] = float(KisColorMath::toLinear(c.blueF()));
+            to[3] = float(c.alphaF());
+        }
         return s;
     }
 
-    /// How far past the edge it reaches, either way
-    int reach() const
+    /// The stops blended in sRGB, as the panel's bar shows them
+    static QColor blended(const QVector<QPair<qreal, QColor>> &stops, qreal at)
     {
-        return int(std::ceil(std::abs(offset) + width * (2 * rings - 1))) + 2;
+        if (stops.isEmpty()) return QColor(Qt::transparent);
+        if (at <= stops.first().first) return stops.first().second;
+        for (int i = 1; i < stops.size(); i++) {
+            if (at <= stops[i].first) {
+                const QColor &a = stops[i - 1].second, &b = stops[i].second;
+                const qreal t = (at - stops[i - 1].first) / std::max(1e-6, stops[i].first - stops[i - 1].first);
+                return QColor::fromRgbF(a.redF() + (b.redF() - a.redF()) * t, a.greenF() + (b.greenF() - a.greenF()) * t,
+                                        a.blueF() + (b.blueF() - a.blueF()) * t, a.alphaF() + (b.alphaF() - a.alphaF()) * t);
+            }
+        }
+        return stops.last().second;
+    }
+
+    /// How far past the edge it reaches, either way: repeated, as far as rings are worth reading
+    int reach(qreal scale) const
+    {
+        const float span = std::max(std::abs(from), std::abs(to));
+        return int(std::ceil(repeat ? std::max(span, float(256 * scale)) : span)) + 2;
+    }
+
+    const float *at(float t) const
+    {
+        return ramp.data() + std::clamp(int(t * (rampSize - 1) + 0.5f), 0, rampSize - 1) * 4;
     }
 };
-
-void linearOf(const QColor &color, float *to)
-{
-    to[0] = float(KisColorMath::toLinear(color.redF()));
-    to[1] = float(KisColorMath::toLinear(color.greenF()));
-    to[2] = float(KisColorMath::toLinear(color.blueF()));
-    to[3] = float(color.alphaF());
-}
 } // namespace
+
+QVector<QPair<qreal, QColor>> SkissaDistanceFilter::stopsOf(const KisPropertiesConfiguration &config)
+{
+    QVector<QPair<qreal, QColor>> stops;
+    Q_FOREACH (const QString &stop, config.getString("ramp").split(QLatin1Char(';'), Qt::SkipEmptyParts)) {
+        const QStringList parts = stop.split(QLatin1Char(' '), Qt::SkipEmptyParts);
+        if (parts.size() != 2) continue;
+        bool ok = false;
+        const qreal at = parts[0].toDouble(&ok);
+        const QColor color(parts[1]);
+        if (ok && color.isValid()) stops << qMakePair(std::clamp(at, 0.0, 1.0), color);
+    }
+    if (stops.isEmpty()) stops = {qMakePair(0.0, QColor(Qt::black)), qMakePair(1.0, QColor(Qt::black))};
+    std::stable_sort(stops.begin(), stops.end(), [](const QPair<qreal, QColor> &a, const QPair<qreal, QColor> &b) { return a.first < b.first; });
+    return stops;
+}
+
+QString SkissaDistanceFilter::rampOf(const QVector<QPair<qreal, QColor>> &stops)
+{
+    QStringList parts;
+    for (const auto &stop : stops) parts << QString::number(stop.first, 'g', 4) + QLatin1Char(' ') + stop.second.name(QColor::HexArgb);
+    return parts.join(QLatin1Char(';'));
+}
 
 SkissaDistanceFilter::SkissaDistanceFilter()
     : KisFilter(distanceId(), FiltersCategoryArtisticId, i18nc("@action effect", "&Distance..."))
@@ -80,7 +135,7 @@ KoID SkissaDistanceFilter::distanceId()
 QRect SkissaDistanceFilter::neededRect(const QRect &rect, const KisFilterConfigurationSP config, int lod) const
 {
     KisLodTransformScalar t(lod);
-    const int reach = Settings::from(*config, t.scale(1.0)).reach();
+    const int reach = Settings::of(*config, t.scale(1.0)).reach(t.scale(1.0));
     return rect.adjusted(-reach, -reach, reach, reach);
 }
 
@@ -94,18 +149,16 @@ void SkissaDistanceFilter::processImpl(KisPaintDeviceSP device, const QRect &app
     KIS_SAFE_ASSERT_RECOVER_RETURN(config);
     if (applyRect.isEmpty()) return;
     KisLodTransformScalar t(device);
-    const Settings s = Settings::from(*config, t.scale(1.0));
-    if (s.width <= 0) return;
-    const int reach = s.reach();
+    const Settings s = Settings::of(*config, t.scale(1.0));
+    const float span = s.to - s.from;
+    if (std::abs(span) < 0.01f) return;
+    const int reach = s.reach(t.scale(1.0));
     const QRect source = applyRect.adjusted(-reach, -reach, reach, reach);
     const std::vector<float> in = SkissaPixels::readLinear(device, source);
     const int w = source.width(), h = source.height();
     const std::vector<float> distance = SkissaShape::signedDistance(in.data(), w, h, 1.0f);
-    float near[4], far[4];
-    linearOf(s.near, near);
-    linearOf(s.far, far);
-    const float period = 2 * s.width;
-    const float solidPart = 1 - s.falloff;
+    const float low = std::min(s.from, s.to), high = std::max(s.from, s.to);
+    const float last = float(reach - 2);
     std::vector<float> out(size_t(applyRect.width()) * applyRect.height() * 4);
     const QPoint inside = applyRect.topLeft() - source.topLeft();
     for (int y = 0; y < applyRect.height(); y++) {
@@ -114,22 +167,34 @@ void SkissaDistanceFilter::processImpl(KisPaintDeviceSP device, const QRect &app
             const float *own = in.data() + i * 4;
             float *to = out.data() + (size_t(y) * applyRect.width() + x) * 4;
             const float alpha = std::clamp(own[3], 0.0f, 1.0f);
-            // where in the band, from its start at the offset edge: rings repeat it with gaps as wide
-            const float along = distance[i] - s.offset;
-            float band = 0, t = 0;
-            if (along > -0.5f && along < period * (s.rings - 1) + s.width + 0.5f) {
-                const int ring = std::clamp(int(std::floor(along / period)), 0, s.rings - 1);
-                const float within = along - ring * period;
-                t = std::clamp(within / s.width, 0.0f, 1.0f);
-                // a soft pixel at each side, then solid, then fading over the falloff
-                const float edges = std::clamp(within + 0.5f, 0.0f, 1.0f) * std::clamp(s.width - within + 0.5f, 0.0f, 1.0f);
-                const float fade = s.falloff > 0 && t > solidPart ? 1 - (t - solidPart) / s.falloff : 1.0f;
-                band = edges * fade * fade;
+            const float d = distance[i];
+            // where along the ramp, and how much of this pixel it covers: half a pixel soft at each end
+            float color[4] = {0, 0, 0, 0};
+            if (s.repeat) {
+                if (std::abs(d) <= last) {
+                    const float along = (d - s.from) / span;
+                    const float f = along - std::floor(along);
+                    // across the seam where one repeat ends and the next starts, a pixel blended
+                    const float seam = (f < 0.5f ? f : f - 1) * std::abs(span);
+                    const float *here = s.at(f);
+                    if (std::abs(seam) < 0.5f) {
+                        const float *end = s.at(span > 0 ? 1.0f : 0.0f), *start = s.at(span > 0 ? 0.0f : 1.0f);
+                        const float k = seam + 0.5f;
+                        for (int c = 0; c < 4; c++) color[c] = end[c] + (start[c] - end[c]) * k;
+                    } else {
+                        for (int c = 0; c < 4; c++) color[c] = here[c];
+                    }
+                }
+            } else {
+                const float cover = std::clamp(d - low + 0.5f, 0.0f, 1.0f) * std::clamp(high - d + 0.5f, 0.0f, 1.0f);
+                if (cover > 0) {
+                    const float *here = s.at(std::clamp((d - s.from) / span, 0.0f, 1.0f));
+                    for (int c = 0; c < 3; c++) color[c] = here[c];
+                    color[3] = here[3] * cover;
+                }
             }
-            float color[4];
-            for (int c = 0; c < 4; c++) color[c] = near[c] + (far[c] - near[c]) * t;
-            const float a = band * color[3];
-            if (distance[i] <= 0) {
+            const float a = color[3];
+            if (d <= 0) {
                 // inside: over the paint, only where it is
                 for (int c = 0; c < 3; c++) to[c] = own[c] * (1 - a) + color[c] * a;
                 to[3] = alpha;
@@ -144,27 +209,12 @@ void SkissaDistanceFilter::processImpl(KisPaintDeviceSP device, const QRect &app
     SkissaPixels::writeLinear(device, applyRect, out.data());
 }
 
-KisConfigWidget *SkissaDistanceFilter::createConfigurationWidget(QWidget *parent, const KisPaintDeviceSP, bool) const
-{
-    const QString px = i18nc("pixels, after a number", " px");
-    return new SkissaSliders(parent, id(),
-                             {SkissaSlider{"width", i18nc("effect setting", "Width"), 256, 1, px, 1, QString(), 0.5},
-                              SkissaSlider{"offset", i18nc("distance effect setting", "Offset"), 128, 1, px, 1,
-                                           i18nc("@info:tooltip", "Below zero it lies inside the paint"), -128},
-                              SkissaSlider{"falloff", i18nc("distance effect setting", "Falloff"), 100, 0, QStringLiteral("%"), 100},
-                              SkissaSlider{"rings", i18nc("distance effect setting", "Rings"), 32, 0, QString(), 1, QString(), 1}},
-                             {SkissaSliderColor{"near", i18nc("distance effect setting: the color at the edge", "Near"), Qt::black},
-                              SkissaSliderColor{"far", i18nc("distance effect setting: the color furthest out", "Far"), Qt::black}});
-}
-
 KisFilterConfigurationSP SkissaDistanceFilter::defaultConfiguration(KisResourcesInterfaceSP resourcesInterface) const
 {
     KisFilterConfigurationSP config = factoryConfiguration(resourcesInterface);
-    config->setProperty("width", 4.0);
-    config->setProperty("offset", 0.0);
-    config->setProperty("falloff", 0.0);
-    config->setProperty("rings", 1.0);
-    config->setProperty("near", QStringLiteral("#ff000000"));
-    config->setProperty("far", QStringLiteral("#ff000000"));
+    config->setProperty("from", 0.0);
+    config->setProperty("to", 4.0);
+    config->setProperty("repeat", false);
+    config->setProperty("ramp", rampOf({qMakePair(0.0, QColor(Qt::black)), qMakePair(1.0, QColor(Qt::black))}));
     return config;
 }
