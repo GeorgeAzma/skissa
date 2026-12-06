@@ -7,6 +7,7 @@
 #include <simpletest.h>
 
 #include <QDir>
+#include <QElapsedTimer>
 #include <QImage>
 #include <QPainter>
 #include <QPainterPath>
@@ -19,6 +20,7 @@
 #include "kis_fill_painter.h"
 #include "kis_paint_device.h"
 #include "kis_pixel_selection.h"
+#include "floodfill/kis_scanline_fill.h"
 
 /**
  * Line-art fills on drawn cases: how much of the shape a fill from inside covers (missed) and how much it
@@ -34,6 +36,7 @@ private Q_SLOTS:
     void testSketchy();
     void testThinShape();
     void testWideGap();
+    void testImage();
 };
 
 namespace
@@ -265,6 +268,61 @@ void KisLineArtFillTest::testWideGap()
     const Result r = judge("ring-wide", lines, fill(lines, QPoint(200, 200), 80), shrunk(circle, 4), shapeOf(circle, 4));
     QVERIFY2(r.missed < 50, qPrintable(QString("missed %1").arg(r.missed)));
     QVERIFY2(r.spilled < 50, qPrintable(QString("spilled %1").arg(r.spilled)));
+}
+
+void KisLineArtFillTest::testImage()
+{
+    // a drawing of one's own: KRITA_LINEART_IMAGE, seeds as "x,y,gap;x,y,gap" in KRITA_LINEART_SEEDS, each fill written
+    // to KRITA_LINEART_OUT over the drawing
+    const QString path = qEnvironmentVariable("KRITA_LINEART_IMAGE");
+    if (path.isEmpty()) QSKIP("no KRITA_LINEART_IMAGE");
+    const QImage lines = QImage(path).convertToFormat(QImage::Format_ARGB32);
+    QVERIFY(!lines.isNull());
+    KisPaintDeviceSP device = new KisPaintDevice(KoColorSpaceRegistry::instance()->rgb8());
+    device->convertFromQImage(lines, nullptr);
+    const QStringList seeds = qEnvironmentVariable("KRITA_LINEART_SEEDS").split(';', Qt::SkipEmptyParts);
+    for (int i = 0; i < seeds.size(); i++) {
+        const QStringList parts = seeds[i].split(',');
+        QCOMPARE(parts.size(), 3);
+        const QPoint seed(parts[0].toInt(), parts[1].toInt());
+        KisFillPainter painter;
+        painter.setFillThreshold(8);
+        painter.setOpacitySpread(100);
+        painter.setCloseGap(parts[2].toInt());
+        painter.setLineArt(true, 4);
+        painter.setAntiAlias(false);
+        painter.setCareForSelection(false);
+        painter.setUseCompositing(true);
+        painter.setWidth(lines.width());
+        painter.setHeight(lines.height());
+        QElapsedTimer timer;
+        timer.start();
+        KisPixelSelectionSP filled;
+        if (qEnvironmentVariableIsSet("KRITA_LINEART_FLOOD_ONLY")) {
+            // Krita's flood alone, before the fill reaches under the lines
+            filled = new KisPixelSelection();
+            KisScanlineFill flood(device, seed, lines.rect());
+            flood.setThreshold(8);
+            flood.setCloseGap(parts[2].toInt());
+            flood.fillSelection(filled);
+        } else {
+            filled = painter.createFloodSelection(new KisPixelSelection(), seed.x(), seed.y(), device, nullptr);
+        }
+        const qint64 ms = timer.elapsed();
+        const QImage mask = filled->convertToQImage(nullptr, 0, 0, lines.width(), lines.height());
+        QImage picture(lines.size(), QImage::Format_ARGB32);
+        picture.fill(Qt::white);
+        QPainter p(&picture);
+        QImage tint(lines.size(), QImage::Format_ARGB32);
+        tint.fill(QColor(255, 90, 60));
+        tint.setAlphaChannel(mask.convertToFormat(QImage::Format_Grayscale8));
+        p.drawImage(0, 0, tint);
+        p.drawImage(0, 0, lines);
+        p.end();
+        qInfo().noquote() << seeds[i] << ms << "ms";
+        const QString out = qEnvironmentVariable("KRITA_LINEART_OUT");
+        if (!out.isEmpty()) picture.scaled(lines.size() / 3, Qt::KeepAspectRatio, Qt::SmoothTransformation).save(QDir(out).filePath(QString("image-%1.png").arg(i)));
+    }
 }
 
 SIMPLE_TEST_MAIN(KisLineArtFillTest)

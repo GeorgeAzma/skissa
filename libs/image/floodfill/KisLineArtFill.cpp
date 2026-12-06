@@ -38,6 +38,8 @@ constexpr int tileSize = 4096;
 constexpr int tileRoom = 2 * reach;
 /// An area at least this many times as large as the square of its width is a strand
 constexpr int strandLength = 8;
+/// and at most this many gaps wide: a wide area with lines inside it (a face, a sleeve) is long for its size too
+constexpr int strandWidth = 3;
 
 template<typename Policy>
 void measure(const Policy &policy, KisPaintDeviceSP device, const QRect &rect, std::vector<quint8> &out)
@@ -332,7 +334,7 @@ static bool growArea(KisPixelSelectionSP region, KisPaintDeviceSP reference, con
         }
         auto strand = [&](qint64 size, double depth) {
             const double across = 4.0 * depth / qMax<qint64>(1, size) + 1.0;
-            return across <= closeGap || size >= strandLength * across * across;
+            return across <= closeGap || (across <= strandWidth * closeGap && size >= strandLength * across * across);
         };
         strands = strands || strand(regionSize, regionDepth);
         if (strands) {

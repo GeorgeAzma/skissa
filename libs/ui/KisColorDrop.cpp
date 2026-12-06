@@ -64,7 +64,9 @@
 #include "kis_command_utils.h"
 #include "kis_fill_painter.h"
 #include "kis_group_layer.h"
+#include "input/kis_select_layer_action.h"
 #include "kis_icon.h"
+#include "kis_node_manager.h"
 #include "kis_image.h"
 #include "kis_paint_layer.h"
 #include <KoProperties.h>
@@ -141,7 +143,8 @@ constexpr int widestAutoGap = 32;
  * that still runs out to the image's edge (\p threshold given) went through an opening wider than that: Auto then
  * widens the gap until the fill stays well inside, and keeps the one it had when no width does.
  */
-int gapFor(const Options &options, KisPaintDeviceSP reference, const QPoint &point, const QRect &bounds, qreal share = 0.5, int threshold = -1)
+int gapFor(const Options &options, KisPaintDeviceSP reference, const QPoint &point, const QRect &bounds, qreal share = 0.5, int threshold = -1,
+           KisPixelSelectionSP *region = nullptr)
 {
     if (options.closeGap > 0) return options.closeGap;
     const int width = KisLineArtFill::lineWidthNear(reference, point, bounds, share);
@@ -150,12 +153,19 @@ int gapFor(const Options &options, KisPaintDeviceSP reference, const QPoint &poi
     auto reachesEdge = [&](const QRect &rect) {
         return rect.left() <= bounds.left() || rect.top() <= bounds.top() || rect.right() >= bounds.right() || rect.bottom() >= bounds.bottom();
     };
-    const QRect first = regionAt(reference, point, threshold, gap, options, bounds)->selectedExactRect();
+    // the flood made for the gap chosen is handed back, so it isn't made again
+    const KisPixelSelectionSP firstRegion = regionAt(reference, point, threshold, gap, options, bounds);
+    const QRect first = firstRegion->selectedExactRect();
+    if (region) *region = firstRegion;
     if (!reachesEdge(first)) return gap;
     for (int wider = 2 * gap; wider <= widestAutoGap; wider *= 2) {
-        const QRect kept = regionAt(reference, point, threshold, wider, options, bounds)->selectedExactRect();
+        const KisPixelSelectionSP widerRegion = regionAt(reference, point, threshold, wider, options, bounds);
+        const QRect kept = widerRegion->selectedExactRect();
         // kept in: off the edges and a good deal smaller than what got out
-        if (!kept.isEmpty() && !reachesEdge(kept) && qint64(kept.width()) * kept.height() * 2 < qint64(first.width()) * first.height()) return wider;
+        if (!kept.isEmpty() && !reachesEdge(kept) && qint64(kept.width()) * kept.height() * 2 < qint64(first.width()) * first.height()) {
+            if (region) *region = widerRegion;
+            return wider;
+        }
     }
     return gap;
 }
@@ -314,6 +324,25 @@ ByColor byColorAt(KisImageSP image, KisNodeSP active, const QPoint &point)
     way.node = active;
     way.inPlace = active->paintDevice()->pixel(point).opacityU8() >= 128;
     return way;
+}
+
+/**
+ * The layer a drop changes: the active one, unless that holds paint of its own but none under the drop (another part's
+ * layer, or one hidden there by the layers above), where the flat or painting seen there is recolored on its own layer.
+ * An empty layer is a fresh sheet and takes the drop.
+ */
+KisNodeSP seenLayer(KisCanvas2 *canvas, KisImageSP image, KisNodeSP active, const QPoint &point)
+{
+    if (!canvas || !image || !active || !qobject_cast<KisPaintLayer *>(active.data())) return active;
+    const KisPaintDeviceSP own = active->paintDevice();
+    if (!own || own->extent().isEmpty() || own->pixel(point).opacityU8() >= 128) return active;
+    const QPointF at = canvas->coordinatesConverter()->imageToWidget(QPointF(point) + QPointF(0.5, 0.5));
+    Q_FOREACH (KisNodeSP node, KisSelectLayerAction::layersAt(canvas, at)) {
+        if (node == active || !node->paintDevice() || node->paintDevice()->pixel(point).opacityU8() < 128) continue;
+        const ByColor way = byColorAt(image, node, point);
+        if (way && way.inPlace && way.node == node) return node;
+    }
+    return active;
 }
 
 /// Spread as the smallest color step that is an edge, in Oklab distance: 8 about the least difference the eye notices
@@ -945,6 +974,10 @@ struct KisColorDrop::Private {
     QSharedPointer<KisColorAreas> areas;
     const KisPaintDevice *areasOf {nullptr};
     int areasSequence {-1};
+    /// The picture's lines (linesOnly) for line art drops, kept while the picture doesn't change
+    KisPaintDeviceSP linesCache;
+    const KisPaintDevice *linesOf {nullptr};
+    int linesSequence {-1};
     int generation {0};
     bool computing {false};
     bool pending {false};
@@ -1118,6 +1151,7 @@ struct KisColorDrop::Private {
         // as the fill will be made: in a selection all of it, else a painting or a flat by the layer's own colors,
         // line art by the picture
         KisNodeSP active = view->viewManager() ? view->viewManager()->activeNode() : nullptr;
+        if (!inSelection && !pattern) active = seenLayer(canvas(), image, active, at);
         const KisPixelSelectionSP whole = inSelection ? new KisPixelSelection(*selection->projection()) : nullptr;
         const ByColor way = inSelection ? ByColor() : byColorAt(image, active, at);
         // a snapshot, as the image may change while this runs
@@ -1129,8 +1163,12 @@ struct KisColorDrop::Private {
         const int sequence = source->sequenceNumber();
         const int pointer = reach();
         const KoColor fill = color;
+        // a drop on a line itself floods the picture as it is (linesOnly)
+        const bool onLine = !way && KisLineArtFill::inkOf(source->pixel(at).convertedTo(KoColorSpaceRegistry::instance()->rgb8()).toQColor().rgba()) >= KisLineArtFill::lineInk;
+        const KisPaintDeviceSP cachedLines = !way && !onLine && linesOf == sourceOf && linesSequence == sequence ? linesCache : KisPaintDeviceSP();
         struct Result {
             KisPixelSelectionSP region;
+            KisPaintDeviceSP lines;
             Covered covered;
             QSharedPointer<KisColorAreas> areas;
             QImage overlay;
@@ -1146,6 +1184,11 @@ struct KisColorDrop::Private {
                 areas = result.areas;
                 areasOf = sourceOf;
                 areasSequence = sequence;
+            }
+            if (result.lines) {
+                linesCache = result.lines;
+                linesOf = sourceOf;
+                linesSequence = sequence;
             }
             if (ticket == generation && preview) {
                 region = result.region;
@@ -1180,9 +1223,10 @@ struct KisColorDrop::Private {
                     result.overlay = previewOf(reference, result.covered, fill, inPlace, at, &result.rect);
                 } else {
                     // Auto's search for a gap that keeps the fill inside floods several times: here, never on the window's thread
-                    const KisPaintDeviceSP lines = linesOnly(reference, at);
-                    result.gap = gapFor(o, lines, at, bounds, 0.5, t);
-                    result.region = regionAt(lines, at, t, result.gap, o, bounds);
+                    const KisPaintDeviceSP lines = cachedLines ? cachedLines : linesOnly(reference, at);
+                    if (!cachedLines && lines != reference) result.lines = lines;
+                    result.gap = gapFor(o, lines, at, bounds, 0.5, t, &result.region);
+                    if (!result.region) result.region = regionAt(lines, at, t, result.gap, o, bounds);
                     result.rect = result.region->selectedExactRect();
                     result.overlay = tintedOverlay(result.region, result.rect, fill.toQColor());
                 }
@@ -1598,18 +1642,24 @@ bool KisColorDrop::fillAt(const KoColor &color, const QPoint &dropped)
     const int threshold = d->threshold;
     if (!image->bounds().contains(point)) return false;
 
+    KisSelectionSP selection = viewManager->selection();
+    const bool inSelection = selection && selection->projection()->pixel(point).opacityU8() > 0;
+    const KoPatternSP pattern = d->refilling ? d->lastPattern : d->pattern;
+
     KisNodeSP active = viewManager->activeNode();
     // a fill made again: the layer it made was just taken back with it, and may still be the active one
     if (d->refilling || (active && !active->parent())) active = d->lastActive;
+    else if (!inSelection && !pattern) {
+        // the layer seen there becomes the one in use, so the panel shows where the paint went
+        const KisNodeSP seen = seenLayer(d->canvas(), image, active, point);
+        if (seen != active) viewManager->nodeManager()->slotNonUiActivatedNode(seen);
+        active = seen;
+    }
     if (active && !active->isEditable()) {
         d->view->showFloatingMessage(i18nc("@info:status", "Locked"), KisIconUtils::loadIcon(QStringLiteral("object-locked")));
         return false;
     }
     d->lastActive = active;
-
-    KisSelectionSP selection = viewManager->selection();
-    const bool inSelection = selection && selection->projection()->pixel(point).opacityU8() > 0;
-    const KoPatternSP pattern = d->refilling ? d->lastPattern : d->pattern;
     d->lastPattern = pattern;
     if (pattern && !d->refilling) {
         // a tile's corner near the drop, as the untouched pattern lies: it starts where it would anyway
