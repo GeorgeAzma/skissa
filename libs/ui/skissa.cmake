@@ -63,6 +63,7 @@ set(skissa_ui_SRCS
     KisStudioExport.cpp
     KisStudioFontPicker.cpp
     KisStudioSettings.cpp
+    KisStudioPenPreview.cpp
     KisStudioSmoothing.cpp
     KisStudioStartPage.cpp
     KisStudioTips.cpp

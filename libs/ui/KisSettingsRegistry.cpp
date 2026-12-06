@@ -58,6 +58,7 @@
 #include "kis_canvas2.h"
 #include "kis_config_notifier.h"
 #include "kis_cubic_curve.h"
+#include "dialogs/KisDlgCustomTabletResolution.h"
 #include "kis_image.h"
 #include "kis_group_layer.h"
 #include "kis_image_config.h"
@@ -606,6 +607,42 @@ QVector<Setting> describeAll()
         all << curve;
 #ifdef Q_OS_WIN
         all << inDisplayrc(toggle(QStringLiteral("useWin8PointerInput"), true, i18nc("setting", "Windows Ink"), R::Machine | R::Restart));
+        {
+            // the screen area the tablet draws on (WinTab), applied as soon as it changes
+            auto applyArea = [](const QVariant &) {
+                if (!qGuiApp->primaryScreen()) return;
+                QRect area = KisDlgCustomTabletResolution::calcNativeScreenRect();
+                const KisDlgCustomTabletResolution::Mode mode = KisDlgCustomTabletResolution::getTabletMode(&area);
+                KisDlgCustomTabletResolution::applyConfiguration(mode, area);
+            };
+            Setting area = inDisplayrc(choice(QStringLiteral("wintabResolutionMode"), QStringLiteral("wintab"),
+                                              {{QStringLiteral("wintab"), i18nc("tablet area", "Tablet's own")},
+                                               {QStringLiteral("virtual-screen"), i18nc("tablet area", "All screens")},
+                                               {QStringLiteral("custom"), i18nc("tablet area", "Custom")}},
+                                              i18nc("setting", "Tablet area"), R::Machine | R::OwnNotice));
+            area.written = applyArea;
+            all << area;
+            const QRect screens = qGuiApp && qGuiApp->primaryScreen() ? KisDlgCustomTabletResolution::calcNativeScreenRect() : QRect(0, 0, 1920, 1080);
+            // within the screens, as the tablet can only map onto them
+            struct Edge {
+                QString key;
+                int fallback;
+                int low;
+                int high;
+                QString label;
+            };
+            const QVector<Edge> edges {
+                {QStringLiteral("wintabCustomResolutionX"), screens.x(), screens.left(), screens.right(), i18nc("tablet area", "X")},
+                {QStringLiteral("wintabCustomResolutionY"), screens.y(), screens.top(), screens.bottom(), i18nc("tablet area", "Y")},
+                {QStringLiteral("wintabCustomResolutionWidth"), screens.width(), 1, screens.width(), i18nc("tablet area", "Width")},
+                {QStringLiteral("wintabCustomResolutionHeight"), screens.height(), 1, screens.height(), i18nc("tablet area", "Height")},
+            };
+            Q_FOREACH (const Edge &edge, edges) {
+                Setting s = inDisplayrc(number(edge.key, edge.fallback, edge.low, edge.high, edge.label, R::Machine | R::OwnNotice));
+                s.written = applyArea;
+                all << s;
+            }
+        }
         // everything around the canvas larger or smaller, read before the window is made (main.cc); this screen's
         // own, as how big things should look depends on it
         all << inDisplayrc(number(QStringLiteral("StudioInterfaceSize"), 100, 75, 200,

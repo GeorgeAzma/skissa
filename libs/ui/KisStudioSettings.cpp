@@ -95,9 +95,8 @@
 #include "widgets/kis_curve_widget.h"
 
 #ifdef Q_OS_WIN
-#include "dialogs/KisDlgCustomTabletResolution.h"
 #endif
-#include "input/wintab/drawpile_tablettester/tablettester.h"
+#include "KisStudioPenPreview.h"
 
 #include <cmath>
 #include <type_traits>
@@ -1696,30 +1695,34 @@ QVector<CardDef> makeCards()
             QObject::connect(curve, &KisCurveWidget::curveChanged, b.card,
                              [](const KisCubicCurve &c) { R::instance()->setValue(QStringLiteral("tabletPressureCurve"), c.toString()); });
             b.layout->addWidget(curve);
+            b.layout->addWidget(KisStudioPenPreview::pressureStroke(b.card));
         });
     add(QStringLiteral("pen"), QStringLiteral("tablet"), i18nc("settings card", "Tablet"),
-        {QStringLiteral("kritadisplayrc useWin8PointerInput"), QStringLiteral("useRightMiddleTabletButtonWorkaround"), QStringLiteral("tiltDirectionOffset")},
-        QStringLiteral("wintab windows ink pointer api driver tester buttons tilt angle direction offset"), [](Builder &b) {
+        {QStringLiteral("kritadisplayrc useWin8PointerInput"), QStringLiteral("useRightMiddleTabletButtonWorkaround"), QStringLiteral("tiltDirectionOffset"),
+         QStringLiteral("kritadisplayrc wintabResolutionMode"), QStringLiteral("kritadisplayrc wintabCustomResolutionX"),
+         QStringLiteral("kritadisplayrc wintabCustomResolutionY"), QStringLiteral("kritadisplayrc wintabCustomResolutionWidth"),
+         QStringLiteral("kritadisplayrc wintabCustomResolutionHeight")},
+        QStringLiteral("wintab windows ink pointer api driver tester test pen pad scribble buttons tilt angle direction offset area mapping screen resolution monitor"), [](Builder &b) {
             if (R::instance()->setting(QStringLiteral("kritadisplayrc useWin8PointerInput"))) {
                 b.toggle(QStringLiteral("kritadisplayrc useWin8PointerInput"));
             }
             b.toggle(QStringLiteral("useRightMiddleTabletButtonWorkaround"));
             // Stored clockwise, shown counterclockwise like other angles
             b.number(QStringLiteral("tiltDirectionOffset"), {i18nc("tilt", "Tilt offset"), -1, 0, QStringLiteral("°")});
-            KisMainWindow *window = b.window;
-            QVector<QPair<QString, std::function<void()>>> buttons;
-            buttons << qMakePair(i18nc("@action:button", "Test the pen"), std::function<void()>([window]() {
-                                     TabletTestDialog dialog(window);
-                                     dialog.exec();
-                                 }));
 #ifdef Q_OS_WIN
-            // The screen area the tablet maps to (WinTab)
-            buttons << qMakePair(i18nc("@action:button", "Tablet area"), std::function<void()>([window]() {
-                                     KisDlgCustomTabletResolution dialog(window);
-                                     dialog.exec();
-                                 }));
+            const auto wintab = []() { return !R::instance()->value(QStringLiteral("kritadisplayrc useWin8PointerInput")).toBool(); };
+            b.showWhen(b.choice(QStringLiteral("kritadisplayrc wintabResolutionMode")), wintab);
+            const auto custom = [wintab]() {
+                return wintab() && R::instance()->value(QStringLiteral("kritadisplayrc wintabResolutionMode")).toString() == QLatin1String("custom");
+            };
+            Q_FOREACH (const QString &edge, QStringList({QStringLiteral("X"), QStringLiteral("Y"), QStringLiteral("Width"), QStringLiteral("Height")})) {
+                Number look;
+                look.label = b.labelOf(QStringLiteral("kritadisplayrc wintabCustomResolution") + edge);
+                look.suffix = QStringLiteral(" px");
+                b.showWhen(b.number(QStringLiteral("kritadisplayrc wintabCustomResolution") + edge, look), custom);
+            }
 #endif
-            b.buttons(buttons);
+            b.layout->addWidget(KisStudioPenPreview::pad(b.card));
         });
     add(QStringLiteral("pen"), QStringLiteral("touch"), i18nc("settings card", "Touch"),
         {QStringLiteral("touchPainting"), QStringLiteral("useTouchPressureSensitivity"), QStringLiteral("longPressEnabled"),

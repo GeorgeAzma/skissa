@@ -4,6 +4,7 @@
  *  SPDX-License-Identifier: GPL-2.0-or-later
  */
 #include "KisStudioSmoothing.h"
+#include "KisStudioPenPreview.h"
 #include "KisSettingsRegistry.h"
 #include "KisStudioTools.h"
 
@@ -110,30 +111,7 @@ QVector<Sample> handLine()
     return line;
 }
 
-/// A stroke as one shape, as wide as the pen pressed at each point, round at its ends
-QPainterPath ribbon(const QVector<QPointF> &points, const QVector<qreal> &widths)
-{
-    QPainterPath path;
-    path.setFillRule(Qt::WindingFill);
-    if (points.size() < 2) return path;
-    QVector<QPointF> left;
-    QVector<QPointF> right;
-    QPointF normal(0, -1);
-    for (int i = 0; i < points.size(); i++) {
-        const QPointF along = points[qMin(i + 1, points.size() - 1)] - points[qMax(i - 1, 0)];
-        const qreal length = std::hypot(along.x(), along.y());
-        if (length > 1e-6) normal = QPointF(-along.y(), along.x()) / length;
-        left << points[i] + normal * widths[i] / 2;
-        right << points[i] - normal * widths[i] / 2;
-    }
-    path.moveTo(left.first());
-    for (int i = 1; i < left.size(); i++) path.lineTo(left[i]);
-    for (int i = right.size() - 1; i >= 0; i--) path.lineTo(right[i]);
-    path.closeSubpath();
-    path.addEllipse(points.first(), widths.first() / 2, widths.first() / 2);
-    path.addEllipse(points.last(), widths.last() / 2, widths.last() / 2);
-    return path;
-}
+using KisStudioPenPreview::ribbon;
 
 /// The smoothing distance at a drawing speed (0 to 1), as the freehand helper takes it
 qreal distanceAt(const KisSmoothingOptions &options, qreal speed)
