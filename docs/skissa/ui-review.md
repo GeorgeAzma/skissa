@@ -11,19 +11,12 @@ What a sweep of the whole UI found, and the rules it is judged by. Read this bef
 
 ## Found in the tour (November 2026)
 
-Retire or restyle (still Krita's forms, colons, Title Case, small type):
+Retire or restyle (still Krita's forms, colons, Title Case, small type; the grid, LUT, compositions and mixer panels are no longer built, Move's, the Fill tool's and the colorize mask's forms are tucked):
 
-- Grid and guides panel: "X spacing:" colons, "Grid Offset", unframed checkboxes. Grid belongs on the zoom pill as a switch with its spacing on its card.
-- LUT management (OCIO): Krita's form with "Input ColorSpace". Rarely used: Settings only.
-- Compositions panel: "Insert Name" field plus five icon buttons in a row; should be a list of thumbnails with + and a right-click card, as layers are.
-- Digital colors mixer: Krita's swatch-and-slider grid; the rail's pinned colors and the color panel cover it (retire candidate).
-- Move tool options: Krita's small form (selection mode radios, "Move shortcut" Amount/Unit/Multiplier, x/y). The bar already shows the layer choice; tuck the rest.
 - Rectangle/ellipse (shape and selection) Size: tucked (done); the canvas handles size them.
 - Line tool: the "?" help button is tucked on every paint tool (done); left: grey "Snap eraser" (principle 3).
 - Bezier and magnetic selection: "Path options" header, "Activate angle snap", "Filter Radius"/"Search Radius" Title Case, Complete/Discard buttons that are greyed until a path exists.
 - Transform: "Filter: Smooth" with greyed Reset/Apply (the bar's ⋯ has them).
-- Colorize mask: Update on the bar, its switches behind ⋯ (done).
-- Fill tool: its switches and Reset behind ⋯ (done).
 - On-canvas brush editor: "No settings chosen for this brush" grey text; "Opacity: 1" not a percent.
 - Measure: "Distance 0.0 Pixels (px)" then an empty "Angle".
 - Arrange: its panel tooltip prints over the panel's own content.

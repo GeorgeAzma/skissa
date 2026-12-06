@@ -84,7 +84,7 @@ Verdicts: **keep** · **polish** (small fixes) · **rework** (right idea, wrong 
 | Layer styles (six tiles) | 4 | 4 | 3 | 4 | 4 | keep |
 | Compare layers (Alt+C) | 3 | 3 | 3 | 2 | 4 | merge into a peek |
 | Blend modes: Krita's + OKLCH + Glow + Linear twins | 3 | 4 | 4 | 3 | 2 | rework: too many modes. Group by what they do to light (Darken, Lighten, Contrast, Color, Glow), picture each on the image (done), and let Glow modes simply be linear |
-| Linear switch in the blend picker | 4 | 5 | 3 | 2 | 3 | rework: "Linear" is an engineer's word; the artist sees "light that adds up like light". Make it the default for the light modes in new images and drop the switch |
+| Linear switch in the blend picker | 4 | 5 | 3 | 2 | 3 | rework: "Linear" is an engineer's word; the artist sees "light that adds up like light". Make it the default for the light modes in new images and drop the switch (default on in new layers: done) |
 | Hidden colors (erasing keeps color under alpha) | 3 | 4 | 3 | 2 | 4 | keep, but nothing tells the artist; it surprises when alpha is raised again |
 
 ## Effects
@@ -128,10 +128,10 @@ Verdicts: **keep** · **polish** (small fixes) · **rework** (right idea, wrong 
 ## Missing, worked back from intent
 
 1. **Groups** (planned): one container for rail, bars, pill and panels. The largest minimalism win left; most "M 2–3" scores above fall with it.
-2. **Move what I selected**: a drag inside a selection moves its pixels, with no tool switch. The most common thing after selecting.
-3. **Gradient dropped on an area**, as colors and patterns are; then a gradient's direction by the drag.
+2. ~~Move what I selected~~: built (a plain drag inside a selection moves its pixels).
+3. ~~Gradient dropped on an area~~: built, its ends left as handles.
 4. **Versions of the file**: the snapshot list made durable (saved with the .kra, a strip of thumbnails); "go back to before I ruined it" without undo archaeology.
-5. **Colors in light**: Detail, Blur and the picker in linear light and wide gamut, so blurs don't darken edges between saturated colors.
+5. **Colors in light** (Detail, Blur and Smooth done; the picker and wide gamut left): Detail, Blur and the picker in linear light and wide gamut, so blurs don't darken edges between saturated colors.
 6. **Shader effects** the owner liked: a GLSL snippet as an effect, its uniforms as rows.
 7. **Pick similar color with a tap** in the lasso: a tap without drag that isn't a corner start (e.g. a tap that ends within 150 ms and doesn't move).
 
@@ -140,13 +140,14 @@ Verdicts: **keep** · **polish** (small fixes) · **rework** (right idea, wrong 
 - **Fixed:** Behind lines' background decision (`KisStudioUnderLines`) and the color drop's three workers catch every exception (a parallel loop's turns into `QUnhandledException`, which their `bad_alloc` catches missed). Selection adjust runs in a stroke job, whose runner already catches.
 - **Not a risk:** `processEvents` in `KisStudioEffectOverlay::keepBeforeClosing` runs no deferred deletes and nothing after it reads state.
 - Open from `requests.md`: effects crash with a similar-color selection; blurry home preview.
+- **Fixed:** the brush list's drag ghost was a raw pointer the view's death left dangling (`KisBrushListArranger`).
 - Known and kept (`backlog.md`): Light and Radial not reclipped; Feather's cut gaussian; a Find of a group's effect does nothing silently; WinTab refused by some drivers.
 
 ## Performance, biggest first
 
 1. ~~Filter apply waits on the GUI thread~~: it only waits for work queued before; effects already run as a stroke.
 2. ~~Color drop fills twice~~: by color it already reuses the preview; on line art the commit adds antialiasing, selection and patterns.
-3. **Pinned brush settings re-read the whole editor** on each outside change (`slotUpdateOptionsWidgetPopup`): update only the pinned rows.
+3. ~~Pinned brush settings re-read the whole editor~~ (left: compressed and skipped while hidden; splitting Krita's read saves about a millisecond).
 4. **Picking a layer reads every layer** (`KisToolUtils::findNodes`): test bounds first, read pixels only under the point.
 5. **Outline job redoes the whole outline** (`KisUpdateOutlineJob`): update the dirty rect.
 6. **A 30 ms floor for costly compressors** instead of one frame.

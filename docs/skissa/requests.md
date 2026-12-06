@@ -155,7 +155,7 @@ Decisions area 6: done
 - [x] 26: the right-click radial (replaces the pen panel). Verified in the app: tap opens it, drag toward Undo and release undoes.
 - [x] 30: the Distance effect (Width, Offset, Falloff, Rings, Near and Far colors). Verified: outline, rings and falloff on a stroke.
 - [x] 9: linear blending: a Linear switch at the bottom of a layer's blend mode picker (Multiply, Screen, Add, Overlay, Add (glow), Glow dodge), only in images that aren't linear. Verified: the switch shows, a mode picked with it on is kept as the linear twin. Not compared by eye on colored paint; .kra round trip checked in code only.
-- [x] Verify `docs/skissa/code-review.md` findings, fix the real ones, delete the false ones. One fixed (squint poll), two false, one left for the decisions session (KisBrushListArranger, which it holds).
+- [x] Verify the code review's findings, fix the real ones, delete the false ones. Two fixed (squint poll, the brush list's drag ghost), two false.
 
 ## Verify 0.4.16 and finish (Dec 6; resume here)
 Work in this order; tick as you go. Read `docs/skissa/devtools.md` "Testing beside the owner" first: the apart twin now has its own profile (`Skissa dev apart`); before that it shared the installed app's, which the owner keeps open.

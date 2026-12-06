@@ -1,2 +1,0 @@
-- [x] libs/ui/KisStudioPeek.cpp:115: the squint's poll read `m_canvas->image()->bounds()` without a check; a view closing could crash it. Guarded.
-- [ ] libs/ui/widgets/KisBrushListArranger.cpp:380: `m_ghost` is a parentless `QLabel` deleted only when `view` is destroyed, so it leaks if the arranger goes first. Left for the decisions session (it holds this file).
