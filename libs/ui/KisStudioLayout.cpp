@@ -1046,6 +1046,11 @@ bool KisStudioLayout::eventFilter(QObject *watched, QEvent *event)
             deselect->trigger();
             return true;
         }
+        // nothing selected either: Escape leaves canvas-only
+        if (key->key() == Qt::Key_Escape && key->modifiers() == Qt::NoModifier && !key->isAutoRepeat() && isCanvasOnly()) {
+            d->canvasOnlyAction->trigger();
+            return true;
+        }
     }
     // a number box's right click is Qt's menu of Undo, Cut, Paste and Step up: none of it is wanted on a number (the
     // app's own values reset on a right click)
