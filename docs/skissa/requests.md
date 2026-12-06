@@ -28,7 +28,7 @@ Decisions area 6: done
 - [x] Layer styles: right click disables a style; inner shadow needs distance and angle (Shape effect too); many styles lack angle; Bevel is ugly, make it principled and soft. (Angle dial for shadows and bevel, one light; soft bevel defaults.)
 - [x] Shape effect: inner shadow distance and angle. (Shape's Shadow tab has distance and angle, and Inside makes it an inner shadow.)
 - [x] Layer styles color swatch: click opens the picker; another way (middle click?) sets the current color; dragging the current color onto any swatch must work without closing popups. (Any color field: middle click takes the paint color, a dropped color is taken.)
-- [ ] A color drag started outside an open popup closes it on the press (KisPopupCloser); keep popups open for color drags.
+- [x] A color drag started outside an open popup closes it on the press (KisPopupCloser); keep popups open for color drags. (A press on a drag source, `KisPopupCloser::markDragSource`: color swatches, the rail, the top bar, closes popups only when let go without a drag.)
 - [x] Ctrl+E on a filter mask merges it into its parent; easier flatten for masks. (The action was disabled on masks; now any mask merges into its layer, groups and vector layers flatten.)
 - [s] CSP-style clipping as an option over Krita's groups (same data underneath).
 - [x] Layer name rules → colors ("color" green, "lines" blue) in Settings; other automation of repeated chores; stripe vs full row color option.
@@ -187,7 +187,7 @@ Approved:
 - [ ] 14. Detail and Blur averaging in linear light, so blurs between saturated colors don't darken.
 - [ ] 15. (probably) Selection gestures: while a rough shape is held still, show the clean shape it will snap to as a faint ghost, so the gesture is found and its result seen before letting go.
 - [ ] 16. Tweaked brushes marked where brushes are listed (lists, rail pins) with a small dot; right click resets. The editor's reload button already shows for the brush in use.
-- [ ] 17. Trim "Convert to" only if no function is lost. Isolate stays as it is.
+- [x] 17. Trim "Convert to" only if no function is lost. Isolate stays as it is. Nothing to trim: its six entries (Paint layer, Group, Filter mask, Make a mask of it, Split transparency into a mask, Selection) each do something the others can't.
 - [ ] 20. Glass cost: measure GPU time while painting; cache the frost while the canvas under it is still. Only with no regression and few tokens; skip if it's already cheap.
 Wanted, held: 18. Shader effects: so well made that a few lines can recreate any Skissa effect. Design first, with the owner.
 Not decided (owner unsure; bring a proposal, don't build): 3 one brush sorting (keep colors for recognizing kinds), 4 one deform tool (only if strictly better; perspective stays), 5 one brush editor (owner thinks of widgets as on-canvas editors), 6 blend mode grouping (not principled enough as proposed), 11 palette with pinned colors (palette not always shown), 19 tap picks similar color (feels odd).
