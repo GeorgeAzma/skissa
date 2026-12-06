@@ -18,6 +18,7 @@
 #include "kis_selection_manager.h"
 #include "kis_selection_modifier_mapper.h"
 #include "strokes/move_stroke_strategy.h"
+#include "move_selection_stroke_strategy.h"
 #include "kis_image.h"
 #include "kis_cursor.h"
 #include "kis_action_manager.h"
@@ -305,6 +306,17 @@ public:
         return 0;
     }
 
+    /// The current paint layer, when a plain press at \p pos inside the selection drags its pixels (Ctrl draws a new one)
+    KisPaintLayerSP pixelsUnderCursor(const QPointF &pos, Qt::KeyboardModifiers modifiers) const {
+        if (modifiers != Qt::NoModifier || selectionAction() != SELECTION_REPLACE) return nullptr;
+        KisCanvas2 *canvas = dynamic_cast<KisCanvas2 *>(this->canvas());
+        KisSelectionSP selection = canvas && canvas->viewManager() ? canvas->viewManager()->selection() : nullptr;
+        if (!selection || !selection->outlineCacheValid() || !selection->outlineCache().contains(pos)) return nullptr;
+        KisPaintLayerSP layer = dynamic_cast<KisPaintLayer *>(this->currentNode().data());
+        if (!layer || !layer->isEditable() || selection->selectedExactRect().isEmpty()) return nullptr;
+        return layer;
+    }
+
     void keyPressEvent(QKeyEvent *event) override
     {
         const Qt::Key key = KisExtendedModifiersMapper::workaroundShiftAltMetaHell(event);
@@ -395,6 +407,8 @@ public:
         KisNodeSP selectionMask = locateSelectionMaskUnderCursor(m_currentPos, event->modifiers());
         if (selectionMask) {
             this->useCursor(KisCursor::moveSelectionCursor());
+        } else if (pixelsUnderCursor(m_currentPos, event->modifiers())) {
+            this->useCursor(KisCursor::moveCursor());
         } else {
             setAlternateSelectionAction(KisSelectionModifierMapper::map(m_currentModifiers));
             this->resetCursorStyle();
@@ -429,11 +443,30 @@ public:
         m_didMove = false;
         followHeldKeys(event);
         setAlternateSelectionAction(KisSelectionModifierMapper::map(m_currentModifiers));
+        // inside the selection: a drag moves its pixels, a click stays the tool's click
+        if (pixelsUnderCursor(pos, event->modifiers())) {
+            m_pixelsPending = true;
+            m_dragStartPos = pos;
+            return;
+        }
         BaseClass::beginPrimaryAction(event);
     }
 
     void continuePrimaryAction(KoPointerEvent *event) override
     {
+        if (m_pixelsPending) {
+            const QPointF pos = this->convertToPixelCoord(event->point);
+            KisCanvas2 *canvas = dynamic_cast<KisCanvas2 *>(this->canvas());
+            const qreal zoom = canvas ? canvas->coordinatesConverter()->effectiveZoom() : 1.0;
+            if (QLineF(pos, m_dragStartPos).length() * zoom < 4) return;
+            m_pixelsPending = false;
+            KisPaintLayerSP layer = pixelsUnderCursor(m_dragStartPos, Qt::NoModifier);
+            KisSelectionSP selection = canvas ? canvas->viewManager()->selection() : nullptr;
+            if (!layer || !selection || !this->beginMoveSelectionInteraction()) return;
+            m_moveStrokeId = this->image()->startStroke(
+                new MoveSelectionStrokeStrategy(layer, selection, this->image().data(), this->image().data()));
+            m_didMove = true;
+        }
         if (isMovingSelection()) {
             const QPointF pos = this->convertToPixelCoord(event->point);
             const QPoint offset((pos - m_dragStartPos).toPoint());
@@ -447,6 +480,12 @@ public:
 
     void endPrimaryAction(KoPointerEvent *event) override
     {
+        if (m_pixelsPending) {
+            m_pixelsPending = false;
+            BaseClass::beginPrimaryAction(event);
+            BaseClass::endPrimaryAction(event);
+            return;
+        }
         if (isMovingSelection()) {
             this->image()->endStroke(m_moveStrokeId);
             m_moveStrokeId.clear();
@@ -569,6 +608,7 @@ private:
     QPointF m_currentPos;
     KisStrokeId m_moveStrokeId;
     bool m_didMove = false;
+    bool m_pixelsPending = false;
 
     KisSignalAutoConnectionsStore m_modeConnections;
 };

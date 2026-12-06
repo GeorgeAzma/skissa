@@ -179,7 +179,7 @@ Work in this order; tick as you go. Read `docs/skissa/devtools.md` "Testing besi
 
 ## Ratings list, second round (Dec 6; numbers from the sorted list in the ratings session)
 Approved:
-- [ ] 2. Move what's selected: waits for the owner. A drag inside the selection is also how a smaller selection is drawn inside a larger one (Replace), so the two collide; options: the drag inside moves pixels and a new selection inside starts with Shift+Alt, or moving pixels is Ctrl+drag inside (Krita's edge drag moves the outline).
+- [x] 2. Move what's selected: a plain drag inside moves the pixels (in Replace); Ctrl+drag, Krita's replace key, draws a new selection inside; Add and Subtract still draw from inside (`tools.md`).
 - [ ] 8. Zoom pill tidy, keeping it as the place to show/hide things and change the canvas for a while: badges (isolated, wrap around, soft proofing) shown on what they describe or merged into one quiet state row; grid as a switch with its spacing on its card. Bring the owner a mockup before building.
 - [x] 10. A gradient dropped on an area: already built (`KisStudioGradientDrag::dropOnCanvas` fills the area a color would, its ends left as handles to drag).
 - [x] 12. One gap closer: already one law (Area and the Fill tool both take 0 as Auto through `KisColorDrop::autoGap`). Left: the failing fill image, from the owner.

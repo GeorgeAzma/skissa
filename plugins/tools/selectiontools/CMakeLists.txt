@@ -1,3 +1,5 @@
+include_directories(${CMAKE_CURRENT_SOURCE_DIR}/../basictools/strokes)
+
 set(kritaselectiontools_SOURCES
     selection_tools.cc
     kis_tool_select_rectangular.cc
@@ -8,6 +10,7 @@ set(kritaselectiontools_SOURCES
     kis_tool_select_path.cc
     kis_tool_select_similar.cc
     kis_selection_modifier_mapper.cc
+    ../basictools/strokes/move_selection_stroke_strategy.cpp
     KisMagneticWorker.cc
     KisToolSelectMagnetic.cc
 )
