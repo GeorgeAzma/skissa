@@ -10,6 +10,7 @@
 #include <QAbstractItemView>
 #include <QAbstractButton>
 #include <QCheckBox>
+#include <QPushButton>
 #include <QComboBox>
 #include <QDockWidget>
 #include <QHBoxLayout>
@@ -1298,6 +1299,15 @@ void KisStudioToolStrip::setOptionWidgets(const QList<QPointer<QWidget>> &widget
             box->setProperty("studioTuckedWhileOff", true);
             QPointer<QCheckBox> watched = box;
             new TuckedWhile(box, [watched]() { return watched && !watched->isEnabled(); });
+        }
+        // so is a button with nothing to act on yet (Apply and Reset before anything is transformed)
+        Q_FOREACH (QPushButton *button, widget->findChildren<QPushButton *>()) {
+            if (button->property("studioTuckedWhileOff").toBool() || button->isHidden() || button->property("studioTucked").toBool()) {
+                continue;
+            }
+            button->setProperty("studioTuckedWhileOff", true);
+            QPointer<QPushButton> watched = button;
+            new TuckedWhile(button, [watched]() { return watched && !watched->isEnabled(); });
         }
 
         // the help button: a paragraph of text the tool should not need

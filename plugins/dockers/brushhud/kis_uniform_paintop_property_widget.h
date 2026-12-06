@@ -67,6 +67,8 @@ private Q_SLOTS:
 
 private:
     QWidget *m_slider;
+    /// a fraction (opacity, flow) is shown in percent
+    qreal m_scale {1.0};
 };
 
 class KisUniformPaintOpPropertyCheckBox : public KisUniformPaintOpPropertyWidget

@@ -16,6 +16,7 @@
 #include "kis_slider_based_paintop_property.h"
 #include "kis_combo_based_paintop_property.h"
 #include "kis_debug.h"
+#include <klocalizedstring.h>
 
 /****************************************************************/
 /*      KisUniformPaintOpPropertyWidget                         */
@@ -167,13 +168,15 @@ KisUniformPaintOpPropertyDoubleSlider::KisUniformPaintOpPropertyDoubleSlider(Kis
     } else {
         KisDoubleSliderSpinBox *slider = new KisDoubleSliderSpinBox(this);
         slider->setBlockUpdateSignalOnDrag(true);
-        slider->setRange(sliderProperty->min(), sliderProperty->max(), sliderProperty->decimals());
-        slider->setSingleStep(sliderProperty->singleStep());
+        const bool fraction = sliderProperty->min() == 0.0 && sliderProperty->max() == 1.0 && sliderProperty->suffix().isEmpty();
+        m_scale = fraction ? 100.0 : 1.0;
+        slider->setRange(sliderProperty->min() * m_scale, sliderProperty->max() * m_scale, fraction ? 0 : sliderProperty->decimals());
+        slider->setSingleStep(fraction ? 1.0 : sliderProperty->singleStep());
         slider->setPrefix(prefix);
-        slider->setSuffix(sliderProperty->suffix());
+        slider->setSuffix(fraction ? i18nc("percent suffix", "%") : sliderProperty->suffix());
         slider->setExponentRatio(sliderProperty->exponentRatio());
 
-        slider->setValue(sliderProperty->value().toReal());
+        slider->setValue(sliderProperty->value().toReal() * m_scale);
         connect(slider, SIGNAL(valueChanged(qreal)), SLOT(slotSliderChanged(qreal)));
 
         m_slider = slider;
@@ -188,13 +191,13 @@ void KisUniformPaintOpPropertyDoubleSlider::setValue(const QVariant &value)
         dynamic_cast<KisAngleSelector*>(m_slider)->setAngle(value.toInt());
     } else {
         KIS_SAFE_ASSERT_RECOVER_RETURN(dynamic_cast<KisDoubleSliderSpinBox*>(m_slider));
-        dynamic_cast<KisDoubleSliderSpinBox*>(m_slider)->setValue(value.toReal());
+        dynamic_cast<KisDoubleSliderSpinBox*>(m_slider)->setValue(value.toReal() * m_scale);
     }
 }
 
 void KisUniformPaintOpPropertyDoubleSlider::slotSliderChanged(qreal value)
 {
-    Q_EMIT valueChanged(value);
+    Q_EMIT valueChanged(value / m_scale);
 }
 
 void KisUniformPaintOpPropertyDoubleSlider::slotRangeChanged()
@@ -206,7 +209,7 @@ void KisUniformPaintOpPropertyDoubleSlider::slotRangeChanged()
     if (KisAngleSelector *slider = dynamic_cast<KisAngleSelector*>(m_slider)) {
         slider->setRange(sliderProperty->min(), sliderProperty->max());
     } else if (KisDoubleSliderSpinBox *slider = dynamic_cast<KisDoubleSliderSpinBox*>(m_slider)) {
-        slider->setRange(sliderProperty->min(), sliderProperty->max());
+        slider->setRange(sliderProperty->min() * m_scale, sliderProperty->max() * m_scale);
     }
 }
 

@@ -13,6 +13,7 @@
 #include <QLayout>
 #include <QWidget>
 #include <QLabel>
+#include <QHBoxLayout>
 #include <QPainterPath>
 #include <kcombobox.h>
 
@@ -40,28 +41,27 @@ KisToolMeasureOptionsWidget::KisToolMeasureOptionsWidget(QWidget* parent, KisIma
 {
     m_distance = 0.0;
 
-    QGridLayout* optionLayout = new QGridLayout(this);
-    Q_CHECK_PTR(optionLayout);
+    // one line of values: the length in its unit, then the angle; their units say what they are
+    QHBoxLayout* optionLayout = new QHBoxLayout(this);
     optionLayout->setContentsMargins(0, 0, 0, 0);
 
-    optionLayout->addWidget(new QLabel(i18n("Distance:"), this), 0, 0);
-    optionLayout->addWidget(new QLabel(i18n("Angle:"), this), 1, 0);
-
-    m_distanceLabel = new QLabel(this);
+    m_distanceLabel = new QLabel(QStringLiteral("0"), this);
     m_distanceLabel->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
-    optionLayout->addWidget(m_distanceLabel, 0, 1);
-
-    m_angleLabel = new QLabel(this);
-    m_angleLabel->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
-    optionLayout->addWidget(m_angleLabel, 1, 1);
+    m_distanceLabel->setToolTip(i18nc("@info:tooltip the measure tool's value", "Length"));
+    optionLayout->addWidget(m_distanceLabel);
 
     KComboBox* unitBox = new KComboBox(this);
     unitBox->addItems(KoUnit::listOfUnitNameForUi(KoUnit::ListAll));
     connect(unitBox, SIGNAL(currentIndexChanged(int)), this, SLOT(slotUnitChanged(int)));
     unitBox->setCurrentIndex(m_unit.indexInListForUi(KoUnit::ListAll));
+    optionLayout->addWidget(unitBox);
 
-    optionLayout->addWidget(unitBox, 0, 2);
-    optionLayout->addItem(new QSpacerItem(1, 1, QSizePolicy::Fixed, QSizePolicy::Expanding), 2, 0, 1, 2);
+    m_angleLabel = new QLabel(i18nc("angle value in degrees", "%1°", 0), this);
+    m_angleLabel->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+    m_angleLabel->setToolTip(i18nc("@info:tooltip the measure tool's value", "Angle"));
+    optionLayout->addSpacing(8);
+    optionLayout->addWidget(m_angleLabel);
+    optionLayout->addStretch();
 
     connect(image, SIGNAL(sigResolutionChanged(double, double)), this, SLOT(slotResolutionChanged(double, double)));
 }

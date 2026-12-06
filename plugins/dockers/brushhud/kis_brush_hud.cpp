@@ -207,6 +207,8 @@ void KisBrushHud::updateProperties()
                              allProperties,
                              &properties,
                              &discardedProperties);
+        // nothing chosen for this kind of brush: all it has, rather than an empty box
+        if (properties.isEmpty()) properties = allProperties;
     }
 
     Q_FOREACH(auto property, properties) {
@@ -230,13 +232,6 @@ void KisBrushHud::updateProperties()
         }
     }
 
-    // nothing chosen for this kind of brush: say so, rather than an empty box
-    if (m_d->propertiesLayout->isEmpty()) {
-        auto *none = new QLabel(i18nc("@info the on-canvas brush editor shows no settings", "No settings chosen for this brush"), m_d->wdgProperties);
-        none->setAlignment(Qt::AlignCenter);
-        none->setWordWrap(true);
-        m_d->propertiesLayout->addWidget(none);
-    }
     m_d->propertiesLayout->addStretch();
 }
 

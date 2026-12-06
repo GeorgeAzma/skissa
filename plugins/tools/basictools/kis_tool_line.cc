@@ -122,6 +122,7 @@ QWidget* KisToolLine::createOptionWidget()
     connect(m_chkShowPreview, SIGNAL(clicked(bool)), this, SLOT(setShowPreview(bool)) );
     connect(m_chkShowGuideline, SIGNAL(clicked(bool)), this, SLOT(setShowGuideline(bool)) );
     connect(m_chkSnapToAssistants, SIGNAL(clicked(bool)), this, SLOT(setSnapToAssistants(bool)) );
+    connect(m_chkSnapEraser, SIGNAL(clicked(bool)), this, SLOT(setSnapEraser(bool)) );
 
 
     // read values in from configuration
@@ -130,9 +131,8 @@ QWidget* KisToolLine::createOptionWidget()
     m_chkShowGuideline->setChecked(configGroup.readEntry("showGuideline", true));
     m_chkSnapToAssistants->setChecked(configGroup.readEntry("snapToAssistants", false));
     m_chkSnapEraser->setChecked(configGroup.readEntry("snapEraser", false));
-    if (!m_chkSnapToAssistants->isChecked()) {
-        m_chkSnapEraser->setEnabled(false);
-    }
+    // only while snapping: a greyed switch read as broken
+    m_chkSnapEraser->setVisible(m_chkSnapToAssistants->isChecked());
 
     return widget;
 }
@@ -156,7 +156,7 @@ void KisToolLine::setShowPreview(bool value)
 void KisToolLine::setSnapToAssistants(bool value)
 {
     configGroup.writeEntry("snapToAssistants", value);
-    m_chkSnapEraser->setEnabled(value);
+    m_chkSnapEraser->setVisible(value);
 }
 
 void KisToolLine::setSnapEraser(bool value)
