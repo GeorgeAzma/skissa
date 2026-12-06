@@ -125,6 +125,11 @@ public:
             if (!layer || !layer->isEditable() || layer->inherits("KisAdjustmentLayer")) continue;
             const KisPaintDeviceSP device = layer->projection();
             if (!device) continue;
+            // paint that doesn't reach the spot isn't read; a layer whose empty pixels aren't clear reaches everywhere
+            if (!device->extent().intersects(spot.rect) && device->defaultPixel().opacityU8() == OPACITY_TRANSPARENT_U8
+                && !(dynamic_cast<KisGroupLayer *>(layer) && dynamic_cast<KisGroupLayer *>(layer)->passThroughMode())) {
+                continue;
+            }
             const qreal scale = opacity * layer->opacity() / 255.0;
             const KisGroupLayer *group = dynamic_cast<KisGroupLayer *>(layer);
             if (group) {

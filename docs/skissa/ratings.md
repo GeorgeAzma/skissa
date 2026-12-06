@@ -144,8 +144,8 @@ Verdicts: **keep** · **polish** (small fixes) · **rework** (right idea, wrong 
 
 ## Performance, biggest first
 
-1. **Filter apply waits on the GUI thread** (`KisFilterManager::apply`): the UI freezes for the length of a heavy effect. Make it a stroke with progress.
-2. **Color drop fills twice** (preview, then commit): reuse the preview when the selection and antialiasing are the same; halves the time of the most frequent fill.
+1. ~~Filter apply waits on the GUI thread~~: it only waits for work queued before; effects already run as a stroke.
+2. ~~Color drop fills twice~~: by color it already reuses the preview; on line art the commit adds antialiasing, selection and patterns.
 3. **Pinned brush settings re-read the whole editor** on each outside change (`slotUpdateOptionsWidgetPopup`): update only the pinned rows.
 4. **Picking a layer reads every layer** (`KisToolUtils::findNodes`): test bounds first, read pixels only under the point.
 5. **Outline job redoes the whole outline** (`KisUpdateOutlineJob`): update the dirty rect.

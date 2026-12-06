@@ -173,9 +173,9 @@ Work in this order; tick as you go. Read `docs/skissa/devtools.md` "Testing besi
 - [x] Merge overlapping effects: neither is lossless, so both stay. Radial blur's rays stream from one middle (god rays), Light's Star is each light's diffraction; they already share `shineOf`. Shape's Grow, Bevel and moved Shadow have no ramp form, so folding Shape into Distance would lose them; the overlap is only that both draw outlines and glows.
 - [x] Linear on by default for the light blend modes in new layers (the switch remembers; existing layers untouched). Upstream reads the plain mode already (`skissa-linear` attribute), so files stay compatible.
 - [x] Retire: the mixer, LUT, compositions and grid panels were already not built; Bezier and magnetic selection already off the Select slot; Krita's covered filters already in `KisRetiredEffects`. Measure left the Guides slot (Find opens it). Compare layers is a peek: Alt+C tapped shows the lower layer in place of the upper, held it goes back when let go.
-- [ ] Heavy effects off the GUI thread (`KisFilterManager::apply`), only if nothing is lost (undo order, preview, cancel).
-- [ ] Color drop: reuse the preview's fill when the selection and antialiasing are the same; only if results are identical.
-- [ ] Pinned brush settings re-reading the whole editor; picking layers reading every layer: fix if safe, else write why not.
+- [x] Heavy effects off the GUI thread: they already run as a stroke; `waitForDone` in `KisFilterManager::apply` only waits for work queued before (a stroke still drawing), so nothing is won and the order would be at risk. Left as is.
+- [x] Color drop: a drop by color already commits the preview's area (`previewCovered`); a drop on line art fills again through Krita's fill for antialiasing, the selection and patterns, which the preview leaves out, so reusing it would change the result. Left as is.
+- [ ] Pinned brush settings re-reading the whole editor (`kis_paintop_box.cc`, held by the brush session: do it after its commit). Picking layers: done, layers whose paint doesn't reach the spot aren't read (`collect` in `kis_select_layer_action.cpp`); Krita's `findNodes` reads one pixel a layer, cheap.
 
 ## Ratings list, second round (Dec 6; numbers from the sorted list in the ratings session)
 Approved:
