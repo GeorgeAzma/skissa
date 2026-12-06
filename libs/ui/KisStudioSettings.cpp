@@ -571,19 +571,10 @@ Slider *quietSlider(QWidget *parent)
 // ---------------------------------------------------------------------------
 // Cards
 
-/// A choice drawn as what it gives, for the cursors' shapes; a null icon where words are clearer
-QIcon choicePicture(const QString &id, int value, const QColor &ink, qreal ratio)
+/// Draws a cursor choice's shape into a 20 px square at the painter's origin
+void paintChoice(QPainter &painter, bool outline, int value, const QColor &ink, qreal width = 1.5)
 {
-    const bool pointer = id == QLatin1String("newCursorStyle") || id == QLatin1String("eraserCursorStyle");
-    const bool outline = id == QLatin1String("newOutlineStyle") || id == QLatin1String("eraserOutlineStyle");
-    if (!pointer && !outline) return QIcon();
-    const QSize size(20, 20);
-    QPixmap picture(size * ratio);
-    picture.setDevicePixelRatio(ratio);
-    picture.fill(Qt::transparent);
-    QPainter painter(&picture);
-    painter.setRenderHint(QPainter::Antialiasing, true);
-    QPen pen(ink, 1.5);
+    QPen pen(ink, width);
     pen.setCapStyle(Qt::RoundCap);
     pen.setJoinStyle(Qt::RoundJoin);
     painter.setPen(pen);
@@ -610,7 +601,7 @@ QIcon choicePicture(const QString &id, int value, const QColor &ink, qreal ratio
         default:
             break;
         }
-        return QIcon(picture);
+        return;
     }
     switch (value) {
     case CURSOR_STYLE_POINTER: {
@@ -638,7 +629,7 @@ QIcon choicePicture(const QString &id, int value, const QColor &ink, qreal ratio
         painter.setPen(Qt::NoPen);
         painter.setBrush(value == CURSOR_STYLE_BLACK_PIXEL ? QColor(Qt::black) : QColor(Qt::white));
         painter.drawRect(QRectF(8.5, 8.5, 3, 3));
-        painter.setPen(QPen(ink, 0.8));
+        painter.setPen(QPen(ink, width / 2));
         painter.setBrush(Qt::NoBrush);
         painter.drawRect(QRectF(8.5, 8.5, 3, 3));
         break;
@@ -650,10 +641,137 @@ QIcon choicePicture(const QString &id, int value, const QColor &ink, qreal ratio
         painter.drawPath(KisModernStyle::squircle(QRectF(5, 7, 10, 6), 2));
         break;
     default:
-        return QIcon(picture);
+        break;
     }
+}
+
+/// A choice drawn as what it gives, for the cursors' shapes; a null icon where words are clearer
+QIcon choicePicture(const QString &id, int value, const QColor &ink, qreal ratio)
+{
+    const bool pointer = id == QLatin1String("newCursorStyle") || id == QLatin1String("eraserCursorStyle");
+    const bool outline = id == QLatin1String("newOutlineStyle") || id == QLatin1String("eraserOutlineStyle");
+    if (!pointer && !outline) return QIcon();
+    const QSize size(20, 20);
+    QPixmap picture(size * ratio);
+    picture.setDevicePixelRatio(ratio);
+    picture.fill(Qt::transparent);
+    QPainter painter(&picture);
+    painter.setRenderHint(QPainter::Antialiasing, true);
+    paintChoice(painter, outline, value, ink);
     return QIcon(picture);
 }
+
+/// The cursor as it rests over a stroke on the canvas: its outline, its pointer and the outline's color
+class CursorPreview : public QWidget
+{
+public:
+    CursorPreview(QWidget *parent, bool eraser)
+        : QWidget(parent)
+        , m_eraser(eraser)
+    {
+        setFixedHeight(64);
+        setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+        const QString prefix = eraser ? QStringLiteral("eraser") : QStringLiteral("new");
+        m_pointerId = prefix + QStringLiteral("CursorStyle");
+        m_outlineId = prefix + QStringLiteral("OutlineStyle");
+        m_colorId = eraser ? QStringLiteral("eraserCursorMaincColor") : QStringLiteral("cursorMaincColor");
+        connect(R::instance(), &R::valueChanged, this, [this](const QString &id) {
+            if (id.isEmpty() || id == m_pointerId || id == m_outlineId || id == m_colorId) update();
+        });
+    }
+
+protected:
+    void paintEvent(QPaintEvent *) override
+    {
+        QPainter painter(this);
+        painter.setRenderHint(QPainter::Antialiasing, true);
+        const QColor ink = palette().color(QPalette::WindowText);
+        QColor ground = ink;
+        ground.setAlphaF(0.05);
+        const QRectF box = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
+        painter.fillPath(KisModernStyle::squircle(box, KisModernStyle::tileRadius), ground);
+
+        // a wavy stroke that ends under the cursor; the eraser's cursor sits in the gap it erased
+        const qreal mid = height() / 2.0;
+        const QPointF at(width() * 0.62, mid);
+        const qreal left = KisModernStyle::space3 + 6;
+        const qreal right = m_eraser ? width() - KisModernStyle::space3 - 6 : at.x();
+        QVector<QPointF> points;
+        QVector<qreal> widths;
+        const int steps = 48;
+        for (int i = 0; i <= steps; i++) {
+            const qreal t = qreal(i) / steps;
+            const qreal x = left + (right - left) * t;
+            const qreal fade = m_eraser ? 1.0 : qBound(0.0, (at.x() - x) / 24.0, 1.0);
+            points << QPointF(x, mid + std::sin(t * M_PI * 2.2) * 9 * fade);
+            widths << 2 + 8 * std::sin(qMin(1.0, t * 1.4) * M_PI_2);
+        }
+        QColor stroke = ink;
+        stroke.setAlphaF(0.55);
+        QPainterPath path = KisStudioPenPreview::ribbon(points, widths);
+        if (m_eraser) {
+            QPainterPath gap;
+            gap.addEllipse(at, 15, 15);
+            path = path.subtracted(gap);
+        }
+        painter.fillPath(path, stroke);
+
+        R *r = R::instance();
+        const int outline = r->value(m_outlineId).toInt();
+        const QColor color = r->value(m_colorId).value<QColor>();
+        if (outline != OUTLINE_NONE) {
+            painter.save();
+            painter.translate(at - QPointF(20, 20));
+            painter.scale(2, 2);
+            paintChoice(painter, true, outline, color, 0.6);
+            painter.restore();
+        }
+        // the pointer with a halo, as it stands out on any image
+        const int pointer = r->value(m_pointerId).toInt();
+        painter.save();
+        // where each shape's hot spot is in its square
+        const QPointF hotSpot = pointer == CURSOR_STYLE_POINTER ? QPointF(6, 3) : pointer == CURSOR_STYLE_TOOLICON ? QPointF(5, 15) : QPointF(10, 10);
+        painter.translate(at - hotSpot);
+        paintChoice(painter, false, pointer, palette().color(QPalette::Window), 3.5);
+        paintChoice(painter, false, pointer, ink, 1.5);
+        painter.restore();
+    }
+
+private:
+    bool m_eraser;
+    QString m_pointerId;
+    QString m_outlineId;
+    QString m_colorId;
+};
+
+/// A strip that shows what a few look settings make, drawn again when one of them changes
+class LookSwatch : public QWidget
+{
+public:
+    LookSwatch(QWidget *parent, const QStringList &ids, std::function<void(QPainter &, const QRectF &, const QColor &ink)> paint)
+        : QWidget(parent)
+        , m_paint(paint)
+    {
+        setFixedHeight(44);
+        setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+        connect(R::instance(), &R::valueChanged, this, [this, ids](const QString &id) {
+            if (id.isEmpty() || ids.contains(id)) update();
+        });
+    }
+
+protected:
+    void paintEvent(QPaintEvent *) override
+    {
+        QPainter painter(this);
+        painter.setRenderHint(QPainter::Antialiasing, true);
+        const QRectF box = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
+        painter.setClipPath(KisModernStyle::squircle(box, KisModernStyle::tileRadius));
+        m_paint(painter, box, palette().color(QPalette::WindowText));
+    }
+
+private:
+    std::function<void(QPainter &, const QRectF &, const QColor &)> m_paint;
+};
 
 /// How a number setting is shown: the stored value times \p scale (e.g. 1/60 shows seconds as minutes)
 struct Number {
@@ -1615,6 +1733,7 @@ QVector<CardDef> makeCards()
             b.choice(QStringLiteral("newCursorStyle"), i18nc("brush cursor", "Pointer"));
             b.toggle(QStringLiteral("ShowOutlineWhilePainting"));
             b.color(QStringLiteral("cursorMaincColor"));
+            b.layout->addWidget(new CursorPreview(b.card, false));
 
             b.part(i18nc("cursors", "Eraser"));
             b.toggle(QStringLiteral("separateEraserCursor"), i18nc("eraser cursor", "Its own cursor"));
@@ -1623,6 +1742,9 @@ QVector<CardDef> makeCards()
             b.showWhen(b.choice(QStringLiteral("eraserCursorStyle"), i18nc("brush cursor", "Pointer")), on);
             b.showWhen(b.toggle(QStringLiteral("ShowEraserOutlineWhilePainting"), i18nc("setting", "Outline while painting")), on);
             b.showWhen(b.color(QStringLiteral("eraserCursorMaincColor"), false, i18nc("setting", "Outline color")), on);
+            auto *eraserPreview = new CursorPreview(b.card, true);
+            b.layout->addWidget(eraserPreview);
+            b.showWhen(eraserPreview, on);
 
             b.part(i18nc("cursors", "Color sampler"));
             b.choice(QStringLiteral("colorSamplerPreviewStyle"), i18nc("color sampler", "Preview"));
@@ -1649,6 +1771,19 @@ QVector<CardDef> makeCards()
             size.high = 128;
             size.exponent = 2;
             b.number(QStringLiteral("checksize"), size);
+            b.layout->addWidget(new LookSwatch(b.card, {QStringLiteral("checkerscolor"), QStringLiteral("checkerscolor2"), QStringLiteral("checksize")},
+                                               [](QPainter &painter, const QRectF &box, const QColor &) {
+                                                   R *r = R::instance();
+                                                   const QColor one = r->value(QStringLiteral("checkerscolor")).value<QColor>();
+                                                   const QColor two = r->value(QStringLiteral("checkerscolor2")).value<QColor>();
+                                                   const int size = qMax(2, r->value(QStringLiteral("checksize")).toInt());
+                                                   painter.fillRect(box, one);
+                                                   for (int y = 0; y * size < box.bottom(); y++) {
+                                                       for (int x = 0; x * size < box.right(); x++) {
+                                                           if ((x + y) % 2) painter.fillRect(QRectF(x * size, y * size, size, size), two);
+                                                       }
+                                                   }
+                                               }));
         });
     add(QStringLiteral("canvas"), QStringLiteral("pixelgrid"), i18nc("settings card", "Pixel grid"),
         {QStringLiteral("pixelGridColor"), QStringLiteral("pixelGridDrawingThreshold")}, QStringLiteral("grid pixels zoom color shown from zoom"), [](Builder &b) {
@@ -1659,12 +1794,41 @@ QVector<CardDef> makeCards()
             from.high = 3200;
             from.exponent = 2;
             b.number(QStringLiteral("pixelGridDrawingThreshold"), from);
+            b.layout->addWidget(new LookSwatch(b.card, {QStringLiteral("pixelGridColor")}, [](QPainter &painter, const QRectF &box, const QColor &) {
+                // a few pixels of a painting, much enlarged, with the grid between them
+                const qreal cell = 11;
+                painter.setRenderHint(QPainter::Antialiasing, false);
+                for (int y = 0; y * cell < box.bottom(); y++) {
+                    for (int x = 0; x * cell < box.right(); x++) {
+                        const qreal t = x * cell / qMax(1.0, box.width());
+                        painter.fillRect(QRectF(x * cell, y * cell, cell, cell),
+                                         QColor::fromHsvF(std::fmod(0.58 + 0.5 * t, 1.0), 0.45 + 0.04 * ((x * 7 + y * 3) % 5), 0.5 + 0.06 * ((x + y * 5) % 4)));
+                    }
+                }
+                painter.setPen(QPen(R::instance()->value(QStringLiteral("pixelGridColor")).value<QColor>(), 1));
+                for (qreal x = cell; x < box.right(); x += cell) painter.drawLine(QPointF(x, 0), QPointF(x, box.bottom()));
+                for (qreal y = cell; y < box.bottom(); y += cell) painter.drawLine(QPointF(0, y), QPointF(box.right(), y));
+            }));
         });
     add(QStringLiteral("canvas"), QStringLiteral("selection"), i18nc("settings card", "Selection"),
         {QStringLiteral("selectionOutlineOpacity"), QStringLiteral("StudioSelectionSoft"), QStringLiteral("selectionOverlayMaskColor"), QStringLiteral("selectionActionBar")},
         QStringLiteral("marching ants outline mask overlay color actions bar popup buttons floating toolbar"), [](Builder &b) {
             b.number(QStringLiteral("selectionOutlineOpacity"), {i18nc("selection", "Outline"), 100, 0, QStringLiteral("%")});
             b.toggle(QStringLiteral("StudioSelectionSoft"), i18nc("selection", "Soft edge"));
+            b.layout->addWidget(new LookSwatch(b.card, {QStringLiteral("selectionOutlineOpacity")}, [](QPainter &painter, const QRectF &box, const QColor &ink) {
+                QColor image = ink;
+                image.setAlphaF(0.06);
+                painter.fillRect(box, image);
+                const QRectF area = box.adjusted(box.width() * 0.2, 9, -box.width() * 0.2, -9);
+                const qreal opacity = R::instance()->value(QStringLiteral("selectionOutlineOpacity")).toDouble();
+                QPen white(QColor(255, 255, 255, qRound(255 * opacity)), 1);
+                QPen black(QColor(0, 0, 0, qRound(255 * opacity)), 1, Qt::CustomDashLine);
+                black.setDashPattern({4, 4});
+                painter.setPen(white);
+                painter.drawRoundedRect(area, 6, 6);
+                painter.setPen(black);
+                painter.drawRoundedRect(area, 6, 6);
+            }));
             b.color(QStringLiteral("selectionOverlayMaskColor"), true, i18nc("selection", "Mask color"));
             b.toggle(QStringLiteral("selectionActionBar"), i18nc("selection", "Actions bar"));
         });
