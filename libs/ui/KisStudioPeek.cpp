@@ -111,8 +111,11 @@ public:
         QObject::connect(&m_watch, &QTimer::timeout, this, [this]() {
             if (!m_canvas || m_busy) return;
             if (m_sinceRead.elapsed() < 120) return;
+            // the image goes before the canvas when a view closes
+            const KisImageSP image = m_canvas->image();
+            if (!image) return;
             const KisCoordinatesConverter *converter = m_canvas->coordinatesConverter();
-            const QRect rect = converter->widgetRectInImagePixels().toAlignedRect() & m_canvas->image()->bounds();
+            const QRect rect = converter->widgetRectInImagePixels().toAlignedRect() & image->bounds();
             const qreal shownSize = converter->imageToWidgetTransform().mapRect(QRectF(rect)).size().width();
             // read again when the image changed, or the view shows another part or at another size
             const bool moved = rect != m_rect || qAbs(shownSize - m_shownSize) > 0.5;
