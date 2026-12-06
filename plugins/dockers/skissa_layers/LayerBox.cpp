@@ -481,6 +481,18 @@ inline void LayerBox::addActionToMenu(QMenu *menu, const QString &id)
     }
 }
 
+void LayerBox::updateVectorChoices()
+{
+    if (!m_canvas || !m_image) return;
+    KisAction *action = m_canvas->viewManager()->actionManager()->actionByName("add_new_shape_layer");
+    if (!action) return;
+    const bool any = bool(KisLayerUtils::recursiveFindNode(m_image->rootLayer(), [](KisNodeSP node) {
+        return node->inherits("KisShapeLayer");
+    }));
+    // hidden, it also leaves Find and the Layer menu
+    action->setVisible(any);
+}
+
 qint32 LayerBox::convertOpacityToInt(qreal opacity)
 {
     /**
@@ -1038,6 +1050,10 @@ void LayerBox::setCanvas(KoCanvasBase *canvas)
 
         connect(m_image, SIGNAL(sigAboutToBeDeleted()), SLOT(notifyImageDeleted()));
         connect(m_image, SIGNAL(sigNodeCollapsedChanged()), SLOT(slotNodeCollapsedChanged()));
+        connect(m_nodeModel, &QAbstractItemModel::rowsInserted, this, &LayerBox::updateVectorChoices, Qt::UniqueConnection);
+        connect(m_nodeModel, &QAbstractItemModel::rowsRemoved, this, &LayerBox::updateVectorChoices, Qt::UniqueConnection);
+        connect(m_nodeModel, &QAbstractItemModel::modelReset, this, &LayerBox::updateVectorChoices, Qt::UniqueConnection);
+        updateVectorChoices();
 
         // cold start
         if (m_nodeManager) {
@@ -1314,7 +1330,9 @@ void LayerBox::fillNewLayerMenu(QMenu *kinds, bool below)
         connect(entry, &QAction::triggered, this, &LayerBox::addLayerBelow);
     }
     addMenuEntry(kinds, "add_new_group_layer", i18nc("@action:inmenu", "Group"));
-    addMenuEntry(kinds, "add_new_shape_layer", i18nc("@action:inmenu", "Vector Layer"));
+    if (KisAction *vector = m_canvas ? m_canvas->viewManager()->actionManager()->actionByName("add_new_shape_layer") : nullptr) {
+        if (vector->isVisible()) addMenuEntry(kinds, vector, i18nc("@action:inmenu", "Vector Layer"));
+    }
     addMenuEntry(kinds, "add_new_adjustment_layer", i18nc("@action:inmenu", "Filter Layer…"));
     addMenuEntry(kinds, "add_new_fill_layer", i18nc("@action:inmenu", "Fill Layer…"));
     addMenuEntry(kinds, "add_new_file_layer", i18nc("@action:inmenu", "File Layer…"));

@@ -92,6 +92,8 @@ protected:
 private Q_SLOTS:
 
     void notifyImageDeleted();
+    /// "Vector layer" is offered once the file has one
+    void updateVectorChoices();
 
     void slotContextMenuRequested(const QPoint &pos, const QModelIndex &index);
 

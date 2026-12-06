@@ -459,6 +459,11 @@ LayerCard::LayerCard(LayerBox *box, KisNodeSP node)
             if (d->box) d->box->m_configureMenu->popup(row->mapToGlobal(QPoint(row->width() + KisModernStyle::space1, 0)));
         });
     }
+    // vector layers mostly arrive in files from elsewhere: painting on one needs pixels
+    if (node && node->inherits("KisShapeLayer")) {
+        addRow(QStringLiteral("studio_convert"), i18nc("@action:button turn a vector layer into a paint layer", "Make paint layer"), nullptr,
+               trigger(QStringLiteral("convert_to_paint_layer")));
+    }
     // the rest of Krita's kinds and alpha splits stay in Find
     if (node) addRow(QStringLiteral("studio_more"), i18nc("@action:button a layer's menu", "More"), [this](QMenu *menu) {
         LayerBox *box = d->box;
