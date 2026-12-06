@@ -175,17 +175,17 @@ Work in this order; tick as you go. Read `docs/skissa/devtools.md` "Testing besi
 - [x] Retire: the mixer, LUT, compositions and grid panels were already not built; Bezier and magnetic selection already off the Select slot; Krita's covered filters already in `KisRetiredEffects`. Measure left the Guides slot (Find opens it). Compare layers is a peek: Alt+C tapped shows the lower layer in place of the upper, held it goes back when let go.
 - [x] Heavy effects off the GUI thread: they already run as a stroke; `waitForDone` in `KisFilterManager::apply` only waits for work queued before (a stroke still drawing), so nothing is won and the order would be at risk. Left as is.
 - [x] Color drop: a drop by color already commits the preview's area (`previewCovered`); a drop on line art fills again through Krita's fill for antialiasing, the selection and patterns, which the preview leaves out, so reusing it would change the result. Left as is.
-- [ ] Pinned brush settings re-reading the whole editor (`kis_paintop_box.cc`, held by the brush session: do it after its commit). Picking layers: done, layers whose paint doesn't reach the spot aren't read (`collect` in `kis_select_layer_action.cpp`); Krita's `findNodes` reads one pixel a layer, cheap.
+- [x] Pinned brush settings: the re-read is compressed and skipped while nothing shows it (`slotUpdateOptionsWidgetPopup`); reading only pinned rows would split Krita's one `readOptionSetting` for about a millisecond. Left. Picking layers: layers whose paint doesn't reach the spot aren't read.
 
 ## Ratings list, second round (Dec 6; numbers from the sorted list in the ratings session)
 Approved:
-- [ ] 2. Move what's selected: with a selection tool, a drag inside the selection lifts and moves its pixels (no switch to Move). A drag outside still starts a new selection.
+- [ ] 2. Move what's selected: waits for the owner. A drag inside the selection is also how a smaller selection is drawn inside a larger one (Replace), so the two collide; options: the drag inside moves pixels and a new selection inside starts with Shift+Alt, or moving pixels is Ctrl+drag inside (Krita's edge drag moves the outline).
 - [ ] 8. Zoom pill tidy, keeping it as the place to show/hide things and change the canvas for a while: badges (isolated, wrap around, soft proofing) shown on what they describe or merged into one quiet state row; grid as a switch with its spacing on its card. Bring the owner a mockup before building.
 - [x] 10. A gradient dropped on an area: already built (`KisStudioGradientDrag::dropOnCanvas` fills the area a color would, its ends left as handles to drag).
-- [ ] 12. (maybe) One gap closer for the Fill tool and Area, one law; the failing fill image.
-- [ ] 13. Restyle Move's, Fill's and the colorize mask's option forms (`tuck`, Studio rows).
+- [x] 12. One gap closer: already one law (Area and the Fill tool both take 0 as Auto through `KisColorDrop::autoGap`). Left: the failing fill image, from the owner.
+- [ ] 13. Restyle Move's, Fill's and the colorize mask's option forms (`tuck`, Studio rows). Move: the bar mirrors two of its three layer choices (`KisStudioToolStrip.cpp` ~1380); mirror Group too before tucking `grpSelectionMethod`, and keep the nudge step (`grpMoveStep`) reachable. Check each in the app.
 - [x] 14. Detail, Blur and Smooth average in linear light: new effects carry `light` (old masks and Krita's own blur ids keep their look); 8- and 16-bit images are decoded as sRGB unless their profile is linear. Not compared by eye yet.
-- [ ] 15. (probably) Selection gestures: while a rough shape is held still, show the clean shape it will snap to as a faint ghost, so the gesture is found and its result seen before letting go.
+- [x] 15. Selection gestures: the snapped shape already shows while held (`KisSelectionGestures`); a ghost before the 350 ms would flicker while drawing.
 - [x] 16. Tweaked brushes: lists already show a dot (`kis_preset_chooser.cpp`). Left, small: the dot on brushes pinned to the rail.
 - [x] 17. Trim "Convert to" only if no function is lost. Isolate stays as it is. Nothing to trim: its six entries (Paint layer, Group, Filter mask, Make a mask of it, Split transparency into a mask, Selection) each do something the others can't.
 - [ ] 20. Glass cost: measure GPU time while painting; cache the frost while the canvas under it is still. Only with no regression and few tokens; skip if it's already cheap.
