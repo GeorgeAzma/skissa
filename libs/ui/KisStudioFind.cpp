@@ -90,6 +90,15 @@
 #include "kis_canvas_resource_provider.h"
 #include "kis_config.h"
 #include "kis_filter_registry.h"
+#include "KisStudioMaskEditor.h"
+#include <KisGlobalResourcesInterface.h>
+#include <commands/kis_image_layer_add_command.h>
+#include <kis_filter_mask.h>
+#include <kis_selection.h>
+#include <kis_undo_adapter.h>
+#include <kis_image.h>
+#include <kis_layer.h>
+#include <kis_paint_layer.h>
 #include "kis_icon_utils.h"
 #include "kis_group_layer.h"
 #include "kis_image.h"
@@ -100,6 +109,25 @@
 #include <KisModernStyle.h>
 
 namespace {
+
+/// An effect found while a layer without pixels of its own (a group, a vector layer) is active: it goes on that layer
+/// as an effect mask, its settings open; false when there is no such layer
+bool addEffectMask(KisViewManager *view, const QString &filterId)
+{
+    KisImageSP image = view ? KisImageSP(view->image()) : KisImageSP();
+    KisLayerSP layer = view ? qobject_cast<KisLayer *>(view->activeNode().data()) : nullptr;
+    KisFilterSP filter = KisFilterRegistry::instance()->value(filterId);
+    if (!image || !layer || !filter || qobject_cast<KisPaintLayer *>(layer.data())) return false;
+    KisFilterConfigurationSP config = filter->defaultConfiguration(KisGlobalResourcesInterface::instance());
+    if (!config) return false;
+    KisFilterMaskSP mask = new KisFilterMask(image, KisSentenceCase::of(filter->name().remove(QLatin1Char('&'))).remove(QChar(0x2026)));
+    mask->initSelection(view->selection(), layer);
+    mask->setFilter(config->cloneWithResourcesSnapshot());
+    if (!layer->allowAsChild(mask)) return false;
+    image->undoAdapter()->addCommand(new KisImageLayerAddCommand(image, mask, layer, layer->lastChild()));
+    KisStudioMaskEditor::edit(view, mask);
+    return true;
+}
 
 /// Whether each of \p queryWords is the start of one of \p words
 bool everyWordStarts(const QStringList &queryWords, const QStringList &words)
@@ -489,7 +517,7 @@ QHash<QString, QStringList> aliasTable()
         {"action:mirrorNodeX", i18nc("@info find aliases, comma separated", "flip layer horizontal, mirror layer")},
         {"action:mirrorNodeY", i18nc("@info find aliases, comma separated", "flip layer vertical")},
         {"action:offsetlayer", i18nc("@info find aliases, comma separated", "offset, wrap layer, shift layer, tile offset")},
-        {"action:trim_to_image", i18nc("@info find aliases, comma separated", "crop layer to canvas, trim layer")},
+        {"action:trim_to_image", i18nc("@info find aliases, comma separated", "crop layer to canvas, trim layer, crop layers, clean outside, off canvas, outside the canvas, paint outside")},
         {"action:layersplit", i18nc("@info find aliases, comma separated", "split layer, split by color, separate colors")},
         {"action:toggle_layer_lock", i18nc("@info find aliases, comma separated", "lock layer, unlock layer")},
         {"action:toggle_layer_alpha_lock", i18nc("@info find aliases, comma separated", "alpha lock, lock transparency")},
@@ -1037,7 +1065,10 @@ void KisStudioFind::rebuildIndex()
                            KisSentenceCase::of(filter->menuCategory().name()), QStringLiteral("filter"),
                            action->shortcut().toString(QKeySequence::NativeText),
                            action->icon().isNull() ? KisIconUtils::loadIcon(QStringLiteral("studio_effects")) : action->icon(),
-                           [target]() { if (target && target->isEnabled()) target->trigger(); }});
+                           [target, filterId, view = QPointer<KisViewManager>(viewManager)]() {
+                               if (target && target->isEnabled()) target->trigger();
+                               else addEffectMask(view, filterId);
+                           }});
         d->entries.last().action = action;
     }
 
