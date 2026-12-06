@@ -59,6 +59,7 @@
 #include "canvas/kis_canvas2.h"
 #include "canvas/kis_canvas_decoration.h"
 #include "floodfill/KisLineArtFill.h"
+#include "floodfill/KisLineArtRegions.h"
 #include "kis_canvas_resource_provider.h"
 #include "kis_coordinates_converter.h"
 #include "kis_command_utils.h"
@@ -978,6 +979,10 @@ struct KisColorDrop::Private {
     KisPaintDeviceSP linesCache;
     const KisPaintDevice *linesOf {nullptr};
     int linesSequence {-1};
+    /// The areas those lines enclose (Auto), kept the same way
+    QSharedPointer<const KisLineArtRegions> regionsCache;
+    const KisPaintDevice *regionsOf {nullptr};
+    int regionsSequence {-1};
     int generation {0};
     bool computing {false};
     bool pending {false};
@@ -1166,9 +1171,12 @@ struct KisColorDrop::Private {
         // a drop on a line itself floods the picture as it is (linesOnly)
         const bool onLine = !way && KisLineArtFill::inkOf(source->pixel(at).convertedTo(KoColorSpaceRegistry::instance()->rgb8()).toQColor().rgba()) >= KisLineArtFill::lineInk;
         const KisPaintDeviceSP cachedLines = !way && !onLine && linesOf == sourceOf && linesSequence == sequence ? linesCache : KisPaintDeviceSP();
+        const QSharedPointer<const KisLineArtRegions> cachedRegions =
+            !way && !onLine && regionsOf == sourceOf && regionsSequence == sequence ? regionsCache : QSharedPointer<const KisLineArtRegions>();
         struct Result {
             KisPixelSelectionSP region;
             KisPaintDeviceSP lines;
+            QSharedPointer<const KisLineArtRegions> regions;
             Covered covered;
             QSharedPointer<KisColorAreas> areas;
             QImage overlay;
@@ -1189,6 +1197,11 @@ struct KisColorDrop::Private {
                 linesCache = result.lines;
                 linesOf = sourceOf;
                 linesSequence = sequence;
+            }
+            if (result.regions) {
+                regionsCache = result.regions;
+                regionsOf = sourceOf;
+                regionsSequence = sequence;
             }
             if (ticket == generation && preview) {
                 region = result.region;
@@ -1225,8 +1238,15 @@ struct KisColorDrop::Private {
                     // Auto's search for a gap that keeps the fill inside floods several times: here, never on the window's thread
                     const KisPaintDeviceSP lines = cachedLines ? cachedLines : linesOnly(reference, at);
                     if (!cachedLines && lines != reference) result.lines = lines;
-                    result.gap = gapFor(o, lines, at, bounds, 0.5, t, &result.region);
-                    if (!result.region) result.region = regionAt(lines, at, t, result.gap, o, bounds);
+                    // Auto: the area the lines enclose, found once for the picture; hovering is then a lookup
+                    QSharedPointer<const KisLineArtRegions> regions = o.closeGap <= 0 ? cachedRegions : nullptr;
+                    if (!regions && o.closeGap <= 0 && lines != reference) result.regions = regions = KisLineArtRegions::of(lines, bounds);
+                    if (regions && !regions->isInk(at)) {
+                        result.region = regions->selectionAt(at, o.underLines);
+                    } else {
+                        result.gap = gapFor(o, lines, at, bounds, 0.5, t, &result.region);
+                        if (!result.region) result.region = regionAt(lines, at, t, result.gap, o, bounds);
+                    }
                     result.rect = result.region->selectedExactRect();
                     result.overlay = tintedOverlay(result.region, result.rect, fill.toQColor());
                 }
@@ -1723,9 +1743,14 @@ bool KisColorDrop::fillAt(const KoColor &color, const QPoint &dropped)
     visitor->setRegionFillingMode(KisFillPainter::RegionFillingMode_FloodFill);
     visitor->setFillThreshold(threshold);
     visitor->setOpacitySpread(100);
-    // Auto: the gap found with the preview, or once for a drop without one; made again (Spread changed), the one it had
+    // Auto: the area the lines enclose; a picture too large for that closes the gap found with the preview, or once
+    // for a drop without one, and made again (Spread changed) the one it had
     int gap = d->options.closeGap;
-    if (gap <= 0) {
+    const bool byRegions = gap <= 0 && qint64(image->width()) * image->height() <= KisLineArtRegions::largest;
+    if (byRegions) {
+        gap = 0;
+        d->autoChosen = 0;
+    } else if (gap <= 0) {
         gap = d->refilling && d->autoChosen > 0 ? d->autoChosen
             : d->dropGap > 0                     ? d->dropGap
                                                  : gapFor(d->options, image->projection(), point, image->bounds());
@@ -1737,6 +1762,7 @@ bool KisColorDrop::fillAt(const KoColor &color, const QPoint &dropped)
     visitor->setUseSelectionAsBoundary(true);
     visitor->setAntiAlias(true);
     visitor->setLineArt(d->options.underLines, d->options.speckSize);
+    visitor->setLineArtRegions(byRegions);
     QSharedPointer<QRect> dirty(new QRect);
     visitor->setOutDirtyRect(dirty);
     image->addJob(stroke, new KisStrokeStrategyUndoCommandBased::Data(KUndo2CommandSP(new KisProcessingCommand(visitor, node)), false,
@@ -1907,6 +1933,10 @@ void KisColorDrop::autoFlats(KisViewManager *viewManager)
     watcher->setFuture(QtConcurrent::run([lines, bounds, options, colorSpace]() -> KisPaintDeviceSP {
         // an exception thrown here would be thrown again in the window's event loop, and end the app
         try {
+            // Auto: the areas the lines enclose, whatever openings they leave
+            if (options.closeGap <= 0) {
+                if (const QSharedPointer<const KisLineArtRegions> regions = KisLineArtRegions::of(lines, bounds)) return regions->flats(colorSpace);
+            }
             return KisLineArtFill::flats(lines, bounds, gapFor(options, lines, bounds.center(), bounds, 0.75), options.speckSize, colorSpace);
         } catch (const std::exception &) {
             return nullptr;

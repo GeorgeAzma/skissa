@@ -41,6 +41,8 @@ public:
     void setStopGrowingAtDarkestPixel(bool stopGrowingAtDarkestPixel);
     /// Fill to the middle of the lines and take in specks (see KisFillPainter::setLineArt)
     void setLineArt(bool underLines, int speckSize);
+    /// With no gap set, fill the area the lines enclose (see KisFillPainter::setLineArtRegions)
+    void setLineArtRegions(bool regions) { m_lineArtRegions = regions; }
     void setFillThreshold(int fillThreshold);
     void setOpacitySpread(int opacitySpread);
     void setCloseGap(int gap);
@@ -84,6 +86,7 @@ private:
     bool m_stopGrowingAtDarkestPixel;
     bool m_underLines {false};
     int m_speckSize {0};
+    bool m_lineArtRegions {false};
     int m_fillThreshold;
     int m_opacitySpread;
     int m_closeGap;
