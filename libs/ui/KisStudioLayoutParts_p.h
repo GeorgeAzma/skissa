@@ -142,14 +142,14 @@ namespace KisStudioLayoutParts
 {
 
 /// Menu items only the classic layout has: toolbars, styles and themes of their own, a status bar, tiled windows; and
-/// the resource database's explorer, a developer's tool
+/// the resource database's explorer, a developer's tool; pinning to the timeline, which the timeline's own rows do
 inline const QStringList &classicOnlyActions()
 {
     static const QStringList names = {QStringLiteral("options_configure_toolbars"), QStringLiteral("lock_toolbars"), QStringLiteral("dbexplorer"),
                                       QStringLiteral("toolbars_submenu_action"), QStringLiteral("style_menu"),
                                       QStringLiteral("theme_menu"), QStringLiteral("showStatusBar"), QStringLiteral("windows_tile"),
                                       QStringLiteral("windows_cascade"), QStringLiteral("windows_next"),
-                                      QStringLiteral("windows_previous"), QStringLiteral("help_about_kde")};
+                                      QStringLiteral("windows_previous"), QStringLiteral("help_about_kde"), QStringLiteral("pin_to_timeline")};
     return names;
 }
 

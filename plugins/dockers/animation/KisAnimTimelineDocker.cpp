@@ -279,6 +279,7 @@ struct KisAnimTimelineDocker::Private
         , framesView(new KisAnimTimelineFramesView(parent))
         , titlebar(new KisAnimTimelineDockerTitlebar(parent))
         , studio(new KisStudioTimeline(parent))
+        , studioBar(new QWidget(parent))
         , mainWindow(nullptr)
     {
         framesView->setModel(framesModel);
@@ -294,6 +295,8 @@ struct KisAnimTimelineDocker::Private
     KisAnimTimelineFramesView *framesView;
     KisAnimTimelineDockerTitlebar *titlebar;
     KisStudioTimeline *studio;
+    // the Studio's timeline has no title bar: its controls are in its ruler
+    QWidget *studioBar;
 
     QPointer<KisCanvas2> canvas;
     KisPlaybackEngine *playbackEngine {nullptr};
@@ -314,8 +317,9 @@ KisAnimTimelineDocker::KisAnimTimelineDocker()
     // Titlebar Widget..
     setTitleBarWidget(m_d->titlebar);
     m_d->studio->hide();
-    // the Studio takes a panel with a plain title bar as one of its own; its timeline is off until its drags are checked
-    if (KisStudioLayout::isEnabledInConfig() && KisConfig(true).readEntry("StudioTimeline", false)) setStudio(true);
+    m_d->studioBar->hide();
+    // the Studio takes a panel with a plain title bar as one of its own; StudioTimeline=false keeps Krita's frames view
+    if (KisStudioLayout::isEnabledInConfig() && KisConfig(true).readEntry("StudioTimeline", true)) setStudio(true);
 
     connect(m_d->titlebar->btnOnionSkinsMenu, &QToolButton::released, [this](){
         if (m_d->mainWindow) {
@@ -681,11 +685,12 @@ void KisAnimTimelineDocker::setStudio(bool studio)
     hidden->hide();
     shown->show();
     if (studio) {
-        if (titleBarWidget() == m_d->titlebar) setTitleBarWidget(nullptr);
+        setTitleBarWidget(m_d->studioBar);
         m_d->titlebar->hide();
     } else {
         setTitleBarWidget(m_d->titlebar);
         m_d->titlebar->show();
+        m_d->studioBar->hide();
     }
 }
 

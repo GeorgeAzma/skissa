@@ -9,6 +9,7 @@
 #include <QActionGroup>
 #include <QDockWidget>
 #include <QFileInfo>
+#include <QHelpEvent>
 #include <QKeyEvent>
 #include <QMap>
 #include <QMenu>
@@ -19,6 +20,7 @@
 #include <QStandardPaths>
 #include <QTimer>
 #include <QToolButton>
+#include <QToolTip>
 #include <QWheelEvent>
 #include <QtMath>
 
@@ -99,6 +101,26 @@ QColor withAlpha(QColor color, qreal alpha)
     color.setAlphaF(color.alphaF() * alpha);
     return color;
 }
+
+/// The shift nearest to \p want (at least \p least) that lands no moving key on a key that stays: a dragged
+/// drawing stops short of, or jumps past, the others instead of overwriting them
+int freeShift(const QSet<int> &moving, const QSet<int> &staying, int want, int least)
+{
+    want = qMax(want, least);
+    const int toward = want > 0 ? -1 : 1;
+    auto fits = [&](int shift) {
+        if (shift < least) return false;
+        for (int key : moving) {
+            if (staying.contains(key + shift)) return false;
+        }
+        return true;
+    };
+    for (int dist = 0; dist <= qAbs(want); dist++) {
+        if (fits(want + toward * dist)) return want + toward * dist;
+        if (fits(want - toward * dist)) return want - toward * dist;
+    }
+    return 0;
+}
 }
 
 struct KisStudioTimeline::Private {
@@ -122,8 +144,12 @@ struct KisStudioTimeline::Private {
     int pressFrame {0};
     int delta {0};
     int holdKey {-1};
+    // where the held drawing stopped showing at the press; for the last drawing the drag sets it anew
+    int holdEdge {0};
+    bool holdLast {false};
     int valueAtPress {0};
 
+    int hoverPin {-1};
     bool hoverPlus {false};
     bool hoverFps {false};
     int hoverHandle {0};
@@ -186,7 +212,7 @@ struct KisStudioTimeline::Private {
     bool moving(int key) const
     {
         if (drag == Drag::Move) return selected.contains(key);
-        if (drag == Drag::Hold) return key > holdKey;
+        if (drag == Drag::Hold) return !holdLast && key > holdKey;
         return false;
     }
     /// The row's keys as the drag in progress would leave them: new time to the key's own time
@@ -232,6 +258,43 @@ struct KisStudioTimeline::Private {
         const qreal centre = frameX(now()) + frameWidth / 2;
         if (centre < nameWidth) return QRectF();
         return QRectF(qMax<qreal>(nameWidth + 1, centre - side / 2), rowTop(row) + 3, side, rowHeight - 6);
+    }
+
+    /// The drawing whose right edge is under x (every drawing has one, the last too), or -1
+    int holdEdgeAt(const QVector<int> &keys, qreal x) const
+    {
+        const int frame = frameAt(x);
+        for (int k = 0; k < keys.size(); k++) {
+            const int edge = blockEnd(keys, k);
+            if (qAbs(x - frameX(edge)) <= edgeReach && frame <= edge) return k;
+        }
+        return -1;
+    }
+
+    /// The pin at the end of a layer's name: pinned layers stay in the timeline when not current
+    QRectF pinRect(int row) const
+    {
+        const qreal side = 16;
+        return QRectF(nameWidth - KisModernStyle::space1 - KisModernStyle::hairline - side, rowTop(row) + (rowHeight - side) / 2, side, side);
+    }
+    bool showsPin(int row) const { return row >= 0 && rows[row].node && (rows[row].node->isPinnedToTimeline() || row == hoverPin); }
+
+    /// Every key time on the row, of any channel
+    QSet<int> allTimes(const Row &row) const
+    {
+        QSet<int> times;
+        for (int key : row.keys) times.insert(key);
+        for (int key : row.otherKeys) times.insert(key);
+        return times;
+    }
+    /// The keys a block or hold drag moves
+    QSet<int> movingKeys(const Row &row, Drag kind) const
+    {
+        QSet<int> keys;
+        for (int key : row.keys) {
+            if (kind == Drag::Move ? selected.contains(key) : key > holdKey) keys.insert(key);
+        }
+        return keys;
     }
 
     void rebuild();
@@ -701,7 +764,16 @@ void KisStudioTimeline::paintEvent(QPaintEvent *)
         }
         p.setFont(font());
         p.setPen(current ? KisModernStyle::selectedRowInk(pal) : (row.node ? ink : quiet));
-        const QRectF nameRect(KisModernStyle::space2, top, nameWidth - KisModernStyle::space2 - 2 * KisModernStyle::space1, rowHeight);
+        QRectF nameRect(KisModernStyle::space2, top, nameWidth - KisModernStyle::space2 - 2 * KisModernStyle::space1, rowHeight);
+        if (d->showsPin(i)) {
+            const QRectF pin = d->pinRect(i);
+            nameRect.setRight(pin.left() - KisModernStyle::hairline);
+            const bool pinned = row.node->isPinnedToTimeline();
+            p.save();
+            p.setOpacity(i == d->hoverPin ? 1.0 : 0.6);
+            KisIconUtils::loadIcon(pinned ? QStringLiteral("studio_pin_on") : QStringLiteral("studio_pin")).paint(&p, pin.toRect());
+            p.restore();
+        }
         const QString name = row.node ? row.node->name() : row.sound;
         p.drawText(nameRect, Qt::AlignVCenter | Qt::AlignLeft, fontMetrics().elidedText(name, Qt::ElideRight, int(nameRect.width())));
 
@@ -722,7 +794,8 @@ void KisStudioTimeline::paintEvent(QPaintEvent *)
         auto blocks = [&]() {
             for (int k = 0; k < keys.size(); k++) {
                 const int own = shown.value(keys[k]);
-                const int until = d->blockEnd(keys, k);
+                const bool heldLast = d->drag == Drag::Hold && d->holdLast && row.node == d->selectedNode && own == d->holdKey;
+                const int until = heldLast ? d->holdEdge + d->delta : d->blockEnd(keys, k);
                 const QRectF block(d->frameX(keys[k]) + 1, top + 3, (until - keys[k]) * fw - 2, rowHeight - 6);
                 const int label = d->colorLabel(row, own);
                 const QColor base = label > 0 ? scheme->colorFromLabelIndex(label) : ink;
@@ -787,6 +860,18 @@ void KisStudioTimeline::paintEvent(QPaintEvent *)
 
 bool KisStudioTimeline::event(QEvent *event)
 {
+    if (event->type() == QEvent::ToolTip) {
+        auto *help = static_cast<QHelpEvent *>(event);
+        const int row = d->rowAt(help->pos().y());
+        if (row >= 0 && d->rows[row].node && d->pinRect(row).contains(help->pos())) {
+            QToolTip::showText(help->globalPos(), d->rows[row].node->isPinnedToTimeline()
+                ? i18nc("@info:tooltip", "Unpin: shows only while current")
+                : i18nc("@info:tooltip", "Pin: stays in the timeline"), this, d->pinRect(row).toRect());
+        } else {
+            QToolTip::hideText();
+        }
+        return true;
+    }
     // Delete removes the chosen drawings rather than clearing the layer
     if (event->type() == QEvent::ShortcutOverride) {
         auto *key = static_cast<QKeyEvent *>(event);
@@ -847,6 +932,11 @@ void KisStudioTimeline::mousePressEvent(QMouseEvent *event)
     int rowIndex = d->rowAt(pos.y());
     if (rowIndex < 0 || !d->rows[rowIndex].node) return;
     KisNodeSP node = d->rows[rowIndex].node;
+    if (d->pinRect(rowIndex).contains(pos)) {
+        node->setPinnedToTimeline(!node->isPinnedToTimeline());
+        d->rebuild();
+        return;
+    }
     const QRectF plus = d->plusRect();
     if (!plus.isNull() && plus.contains(pos)) {
         d->addDrawing(node, d->now(), event->modifiers() & Qt::AltModifier);
@@ -863,15 +953,15 @@ void KisStudioTimeline::mousePressEvent(QMouseEvent *event)
     const int frame = d->frameAt(pos.x());
 
     // a hold's right edge drags how long it shows; the drawings after it follow
-    for (int k = 0; k + 1 < keys.size(); k++) {
-        if (qAbs(pos.x() - d->frameX(keys[k + 1])) <= edgeReach && frame <= keys[k + 1]) {
-            d->drag = Drag::Hold;
-            d->holdKey = keys[k];
-            d->selectedNode = node;
-            d->selected = {keys[k]};
-            update();
-            return;
-        }
+    if (const int k = d->holdEdgeAt(keys, pos.x()); k >= 0) {
+        d->drag = Drag::Hold;
+        d->holdKey = keys[k];
+        d->holdEdge = d->blockEnd(keys, k);
+        d->holdLast = k + 1 == keys.size();
+        d->selectedNode = node;
+        d->selected = {keys[k]};
+        update();
+        return;
     }
     const int index = d->keyIndexAt(keys, frame);
     if (index >= 0) {
@@ -901,22 +991,18 @@ void KisStudioTimeline::mouseMoveEvent(QMouseEvent *event)
         const int handle = !inRuler ? 0
             : qAbs(pos.x() - d->frameX(range.start())) <= edgeReach ? -1
             : qAbs(pos.x() - d->frameX(range.end() + 1)) <= edgeReach ? 1 : 0;
-        bool edge = false;
         const int row = d->rowAt(pos.y());
-        if (row >= 0 && pos.x() >= nameWidth) {
-            const QVector<int> &keys = d->rows[row].keys;
-            for (int k = 1; k < keys.size() && !edge; k++) {
-                edge = qAbs(pos.x() - d->frameX(keys[k])) <= edgeReach && d->frameAt(pos.x()) <= keys[k];
-            }
-        }
+        const bool edge = row >= 0 && pos.x() >= nameWidth && d->rows[row].node && d->holdEdgeAt(d->rows[row].keys, pos.x()) >= 0;
+        const int hoverPin = row >= 0 && d->rows[row].node && pos.x() < nameWidth ? row : -1;
         const QRectF plus = d->plusRect();
         const bool hoverPlus = !plus.isNull() && plus.contains(pos);
         const bool hoverFps = d->fpsRect().contains(pos);
         setCursor(handle || (edge && !hoverPlus) ? Qt::SizeHorCursor : Qt::ArrowCursor);
-        if (handle != d->hoverHandle || hoverPlus != d->hoverPlus || hoverFps != d->hoverFps) {
+        if (handle != d->hoverHandle || hoverPlus != d->hoverPlus || hoverFps != d->hoverFps || hoverPin != d->hoverPin) {
             d->hoverHandle = handle;
             d->hoverPlus = hoverPlus;
             d->hoverFps = hoverFps;
+            d->hoverPin = hoverPin;
             update();
         }
         return;
@@ -940,23 +1026,23 @@ void KisStudioTimeline::mouseMoveEvent(QMouseEvent *event)
         if ((pos - d->pressPos).manhattanLength() < KisModernStyle::dragDistance(event) || d->selected.isEmpty()) break;
         d->drag = Drag::Move;
         Q_FALLTHROUGH();
-    case Drag::Move: {
-        int first = INT_MAX;
-        for (int key : d->selected) first = qMin(first, key);
-        d->delta = qMax(frames, -first);
-        update();
-        break;
-    }
+    case Drag::Move:
     case Drag::Hold: {
-        const Row &row = d->rows[qMax(0, d->rowOf(d->selectedNode))];
-        int next = -1;
-        for (int key : row.keys) {
-            if (key > d->holdKey) {
-                next = key;
-                break;
-            }
+        const int rowIndex = d->rowOf(d->selectedNode);
+        if (rowIndex < 0) break;
+        const Row &row = d->rows[rowIndex];
+        if (d->drag == Drag::Hold && d->holdLast) {
+            // the last drawing ends where it is let go; an empty drawing beside it can't be cut shorter
+            d->delta = qMax(frames, d->emptyDrawing(row, d->holdKey) ? 0 : d->holdKey + 1 - d->holdEdge);
+        } else {
+            const QSet<int> moving = d->movingKeys(row, d->drag);
+            if (moving.isEmpty()) break;
+            const QSet<int> staying = d->allTimes(row) - moving;
+            const int first = *std::min_element(moving.begin(), moving.end());
+            // a hold shortens until the next drawing meets it; a block goes no earlier than frame 0
+            const int least = d->drag == Drag::Hold ? d->holdKey + 1 - first : -first;
+            d->delta = freeShift(moving, staying, frames, least);
         }
-        d->delta = next < 0 ? 0 : qMax(frames, d->holdKey + 1 - next);
         update();
         break;
     }
@@ -972,14 +1058,19 @@ void KisStudioTimeline::mouseReleaseEvent(QMouseEvent *event)
     d->drag = Drag::None;
     d->delta = 0;
     if (drag == Drag::Scrub) d->seek(d->frameAt(event->pos().x()), true);
-    if ((drag == Drag::Move || drag == Drag::Hold) && delta && d->selectedNode) {
-        const int row = d->rowOf(d->selectedNode);
-        QList<int> keys;
-        if (row >= 0) {
-            for (int key : d->rows[row].keys) {
-                if (drag == Drag::Move ? d->selected.contains(key) : key > d->holdKey) keys << key;
-            }
+    if (drag == Drag::Hold && d->holdLast && delta && d->selectedNode && d->image()) {
+        const int end = d->holdEdge + delta;
+        const KisTimeSpan range = d->range();
+        if (delta > 0) {
+            // held past the end, the animation grows to show it
+            if (end - 1 > range.end()) d->applySettings(d->fps(), range.start(), end - 1);
+        } else {
+            // cut short, an empty drawing takes over where it ends
+            KisAnimUtils::createKeyframeLazy(d->image(), d->selectedNode, KisKeyframeChannel::Raster.id(), end, false);
         }
+    } else if ((drag == Drag::Move || drag == Drag::Hold) && delta && d->selectedNode) {
+        const int row = d->rowOf(d->selectedNode);
+        const QList<int> keys = row >= 0 ? d->movingKeys(d->rows[row], drag).values() : QList<int>();
         d->moveKeys(d->selectedNode, keys, delta);
         if (drag == Drag::Move) {
             QSet<int> moved;
@@ -1034,7 +1125,8 @@ void KisStudioTimeline::wheelEvent(QWheelEvent *event)
 void KisStudioTimeline::leaveEvent(QEvent *event)
 {
     QWidget::leaveEvent(event);
-    if (d->hoverPlus || d->hoverFps || d->hoverHandle) {
+    if (d->hoverPlus || d->hoverFps || d->hoverHandle || d->hoverPin >= 0) {
+        d->hoverPin = -1;
         d->hoverPlus = d->hoverFps = false;
         d->hoverHandle = 0;
         update();

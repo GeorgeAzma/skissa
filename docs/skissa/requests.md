@@ -218,6 +218,10 @@ Decided with the owner: the failing fill, the Tab freeze, the white overview, Sk
 - [x] Home screen preview: confirm it can't show a blurry autosave thumbnail; remove the item. (It could: an autosave has no merged image, so Home showed its 256 px preview; autosaves now write it at 1024.)
 
 **B. Animation timeline, redesigned from intent** (one session): start from what an animator does (draw a frame, hold it, see neighbours as onion skins, play, retime, loop) and design the fewest gestures for that; reuse `KisStudioTimeline` where it fits. Fix the hold-edge and block drags giving unexpected keys, pin-to-timeline, a sensible default size, then turn it on by default. (Found in the code, `KisStudioTimeline.cpp`: a hold's edge drags only between two keys, so the last drawing has none (`mousePressEvent`, `k + 1 < keys.size()`); a moved block lands on later keys and Krita's move command overwrites them (`mouseMoveEvent` clamps only at frame 0; `moveKeys` moves every channel's keys at those times).)
+- [x] Drags: a moved block or hold stops short of (or jumps past) other keys of any channel; the last drawing has an edge (past the end lengthens the playback range, shorter puts an empty drawing where it ends). Checked in the app.
+- [x] Pin in the timeline: a pin at a row name's end (on hover, or quiet when pinned); Pin to timeline leaves the layer menu in the Studio.
+- [x] Size and place: under the canvas across it (no title bar), shown for an animated image; ruler and four rows. On by default (`StudioTimeline=false` keeps Krita's).
+- [ ] Left for later (not asked yet): the timeline's height following its rows; glass for the bottom strip (it is a dock outside the canvas, so it has the window's fill).
 
 **C. Settings rehaul** (one session; done): the four picks under "Text, polish and squint" (live previews beside rows, "More" folds, a Changed view, fewer larger sections) (the pen pad is done). Read `settings.md` first; another session may hold `KisStudioSettings.cpp`, so start after its commit.
 

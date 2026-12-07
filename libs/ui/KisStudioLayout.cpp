@@ -318,9 +318,9 @@ void KisStudioLayout::enter()
 
     Q_FOREACH (QDockWidget *dock, mainWindow->dockWidgets()) {
         QWidget *titleBar = dock->titleBarWidget();
-        // e.g. the animation timeline keeps its controls in the title bar; as long as the frames, it lies under the
-        // canvas, across it
-        if (titleBar && titleBar->inherits("KisUtilityTitleBar")) {
+        // the animation timeline (Krita's, its controls in its title bar, or the Studio's) is as long as the frames: it
+        // lies under the canvas, across it
+        if ((titleBar && titleBar->inherits("KisUtilityTitleBar")) || dock->objectName() == QLatin1String("TimelineDocker")) {
             if (KisStudioPanelPicker::isRetired(dock->objectName())) {
                 // left out: hidden, also when Krita puts back a saved window layout, and not offered as a command
                 QAction *toggle = dock->toggleViewAction();
