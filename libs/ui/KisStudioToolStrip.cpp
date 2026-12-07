@@ -39,6 +39,7 @@
 #include <KoGroupButton.h>
 
 #include "widgets/kis_selection_options.h"
+#include "widgets/kis_cmb_idlist.h"
 #include "KisStudioScrubber.h"
 #include "KisStudioSelectionAdjust.h"
 #include "KisStudioSelectionHandles.h"
@@ -910,6 +911,32 @@ void KisStudioToolStrip::addTransformModes(QWidget *options)
     // the transform's other commands go behind it too
     m_more = more;
 
+    // how the picture is resampled: smooth, or crisp pixels for pixel art (a pixel-art layer takes Pixel by itself)
+    if (auto *filter = options->findChild<KisCmbIDList *>(QStringLiteral("cmbFilter"))) {
+        QPointer<KisCmbIDList> target = filter;
+        menu->addSeparator();
+        auto *set = new QActionGroup(menu);
+        const QList<QPair<QString, QString>> filters = {
+            {QStringLiteral("Smooth"), i18nc("transform: resample smoothly", "Smooth")},
+            {QStringLiteral("Pixel"), i18nc("transform: resample as crisp pixels, for pixel art", "Pixel")},
+        };
+        for (const auto &entry : filters) {
+            QAction *action = menu->addAction(entry.second);
+            action->setCheckable(true);
+            set->addAction(action);
+            const QString id = entry.first;
+            connect(action, &QAction::triggered, filter, [target, id]() {
+                if (!target) return;
+                target->setCurrent(id);
+                Q_EMIT target->activated(target->currentItem());
+            });
+            connect(menu, &QMenu::aboutToShow, action, [target, action, id]() {
+                if (target) action->setChecked(target->currentItem().id() == id);
+            });
+        }
+        tuckRow(filter);
+    }
+
     // while one of them is the mode, ⋯ shows it, lit
     auto showMode = [more, moreIcon, others]() {
         for (const QPointer<QAbstractButton> &source : others) {
@@ -1375,6 +1402,27 @@ void KisStudioToolStrip::setOptionWidgets(const QList<QPointer<QWidget>> &widget
             }
             // the values together, the tool's own first
             addSelectionAdjust(!withId<QSpinBox>(widget, QStringLiteral("sliderThreshold")));
+        }
+
+        // a curve's own: smoothing and snapping angles are switches behind ⋯, the angle's step shows while snapping
+        if (QAbstractButton *smooth = widget->findChild<QAbstractButton *>(QStringLiteral("smooth-curves-widget"))) {
+            addMoreSwitch(smooth, i18nc("curve tool: the curve rounds itself through its points", "Smooth curve"));
+        }
+        if (QAbstractButton *snap = widget->findChild<QAbstractButton *>(QStringLiteral("angle-snap-widget"))) {
+            addMoreSwitch(snap, i18nc("curve tool: lines keep to steps of an angle", "Snap angles"));
+            if (QWidget *step = widget->findChild<QWidget *>(QStringLiteral("angle-edit-widget"))) {
+                QPointer<QWidget> watched = step;
+                new TuckedWhile(step, [watched]() { return watched && !watched->isEnabled(); });
+            }
+        }
+
+        // the magnetic selection: its values without the section's title; Enter and Escape complete and discard
+        if (QWidget *path = withId<QWidget>(widget, QStringLiteral("sectionPathOptions"))) {
+            tuck(path->findChild<QLabel *>(QString(), Qt::FindDirectChildrenOnly));
+            tuckOption(withId<QWidget>(path, QStringLiteral("buttonCompleteSelection")));
+            tuckOption(withId<QWidget>(path, QStringLiteral("buttonDiscardSelection")));
+            Q_FOREACH (QSpinBox *value, path->findChildren<QSpinBox *>()) value->setPrefix(KisSentenceCase::of(value->prefix()));
+            Q_FOREACH (QDoubleSpinBox *value, path->findChildren<QDoubleSpinBox *>()) value->setPrefix(KisSentenceCase::of(value->prefix()));
         }
 
         // the color sampler: from the whole image or the layer, and how wide a patch it averages
