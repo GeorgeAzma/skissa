@@ -160,15 +160,12 @@ protected:
         gc.save();
         gc.setTransform(converter->imageToWidgetTransform());
         gc.setRenderHint(QPainter::SmoothPixmapTransform, true);
-        // see-through parts as the checkers look from afar, so nothing sharp shows through
         const qreal fade = m_previous.isNull() ? 1.0 : KisModernStyle::motionCurve().valueForProgress(qMin<qreal>(1.0, m_fade.elapsed() / qreal(KisModernStyle::changeDuration)));
         if (fade < 1.0) {
-            gc.fillRect(QRectF(m_previousRect), m_checkers);
             gc.drawImage(QRectF(m_previousRect), m_previous);
             gc.setOpacity(fade);
         }
-        gc.fillRect(QRectF(m_pictureRect), m_checkers);
-        // blurred already: the GPU's smooth stretch is enough
+        // blurred and over the checkers already: the GPU's smooth stretch is enough
         gc.drawImage(QRectF(m_pictureRect), m_picture);
         gc.restore();
     }
@@ -198,7 +195,8 @@ private:
         m_busy = true;
         QPointer<KisCanvas2> canvas = m_canvas;
         QPointer<Squint> self(this);
-        QThreadPool::globalInstance()->start([self, canvas, projection, wide, rect]() mutable {
+        const QColor checkers = m_checkers;
+        QThreadPool::globalInstance()->start([self, canvas, projection, wide, rect, checkers]() mutable {
             // read at three times the size and averaged down: nearest samples alone shimmer as the zoom changes
             // never more than the pixels there are: zoomed in far, a larger read comes back mostly empty
             QImage picture = projection->createThumbnailUncached(qMin(wide * 3, rect.width()), qMin(wide * 3, rect.height()), rect).convertToFormat(QImage::Format_ARGB32_Premultiplied);
@@ -208,6 +206,15 @@ private:
                 picture = picture.scaled(size, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
             }
             blur(picture, 3);
+            // see-through parts over the checkers as they look from afar, so nothing sharp shows through; one opaque
+            // picture, so a fade between two never lets the checkers' light through
+            QImage opaque(picture.size(), QImage::Format_RGB32);
+            opaque.fill(checkers);
+            {
+                QPainter painter(&opaque);
+                painter.drawImage(0, 0, picture);
+            }
+            picture = opaque;
             QMetaObject::invokeMethod(qApp, [self, canvas, picture, rect]() {
                 if (!self) return;
                 Squint *squint = self.data();

@@ -1888,9 +1888,11 @@ QVector<CardDef> makeCards()
             from.high = 3200;
             from.exponent = 2;
             b.number(QStringLiteral("pixelGridDrawingThreshold"), from);
-            b.layout->addWidget(new LookSwatch(b.card, {QStringLiteral("pixelGridColor")}, [](QPainter &painter, const QRectF &box, const QColor &) {
-                // a few pixels of a painting, much enlarged, with the grid between them
-                const qreal cell = 11;
+            b.layout->addWidget(new LookSwatch(b.card, {QStringLiteral("pixelGridColor"), QStringLiteral("pixelGridDrawingThreshold")},
+                                               [](QPainter &painter, const QRectF &box, const QColor &) {
+                // a few pixels of a painting at the zoom the grid starts showing, eased so 100% still reads as pixels
+                const qreal from = R::instance()->value(QStringLiteral("pixelGridDrawingThreshold")).toDouble();
+                const qreal cell = qRound(qBound(4.0, 4 * std::pow(qMax(1.0, from), 0.6), 40.0));
                 painter.setRenderHint(QPainter::Antialiasing, false);
                 for (int y = 0; y * cell < box.bottom(); y++) {
                     for (int x = 0; x * cell < box.right(); x++) {
@@ -1909,12 +1911,34 @@ QVector<CardDef> makeCards()
         QStringLiteral("marching ants outline mask overlay color actions bar popup buttons floating toolbar"), [](Builder &b) {
             b.number(QStringLiteral("selectionOutlineOpacity"), {i18nc("selection", "Outline"), 100, 0, QStringLiteral("%")});
             b.toggle(QStringLiteral("StudioSelectionSoft"), i18nc("selection", "Soft edge"));
-            b.layout->addWidget(new LookSwatch(b.card, {QStringLiteral("selectionOutlineOpacity")}, [](QPainter &painter, const QRectF &box, const QColor &ink) {
+            b.layout->addWidget(new LookSwatch(b.card, {QStringLiteral("selectionOutlineOpacity"), QStringLiteral("StudioSelectionSoft")},
+                                               [](QPainter &painter, const QRectF &box, const QColor &ink) {
                 QColor image = ink;
                 image.setAlphaF(0.06);
                 painter.fillRect(box, image);
                 const QRectF area = box.adjusted(box.width() * 0.2, 9, -box.width() * 0.2, -9);
                 const qreal opacity = R::instance()->value(QStringLiteral("selectionOutlineOpacity")).toDouble();
+                if (R::instance()->value(QStringLiteral("StudioSelectionSoft")).toBool()) {
+                    // as on the canvas: a still white edge with a shadow fading outside it
+                    QPainterPath outside;
+                    outside.setFillRule(Qt::OddEvenFill);
+                    outside.addRect(box);
+                    QPainterPath inside;
+                    inside.addRoundedRect(area, 6, 6);
+                    outside.addPath(inside);
+                    painter.save();
+                    painter.setClipPath(outside, Qt::IntersectClip);
+                    painter.setOpacity(opacity);
+                    const qreal widths[] = {20, 13, 8, 4.5};
+                    for (const qreal width : widths) {
+                        painter.setPen(QPen(QColor(0, 0, 0, 22), width, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+                        painter.drawRoundedRect(area, 6, 6);
+                    }
+                    painter.restore();
+                    painter.setPen(QPen(QColor(255, 255, 255, qRound(235 * opacity)), 1.25));
+                    painter.drawRoundedRect(area, 6, 6);
+                    return;
+                }
                 QPen white(QColor(255, 255, 255, qRound(255 * opacity)), 1);
                 QPen black(QColor(0, 0, 0, qRound(255 * opacity)), 1, Qt::CustomDashLine);
                 black.setDashPattern({4, 4});

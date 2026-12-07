@@ -530,6 +530,9 @@ QString KisStudioTips::html(const QString &tooltip, const QString &keys)
             text << part;
         }
     }
+    // a blank line kept apart from gestures that moved to the bottom would start or end the tip with a gap
+    while (!text.isEmpty() && text.first().trimmed().isEmpty()) text.removeFirst();
+    while (!text.isEmpty() && text.last().trimmed().isEmpty()) text.removeLast();
 
     const QColor ink = QToolTip::palette().color(QPalette::ToolTipText);
     QColor quiet = ink;
