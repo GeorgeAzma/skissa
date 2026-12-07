@@ -188,12 +188,12 @@ Not decided (owner unsure; bring a proposal, don't build): 3 one brush sorting (
 - [x] Changed dot on brush tiles: on the left, since brushes come from the right.
 - [x] Squint blur breaks past 300% zoom; zooming in/out with it on feels slow and laggy (fix, or at least smooth the transition).
 - [x] Layer row blend mode label: too little gap before the clip icon; the label looks too defined and ugly.
-- [ ] Settings, the owner's picks (read `settings.md` first; no regressions, no visual glitches; principled, minimal, in the common theme):
+- [x] Settings, the owner's picks (read `settings.md` first; no regressions, no visual glitches; principled, minimal, in the common theme):
   1. Each card shows what it changes, live, beside its rows: the pressure curve with a stroke drawn under it that follows the curve as it is edited (like the brush editor's smoothing preview; done: `KisStudioPenPreview::pressureStroke`, the pen pad), cursor settings as the cursor over a sample stroke, look settings as swatches.
   2. Many settings are fine if they are easy to browse and find: rare rows fold under a "More" in their card (remembered), Find stays the way in; better than VS Code's long searchable list.
   3. A "Changed" view: only what differs from the default, each with its reset.
   4. Fewer, larger sections; lighter section headers than the caps (BRUSH, ERASER).
-  Still to check: squint at 300–800% zoom in the app (`KisStudioPeek.cpp`). The pad's degree sign was fixed in source after the last build; check it shows "°", not "Â°".
+  Done: cursors over a sample stroke, swatches for checkerboard, pixel grid and selection; the Changed view lists only changed rows, each with a reset; six sections (Canvas under Appearance, Files under System) with quiet sentence-case headings; More folds in Cursors, Interface, Saving, Starting and Speed. Squint past 300% showed only grey (the read came back mostly empty) and is fixed. The pad's "°" needs a tilting pen to see; the source is right.
 
 ## Second list (Dec 6, evening; work in this order, one fresh session per area)
 
@@ -208,12 +208,12 @@ Decided with the owner: the failing fill, the Tab freeze, the white overview, Sk
 - [x] Esc leaves canvas-only (Tab) mode. (After a selection: the first Esc deselects.)
 - [x] Find of an effect while a group or vector layer is active: add it as an effect mask on that layer instead of doing nothing.
 - [ ] Old UI: Transform's "Filter" with greyed Reset/Apply, Measure's readout, the on-canvas brush editor's "No settings chosen" and "Opacity: 1", Bezier and magnetic selection forms, the line tool's grey "Snap eraser" (tuck or restyle, `KisStudioToolStrip` `tuck`). (Done: greyed push buttons tucked like greyed switches, the brush HUD shows all a brush has when nothing is chosen and fractions in percent, Measure on one line without captions, the line tool's Snap eraser away while not snapping. Left: Transform's Filter, Bezier and magnetic selection forms, and checking all in the app.)
-- [ ] Krita Preferences pages Settings doesn't cover: carry over any setting an artist would want, drop the rest; then remove this item and backlog's "Fewer settings" Advanced fold if nothing is left. (Moved to area C: it edits `KisStudioSettings.cpp`, which that session holds.)
+- [x] Krita Preferences pages Settings doesn't cover: none left; every Preferences setting is a Settings row or retired on purpose (`forgetRetired`). The Advanced fold is the cards' More.
 - [x] Home screen preview: confirm it can't show a blurry autosave thumbnail; remove the item. (It could: an autosave has no merged image, so Home showed its 256 px preview; autosaves now write it at 1024.)
 
 **B. Animation timeline, redesigned from intent** (one session): start from what an animator does (draw a frame, hold it, see neighbours as onion skins, play, retime, loop) and design the fewest gestures for that; reuse `KisStudioTimeline` where it fits. Fix the hold-edge and block drags giving unexpected keys, pin-to-timeline, a sensible default size, then turn it on by default.
 
-**C. Settings rehaul** (one session): the four picks under "Text, polish and squint" (live previews beside rows, "More" folds, a Changed view, fewer larger sections) (the pen pad is done). Read `settings.md` first; another session may hold `KisStudioSettings.cpp`, so start after its commit.
+**C. Settings rehaul** (one session; done): the four picks under "Text, polish and squint" (live previews beside rows, "More" folds, a Changed view, fewer larger sections) (the pen pad is done). Read `settings.md` first; another session may hold `KisStudioSettings.cpp`, so start after its commit.
 
 **D. Selection redesign** (one session): one simple selection bar with every option; soft edge wider and softer, outline easy to see and never missing ("Mask color" kept only if useful); lasso line easier to see without being louder; lasso smoothing like brush smoothing; handles to reshape, "Snap to edges" on any selection; a tap picks similar color. Read `tools.md` and `ui-review.md` (selection outline).
 

@@ -200,9 +200,11 @@ private:
         QPointer<Squint> self(this);
         QThreadPool::globalInstance()->start([self, canvas, projection, wide, rect]() mutable {
             // read at three times the size and averaged down: nearest samples alone shimmer as the zoom changes
-            QImage picture = projection->createThumbnailUncached(wide * 3, wide * 3, rect).convertToFormat(QImage::Format_ARGB32_Premultiplied);
+            // never more than the pixels there are: zoomed in far, a larger read comes back mostly empty
+            QImage picture = projection->createThumbnailUncached(qMin(wide * 3, rect.width()), qMin(wide * 3, rect.height()), rect).convertToFormat(QImage::Format_ARGB32_Premultiplied);
             const QSize size = picture.size().scaled(QSize(wide, wide), Qt::KeepAspectRatio).expandedTo(QSize(1, 1));
-            if (size.width() < picture.width()) {
+            // to the same size at any zoom, so the blur is as strong
+            if (size != picture.size()) {
                 picture = picture.scaled(size, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
             }
             blur(picture, 3);

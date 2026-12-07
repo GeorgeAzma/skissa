@@ -827,6 +827,60 @@ struct Builder {
     QHBoxLayout *header {nullptr};
     KisMainWindow *window {nullptr};
     QVector<std::function<void()>> refresh;
+    /// Built for the Changed view: rows at their defaults are left out, the others get a reset
+    bool changedOnly {false};
+    /// The rows and the setting each shows
+    QVector<QPair<QWidget *, QString>> rows;
+    /// What the Changed view leaves out and what is folded under More; showWhen keeps these hidden
+    std::shared_ptr<QSet<QWidget *>> left {std::make_shared<QSet<QWidget *>>()};
+    /// Where the rare rows start, folded under More at the card's end
+    int moreFrom {-1};
+
+    /// The rows after this one are rare: they fold under More, opened or closed as the artist last left it
+    void more() { moreFrom = layout->count(); }
+
+    void foldRare(const QString &cardId)
+    {
+        if (moreFrom < 0) return;
+        QVector<QWidget *> rare;
+        for (int i = moreFrom; i < layout->count(); i++) {
+            if (QWidget *widget = layout->itemAt(i)->widget()) rare << widget;
+        }
+        if (rare.isEmpty()) return;
+        auto *toggle = new QToolButton(card);
+        toggle->setAutoRaise(true);
+        toggle->setToolButtonStyle(Qt::ToolButtonTextOnly);
+        layout->addWidget(toggle, 0, Qt::AlignLeft);
+        auto left = this->left;
+        QPointer<QWidget> owner = card;
+        const auto followers = std::make_shared<QVector<std::function<void()>>>();
+        auto open = [toggle, rare, left, owner, followers](bool on) {
+            toggle->setText(on ? i18nc("@action:button fewer settings in a card", "Less") : i18nc("@action:button more settings in a card", "More"));
+            for (QWidget *widget : rare) {
+                if (on) left->remove(widget);
+                else left->insert(widget);
+                widget->setVisible(on);
+            }
+            // rows shown only in some cases hide again
+            for (const auto &f : *followers) {
+                if (!owner) return;
+                f();
+            }
+        };
+        const QString key = QStringLiteral("StudioSettingsOpenMore");
+        const auto shown = std::make_shared<bool>(KSharedConfig::openConfig()->group(QString()).readEntry(key, QStringList()).contains(cardId));
+        QObject::connect(toggle, &QToolButton::clicked, card, [open, key, cardId, shown]() {
+            const bool on = !*shown;
+            *shown = on;
+            open(on);
+            QStringList cards = KSharedConfig::openConfig()->group(QString()).readEntry(key, QStringList());
+            cards.removeAll(cardId);
+            if (on) cards << cardId;
+            R::writeLater(key, cards);
+        });
+        open(*shown);
+        *followers = refresh;
+    }
 
     R *registry() const { return R::instance(); }
 
@@ -873,13 +927,44 @@ struct Builder {
             if (s->flags & R::Machine) notes << KisStudioTips::note(i18nc("@info:tooltip", "Not included when you export settings"));
             if (!notes.isEmpty()) row->setToolTip(notes.join(QLatin1Char('\n')));
             if (s->flags & R::Restart) line->insertWidget(1, restartMark(id, row));
+            if (changedOnly && !registry()->isDefault(id)) line->addWidget(resetButton(id, row));
             if (KisStudioControls::canPinSetting(id) && !controlBelow) line->addWidget(pinButton(id, row));
         }
+        rows << qMakePair(row, id);
         if (controlBelow) box->addWidget(control);
         else box->addWidget(control, 0, Qt::AlignRight | Qt::AlignVCenter);
         row->setMinimumHeight(controlBelow ? 0 : 30);
         layout->addWidget(row);
         return row;
+    }
+
+    /// Takes \p id back to its default; gone once it is there
+    QToolButton *resetButton(const QString &id, QWidget *row)
+    {
+        auto *reset = new QToolButton(row);
+        reset->setAutoRaise(true);
+        reset->setFixedSize(24, 24);
+        reset->setIcon(KisIconUtils::loadIcon(QStringLiteral("studio_undo")));
+        reset->setToolTip(i18nc("@info:tooltip", "Reset"));
+        QObject::connect(reset, &QToolButton::clicked, card, [id]() { R::instance()->reset(id); });
+        follow([reset, id]() { reset->setVisible(!R::instance()->isDefault(id)); });
+        return reset;
+    }
+
+    /// In the Changed view, hides what is at its default, unless nothing the card shows is changed row by row
+    void leaveOutDefaults()
+    {
+        QSet<QWidget *> kept;
+        for (const auto &row : rows) {
+            if (!row.second.isEmpty() && !registry()->isDefault(row.second)) kept << row.first;
+        }
+        if (kept.isEmpty()) return;
+        for (int i = 0; i < layout->count(); i++) {
+            QWidget *widget = layout->itemAt(i)->widget();
+            if (!widget || kept.contains(widget)) continue;
+            *left << widget;
+            widget->hide();
+        }
     }
 
     /// A pin, under the pointer or while pinned: puts \p id on the top bar, or takes it off
@@ -1093,15 +1178,13 @@ struct Builder {
         title->setToolTip(before.isEmpty() ? text : before + QStringLiteral("\n\n") + text);
     }
 
-    /// Names the rows after it, in a card that holds a few things: small capitals, as the sections' headings
+    /// Names the rows after it, in a card that holds a few things: quiet, as the groups' headings
     QLabel *part(const QString &text)
     {
         auto *label = new QLabel(text, card);
         QFont font = label->font();
-        font.setPointSizeF(font.pointSizeF() * 0.82);
-        font.setBold(true);
-        font.setCapitalization(QFont::AllUppercase);
-        font.setLetterSpacing(QFont::PercentageSpacing, 106);
+        font.setPointSizeF(font.pointSizeF() * 0.92);
+        font.setWeight(QFont::DemiBold);
         label->setFont(font);
         QPalette palette = label->palette();
         palette.setColor(QPalette::WindowText, KisModernStyle::secondaryInk(palette.color(QPalette::WindowText)));
@@ -1116,7 +1199,8 @@ struct Builder {
     void showWhen(QWidget *widget, std::function<bool()> when)
     {
         if (!widget) return;
-        follow([widget, when]() { widget->setVisible(when()); });
+        auto left = this->left;
+        follow([widget, when, left]() { widget->setVisible(when() && !left->contains(widget)); });
     }
 
     std::function<bool()> isOn(const QString &id) const
@@ -1146,11 +1230,9 @@ QVector<SectionDef> builtinSections()
 {
     return {
         {QStringLiteral("appearance"), i18nc("settings section", "Appearance"), QStringLiteral("studio_effects")},
-        {QStringLiteral("canvas"), i18nc("settings section", "Canvas"), QStringLiteral("studio_pointer")},
         {QStringLiteral("pen"), i18nc("settings section", "Pen"), QStringLiteral("studio_pressure")},
         {keysSection, i18nc("settings section", "Keys"), QStringLiteral("config-keyboard")},
         {QStringLiteral("tools"), i18nc("settings section", "Tools"), QStringLiteral("studio_tool_options")},
-        {QStringLiteral("files"), i18nc("settings section", "Files"), QStringLiteral("document-save")},
         {QStringLiteral("system"), i18nc("settings section", "System"), QStringLiteral("config-performance")},
         {QStringLiteral("help"), i18nc("settings section", "Help"), QStringLiteral("studio_help")},
     };
@@ -1182,8 +1264,18 @@ QString currentCardId(const QString &id)
     return moved.value(id, id);
 }
 
+/// The section a card's group shows in: a few large sections, each with its groups under quiet headings
+QString shelfOf(const QString &group)
+{
+    if (group == QLatin1String("canvas")) return QStringLiteral("appearance");
+    if (group == QLatin1String("files")) return QStringLiteral("system");
+    return group;
+}
+
 QString sectionTitle(const QString &id)
 {
+    if (id == QLatin1String("canvas")) return i18nc("settings section", "Canvas");
+    if (id == QLatin1String("files")) return i18nc("settings section", "Files");
     Q_FOREACH (const SectionDef &section, builtinSections()) {
         if (section.id == id) return section.title;
     }
@@ -1679,6 +1771,7 @@ QVector<CardDef> makeCards()
             Number interfaceSize(i18nc("how large the interface is", "Size"), 1, 0, QStringLiteral("%"), 5);
             interfaceSize.onRelease = true;
             b.number(QStringLiteral("kritadisplayrc StudioInterfaceSize"), interfaceSize);
+            b.more();
             b.toggle(QStringLiteral("use_custom_system_font"));
             auto *family = new QFontComboBox(b.card);
             family->setMaximumWidth(controlWidth + 30);
@@ -1746,6 +1839,7 @@ QVector<CardDef> makeCards()
             b.layout->addWidget(eraserPreview);
             b.showWhen(eraserPreview, on);
 
+            b.more();
             b.part(i18nc("cursors", "Color sampler"));
             b.choice(QStringLiteral("colorSamplerPreviewStyle"), i18nc("color sampler", "Preview"));
             auto ring = []() { return R::instance()->value(QStringLiteral("colorSamplerPreviewStyle")).toInt() == 1; };
@@ -2052,6 +2146,7 @@ QVector<CardDef> makeCards()
         {QStringLiteral("defaultExportMimeType"), QStringLiteral("compressLayersInKra"), QStringLiteral("TrimKra"), QStringLiteral("ExrDefaultColorProfile")},
         QStringLiteral("kra compression zip64 export format trim exr profile"), [](Builder &b) {
             b.choice(QStringLiteral("defaultExportMimeType"));
+            b.more();
             b.toggle(QStringLiteral("compressLayersInKra"));
             b.toggle(QStringLiteral("TrimKra"));
             b.choice(QStringLiteral("ExrDefaultColorProfile"), i18nc("color", "EXR files"));
@@ -2072,6 +2167,7 @@ QVector<CardDef> makeCards()
         QStringLiteral("session startup start quit file dialogs native"), [](Builder &b) {
             b.choice(QStringLiteral("sessionOnStartup"));
             b.toggle(QStringLiteral("saveSessionOnQuit"));
+            b.more();
             b.toggle(QStringLiteral("[File Dialogs] DontUseNativeFileDialog"));
         });
     add(QStringLiteral("files"), QStringLiteral("author"), i18nc("settings card", "Author"), {}, QStringLiteral("name profile contact metadata nickname"),
@@ -2138,6 +2234,7 @@ QVector<CardDef> makeCards()
             Number share(QString(), 1, 0, QStringLiteral("%"));
             share.low = 10;
             share.high = 90;
+            b.more();
             if (QWidget *memory = b.number(QStringLiteral("memoryHardLimitPercent"), share)) {
                 const QString ram = i18nc("@info:tooltip", "This computer has %1 GB.", QLocale().toString(KisImageConfig::totalRAM() / 1024.0, 'f', 1));
                 memory->setToolTip(memory->toolTip().isEmpty() ? ram : memory->toolTip() + QLatin1Char('\n') + ram);
@@ -2398,7 +2495,7 @@ public:
     std::function<void(const QPoint &globalPos)> menuRequested;
     bool draggable {false};
 
-    Card(const CardDef &def, KisMainWindow *window, QWidget *parent)
+    Card(const CardDef &def, KisMainWindow *window, QWidget *parent, bool changedOnly = false, bool unfolded = false)
         : QFrame(parent)
         , m_def(def)
     {
@@ -2409,6 +2506,7 @@ public:
         m_builder.card = this;
         m_builder.layout = layout;
         m_builder.window = window;
+        m_builder.changedOnly = changedOnly;
 
         auto *header = new QHBoxLayout();
         header->setSpacing(KisModernStyle::space2);
@@ -2435,6 +2533,8 @@ public:
         m_builder.header = header;
         layout->addLayout(header);
         if (def.build) def.build(m_builder);
+        if (changedOnly) m_builder.leaveOutDefaults();
+        else if (!unfolded) m_builder.foldRare(def.id);
         if (const Setting *s = def.toggleId.isEmpty() ? nullptr : R::instance()->setting(def.toggleId)) m_builder.explain(s->help);
 
         // while hidden (the Settings panel closed) only noted, and shown right when seen: every card follows
@@ -2592,10 +2692,8 @@ public:
     {
         auto *label = new QLabel(text, this);
         QFont font = label->font();
-        font.setPointSizeF(font.pointSizeF() * 0.82);
-        font.setBold(true);
-        font.setCapitalization(QFont::AllUppercase);
-        font.setLetterSpacing(QFont::PercentageSpacing, 106);
+        font.setPointSizeF(font.pointSizeF() * 0.92);
+        font.setWeight(QFont::DemiBold);
         label->setFont(font);
         QPalette palette = label->palette();
         palette.setColor(QPalette::WindowText, KisModernStyle::secondaryInk(palette.color(QPalette::WindowText)));
@@ -3228,9 +3326,9 @@ struct KisStudioSettings::Private
         updateChangedCount();
     }
 
-    Card *makeCard(const CardDef &def, Page *on, const QString &inSection)
+    Card *makeCard(const CardDef &def, Page *on, const QString &inSection, bool changedOnly = false, bool unfolded = false)
     {
-        auto *card = new Card(def, mainWindow, on);
+        auto *card = new Card(def, mainWindow, on, changedOnly, unfolded);
         card->draggable = true;
         const QString id = def.id;
         card->menuRequested = [this, id, inSection](const QPoint &pos) { cardMenu(id, inSection, pos); };
@@ -3367,7 +3465,7 @@ struct KisStudioSettings::Private
             renameSection(section);
             return;
         }
-        section = id;
+        section = shelfOf(id);
         showChanged = false;
         changedButton->setChecked(false);
         if (!search->text().isEmpty()) {
@@ -3435,7 +3533,7 @@ struct KisStudioSettings::Private
                     fresh->box()->addWidget(keysButton, 0, Qt::AlignLeft);
                 }
                 std::stable_sort(found.begin(), found.end(), [](const auto &a, const auto &b) { return a.first > b.first; });
-                Q_FOREACH (const auto &match, found) fresh->box()->addWidget(makeCard(*match.second, fresh, QString()));
+                Q_FOREACH (const auto &match, found) fresh->box()->addWidget(makeCard(*match.second, fresh, QString(), false, true));
             } else {
                 QString heading;
                 Q_FOREACH (const auto &match, found) {
@@ -3443,7 +3541,7 @@ struct KisStudioSettings::Private
                         heading = match.second->section;
                         fresh->heading(sectionTitle(heading));
                     }
-                    fresh->box()->addWidget(makeCard(*match.second, fresh, QString()));
+                    fresh->box()->addWidget(makeCard(*match.second, fresh, QString(), true));
                 }
             }
             if (found.isEmpty() && fresh->box()->count() == 0) {
@@ -3477,8 +3575,16 @@ struct KisStudioSettings::Private
             fresh->setAcceptDrops(true);
             rail->setCurrent(shown);
         } else {
+            // the section's own cards first, then each group folded into it under its heading
+            QStringList groups {shown};
             Q_FOREACH (const CardDef &def, allCards()) {
-                if (def.section == shown) fresh->box()->addWidget(makeCard(def, fresh, shown));
+                if (shelfOf(def.section) == shown && !groups.contains(def.section)) groups << def.section;
+            }
+            Q_FOREACH (const QString &group, groups) {
+                if (group != shown) fresh->heading(sectionTitle(group));
+                Q_FOREACH (const CardDef &def, allCards()) {
+                    if (def.section == group) fresh->box()->addWidget(makeCard(def, fresh, shown));
+                }
             }
             rail->setCurrent(shown);
         }
