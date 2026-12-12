@@ -27,7 +27,8 @@ public:
         DiscreteRotateModeShortcut, ///< Toggle Discrete Rotate mode.
         RotateLeftShortcut, ///< Rotate left by a fixed amount.
         RotateRightShortcut, ///< Rotate right by a fixed amount.
-        RotateResetShortcut ///< Reset the rotation to 0.
+        RotateResetShortcut, ///< Reset the rotation to 0.
+        RotateZoomModeShortcut ///< Sideways turns the canvas, up and down zooms it.
     };
     explicit KisRotateCanvasAction();
     ~KisRotateCanvasAction() override;
@@ -43,6 +44,9 @@ public:
 
     KisInputActionGroup inputActionGroup(int shortcut) const override;
     bool supportsHiResInputEvents(int shortcut) const override;
+
+private:
+    void turnAndZoom(const QPointF &moved);
 
 private:
     class Private;

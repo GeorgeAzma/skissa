@@ -47,10 +47,10 @@
 #include <KoToolRegistry.h>
 
 #include "KisMainWindow.h"
+#include "kis_icon_utils.h"
 #include "KisPart.h"
 #include "KisStudioFind.h"
 #include "KisStudioItemCard.h"
-#include "KisStudioRings.h"
 #include "KisStudioTips.h"
 #include "input/kis_abstract_input_action.h"
 #include "input/kis_input_profile.h"
@@ -590,8 +590,6 @@ struct KisKeysPage::Private
     };
 
     QPointer<KisMainWindow> mainWindow;
-    /// Rings created on this page; removed again unless applied
-    QStringList newRings;
     QVector<Command> commands;
     QVector<Hold> holds;
     QString scheme;
@@ -625,8 +623,10 @@ struct KisKeysPage::Private
     bool recording {false};
     int recordRow {0};
     int recordIndex {-1};
-    /// A modifier pressed alone while recording a held key; it becomes the key if released with nothing else
-    int pendingModifier {0};
+    /// The keys held so far while recording a held row; letting one go, or pressing a button, ends it
+    QList<Qt::Key> recordedKeys;
+    /// While held rows are written to the profile: its reload must not end a recording
+    bool storingHolds {false};
     /// The layer picked with the buttons; modifiers held on the real keyboard override it
     Qt::KeyboardModifiers pickedLayer;
 
@@ -639,6 +639,12 @@ struct KisKeysPage::Private
     {
         note->setText(text);
         noteTimer.start();
+    }
+
+    bool schemeDefines(const QString &id, const QString &forScheme)
+    {
+        defaultShortcutText(id, forScheme);
+        return schemeEntries.value(forScheme).contains(id);
     }
 
     QString defaultShortcutText(const QString &id, const QString &forScheme)
@@ -663,6 +669,11 @@ struct KisKeysPage::Private
     QList<QKeySequence> defaultsOf(const Command &command, const QString &forScheme)
     {
         if (!command.registered) return {};
+        // the registry's defaults are this app's own set, not the keys in Krita's action files
+        const QVariant own = command.action ? command.action->property("defaultShortcuts") : QVariant();
+        if (own.isValid() && (forScheme == QLatin1String("Default") || !schemeDefines(command.id, forScheme))) {
+            return own.value<QList<QKeySequence>>();
+        }
         const QString text = defaultShortcutText(command.id, forScheme);
         if (text.isEmpty() || text == QLatin1String("none")) return {};
         return QKeySequence::listFromString(text);
@@ -739,7 +750,6 @@ struct KisKeysPage::Private
         const QString tools = i18nc("keys group", "Tools");
         const QString painting = i18nc("keys group", "Painting");
         const QString panels = i18nc("keys group", "Panels");
-        const QString rings = i18nc("keys group", "Rings");
         const QString other = i18nc("keys group", "Other");
         QStringList toolGroups;
         QHash<QString, int> byId;
@@ -770,8 +780,6 @@ struct KisKeysPage::Private
                 const QString tool = toolName(command.tools.first());
                 command.group = i18nc("keys group: shortcuts that work only while this tool is in use, %1 is a tool", "While using %1", tool);
                 if (!toolGroups.contains(command.group)) toolGroups << command.group;
-            } else if (id.startsWith(QLatin1String("studio_ring_"))) {
-                command.group = rings;
             } else if (id.startsWith(QLatin1String("studio_panel_")) || id.startsWith(QLatin1String("studio_button_"))) {
                 command.group = panels;
             } else if (category == QLatin1String("tool-shortcuts") || id.startsWith(QLatin1String("studio_slot_")) || id.startsWith(QLatin1String("studio_item_tool"))
@@ -793,7 +801,7 @@ struct KisKeysPage::Private
             commands.append(command);
         }
         toolGroups.sort(Qt::CaseInsensitive);
-        groupOrder = QStringList{tools, painting, heldTitle(), rings} + menuOrder + toolGroups + QStringList{panels, other};
+        groupOrder = QStringList{tools, painting, heldTitle()} + menuOrder + toolGroups + QStringList{panels, other};
     }
 
     /// A command of at most this many tools is theirs; more (the brush size, for every painting tool) is common
@@ -870,6 +878,7 @@ struct KisKeysPage::Private
     /// A held action's name, plus its mode unless that just repeats the action (e.g. "Pan Mode")
     static QString holdTitle(KisAbstractInputAction *action, const QString &mode)
     {
+        if (mode == QLatin1String("Turn and Zoom Mode")) return i18nc("held key: drag sideways to turn, up and down to zoom", "Turn and zoom");
         const QString name = heldName(action->name());
         const QString first = action->name().section(QLatin1Char(' '), 0, 0);
         const bool plain = mode.isEmpty() || mode == action->name() || mode == QLatin1String("Normal")
@@ -880,6 +889,7 @@ struct KisKeysPage::Private
     void collectHolds()
     {
         holds.clear();
+        loadShipped();
         KisInputProfile *inputProfile = KisInputProfileManager::instance()->profile(profile);
         if (!inputProfile) return;
         Q_FOREACH (KisShortcutConfiguration *config, inputProfile->allShortcuts()) {
@@ -1016,10 +1026,15 @@ struct KisKeysPage::Private
             if (command.item) command.item->setHidden(!shown);
         }
         for (int i = 0; i < holds.size(); i++) {
-            const bool shown = matches(holds[i].title.toLower() + QLatin1Char(' ') + inputText(holds[i].staged).toLower(), chordsOfRow(-1 - i))
-                && (!changedOnly->isChecked() || holds[i].changed);
+            const bool shown = matches(holds[i].title.toLower() + QLatin1Char(' ') + holds[i].staged.getInputText().toLower(), chordsOfRow(-1 - i))
+                && (!changedOnly->isChecked() || holdChanged(i));
             if (holds[i].item) holds[i].item->setHidden(!shown);
         }
+        int count = 0;
+        for (const Command &command : qAsConst(commands)) count += changed(command) ? 1 : 0;
+        for (int i = 0; i < holds.size(); i++) count += holdChanged(i) ? 1 : 0;
+        changedOnly->setText(i18nc("@action:button keys page: show only the changed shortcuts, %1 is how many", "Changed %1", count));
+        changedOnly->setVisible(count || changedOnly->isChecked());
         for (int g = 0; g < tree->topLevelItemCount(); g++) {
             QTreeWidgetItem *group = tree->topLevelItem(g);
             bool any = false;
@@ -1214,22 +1229,103 @@ struct KisKeysPage::Private
         refresh();
     }
 
-    void assignHold(int index, const QList<Qt::Key> &keys)
+    /**
+     * Sets a held row to \p keys and \p button, exactly what was pressed. Without a button, a key action stays
+     * one and anything else is dragged with the pen tip (the left button).
+     */
+    void assignHold(int index, const QList<Qt::Key> &keys, Qt::MouseButton button = Qt::NoButton)
     {
         Hold &hold = holds[index];
         hold.staged.setKeys(keys);
+        if (button != Qt::NoButton) {
+            hold.staged.setType(KisShortcutConfiguration::MouseButtonType);
+            hold.staged.setButtons(button);
+        } else if (hold.staged.type() != KisShortcutConfiguration::KeyCombinationType) {
+            hold.staged.setType(KisShortcutConfiguration::MouseButtonType);
+            hold.staged.setButtons(Qt::LeftButton);
+        }
         hold.removed = false;
-        hold.changed = hold.live ? !(hold.staged == *hold.live) : !keys.isEmpty();
+        hold.changed = hold.live ? !(hold.staged == *hold.live) : (!keys.isEmpty() || button != Qt::NoButton);
         refresh();
     }
 
-    /// Reverts \p hold to the profile's entry
-    static void resetHold(Hold &hold)
+    /// Whether a held row has an input (a row without one is a mode that could be given one)
+    static bool isSet(const Hold &hold)
     {
-        if (hold.live) hold.staged = *hold.live;
-        else hold.staged.setKeys({});
-        hold.removed = false;
-        hold.changed = false;
+        return !hold.removed && (hold.live || !hold.staged.keys().isEmpty() || hold.staged.buttons() != Qt::LeftButton);
+    }
+
+    static bool sameHold(const KisShortcutConfiguration &a, const KisShortcutConfiguration &b)
+    {
+        return a == b && a.mode() == b.mode();
+    }
+
+    /// The bundled profile's input for the action and mode of \p index that no other row has; null if none
+    const KisShortcutConfiguration *shippedFor(int index) const
+    {
+        const KisShortcutConfiguration &staged = holds[index].staged;
+        if (!staged.action()) return nullptr;
+        const auto entries = shipped.constFind(staged.action()->id());
+        if (entries == shipped.constEnd()) return nullptr;
+        for (const KisShortcutConfiguration &entry : *entries) {
+            if (entry.mode() != staged.mode()) continue;
+            bool taken = false;
+            for (int i = 0; i < holds.size() && !taken; i++) {
+                taken = i != index && isSet(holds[i]) && holds[i].staged.action() == staged.action() && sameHold(holds[i].staged, entry);
+            }
+            if (!taken) return &entry;
+        }
+        return nullptr;
+    }
+
+    /// Whether a held row differs from the bundled profile
+    bool holdChanged(int index) const
+    {
+        const Hold &hold = holds[index];
+        if (!hold.staged.action()) return false;
+        if (!isSet(hold)) return shippedFor(index);
+        Q_FOREACH (const KisShortcutConfiguration &entry, shipped.value(hold.staged.action()->id())) {
+            if (sameHold(entry, hold.staged)) return false;
+        }
+        return true;
+    }
+
+    /// Puts a held row back as the bundled profile has it
+    void resetHold(int index)
+    {
+        Hold &hold = holds[index];
+        if (const KisShortcutConfiguration *entry = shippedFor(index)) {
+            KisAbstractInputAction *action = hold.staged.action();
+            hold.staged = *entry;
+            hold.staged.setAction(action);
+            hold.removed = false;
+            hold.changed = true;
+            refresh();
+        } else {
+            removeHold(index);
+        }
+    }
+
+    /// The bundled profile's held keys by action, read again when another profile is shown
+    QHash<QString, QList<KisShortcutConfiguration>> shipped;
+
+    void loadShipped()
+    {
+        shipped.clear();
+        const QString own = QDir(KoResourcePaths::saveLocation("data", "input/", false)).canonicalPath();
+        Q_FOREACH (const QString &file, KoResourcePaths::findAllAssets("data", "input/*.profile", KoResourcePaths::Recursive)) {
+            if (QFileInfo(file).dir().canonicalPath() == own) continue;
+            KConfig config(file, KConfig::SimpleConfig);
+            if (config.group("General").readEntry("name") != profile) continue;
+            Q_FOREACH (const QString &group, config.groupList()) {
+                if (group == QLatin1String("General")) continue;
+                Q_FOREACH (const QString &entry, config.group(group).entryMap()) {
+                    KisShortcutConfiguration shortcut;
+                    if (shortcut.unserialize(entry)) shipped[group] << shortcut;
+                }
+            }
+            return;
+        }
     }
 
     /// Clears a hold. A hold without keys would trigger on the pen alone, so a live one is marked removed instead.
@@ -1277,6 +1373,38 @@ struct KisKeysPage::Private
             }
         }
         if (any) custom.sync();
+        storeHolds();
+    }
+
+    /// Writes the held rows changed since the last save to the input profile, which the canvases take at once
+    void storeHolds()
+    {
+        KisInputProfileManager *input = KisInputProfileManager::instance();
+        KisInputProfile *inputProfile = input->profile(profile);
+        if (!inputProfile) return;
+        bool any = false;
+        for (Hold &hold : holds) {
+            if (!hold.changed) continue;
+            if (hold.removed && hold.live) {
+                inputProfile->removeShortcut(hold.live);
+                delete hold.live;
+                hold.live = nullptr;
+                hold.staged.setKeys({});
+            } else if (hold.live) {
+                *hold.live = hold.staged;
+            } else if (!hold.staged.keys().isEmpty() || hold.staged.buttons() != Qt::LeftButton) {
+                hold.live = new KisShortcutConfiguration(hold.staged);
+                inputProfile->addShortcut(hold.live);
+            }
+            hold.changed = false;
+            hold.removed = false;
+            any = true;
+        }
+        if (!any) return;
+        // saving tells every canvas to rebuild its shortcuts from the profile
+        storingHolds = true;
+        input->saveProfiles();
+        storingHolds = false;
     }
 
     void startRecording(int row, int index)
@@ -1284,10 +1412,10 @@ struct KisKeysPage::Private
         recording = true;
         recordRow = row;
         recordIndex = index;
-        pendingModifier = 0;
+        recordedKeys.clear();
         tree->setFocus();
         tree->grabKeyboard();
-        showNote(row < 0 ? i18nc("@info keys page", "Hold the keys, then release · Esc cancels")
+        showNote(row < 0 ? i18nc("@info keys page", "Hold keys or press a button · Esc cancels")
                          : i18nc("@info keys page", "Press keys · Backspace clears · Esc cancels"));
         tree->viewport()->update();
     }
@@ -1302,18 +1430,52 @@ struct KisKeysPage::Private
     }
 
     /// The input that triggers a held action, as text; never empty
+    /// The keys of a held row as a key cap reads them: modifiers first ("Ctrl ⇧"), then the key
+    static QString heldKeysText(const QList<Qt::Key> &keys)
+    {
+        QStringList parts;
+        QString shift;
+        for (Qt::Key key : keys) {
+            if (key == Qt::Key_Shift) shift = QStringLiteral("⇧");
+            else if (key == Qt::Key_Control) parts.prepend(QStringLiteral("Ctrl"));
+            else if (key == Qt::Key_Alt) parts << QStringLiteral("Alt");
+            else if (key == Qt::Key_Meta) parts << QStringLiteral("Win");
+        }
+        QString main;
+        for (Qt::Key key : keys) {
+            if (!isModifierKey(key)) main += QKeySequence(key).toString(QKeySequence::NativeText);
+        }
+        // Shift alone reads as its name; with a key it is the arrow before it
+        if (main.isEmpty() && parts.isEmpty() && !shift.isEmpty()) return QStringLiteral("Shift");
+        if (!main.isEmpty() || !shift.isEmpty()) parts << shift + main;
+        return parts.join(QLatin1Char(' '));
+    }
+
+    /// The input that triggers a held action, as key cap text with mouse pictures; never empty
     static QString inputText(const KisShortcutConfiguration &config)
     {
-        const QString text = config.getInputText();
-        if (!text.isEmpty()) return text;
+        const QString keys = heldKeysText(config.keys());
+        auto with = [&keys](const QString &input) { return keys.isEmpty() ? input : keys + QLatin1Char(' ') + input; };
         switch (config.type()) {
+        case KisShortcutConfiguration::KeyCombinationType:
+            return keys.isEmpty() ? i18nc("held key input: nothing set", "None") : keys;
+        case KisShortcutConfiguration::MouseButtonType: {
+            // the pen tip is what drags: keys held with it read as the keys alone
+            if (config.buttons() == Qt::LeftButton && !keys.isEmpty()) return keys;
+            QString buttons;
+            for (Qt::MouseButton button : {Qt::LeftButton, Qt::RightButton, Qt::MiddleButton, Qt::XButton1, Qt::XButton2}) {
+                if (config.buttons() & button) buttons += KisModernStyle::mouseGlyph(button);
+            }
+            return with(buttons);
+        }
         case KisShortcutConfiguration::MouseWheelType: {
+            const QChar wheel = KisModernStyle::wheelGlyph();
             switch (config.wheel()) {
-            case KisShortcutConfiguration::WheelUp: return i18nc("held key input", "Wheel up");
-            case KisShortcutConfiguration::WheelDown: return i18nc("held key input", "Wheel down");
-            case KisShortcutConfiguration::WheelLeft: return i18nc("held key input", "Wheel left");
-            case KisShortcutConfiguration::WheelRight: return i18nc("held key input", "Wheel right");
-            default: return i18nc("held key input", "Wheel");
+            case KisShortcutConfiguration::WheelUp: return with(wheel + QStringLiteral("↑"));
+            case KisShortcutConfiguration::WheelDown: return with(wheel + QStringLiteral("↓"));
+            case KisShortcutConfiguration::WheelLeft: return with(wheel + QStringLiteral("←"));
+            case KisShortcutConfiguration::WheelRight: return with(wheel + QStringLiteral("→"));
+            default: return with(wheel);
             }
         }
         case KisShortcutConfiguration::TouchGestureType: return i18nc("held key input", "Touch gesture");
@@ -1409,6 +1571,7 @@ KisKeysPage::KisKeysPage(QWidget *parent)
     d->profile = d->savedProfile;
     // the profiles are made again when a window opens (or this page applies): what the holds point to is gone
     connect(KisInputProfileManager::instance(), &KisInputProfileManager::currentProfileChanged, this, [this]() {
+        if (d->storingHolds) return;
         d->stopRecording();
         d->collectHolds();
         d->rebuildHoldItems();
@@ -1420,7 +1583,7 @@ KisKeysPage::KisKeysPage(QWidget *parent)
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(8);
 
-    // Search by text or keys, the changed-only filter, a new ring, and the scheme to start from
+    // Search by text or keys, the changed-only filter, and the scheme to start from
     auto *bar = new QHBoxLayout;
     bar->setSpacing(6);
     d->search = new QLineEdit(this);
@@ -1428,40 +1591,18 @@ KisKeysPage::KisKeysPage(QWidget *parent)
     d->search->setClearButtonEnabled(true);
     bar->addWidget(d->search, 1);
     d->pressKeys = new QToolButton(this);
-    d->pressKeys->setText(i18nc("@action:button keys page: find by pressing keys", "Press keys"));
-    d->pressKeys->setToolTip(i18nc("@info:tooltip", "Press a key to look it up"));
+    d->pressKeys->setIcon(KisIconUtils::loadIcon(QStringLiteral("config-keyboard")));
+    d->pressKeys->setToolTip(i18nc("@info:tooltip keys page: find by pressing keys", "Press keys to find"));
     d->pressKeys->setCheckable(true);
+    d->pressKeys->setAutoRaise(true);
     bar->addWidget(d->pressKeys);
+    // shown while something differs from the set started from, with how many
     d->changedOnly = new QToolButton(this);
-    d->changedOnly->setText(i18nc("@action:button keys page: show only changed shortcuts", "Changed"));
-    d->changedOnly->setToolTip(i18nc("@info:tooltip", "Only shortcuts you changed"));
     d->changedOnly->setCheckable(true);
+    d->changedOnly->setAutoRaise(true);
+    d->changedOnly->setProperty(KisModernStyle::tabButtonProperty, true);
     bar->addWidget(d->changedOnly);
-    // Creates a ring and records its key right away
-    auto *newRing = new QToolButton(this);
-    newRing->setText(i18nc("@action:button keys page", "New ring"));
-    newRing->setToolTip(i18nc("@info:tooltip", "Tap the key to open the ring, or hold it and point to pick"));
-    bar->addWidget(newRing);
-    connect(newRing, &QToolButton::clicked, this, [this]() {
-        KisStudioRings *rings = d->mainWindow ? d->mainWindow->studioRings() : nullptr;
-        if (!rings) return;
-        d->stopRecording();
-        QAction *ring = rings->createRing();
-        d->newRings << ring->objectName().mid(QStringLiteral("studio_ring_").size());
-        Private::Command command;
-        command.action = ring;
-        command.id = ring->objectName();
-        command.title = ring->text();
-        command.group = i18nc("keys group", "Rings");
-        command.search = (command.title + QLatin1Char(' ') + command.id + QLatin1Char(' ') + command.group).toLower();
-        d->commands.append(command);
-        d->rebuildTree();
-        const int row = d->commands.size() - 1;
-        d->tree->scrollToItem(d->commands[row].item);
-        d->tree->setCurrentItem(d->commands[row].item);
-        d->startRecording(row, -1);
-    });
-    bar->addSpacing(8);
+    bar->addSpacing(KisModernStyle::space2);
     bar->addWidget(new QLabel(i18nc("@label:listbox keys page", "Start from"), this));
     d->startFrom = new QComboBox(this);
     QStringList schemeNames = {QStringLiteral("Default")};
@@ -1486,9 +1627,9 @@ KisKeysPage::KisKeysPage(QWidget *parent)
         {QStringLiteral("Ctrl"), Qt::ControlModifier},
         {QStringLiteral("Shift"), Qt::ShiftModifier},
         {QStringLiteral("Alt"), Qt::AltModifier},
-        {QStringLiteral("Ctrl+Shift"), Qt::ControlModifier | Qt::ShiftModifier},
-        {QStringLiteral("Ctrl+Alt"), Qt::ControlModifier | Qt::AltModifier},
-        {QStringLiteral("Alt+Shift"), Qt::AltModifier | Qt::ShiftModifier},
+        {QStringLiteral("Ctrl Shift"), Qt::ControlModifier | Qt::ShiftModifier},
+        {QStringLiteral("Ctrl Alt"), Qt::ControlModifier | Qt::AltModifier},
+        {QStringLiteral("Alt Shift"), Qt::AltModifier | Qt::ShiftModifier},
     };
     for (const auto &entry : layerList) {
         auto *button = new QToolButton(this);
@@ -1497,8 +1638,6 @@ KisKeysPage::KisKeysPage(QWidget *parent)
         button->setAutoRaise(true);
         button->setProperty(KisModernStyle::tabButtonProperty, true);
         button->setProperty("layer", int(entry.second));
-        button->setToolTip(entry.second == Qt::NoModifier ? i18nc("@info:tooltip keyboard layer", "The keys alone")
-                                                          : i18nc("@info:tooltip keyboard layer, e.g. The keys with Ctrl held", "The keys with %1 held", entry.first));
         layers->addWidget(button);
         d->layerButtons << button;
     }
@@ -1560,7 +1699,7 @@ KisKeysPage::KisKeysPage(QWidget *parent)
             KisModernStyle::drawKeyCap(painter, cap.rect, font, cap.text, pal, state);
         }
         // A reset arrow after the caps of a changed row
-        const bool isChanged = row >= 0 ? d->changed(d->commands[row]) : d->holds[-1 - row].changed;
+        const bool isChanged = row >= 0 ? d->changed(d->commands[row]) : d->holdChanged(-1 - row);
         if (isChanged) {
             const QRectF back(option.rect.right() - 22, option.rect.center().y() - 8, 16, 16);
             painter->save();
@@ -1695,10 +1834,6 @@ KisKeysPage::KisKeysPage(QWidget *parent)
 
 KisKeysPage::~KisKeysPage()
 {
-    // Rings created here and never applied are discarded
-    if (KisStudioRings *rings = d->mainWindow ? d->mainWindow->studioRings() : nullptr) {
-        Q_FOREACH (const QString &id, d->newRings) rings->remove(id);
-    }
 }
 
 void KisKeysPage::showEvent(QShowEvent *event)
@@ -1719,42 +1854,71 @@ bool KisKeysPage::eventFilter(QObject *watched, QEvent *event)
 {
     const QEvent::Type type = event->type();
 
-    // Recording: capture the next keys pressed
+    // Recording a held row: the keys held, ended by letting one go or by a button pressed with them
+    if (d->recording && d->recordRow < 0 && (type == QEvent::KeyPress || type == QEvent::KeyRelease || type == QEvent::ShortcutOverride)) {
+        auto *key = static_cast<QKeyEvent *>(event);
+        event->accept();
+        if (type == QEvent::ShortcutOverride || key->isAutoRepeat()) return true;
+        const Qt::Key code = Qt::Key(key->key());
+        const int index = -1 - d->recordRow;
+        if (type == QEvent::KeyPress) {
+            if (d->recordedKeys.isEmpty() && code == Qt::Key_Escape) {
+                d->stopRecording();
+            } else if (d->recordedKeys.isEmpty() && (code == Qt::Key_Backspace || code == Qt::Key_Delete)) {
+                d->stopRecording();
+                d->removeHold(index);
+            } else if (!d->recordedKeys.contains(code)) {
+                // modifiers first: the canvas takes the last key as the main one
+                if (isModifierKey(code)) d->recordedKeys.prepend(code);
+                else d->recordedKeys.append(code);
+            }
+            return true;
+        }
+        if (d->recordedKeys.contains(code)) {
+            const QList<Qt::Key> keys = d->recordedKeys;
+            d->stopRecording();
+            d->assignHold(index, keys);
+        }
+        return true;
+    }
+    if (d->recording && type == QEvent::MouseButtonPress) {
+        auto *mouse = static_cast<QMouseEvent *>(event);
+        const Qt::MouseButton button = mouse->button();
+        if (d->recordRow < 0 && (button != Qt::LeftButton || !d->recordedKeys.isEmpty())) {
+            // the pen's side buttons arrive as the right and middle buttons
+            const QList<Qt::Key> keys = d->recordedKeys;
+            const int index = -1 - d->recordRow;
+            d->stopRecording();
+            d->assignHold(index, keys, button);
+            return true;
+        }
+        if (d->recordRow >= 0 && (button == Qt::XButton1 || button == Qt::XButton2)) {
+            // a mouse's side buttons are its Back and Forward keys
+            const int row = d->recordRow;
+            const int index = d->recordIndex;
+            const Qt::KeyboardModifiers modifiers = mouse->modifiers() & (Qt::ControlModifier | Qt::ShiftModifier | Qt::AltModifier);
+            d->stopRecording();
+            d->assignCommand(row, index, QKeySequence(int(modifiers) | (button == Qt::XButton1 ? Qt::Key_Back : Qt::Key_Forward)));
+            return true;
+        }
+    }
+
+    // Recording a command: the next keys pressed
     if (d->recording && (type == QEvent::KeyPress || type == QEvent::KeyRelease || type == QEvent::ShortcutOverride)) {
         auto *key = static_cast<QKeyEvent *>(event);
         if (type == QEvent::ShortcutOverride) {
             event->accept();
             return true;
         }
-        if (key->isAutoRepeat()) return true;
-        const int code = key->key();
-        if (type == QEvent::KeyPress) {
-            QKeySequence sequence;
-            const KisStudioShortcuts::KeyPress press = KisStudioShortcuts::recordKey(key, &sequence);
-            if (press == KisStudioShortcuts::KeyPress::Modifier) {
-                if (isModifierKey(code)) d->pendingModifier = code;
-                return true;
-            }
-            d->pendingModifier = 0;
-            const int row = d->recordRow;
-            const int index = d->recordIndex;
-            d->stopRecording();
-            if (press == KisStudioShortcuts::KeyPress::Cancel) return true;
-            if (row >= 0) {
-                if (press == KisStudioShortcuts::KeyPress::Shortcut || index >= 0) d->assignCommand(row, index, sequence);
-            } else {
-                d->assignHold(-1 - row, heldKeys(key->modifiers(), code));
-            }
-            return true;
-        }
-        // A modifier released on its own: a held key may be a lone modifier
-        if (type == QEvent::KeyRelease && d->pendingModifier && code == d->pendingModifier && d->recordRow < 0) {
-            const int row = d->recordRow;
-            const Qt::Key held = Qt::Key(d->pendingModifier);
-            d->stopRecording();
-            d->assignHold(-1 - row, {held});
-            return true;
-        }
+        if (key->isAutoRepeat() || type == QEvent::KeyRelease) return true;
+        QKeySequence sequence;
+        const KisStudioShortcuts::KeyPress press = KisStudioShortcuts::recordKey(key, &sequence);
+        if (press == KisStudioShortcuts::KeyPress::Modifier) return true;
+        const int row = d->recordRow;
+        const int index = d->recordIndex;
+        d->stopRecording();
+        if (press == KisStudioShortcuts::KeyPress::Cancel) return true;
+        if (press == KisStudioShortcuts::KeyPress::Shortcut || index >= 0) d->assignCommand(row, index, sequence);
         return true;
     }
 
@@ -1811,16 +1975,16 @@ bool KisKeysPage::eventFilter(QObject *watched, QEvent *event)
             }
             // The reset arrow
             const QRectF back(option.rect.right() - 24, option.rect.center().y() - 10, 20, 20);
-            const bool isChanged = row >= 0 ? d->changed(d->commands[row]) : d->holds[-1 - row].changed;
+            const bool isChanged = row >= 0 ? d->changed(d->commands[row]) : d->holdChanged(-1 - row);
             if (isChanged && back.contains(mouse->pos()) && mouse->button() == Qt::LeftButton) {
                 d->stopRecording();
                 if (row >= 0) {
                     d->commands[row].current = d->defaultsOf(d->commands[row], d->scheme);
                     d->commands[row].edited = true;
+                    d->refresh();
                 } else {
-                    Private::resetHold(d->holds[-1 - row]);
+                    d->resetHold(-1 - row);
                 }
-                d->refresh();
                 return true;
             }
             Q_FOREACH (const Private::Cap &cap, d->capsOf(option, row)) {
@@ -1848,7 +2012,6 @@ bool KisKeysPage::eventFilter(QObject *watched, QEvent *event)
 void KisKeysPage::apply()
 {
     d->stopRecording();
-    d->newRings.clear();
     KisActionRegistry *registry = KisActionRegistry::instance();
 
     // The scheme started from
@@ -1857,6 +2020,7 @@ void KisKeysPage::apply()
         schemes.writeEntry("Current Scheme", d->scheme);
         schemes.sync();
         registry->loadShortcutScheme(d->scheme);
+        d->savedScheme = d->scheme;
     }
 
     // Store only the shortcuts that differ from the scheme
@@ -1864,25 +2028,11 @@ void KisKeysPage::apply()
     d->storeEdited();
     registry->settingsPageSaved();
 
-    // Keys held on the canvas
-    KisInputProfileManager *input = KisInputProfileManager::instance();
-    KisInputProfile *profile = input->profile(d->profile);
-    bool held = false;
-    for (Private::Hold &hold : d->holds) {
-        if (!hold.changed || !profile) continue;
-        if (hold.removed && hold.live) {
-            profile->removeShortcut(hold.live);
-            delete hold.live;
-            hold.live = nullptr;
-        } else if (hold.live) {
-            *hold.live = hold.staged;
-        } else if (!hold.staged.keys().isEmpty()) {
-            profile->addShortcut(new KisShortcutConfiguration(hold.staged));
-        }
-        held = true;
+    // Keys held on the canvas, and the input profile of the scheme started from
+    d->storeHolds();
+    if (d->profile != d->savedProfile) {
+        d->savedProfile = d->profile;
+        KisConfig(false).setCurrentInputProfile(d->profile);
+        KisInputProfileManager::instance()->loadProfiles();
     }
-    if (held) input->saveProfiles();
-    // Reload so the canvases rebuild their shortcuts from the profile
-    KisConfig(false).setCurrentInputProfile(d->profile);
-    input->loadProfiles();
 }

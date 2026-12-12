@@ -557,6 +557,9 @@ QString KisModernStyle::keyCapText(const QString &nativeText)
 {
     // Only the first sequence, with short modifiers: "Ctrl+Shift+E" -> "Ctrl ⇧E".
     QString text = nativeText.section(QLatin1String(", "), 0, 0);
+    // a mouse's side buttons are its Back and Forward keys
+    if (text.endsWith(QLatin1String("Back"))) text = text.left(text.size() - 4) + mouseGlyph(Qt::XButton1);
+    else if (text.endsWith(QLatin1String("Forward"))) text = text.left(text.size() - 7) + mouseGlyph(Qt::XButton2);
     text.replace(QStringLiteral("Shift+"), QStringLiteral("⇧"));
     text.replace(QStringLiteral("Ctrl+"), QStringLiteral("Ctrl "));
     text.replace(QStringLiteral("Alt+"), QStringLiteral("Alt "));
@@ -628,13 +631,125 @@ QString keyCapShown(const QString &text, KisModernStyle::KeyCap state)
 }
 } // namespace
 
+namespace
+{
+/// Mouse pictures in key cap text: private-use characters from here on (see KisModernStyle::mouseGlyph)
+constexpr ushort glyphBase = 0xE100;
+enum Glyph { LeftGlyph, RightGlyph, MiddleGlyph, BackGlyph, ForwardGlyph, WheelGlyph, GlyphCount };
+
+bool isGlyph(QChar c)
+{
+    return c.unicode() >= glyphBase && c.unicode() < glyphBase + GlyphCount;
+}
+
+qreal glyphWidth(const QFontMetricsF &metrics)
+{
+    return metrics.height() * 0.72;
+}
+
+qreal capTextWidth(const QFontMetricsF &metrics, const QString &text)
+{
+    qreal width = 0;
+    QString run;
+    for (const QChar c : text) {
+        if (!isGlyph(c)) {
+            run += c;
+            continue;
+        }
+        width += metrics.horizontalAdvance(run) + glyphWidth(metrics);
+        run.clear();
+    }
+    return width + metrics.horizontalAdvance(run);
+}
+
+/// A small mouse with one part filled
+void drawGlyph(QPainter *painter, const QRectF &cell, int glyph, const QColor &ink)
+{
+    const qreal h = cell.height() * 0.78;
+    const qreal w = h * 0.64;
+    const QRectF body(cell.center().x() - w / 2 + (glyph == BackGlyph || glyph == ForwardGlyph ? w * 0.12 : 0), cell.center().y() - h / 2, w, h);
+    QPainterPath outline;
+    outline.addRoundedRect(body, w * 0.48, w * 0.48);
+    const qreal split = body.top() + h * 0.42;
+    painter->save();
+    painter->setRenderHint(QPainter::Antialiasing, true);
+    QPainterPath part;
+    switch (glyph) {
+    case LeftGlyph: part.addRect(QRectF(body.left(), body.top(), w / 2, split - body.top())); break;
+    case RightGlyph: part.addRect(QRectF(body.center().x(), body.top(), w / 2, split - body.top())); break;
+    default: break;
+    }
+    painter->setPen(Qt::NoPen);
+    painter->setBrush(ink);
+    if (!part.isEmpty()) painter->drawPath(part.intersected(outline));
+    if (glyph == BackGlyph || glyph == ForwardGlyph) {
+        // a thumb button on the left side: back is the lower one
+        const QRectF thumb(body.left() - w * 0.3, body.top() + h * (glyph == BackGlyph ? 0.56 : 0.3), w * 0.3, h * 0.16);
+        painter->drawRoundedRect(thumb, thumb.height() / 2, thumb.height() / 2);
+    }
+    const QRectF wheel(body.center().x() - w * 0.1, body.top() + h * 0.12, w * 0.2, h * 0.24);
+    painter->setPen(QPen(ink, 1.0));
+    painter->setBrush(Qt::NoBrush);
+    painter->drawPath(outline);
+    painter->drawLine(QPointF(body.left(), split), QPointF(body.right(), split));
+    if (glyph != MiddleGlyph && glyph != WheelGlyph) painter->drawLine(QPointF(body.center().x(), body.top()), QPointF(body.center().x(), split));
+    if (glyph == MiddleGlyph || glyph == WheelGlyph) {
+        painter->setBrush(glyph == MiddleGlyph ? ink : painter->brush());
+        painter->drawRoundedRect(wheel, wheel.width() / 2, wheel.width() / 2);
+    }
+    painter->restore();
+}
+
+/// Key cap text with its mouse pictures, centered in \p rect
+void drawCapText(QPainter *painter, const QRectF &rect, const QString &text, const QColor &ink)
+{
+    const QFontMetricsF metrics(painter->font());
+    qreal x = rect.center().x() - capTextWidth(metrics, text) / 2;
+    QString run;
+    auto flush = [&]() {
+        if (run.isEmpty()) return;
+        const qreal width = metrics.horizontalAdvance(run);
+        painter->drawText(QRectF(x, rect.top(), width + 1, rect.height()), Qt::AlignLeft | Qt::AlignVCenter, run);
+        x += width;
+        run.clear();
+    };
+    for (const QChar c : text) {
+        if (!isGlyph(c)) {
+            run += c;
+            continue;
+        }
+        flush();
+        const qreal width = glyphWidth(metrics);
+        drawGlyph(painter, QRectF(x, rect.center().y() - metrics.height() / 2, width, metrics.height()), c.unicode() - glyphBase, ink);
+        x += width;
+    }
+    flush();
+}
+} // namespace
+
+QChar KisModernStyle::mouseGlyph(Qt::MouseButton button)
+{
+    switch (button) {
+    case Qt::RightButton: return QChar(glyphBase + RightGlyph);
+    case Qt::MiddleButton: return QChar(glyphBase + MiddleGlyph);
+    case Qt::XButton1: return QChar(glyphBase + BackGlyph);
+    case Qt::XButton2: return QChar(glyphBase + ForwardGlyph);
+    default: return QChar(glyphBase + LeftGlyph);
+    }
+}
+
+QChar KisModernStyle::wheelGlyph()
+{
+    return QChar(glyphBase + WheelGlyph);
+}
+
 QSizeF KisModernStyle::keyCapSize(const QFont &font, const QString &text, KeyCap state)
 {
     const QFontMetricsF metrics(font);
     const QString shown = keyCapShown(text, state);
     // Never narrower than it is tall.
     const qreal height = metrics.height() + 4 + 1.5;
-    return QSizeF(qMax(height + 2, metrics.horizontalAdvance(shown) + 12), height);
+    return QSizeF(qMax(height + 2, capTextWidth(metrics, shown) + 12), height);
 }
 
 QRectF KisModernStyle::keyCapRect(const QRectF &row, const QFont &font, const QString &text, KeyCap state)
@@ -671,7 +786,7 @@ void KisModernStyle::drawKeyCap(QPainter *painter, const QRectF &rect, const QFo
     textColor.setAlphaF(flat ? 0.55 : state == KeyCap::Shown ? 0.85 : 1.0);
     painter->setPen(textColor);
     painter->setFont(font);
-    painter->drawText(face, Qt::AlignCenter, keyCapShown(text, state));
+    drawCapText(painter, face, keyCapShown(text, state), textColor);
     painter->restore();
 }
 

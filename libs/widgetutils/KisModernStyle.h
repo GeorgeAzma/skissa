@@ -99,6 +99,10 @@ public:
                            const QPalette &palette, KeyCap state = KeyCap::Shown);
     /// The smaller key cap font for lists, derived from the list's font.
     static QFont keyCapFont(const QFont &font);
+    /// A mouse button as a character of key cap text, drawn as a mouse with that button lit (side buttons on its left)
+    static QChar mouseGlyph(Qt::MouseButton button);
+    /// The mouse wheel, as mouseGlyph()
+    static QChar wheelGlyph();
 
     /// \p font scaled and weighted. Segoe UI Variable uses the matching optical size and a real semibold.
     static QFont textFont(const QFont &font, qreal scale, QFont::Weight weight = QFont::Normal);

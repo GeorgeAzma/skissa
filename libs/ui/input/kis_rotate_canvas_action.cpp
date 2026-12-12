@@ -17,6 +17,7 @@
 #include <KoViewTransformStillPoint.h>
 
 #include <math.h>
+#include <cmath>
 
 #include "KisCanvasNavigationActionStrategyTouch.h"
 #include "KisCanvasNavigationActionStrategyNativeGesture.h"
@@ -33,6 +34,7 @@ public:
 
     qreal snapRotation {0.0};
     qreal startRotation {0.0};
+    qreal startZoom {1.0};
     bool allowRotation {false};
 
     std::unique_ptr<KisCanvasNavigationActionStrategy> actionStrategy;
@@ -52,6 +54,7 @@ KisRotateCanvasAction::KisRotateCanvasAction()
     shortcuts.insert(i18n("Rotate Left"), RotateLeftShortcut);
     shortcuts.insert(i18n("Rotate Right"), RotateRightShortcut);
     shortcuts.insert(i18n("Reset Rotation"), RotateResetShortcut);
+    shortcuts.insert(i18nc("held on the canvas: drag sideways to turn, up and down to zoom", "Turn and Zoom Mode"), RotateZoomModeShortcut);
     setShortcutIndexes(shortcuts);
 }
 
@@ -120,6 +123,9 @@ void KisRotateCanvasAction::begin(int shortcut, QEvent *event)
     d->mode = (Shortcut)shortcut;
 
     switch(shortcut) {
+        case RotateZoomModeShortcut:
+            d->startZoom = inputManager()->canvas()->coordinatesConverter()->zoom();
+            Q_FALLTHROUGH();
         case RotateModeShortcut:
         case DiscreteRotateModeShortcut: {
             // If the canvas has been rotated to an angle that is not an exact multiple of DISCRETE_ANGLE_STEP,
@@ -156,6 +162,7 @@ void KisRotateCanvasAction::end(QEvent *event)
         switch (d->mode) {
         case RotateModeShortcut:
         case DiscreteRotateModeShortcut:
+        case RotateZoomModeShortcut:
             canvasController->endCanvasRotation();
             break;
         default:
@@ -167,6 +174,11 @@ void KisRotateCanvasAction::end(QEvent *event)
 void KisRotateCanvasAction::cursorMovedAbsolute(const QPointF &startPos, const QPointF &pos)
 {
     if (d->mode == RotateResetShortcut) {
+        return;
+    }
+
+    if (d->mode == RotateZoomModeShortcut) {
+        turnAndZoom(pos - startPos);
         return;
     }
 
@@ -199,6 +211,21 @@ void KisRotateCanvasAction::cursorMovedAbsolute(const QPointF &startPos, const Q
         dynamic_cast<KisCanvasController*>(inputManager()->canvas()->canvasController());
     KIS_SAFE_ASSERT_RECOVER_RETURN(canvasController);
     canvasController->rotateCanvas(newRotation);
+}
+
+void KisRotateCanvasAction::turnAndZoom(const QPointF &moved)
+{
+    KisCanvasController *canvasController =
+        dynamic_cast<KisCanvasController*>(inputManager()->canvas()->canvasController());
+    KIS_SAFE_ASSERT_RECOVER_RETURN(canvasController);
+
+    // a quarter turn across about 360 px; zoom doubles every 100 px up, as the zoom action's drag does
+    qreal rotation = moved.x() * 0.25;
+    const qreal total = d->startRotation + rotation;
+    const qreal straight = qRound(total / 90.0) * 90.0;
+    if (qAbs(total - straight) < 4.0) rotation = straight - d->startRotation;
+    canvasController->rotateCanvas(rotation);
+    canvasController->setZoom(KoZoomMode::ZOOM_CONSTANT, d->startZoom * std::pow(2.0, -moved.y() / 100.0));
 }
 
 void KisRotateCanvasAction::inputEvent(QEvent* event)

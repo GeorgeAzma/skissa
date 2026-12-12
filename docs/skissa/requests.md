@@ -248,14 +248,14 @@ Decided with the owner: the failing fill, the Tab freeze, the white overview, Sk
 Answered in the session that wrote this (questions only, nothing to build): fill-like selection, CSP's vector tools and what to take from CSP, smoothing vs CSP, speed-based stabilization, phone ideas. The owner has Clip Studio Paint EX until about March 2027: look at its features and UI when useful.
 
 **F. Keys page and shortcuts** (one session; `KisKeysPage.cpp`, `KisStudioRings`, `KisStudioHoldKeys`, `small-systems.md` shortcuts):
-- [ ] Assigning a key also records a mouse button that wasn't clicked; side mouse buttons sometimes can't be assigned.
-- [ ] A changed shortcut works at once (no restart, no reopening).
-- [ ] The "Changed" pill doesn't filter as expected; the pills look ugly: redesign the filter row.
-- [ ] Mouse buttons and modifiers as icons (left, right, middle, side buttons, wheel, Ctrl/Shift/Alt/Space glyphs) wherever an icon can't be misread; review the whole page from intent (UI/UX).
-- [ ] Rings (custom radial menus on a key; none exist by default): fold into the right-click menu redesign (G) and drop the Keys page's Rings group, unless G finds a use.
+- [x] Assigning a key also records a mouse button that wasn't clicked; side mouse buttons sometimes can't be assigned.
+- [x] A changed shortcut works at once (no restart, no reopening).
+- [x] The "Changed" pill doesn't filter as expected; the pills look ugly: redesign the filter row.
+- [ ] Mouse buttons and modifiers as icons (left, right, middle, side buttons, wheel, Ctrl/Shift/Alt/Space glyphs) wherever an icon can't be misread; review the whole page from intent (UI/UX). Mouse buttons and the wheel are pictures in the key caps; ⇧ was too small to read in the tabs, so modifiers stay words. Left: the whole-page review (keys 1–9 all read "Tool"; the list gets only a few rows under the keyboard).
+- [x] Rings (custom radial menus on a key; none exist by default): fold into the right-click menu redesign (G) and drop the Keys page's Rings group, unless G finds a use.
 - [ ] Defaults: the fewest, most obvious keys that painters expect, no collisions, and working with a Wacom Intuos Pro's express keys and pen buttons (rotate, smooth zoom, pan, undo, size, eyedropper); check each in the app.
 - [ ] Right click (and pen side buttons) can be assigned to a held action, e.g. lasso while held: press starts the lasso, drag selects, release ends.
-- [ ] Rotate and zoom with one held key: sideways movement turns the canvas, up and down zooms (a key like Space+drag or a mouse button; pick from the existing view gestures so it fits, not as an extra mode).
+- [x] Rotate and zoom with one held key: sideways movement turns the canvas, up and down zooms (a key like Space+drag or a mouse button; pick from the existing view gestures so it fits, not as an extra mode).
 
 **G. Right-click menu** (one session): rethink from intent (what an artist reaches for over the canvas): better UI/UX, more useful, quicker to react; decide whether it becomes a ring (F).
 Design (Dec 12; build it, no further OK needed): it is Krita's popup palette (`libs/ui/kis_popup_palette.cpp`, barely touched). Replace it in the Studio, keep Krita's for classic.
