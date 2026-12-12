@@ -234,3 +234,29 @@ Decided with the owner: the failing fill, the Tab freeze, the white overview, Sk
 **E. Canvas speed** (one session): Transform's preview turns full quality once it rests (Krita's LoD stroke framework runs full-size jobs only at the end); everything at the display's full refresh rate (find what caps frames: compressors, timers, the canvas update path).
 
 **Proposal for the owner (not to build):** deforming as two things by intent. Reshaping a little by hand is one brush, Push, whose modes are Liquify's (push, grow, shrink, twirl) picked on its bar; it replaces the Liquify tool. Reshaping a whole layer or selection is Move's handles: corners free (perspective), an edge pulled (Bend), a double-click for a grid (warp).
+
+## Third list (Dec 12; one fresh session per area, in this order)
+
+Answered in the session that wrote this (questions only, nothing to build): fill-like selection, CSP's vector tools and what to take from CSP, smoothing vs CSP, speed-based stabilization, phone ideas. The owner has Clip Studio Paint EX until about March 2027: look at its features and UI when useful.
+
+**F. Keys page and shortcuts** (one session; `KisKeysPage.cpp`, `KisStudioRings`, `KisStudioHoldKeys`, `small-systems.md` shortcuts):
+- [ ] Assigning a key also records a mouse button that wasn't clicked; side mouse buttons sometimes can't be assigned.
+- [ ] A changed shortcut works at once (no restart, no reopening).
+- [ ] The "Changed" pill doesn't filter as expected; the pills look ugly: redesign the filter row.
+- [ ] Mouse buttons and modifiers as icons (left, right, middle, side buttons, wheel, Ctrl/Shift/Alt/Space glyphs) wherever an icon can't be misread; review the whole page from intent (UI/UX).
+- [ ] Rings (custom radial menus on a key; none exist by default): fold into the right-click menu redesign (G) and drop the Keys page's Rings group, unless G finds a use.
+- [ ] Defaults: the fewest, most obvious keys that painters expect, no collisions, and working with a Wacom Intuos Pro's express keys and pen buttons (rotate, smooth zoom, pan, undo, size, eyedropper); check each in the app.
+- [ ] Right click (and pen side buttons) can be assigned to a held action, e.g. lasso while held: press starts the lasso, drag selects, release ends.
+- [ ] Rotate and zoom with one held key: sideways movement turns the canvas, up and down zooms (a key like Space+drag or a mouse button; pick from the existing view gestures so it fits, not as an extra mode).
+
+**G. Right-click menu** (one session): rethink from intent (what an artist reaches for over the canvas): better UI/UX, more useful, quicker to react; decide whether it becomes a ring (F).
+
+**H. Panel layout** (one session; `layout.md`): panels jump to unexpected places, their snap boxes seem larger or smaller than what is seen, and snapping misses where expected. A slow drag near another panel doesn't snap (snap only at fast and medium speed). With "Next" 5 (corner resize).
+
+**I. Pressure curve presets**: save pen pressure curves; small thumbnails above the curve to switch and compare, one to add, an X on hover to delete.
+
+**J. References from anywhere**: a drop from the file explorer works; from a browser (Pinterest and the like) it does not: take web URLs (download), an `<img>` in dropped HTML, and Windows' virtual files (FileGroupDescriptor/FileContents). Check in the app with Chrome and Firefox.
+
+**K. Fill and selection as one engine** (proposal first, owner wants suggestions): enclose-and-fill without gaps (CSP's 隙間無く囲って塗る), lasso fill, paint-unfilled-area brush, fill referring to other layers (https://tips.clip-studio.com/en-us/articles/6283); unified with lasso, Area and the selection tap (D's last item).
+
+**L. Brushes that know line art and new tip kinds** (proposal first): "stay inside the lines" for any brush (erase along edges, paint inside); ribbon/chain/frill brushes (a tip bent along the stroke); a best-effort CSP brush (.sut) importer.
