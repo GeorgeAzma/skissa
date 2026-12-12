@@ -260,7 +260,7 @@ Answered in the session that wrote this (questions only, nothing to build): fill
 - [ ] Whole-page review of the Keys page: in a 1280-wide window keys 1–9 all read "Tool"; the list under the keyboard shows only about four rows; the modifier tabs say "Ctrl Shift" (⇧ was too small in this font). Turn and zoom (Shift+Space, Shift+middle) is default only in a fresh key setup: check how it feels.
 
 **G. Right-click menu** (one session): rethink from intent (what an artist reaches for over the canvas): better UI/UX, more useful, quicker to react; decide whether it becomes a ring (F).
-[x] First version built (`KisStudioCanvasRing`; not yet tried in the app): ring, drops, size in the middle, undo/redo/straighten, Layer here (again: the one below), fling. [ ] Left: the artist's own slots (Rings' gestures); Straighten's icon.
+[x] First version built (`KisStudioCanvasRing`; not yet tried in the app): ring, drops, size in the middle, undo/redo/straighten, Layer here (again: the one below), fling. [ ] Doesn't appear yet: in the Dec 12 build right click still opened Krita's palette, though `libkritaui` has the ring (`KisCanvas2::canvasPopup` seems to return the palette; find why before anything else). [ ] Left: the artist's own slots (Rings' gestures); Straighten's icon.
 Design (Dec 12; build it, no further OK needed): it is Krita's popup palette (`libs/ui/kis_popup_palette.cpp`, barely touched). Replace it in the Studio, keep Krita's for classic.
 - What it is for: what the hand reaches for mid-stroke without travelling to the chrome: a brush, a color, the size, undo, the layer under the pen, the view put straight.
 - One ring, the Rings' engine (`KisStudioRings`: tap leaves it open for a click, held right click flicks toward a slot and picks on release, so a repeated pick becomes a motion). It replaces the Rings group on the Keys page (F).
@@ -271,7 +271,7 @@ Design (Dec 12; build it, no further OK needed): it is Krita's popup palette (`l
 
 **H. Panel layout** (one session; `layout.md`): [x] a slow approach doesn't snap (`followSpeed`; not yet tried in the app). [ ] The rest: panels jump to unexpected places, their snap boxes seem larger or smaller than what is seen, and snapping misses where expected. A slow drag near another panel doesn't snap (snap only at fast and medium speed). With "Next" 5 (corner resize).
 
-**I. Pressure curve presets** [x] (`pressurePresets`; not yet tried in the app): save pen pressure curves; small thumbnails above the curve to switch and compare, one to add, an X on hover to delete.
+**I. Pressure curve presets** [x] (`pressurePresets`; checked in the app: shown, a click switches): save pen pressure curves; small thumbnails above the curve to switch and compare, one to add, an X on hover to delete.
 
 **J. References from anywhere** [x] (`fetch`; not yet tried with Chrome or Firefox): a drop from the file explorer works; from a browser (Pinterest and the like) it does not: take web URLs (download), an `<img>` in dropped HTML, and Windows' virtual files (FileGroupDescriptor/FileContents). Check in the app with Chrome and Firefox.
 

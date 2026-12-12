@@ -309,6 +309,8 @@ protected:
         for (int i = 0; i <= m_curves.size(); i++) {
             const QRectF box = rectOf(i);
             if (box.right() > width()) break;
+            // + only while the curve in use isn't kept
+            if (i == m_curves.size() && savedIndex(current) >= 0) break;
             const bool chosen = i < m_curves.size() && same(m_curves[i], current);
             const bool hovered = i == m_hover;
             QColor ground = chosen ? KisModernStyle::selectedRow(palette()) : ink;
@@ -317,7 +319,6 @@ protected:
             painter.fillPath(shape, ground);
             const QColor mark = chosen ? KisModernStyle::selectedRowInk(palette()) : ink;
             if (i == m_curves.size()) {
-                if (savedIndex(current) >= 0) continue;
                 QPen pen(mark, 1.5, Qt::SolidLine, Qt::RoundCap);
                 painter.setPen(pen);
                 const QPointF c = box.center();
