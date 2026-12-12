@@ -521,7 +521,8 @@ std::function<void()> colorPage(QDockWidget *dock)
 }
 
 /// The overview as the references' first tab (setting StudioOverviewInReferences): its page moves into the
-/// references' view; dragging its tab out, or opening the Overview panel, gives it a panel of its own again
+/// references' view; dragging its tab out, or opening the Overview panel, gives it a panel of its own again, and
+/// the Overview panel dropped on the references' tabs puts it back
 std::function<void()> referencesPage(QDockWidget *dock)
 {
     QWidget *window = dock->window();
@@ -569,6 +570,12 @@ std::function<void()> referencesPage(QDockWidget *dock)
         if (toggle) toggle->trigger();
     });
     view->setProperty("studioOverviewOut", QVariant::fromValue<QObject *>(out));
+    // the Overview panel dropped among the tabs: its tab again
+    auto *in = new QAction(keeper);
+    QObject::connect(in, &QAction::triggered, keeper, []() {
+        KisSettingsRegistry::instance()->setValue(QStringLiteral("StudioOverviewInReferences"), true);
+    });
+    view->setProperty("studioOverviewIn", QVariant::fromValue<QObject *>(in));
     // the Overview panel opened while joined: it leaves the references
     QObject::connect(overviewDock, &QDockWidget::visibilityChanged, keeper, [held](bool visible) {
         if (visible && held->data()) KisSettingsRegistry::instance()->setValue(QStringLiteral("StudioOverviewInReferences"), false);

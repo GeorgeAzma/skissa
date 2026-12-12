@@ -424,6 +424,7 @@ struct PanelDrop {
     QPoint at;
     QString before;      ///< the panel it goes above; empty for the bottom
     QRect indicator;     ///< in main window coordinates
+    QObject *tabs {nullptr}; ///< a panel's own tabs it joins (the references'), which take it at the drop's point
 };
 
 /// The active tool's name and icon at the start of the top bar; a click opens its options

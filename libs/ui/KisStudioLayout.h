@@ -148,8 +148,8 @@ private:
     void updateColumns();
     /// Tells the canvas area what covers its edges and, if \p views, refits the views
     void updateCanvasInsets(bool views = true);
-    /// Handles a panel dragged by its grip or rail button and dropped at \p globalPos
-    void dropPanel(const QString &id, const QPoint &globalPos, bool fromRail);
+    /// Handles a panel dragged by its grip or rail button and dropped at \p globalPos; whether it joined another's tabs
+    bool dropPanel(const QString &id, const QPoint &globalPos, bool fromRail);
     void showPanelCard(const QString &id, QWidget *anchor);
     /// Removes the panel from the rail and closes it
     void takeOffRail(const QString &id);

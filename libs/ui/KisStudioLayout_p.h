@@ -200,6 +200,19 @@ struct KisStudioLayout::Private
         if (!canvasArea) return drop;
         const QPoint pos = mainWindow->mapFromGlobal(globalPos);
         const QRect canvas = canvasArea->geometry();
+        // onto a panel with tabs of its own (the references): among them, as a tab
+        Q_FOREACH (QDockWidget *dock, mainWindow->findChildren<QDockWidget *>()) {
+            if (dock->objectName() == moving || !dock->isVisible()) continue;
+            QObject *tabs = dock->findChild<QObject *>(QStringLiteral("studioTabs"));
+            if (!tabs || !QRect(dock->mapToGlobal(QPoint()), dock->size()).contains(globalPos)) continue;
+            QRect slot;
+            QMetaObject::invokeMethod(tabs, "slot", Qt::DirectConnection, Q_RETURN_ARG(QRect, slot), Q_ARG(QString, moving), Q_ARG(QPoint, globalPos));
+            if (slot.isEmpty()) continue;
+            drop.column = true;
+            drop.tabs = tabs;
+            drop.indicator = QRect(mainWindow->mapFromGlobal(slot.topLeft()), slot.size());
+            return drop;
+        }
         // the column with the panel buttons first, then the one across the canvas, then the floating groups
         QList<int> order = {0, 1};
         for (auto it = groupColumns.constBegin(); it != groupColumns.constEnd(); ++it) {

@@ -402,10 +402,10 @@ void KisStudioLayout::enter()
         d->connections << connect(placed, &QAction::triggered, this, [this, id, placed]() {
             const QPoint pos = placed->data().toPoint();
             QTimer::singleShot(0, this, [this, id, pos]() {
-                dropPanel(id, pos, false);
-                // dropped away from the columns: shown where it would open from the rail
+                const bool tabbed = dropPanel(id, pos, false);
+                // dropped away from the columns: shown where it would open from the rail; among another's tabs it stays closed
                 QDockWidget *panel = d->mainWindow->dockWidget(id);
-                if (panel && panel->isHidden()) showPanel(panel);
+                if (panel && panel->isHidden() && !tabbed) showPanel(panel);
             });
         });
         d->grips.insert(id, grip);

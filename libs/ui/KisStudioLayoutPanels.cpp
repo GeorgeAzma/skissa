@@ -1099,23 +1099,36 @@ void KisStudioLayout::applyFold(QDockWidget *dock, bool fold)
     if (auto *stack = dynamic_cast<PanelStack *>(dock->parentWidget())) stack->later();
 }
 
-void KisStudioLayout::dropPanel(const QString &id, const QPoint &globalPos, bool fromRail)
+bool KisStudioLayout::dropPanel(const QString &id, const QPoint &globalPos, bool fromRail)
 {
     commitArrangement();
     d->hidePanelDrop();
     QDockWidget *dock = d->mainWindow->dockWidget(id);
     if (!dock) {
-        return;
+        return false;
     }
     const PanelDrop drop = d->panelDropAt(globalPos, id);
 
+    if (drop.tabs) {
+        bool taken = false;
+        QMetaObject::invokeMethod(drop.tabs, "take", Qt::DirectConnection, Q_RETURN_ARG(bool, taken), Q_ARG(QString, id), Q_ARG(QPoint, globalPos));
+        if (!taken) return false;
+        // its contents are tabs of the other panel now: it closes, and its button opens it again on its own
+        if (d->pinned.contains(id)) {
+            dock->hide();
+            setPinned(dock, false);
+        } else {
+            togglePanel(dock, false);
+        }
+        return true;
+    }
     if (!drop.column) {
         if (fromRail) {
             takeOffRail(id);
         } else if (d->pinned.contains(id)) {
             setPinned(dock, false);
         }
-        return;
+        return false;
     }
 
     d->pinned.insert(id);
@@ -1155,6 +1168,7 @@ void KisStudioLayout::dropPanel(const QString &id, const QPoint &globalPos, bool
     d->arrangement.clear();
     dock->show();
     setRailPanels(panels, true);
+    return false;
 }
 
 void KisStudioLayout::savePinned()

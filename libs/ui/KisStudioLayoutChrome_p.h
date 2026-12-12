@@ -236,6 +236,7 @@ private:
             }
             deficit -= taken;
         }
+        m_overflow = qMax(0, deficit);
 
         while (m_handles.size() < shown.size()) {
             auto *handle = new PanelHandle(this);
@@ -256,9 +257,10 @@ private:
             handle->pressed = [this, target]() { m_dragStart = target ? target->height() : 0; };
             handle->dragged = [this, target](int dy, bool done) {
                 if (!target) return;
-                m_dragged = done ? nullptr : target.data();
-                if (resizedByUser) resizedByUser(target, qMax(1, m_dragStart + dy), done);
+                m_dragged = target.data();
+                if (resizedByUser) resizedByUser(target, qMax(1, m_dragStart + dy), false);
                 relayout(true);
+                if (done) keepAsShown(target);
             };
             handle->fit = [this, target]() {
                 if (target && resizedByUser) resizedByUser(target, 0, true);
@@ -278,6 +280,22 @@ private:
             m_passes++;
             m_timer.start();
         }
+    }
+
+    /// A handle let go: the panels keep the heights the drag showed. Squeezed into a group the room limits, the others
+    /// gave way while \p dragged didn't; let go, all would give way in shares and the line would jump
+    void keepAsShown(QDockWidget *dragged)
+    {
+        m_dragged = nullptr;
+        if (!resizedByUser) return;
+        for (QDockWidget *dock : panels()) {
+            if (dock->isHidden() || dock == dragged) continue;
+            const Measure m = measure(dock);
+            if (dock->height() < m.want) resizedByUser(dock, dock->height(), false);
+        }
+        // past what the stack can hold, only what shows
+        resizedByUser(dragged, qMax(1, dragged->height() - m_overflow), true);
+        relayout(true);
     }
 
     /// Lays out again when a panel's contents change size
@@ -347,6 +365,8 @@ private:
     Watcher *m_watcher {nullptr};
     QPointer<QDockWidget> m_dragged;
     int m_dragStart {0};
+    /// How far the panels run past the stack's bottom, all squeezed as far as they go
+    int m_overflow {0};
     QTimer m_timer;
     int m_wanted {0};
     bool m_remeasure {false};

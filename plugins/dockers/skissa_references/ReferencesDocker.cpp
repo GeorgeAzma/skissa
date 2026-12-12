@@ -6,6 +6,7 @@
 
 #include <QApplication>
 #include <QClipboard>
+#include <QCursor>
 #include <QFile>
 #include <cmath>
 #include <QDir>
@@ -20,6 +21,7 @@
 #include <QPainterPath>
 #include <QPointer>
 #include <functional>
+#include <QTimer>
 #include <QToolTip>
 #include <QUrl>
 #include <QUuid>
@@ -64,6 +66,25 @@ QColor withAlpha(QColor color, qreal alpha)
     return color;
 }
 
+/// What the Studio asks while it carries a panel over this one: where among the tabs it would go (global, empty for
+/// nowhere), and to take it in as tabs
+class TabDrop : public QObject
+{
+    Q_OBJECT
+public:
+    std::function<QRect(const QString &, const QPoint &)> slotOf;
+    std::function<bool(const QString &, const QPoint &)> takeFrom;
+
+    TabDrop(QObject *parent)
+        : QObject(parent)
+    {
+        setObjectName(QStringLiteral("studioTabs"));
+    }
+
+    Q_INVOKABLE QRect slot(const QString &panel, const QPoint &globalPos) { return slotOf(panel, globalPos); }
+    Q_INVOKABLE bool take(const QString &panel, const QPoint &globalPos) { return takeFrom(panel, globalPos); }
+};
+
 /// The pictures to look at: the one shown fills the panel, pans and zooms in it; the tabs of little pictures float over
 /// its corner while the pointer is in the panel
 class ReferencesView : public QWidget
@@ -96,6 +117,15 @@ public:
         // over the overview, which is a widget of its own, the tabs are drawn by a layer above it
         m_layer = new TabsLayer(this, [this](QPainter &painter) { paintTabs(painter); });
         m_layer->hide();
+        auto *drop = new TabDrop(this);
+        drop->slotOf = [this](const QString &panel, const QPoint &globalPos) { return dropSlot(panel, globalPos); };
+        drop->takeFrom = [this](const QString &panel, const QPoint &globalPos) { return takeIn(panel, globalPos); };
+        // the tabs show while a panel is carried over them, and fade once it is carried away
+        m_offerEnd.setSingleShot(true);
+        m_offerEnd.setInterval(KisModernStyle::enterDuration);
+        QObject::connect(&m_offerEnd, &QTimer::timeout, this, [this]() {
+            if (!rect().contains(mapFromGlobal(QCursor::pos()))) m_fade.start();
+        });
         const KConfigGroup group = KSharedConfig::openConfig()->group(QString());
         Q_FOREACH (const QString &path, group.readEntry(m_listKey, QStringList())) {
             if (QFileInfo::exists(path)) m_paths << path;
@@ -570,6 +600,60 @@ private:
         if (QFileInfo(path).absolutePath() == QDir(folder()).absolutePath()) QFile::remove(path);
     }
 
+    /// Where tabs carried in from \p panel would go at \p local: their place among the tabs, or -1 off the tabs or
+    /// for a panel whose contents can't be tabs here (the overview only joins the first panel, which stays a panel)
+    int dropIndex(const QString &panel, const QPoint &local) const
+    {
+        QDockWidget *own = ownPanel();
+        if (!own || panel == own->objectName()) return -1;
+        const bool overview = panel == QLatin1String("OverviewDocker");
+        if (overview ? (m_number != 1 || m_overview || !property("studioOverviewIn").value<QObject *>())
+                     : !panel.startsWith(QLatin1String("ReferencesDocker")) || panel == panelId(1)) {
+            return -1;
+        }
+        if (!QRect(0, 0, width(), tabRect(0).bottom() + KisModernStyle::space3).contains(local)) return -1;
+        if (overview) return 0;
+        int at = first();
+        while (at < plusTab() && local.x() > tabRect(at).center().x()) at++;
+        return at;
+    }
+
+    QRect dropSlot(const QString &panel, const QPoint &globalPos)
+    {
+        const int at = dropIndex(panel, mapFromGlobal(globalPos));
+        if (at < 0) return {};
+        m_fade.stop();
+        m_tabs = 1;
+        m_hoverTab = -1;
+        update();
+        if (m_layer) m_layer->update();
+        m_offerEnd.start();
+        // a bar in the gap before the tab it goes ahead of
+        const QRect tab = tabRect(at);
+        return QRect(mapToGlobal(QPoint(tab.left() - KisModernStyle::space1 / 2 - 2, tab.top())), QSize(3, tab.height()));
+    }
+
+    /// Takes in \p panel's contents as tabs where it is dropped: the overview, or all of a further panel's pictures
+    bool takeIn(const QString &panel, const QPoint &globalPos)
+    {
+        const int at = dropIndex(panel, mapFromGlobal(globalPos));
+        if (at < 0) return false;
+        if (panel == QLatin1String("OverviewDocker")) {
+            m_onOverview = true;
+            if (auto *in = qobject_cast<QAction *>(property("studioOverviewIn").value<QObject *>())) in->trigger();
+            return true;
+        }
+        QDockWidget *own = ownPanel();
+        KisMainWindow *window = own ? qobject_cast<KisMainWindow *>(own->window()) : nullptr;
+        QDockWidget *from = window ? window->dockWidget(panel) : nullptr;
+        auto *view = from ? static_cast<ReferencesView *>(from->findChild<QWidget *>(QStringLiteral("SkissaReferencesView"))) : nullptr;
+        if (!view || view == this) return false;
+        QStringList paths;
+        while (view->hasPictures()) paths << view->take(0);
+        add(paths, at - first());
+        return true;
+    }
+
     QDockWidget *ownPanel() const
     {
         for (QWidget *up = parentWidget(); up; up = up->parentWidget()) {
@@ -612,11 +696,22 @@ private:
         action->trigger();
     }
 
-    void add(const QStringList &paths)
+    /// Adds \p paths at \p at (a picture already here moves there), or at the end
+    void add(const QStringList &paths, int at = -1)
     {
         if (paths.isEmpty()) return;
         for (const QString &path : paths) {
-            if (!m_paths.contains(path)) m_paths << path;
+            if (at < 0) {
+                if (!m_paths.contains(path)) m_paths << path;
+                continue;
+            }
+            const int was = m_paths.indexOf(path);
+            if (was >= 0) {
+                m_paths.removeAt(was);
+                if (was < at) at--;
+            }
+            at = qBound(0, at, int(m_paths.size()));
+            m_paths.insert(at++, path);
         }
         m_current = m_paths.indexOf(paths.last());
         m_onOverview = false;
@@ -694,6 +789,7 @@ private:
     qreal m_tabs {0}; ///< how much the tabs show over the picture
     bool m_dropping {false}; ///< pictures are dragged over it
     QVariantAnimation m_fade;
+    QTimer m_offerEnd;
     bool m_pressed {false};
     bool m_panning {false};
     QPoint m_pressAt;
