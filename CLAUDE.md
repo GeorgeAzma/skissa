@@ -11,6 +11,7 @@ The owner works fast and reviews results afterwards. They mostly talk about how 
 ## How to work with the owner
 
 - **Automate; don't ask what you can decide.** Build, install, test and commit without checking in. Ask only what is really theirs: a design direction they reserved, outward-facing actions (pushing, publishing).
+- **Never wait when you don't have to.** While a build, a check or another session runs, keep working on the next item that doesn't depend on it; never end a turn just to wait. Stop only for a real risk (something that needs careful checking first, or would touch another session's files) or a question that is theirs.
 - **"Give me suggestions" means text only.** Implement only when they say "implement", "do it", or pick numbers; then do exactly those.
 - **Nothing they ask is dropped.** Every request ends done, answered, or written into `docs/skissa/requests.md` for a session to do.
 - **It never crashes.** A crash is the first thing fixed. Guard what can be missing (image, node, canvas, selection), never let an exception leave a thread, and read the crash log or dump before guessing.
