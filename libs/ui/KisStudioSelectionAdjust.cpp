@@ -21,6 +21,7 @@
 #include <KoColorSpace.h>
 
 #include <QtConcurrent>
+#include <QtMath>
 
 #include <atomic>
 #include <cmath>
@@ -123,8 +124,9 @@ void boxColumns(quint8 *data, int w, int h, int x0, int count, int r)
 }
 
 /**
- * A soft edge \p reach px wide each way: a gaussian that has faded out by then (Krita's Feather is cut off at one
- * sigma, which leaves a faint box around a soft selection). Three box blurs by running sums make the gaussian, on
+ * A soft edge \p reach px wide each way: a gaussian of half that, so most of its fade lies within the reach and the
+ * rest tails off past it, never cut off (Krita's Feather is cut off at one sigma, which leaves a faint box around a
+ * soft selection). Three box blurs by running sums make the gaussian, on
  * all threads: the same work for any reach, where a convolution of a kernel this wide went through a whole-area FFT
  * and took seconds a step on a large canvas.
  */
@@ -133,7 +135,11 @@ class SoftEdge : public KisSelectionFilter
 public:
     explicit SoftEdge(int reach) : m_reach(reach) {}
 
-    QRect changeRect(const QRect &rect, KisDefaultBoundsBaseSP) override { return rect.adjusted(-m_reach, -m_reach, m_reach, m_reach); }
+    QRect changeRect(const QRect &rect, KisDefaultBoundsBaseSP) override
+    {
+        const int tail = qCeil(1.5 * m_reach) + 1;
+        return rect.adjusted(-tail, -tail, tail, tail);
+    }
 
     void process(KisPixelSelectionSP pixels, const QRect &rect) override
     {
@@ -145,10 +151,10 @@ public:
         QVector<int> rows(h), blocks((w + 63) / 64);
         std::iota(rows.begin(), rows.end(), 0);
         std::iota(blocks.begin(), blocks.end(), 0);
-        const qreal sigma = qMax(0.5, m_reach / 3.0);
+        const qreal sigma = qMax(0.5, m_reach / 2.0);
         // three boxes come out the same for every reach up to 3 px
         if (m_reach <= 3) {
-            const QVector<int> weights = gaussWeights(sigma, qMax(1, m_reach));
+            const QVector<int> weights = gaussWeights(sigma, qMax(1, qCeil(1.5 * m_reach)));
             QtConcurrent::blockingMap(rows, [data, w, &weights](int y) { gaussLine(data + size_t(y) * w, w, 1, weights); });
             QtConcurrent::blockingMap(blocks, [data, w, h, &weights](int b) {
                 for (int x = b * 64; x < qMin(w, b * 64 + 64); x++) gaussLine(data + x, h, size_t(w), weights);

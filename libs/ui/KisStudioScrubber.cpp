@@ -346,7 +346,10 @@ void KisStudioScrubber::mouseMoveEvent(QMouseEvent *event)
     const qreal before = m_value;
     if (m_kind == Kind::Size) {
         m_value = bounded(KisValueSteps::sizeLanded(KisValueSteps::draggedBy(m_pressValue, dx, 0, true, qMax<qreal>(m_minimum, 1))));
-    } else if (m_kind == Kind::Grow || m_kind == Kind::Soft) {
+    } else if (m_kind == Kind::Soft) {
+        // whole pixels by ratios, as a width is seen: one past the edge, so it starts from none
+        m_value = bounded(qRound(KisValueSteps::draggedBy(m_pressValue + 1, dx, 0, true) - 1));
+    } else if (m_kind == Kind::Grow) {
         // whole pixels
         m_value = bounded(qRound(KisValueSteps::draggedBy(m_pressValue, dx, usualAmount, false)));
     } else {
@@ -420,7 +423,7 @@ void KisStudioScrubber::wheelEvent(QWheelEvent *event)
     if (m_kind == Kind::Size) {
         commit(KisValueSteps::sizeLanded(KisValueSteps::turnedBy(m_value, steps, 0, true, qMax<qreal>(m_minimum, 1))));
     } else if (m_kind == Kind::Grow || m_kind == Kind::Soft) {
-        // one pixel a notch, shown and previewed as a drag is until the wheel rests
+        // a pixel a notch at least (a soft edge by ratios past that), shown and previewed as a drag is until the wheel rests
         if (!m_turning) {
             m_turning = new QTimer(this);
             m_turning->setSingleShot(true);
@@ -431,7 +434,12 @@ void KisStudioScrubber::wheelEvent(QWheelEvent *event)
         m_turned = true;
         m_turning->start();
         const qreal before = m_value;
-        m_value = bounded(m_value + steps);
+        qreal turned = m_value + steps;
+        if (m_kind == Kind::Soft) {
+            const qreal byRatio = qRound(KisValueSteps::turnedBy(m_value + 1, steps, 0, true) - 1);
+            turned = steps > 0 ? qMax(turned, byRatio) : qMin(turned, byRatio);
+        }
+        m_value = bounded(turned);
         if (m_value != before) Q_EMIT valueChanging(m_value);
         update();
     } else {

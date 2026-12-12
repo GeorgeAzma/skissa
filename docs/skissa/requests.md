@@ -230,6 +230,13 @@ Decided with the owner: the failing fill, the Tab freeze, the white overview, Sk
 **C. Settings rehaul** (one session; done): the four picks under "Text, polish and squint" (live previews beside rows, "More" folds, a Changed view, fewer larger sections) (the pen pad is done). Read `settings.md` first; another session may hold `KisStudioSettings.cpp`, so start after its commit.
 
 **D. Selection redesign** (one session): one simple selection bar with every option; soft edge wider and softer, outline easy to see and never missing ("Mask color" kept only if useful); lasso line easier to see without being louder; lasso smoothing like brush smoothing; handles to reshape, "Snap to edges" on any selection; a tap picks similar color. Read `tools.md` and `ui-review.md` (selection outline).
+- [x] Soft edge wider and softer: sigma half the reach (was a third), dragged and turned by ratios up to 1000 px (was linear to 200).
+- [x] Lasso smoothing (see "Next" 1).
+- [ ] One simple selection bar with every option (modes, Grow, Soft, Follow edges, Deselect, Invert, similar color's threshold); check what `KisStudioToolStrip` already mirrors and what Krita's options panel still holds.
+- [ ] Outline easy to see and never missing (`KisSelectionDecoration`; the dimmed-outside plan in `ui-review.md`, mockups `selection-outline-mockup*.png` at the repo root); keep "Mask color" only if useful.
+- [ ] Lasso line easier to see without being louder (`KisToolOutlineBase` paint: a thin dark line under a light one).
+- [ ] Handles to reshape a selection (grow/soft handles exist: `KisStudioSelectionHandles`); "Snap to edges" on any selection (Follow edges' step finder applied to a whole outline).
+- [ ] A tap with a selection tool picks similar color (the lasso's click starts corners: the tap is for rectangle and ellipse, or a tap held still).
 
 **E. Canvas speed** (one session): Transform's preview turns full quality once it rests (Krita's LoD stroke framework runs full-size jobs only at the end); everything at the display's full refresh rate (find what caps frames: compressors, timers, the canvas update path).
 

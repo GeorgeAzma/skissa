@@ -1088,7 +1088,7 @@ void KisStudioToolStrip::addSelectionAdjust(bool gap)
     grow->setRange(-200, 200);
     KisStudioScrubber *soft = new KisStudioScrubber(KisStudioScrubber::Kind::Soft, i18nc("@info:tooltip soften the selection's edge", "Soft edge"), this);
     soft->setAccessibleName(i18nc("the selection's soft edge scrubber, at rest", "Soft"));
-    soft->setRange(0, 200);
+    soft->setRange(0, 1000);
     for (KisStudioScrubber *scrubber : {grow, soft}) {
         const bool growing = scrubber == grow;
         connect(scrubber, &KisStudioScrubber::dragStarted, this, [this]() { m_adjust->begin(); });
