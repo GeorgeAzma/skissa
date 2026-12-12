@@ -70,6 +70,7 @@
 
 #include "kis_icon_utils.h"
 #include "KisColorDrop.h"
+#include <floodfill/KisLineArtRegions.h>
 #include "KisViewManager.h"
 
 KisToolFill::KisToolFill(KoCanvasBase * canvas)
@@ -345,14 +346,18 @@ void KisToolFill::beginFilling(const QPoint &seedPoint)
     // as every fill chooses: on line art, a Colors layer of its own, the lines staying on top (KisColorDrop)
     m_fillNode = from;
     m_effectiveCloseGap = m_closeGap;
+    m_byRegions = false;
     if (m_effectiveFillMode == FillMode_FillContiguousRegion) {
         KisCanvas2 *kisCanvas = dynamic_cast<KisCanvas2 *>(canvas());
         KisSelectionSP selection = kisCanvas ? kisCanvas->viewManager()->selection() : nullptr;
         const KisColorDrop::FillTarget target = KisColorDrop::fillTarget(image(), from, seedPoint, selection);
         KisColorDrop::addFillLayer(image(), m_fillStrokeId, target);
         if (target.filled()) m_fillNode = target.filled();
-        // Auto: closing gaps as wide as the lines here are
-        if (m_closeGap == 0) m_effectiveCloseGap = KisColorDrop::autoGap(currentImage()->projection(), seedPoint, image()->bounds());
+        // Auto: the area the lines enclose, as a drop finds it; a picture too large for that closes gaps as wide as the lines here
+        if (m_closeGap == 0) {
+            m_byRegions = qint64(image()->width()) * image()->height() <= KisLineArtRegions::largest;
+            if (!m_byRegions) m_effectiveCloseGap = KisColorDrop::autoGap(currentImage()->projection(), seedPoint, image()->bounds());
+        }
     }
 
     m_resourcesSnapshot = new KisResourcesSnapshot(image(), m_fillNode, this->canvas()->resourceManager());
@@ -475,7 +480,7 @@ void KisToolFill::addFillingOperation(const QVector<QPoint> &seedPoints)
                                  m_opacitySpread == 100 &&
                                  m_useSelectionAsBoundary == false &&
                                  !m_antiAlias && m_sizemod == 0 && m_feather == 0 &&
-                                 m_effectiveCloseGap == 0 &&
+                                 m_effectiveCloseGap == 0 && !m_byRegions &&
                                  m_reference == Reference_CurrentLayer &&
                                  m_fillNode == currentNode() &&
                                  m_referencePaintDevice == m_fillNode->paintDevice();
@@ -502,6 +507,7 @@ void KisToolFill::addFillingOperation(const QVector<QPoint> &seedPoints)
         visitor->setOpacitySpread(m_opacitySpread);
         visitor->setCloseGap(m_effectiveCloseGap);
         visitor->setLineArt(m_underLines, m_speckSize);
+        visitor->setLineArtRegions(m_byRegions);
         visitor->setUseSelectionAsBoundary(m_useSelectionAsBoundary);
         visitor->setAntiAlias(m_antiAlias);
         visitor->setSizeMod(m_sizemod);
@@ -713,7 +719,7 @@ QWidget* KisToolFill::createOptionWidget()
     m_sliderCloseGap->setPrefix(i18nc("The 'close gap' spinbox prefix in fill tool options", "Close Gap: "));
     m_sliderCloseGap->setRange(0, KisColorDrop::maxGap);
     m_sliderCloseGap->setSuffix(i18n(" px"));
-    // Skissa: none is Auto, gaps as wide as the lines (see KisColorDrop::autoGap)
+    // Skissa: none is Auto, the area the lines enclose (see KisLineArtRegions)
     m_sliderCloseGap->setSpecialValueText(i18nc("fill gap closing: sized from the lines", "Close Gap: Auto"));
 
     m_checkBoxUnderLines = new QCheckBox(i18nc("The fill tool option that fills under line art to the middle of its lines", "Under lines"));

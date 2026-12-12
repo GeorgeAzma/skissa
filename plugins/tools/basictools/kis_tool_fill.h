@@ -143,6 +143,8 @@ private:
     /// The layer this fill paints (see KisColorDrop::fillTarget), and the gap it closes (Auto sized at its start)
     KisNodeSP m_fillNode;
     int m_effectiveCloseGap {0};
+    /// Auto on a picture small enough: the area the lines enclose (KisLineArtRegions), no gap size
+    bool m_byRegions {false};
     QTransform m_transform;
 
     FillMode m_effectiveFillMode {FillMode_FillSelection};
