@@ -2119,8 +2119,8 @@ QVector<CardDef> makeCards()
         });
     add(QStringLiteral("tools"), QStringLiteral("brushengine"), i18nc("settings card", "Painting"),
         {QStringLiteral("maximumBrushSize"), QStringLiteral("useDirtyPresets"), QStringLiteral("useEraserBrushSize"), QStringLiteral("useEraserBrushOpacity"),
-         QStringLiteral("StrokeShapeSnap")},
-        QStringLiteral("brush size largest tweaks dirty presets keep eraser own size opacity shapes snap quickshape line circle rectangle hold"), [](Builder &b) {
+         QStringLiteral("StrokeShapeSnap"), QStringLiteral("StrokeInsideLines")},
+        QStringLiteral("brush size largest tweaks dirty presets keep eraser own size opacity shapes snap quickshape line circle rectangle hold inside lines clip edge"), [](Builder &b) {
             Number largest(QString(), 1, 0, i18nc("unit", " px"), 100);
             largest.exponent = 3;
             b.number(QStringLiteral("maximumBrushSize"), largest);
@@ -2128,6 +2128,7 @@ QVector<CardDef> makeCards()
             b.toggle(QStringLiteral("useEraserBrushSize"));
             b.toggle(QStringLiteral("useEraserBrushOpacity"));
             b.toggle(QStringLiteral("StrokeShapeSnap"));
+            b.toggle(QStringLiteral("StrokeInsideLines"));
         });
     add(QStringLiteral("tools"), QStringLiteral("colors"), i18nc("settings card", "Colors"),
         {QStringLiteral("StudioColorIntensity"), QStringLiteral("colorsettings/forcepalettecolors")},

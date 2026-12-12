@@ -26,7 +26,6 @@ The owner wants selection/lasso, fill and brushes to work as one system with no 
 - Closing gaps by hand should need nothing special (switch to a brush and back); build nothing for it unless that turns out hard.
 
 ## Brushes
-- [ ] Erase or paint along the edge: "Stay inside the lines", one brush setting (not a tool): a stroke keeps to the line-art area it started in (`KisLineArtRegions`). Wanted.
 - [ ] Chain and frill brushes: a paint op bending the tip image along the smoothed path, width by pressure, no gaps at curves. Only if it works as CSP's does, with a minimal UI.
 - [ ] CSP brush (.sut) import: SQLite holding tip PNGs and settings, mapped to the pixel engine (tips exact, the rest approximate). Only if doable well.
 - [ ] Push in the brush list: no special row (the owner turned a pinned row down as a hack). Brushes, Push, the lasso, fill and other tools become one kind of item (put in any list, tagged, pinned, colored, ordered with the same gestures; picking one sets what the pen does): part of the one item model (`groups-plan.md`). Also check that pushed areas stay sharp.

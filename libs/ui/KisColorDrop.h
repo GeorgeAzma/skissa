@@ -56,6 +56,11 @@ public:
     static void addFillLayer(KisImageSP image, KisStrokeId stroke, const FillTarget &target);
     /// The gap a fill closes when it is set to Auto (0): sized from the width of the lines near \p point
     static int autoGap(KisPaintDeviceSP reference, const QPoint &point, const QRect &bounds);
+    /**
+     * The area of the picture's line art a stroke from \p point keeps to, as a fill there would find it, limited to
+     * \p selection when there is one; null where the picture has no areas (empty or too large).
+     */
+    static KisSelectionSP insideLines(KisImageSP image, KisNodeSP node, const QPoint &point, KisSelectionSP selection);
     /// The widest gap a fill closes
     static constexpr int maxGap = 64;
     /// Whether \p node is a layer of colors made by fills, which read the whole picture rather than themselves

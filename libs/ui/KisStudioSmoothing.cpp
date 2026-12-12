@@ -807,6 +807,11 @@ void KisStudioStrokePage::rebuild()
                                    [shapes](bool on) { shapes->setChecked(on); });
         connect(shapes, &QAction::toggled, box, &QCheckBox::setChecked);
     }
+    if (QAction *inside = d->mainWindow ? d->mainWindow->actionCollection()->action(QStringLiteral("stroke_inside_lines")) : nullptr) {
+        QCheckBox *box = addSwitch(i18nc("a stroke keeps to the area of the line art it starts in", "Stay inside the lines"), inside->toolTip(),
+                                   inside->isChecked(), [inside](bool on) { inside->setChecked(on); });
+        connect(inside, &QAction::toggled, box, &QCheckBox::setChecked);
+    }
 
     if (guides) {
         // snapping to the image's guides: off, or how strongly

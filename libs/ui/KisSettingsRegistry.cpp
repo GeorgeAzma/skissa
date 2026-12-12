@@ -284,6 +284,7 @@ QHash<QString, QString> explanations()
         {QStringLiteral("useCumulativeUndoRedo"), i18nc("@info:tooltip", "Older strokes made in quick succession become one undo step")},
         {QStringLiteral("ResourceDirectory"), i18nc("@info:tooltip", "Brushes, palettes and bundles live here")},
         {QStringLiteral("StrokeShapeSnap"), i18nc("@info:tooltip", "Hold the pen still at the end of a stroke to turn it into a clean line, circle or rectangle")},
+        {QStringLiteral("StrokeInsideLines"), i18nc("@info:tooltip", "Strokes keep to the area of the line art they start in")},
         {QStringLiteral("compressLayersInKra"), i18nc("@info:tooltip", "Saving and opening take a little longer")},
         {QStringLiteral("TrimKra"), i18nc("@info:tooltip", "Paint outside the canvas is deleted when you save")},
         {QStringLiteral("pasteFormat"),
@@ -672,6 +673,7 @@ QVector<Setting> describeAll()
         all << toggle(QStringLiteral("useEraserBrushSize"), false, i18nc("setting", "Eraser keeps its own size"));
         all << toggle(QStringLiteral("useEraserBrushOpacity"), false, i18nc("setting", "Eraser keeps its own opacity"));
         all << toggle(QStringLiteral("StrokeShapeSnap"), false, i18nc("setting", "Hold to make a shape"), R::Fork | R::OwnNotice);
+        all << toggle(QStringLiteral("StrokeInsideLines"), false, i18nc("setting", "Stay inside the lines"), R::Fork | R::OwnNotice);
         all << toggle(QStringLiteral("StudioViewPill"), true, i18nc("setting", "Zoom pill"), R::Fork | R::OwnNotice);
         all << toggle(QStringLiteral("StudioColorIntensity"), true, i18nc("setting", "Brighter than white"), R::Fork | R::OwnNotice);
         all << toggle(QStringLiteral("StudioTooltips"), true, i18nc("setting", "Tooltips"), R::Fork | R::OwnNotice);

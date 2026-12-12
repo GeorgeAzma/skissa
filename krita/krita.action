@@ -2825,6 +2825,18 @@
       <isCheckable>true</isCheckable>
       <statusTip/>
     </Action>
+    <Action name="stroke_inside_lines">
+      <icon>studio_enclose</icon>
+      <text>Stay &amp;Inside the Lines</text>
+      <whatsThis/>
+      <toolTip>Strokes keep to the area of the line art they start in</toolTip>
+      <iconText>Inside lines</iconText>
+      <activationFlags>0</activationFlags>
+      <activationConditions>0</activationConditions>
+      <shortcut/>
+      <isCheckable>true</isCheckable>
+      <statusTip/>
+    </Action>
     <Action name="auto_flats">
       <icon>krita_tool_color_fill</icon>
       <text>Auto &amp;Flats</text>

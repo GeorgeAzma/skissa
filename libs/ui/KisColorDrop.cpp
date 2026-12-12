@@ -10,6 +10,8 @@
 #include "KisColorAreas.h"
 #include "widgets/KisStudioValueRow.h"
 #include <kis_default_bounds_base.h>
+#include <kis_default_bounds.h>
+#include <KisImageResolutionProxy.h>
 #include <limits>
 #include <QAbstractSpinBox>
 
@@ -1543,6 +1545,26 @@ int KisColorDrop::autoGap(KisPaintDeviceSP reference, const QPoint &point, const
     Options automatic;
     automatic.closeGap = 0;
     return gapFor(automatic, reference, point, bounds);
+}
+
+KisSelectionSP KisColorDrop::insideLines(KisImageSP image, KisNodeSP node, const QPoint &point, KisSelectionSP selection)
+{
+    if (!image || !image->bounds().contains(point)) return nullptr;
+    try {
+        // only ink counts as a wall, so the regions stay the same while colors are painted and are found again at once
+        const QSharedPointer<const KisLineArtRegions> regions = KisLineArtRegions::of(image->projection(), image->bounds());
+        if (!regions || regions->regionAt(point) < 0) return nullptr;
+        KisPaintDeviceSP target = node && node->paintDevice() ? node->paintDevice() : nullptr;
+        KisPixelSelectionSP area = regions->selectionAt(point, Options::read().underLines, target);
+        if (!area) return nullptr;
+        if (selection) area->applySelection(selection->projection(), SELECTION_INTERSECT);
+        KisSelectionSP inside = new KisSelection(new KisDefaultBounds(image), toQShared(new KisImageResolutionProxy(image)));
+        inside->pixelSelection()->applySelection(area, SELECTION_REPLACE);
+        inside->updateProjection();
+        return inside;
+    } catch (const std::bad_alloc &) {
+        return nullptr;
+    }
 }
 
 const QString KisColorDrop::colorsMark = QStringLiteral("skissacolors");
