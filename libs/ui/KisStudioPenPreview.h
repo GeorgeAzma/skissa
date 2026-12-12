@@ -24,6 +24,9 @@ KRITAUI_EXPORT QWidget *pad(QWidget *parent);
 
 /// A stroke pressed from nothing to full, as wide as the pressure curve makes it
 KRITAUI_EXPORT QWidget *pressureStroke(QWidget *parent);
+
+/// Saved pressure curves to switch between, each drawn as its stroke
+KRITAUI_EXPORT QWidget *pressurePresets(QWidget *parent);
 }
 
 #endif

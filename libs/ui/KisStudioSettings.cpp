@@ -1964,6 +1964,7 @@ QVector<CardDef> makeCards()
     // ---- Pen
     add(QStringLiteral("pen"), QStringLiteral("pressure"), i18nc("settings card", "Pressure"), {QStringLiteral("tabletPressureCurve")},
         QStringLiteral("pressure curve tablet stylus sensitivity"), [](Builder &b) {
+            b.layout->addWidget(KisStudioPenPreview::pressurePresets(b.card));
             auto *curve = new KisCurveWidget(b.card);
             curve->setMinimumHeight(150);
             curve->setMaximumSize(QWIDGETSIZE_MAX, 190);

@@ -14,6 +14,8 @@
 #include <QTimer>
 #include <QtMath>
 
+#include <KConfigGroup>
+#include <KSharedConfig>
 #include <KisModernStyle.h>
 #include <kis_cubic_curve.h>
 
@@ -280,6 +282,165 @@ private:
     CurveFollower m_curve;
 };
 
+/// Saved pressure curves as small strokes: a click uses one, + keeps the current curve, × on hover forgets one
+class PressurePresets : public QWidget
+{
+public:
+    explicit PressurePresets(QWidget *parent)
+        : QWidget(parent)
+        , m_curve(this)
+    {
+        setFixedHeight(tile.height());
+        setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+        setMouseTracking(true);
+        const KConfigGroup group = KSharedConfig::openConfig()->group(QStringLiteral("StudioPressureCurves"));
+        // a soft, a straight and a firm curve to start from
+        m_curves = group.readEntry("curves", QStringList{QStringLiteral("0,0;0.35,0.65;1,1;"), QStringLiteral("0,0;1,1;"),
+                                                           QStringLiteral("0,0;0.65,0.35;1,1;")});
+    }
+
+protected:
+    void paintEvent(QPaintEvent *) override
+    {
+        QPainter painter(this);
+        painter.setRenderHint(QPainter::Antialiasing, true);
+        const QString current = currentCurve();
+        const QColor ink = palette().color(QPalette::WindowText);
+        for (int i = 0; i <= m_curves.size(); i++) {
+            const QRectF box = rectOf(i);
+            if (box.right() > width()) break;
+            const bool chosen = i < m_curves.size() && same(m_curves[i], current);
+            const bool hovered = i == m_hover;
+            QColor ground = chosen ? KisModernStyle::selectedRow(palette()) : ink;
+            if (!chosen) ground.setAlphaF(hovered ? 0.10 : 0.05);
+            const QPainterPath shape = KisModernStyle::squircle(box.adjusted(0.5, 0.5, -0.5, -0.5), KisModernStyle::cornerRadius);
+            painter.fillPath(shape, ground);
+            const QColor mark = chosen ? KisModernStyle::selectedRowInk(palette()) : ink;
+            if (i == m_curves.size()) {
+                if (savedIndex(current) >= 0) continue;
+                QPen pen(mark, 1.5, Qt::SolidLine, Qt::RoundCap);
+                painter.setPen(pen);
+                const QPointF c = box.center();
+                painter.drawLine(c + QPointF(-5, 0), c + QPointF(5, 0));
+                painter.drawLine(c + QPointF(0, -5), c + QPointF(0, 5));
+                continue;
+            }
+            const QVector<qreal> table = KisCubicCurve(m_curves[i]).floatTransfer(33);
+            const qreal most = box.height() - 2 * KisModernStyle::space1 - 2;
+            const qreal left = box.left() + KisModernStyle::space1 + most / 2;
+            const qreal right = box.right() - KisModernStyle::space1 - most / 2;
+            QVector<QPointF> points;
+            QVector<qreal> widths;
+            for (int k = 0; k < table.size(); k++) {
+                const qreal t = qreal(k) / (table.size() - 1);
+                points << QPointF(left + (right - left) * t, box.center().y());
+                widths << qMax(0.6, most * table[k]);
+            }
+            painter.setPen(Qt::NoPen);
+            painter.setBrush(mark);
+            painter.drawPath(KisStudioPenPreview::ribbon(points, widths));
+            if (hovered) {
+                const QRectF x = closeOf(i);
+                QColor disc = palette().color(QPalette::Window);
+                painter.setBrush(disc);
+                painter.drawEllipse(x);
+                painter.setPen(QPen(m_onClose ? ink : KisModernStyle::secondaryInk(ink), 1.2, Qt::SolidLine, Qt::RoundCap));
+                const QRectF in = x.adjusted(3.5, 3.5, -3.5, -3.5);
+                painter.drawLine(in.topLeft(), in.bottomRight());
+                painter.drawLine(in.topRight(), in.bottomLeft());
+            }
+        }
+    }
+
+    void mouseMoveEvent(QMouseEvent *event) override
+    {
+        const int at = indexAt(event->pos());
+        const bool onClose = at >= 0 && at < m_curves.size() && closeOf(at).adjusted(-2, -2, 2, 2).contains(event->pos());
+        if (at == m_hover && onClose == m_onClose) return;
+        m_hover = at;
+        m_onClose = onClose;
+        update();
+    }
+
+    void leaveEvent(QEvent *) override
+    {
+        m_hover = -1;
+        m_onClose = false;
+        update();
+    }
+
+    void mouseReleaseEvent(QMouseEvent *event) override
+    {
+        if (event->button() != Qt::LeftButton) return;
+        const int at = indexAt(event->pos());
+        if (at < 0) return;
+        const QString current = currentCurve();
+        if (at == m_curves.size()) {
+            if (savedIndex(current) >= 0 || current.isEmpty()) return;
+            m_curves << current;
+        } else if (m_onClose) {
+            m_curves.removeAt(at);
+            m_hover = -1;
+            m_onClose = false;
+        } else {
+            KisSettingsRegistry::instance()->setValue(curveId, m_curves[at]);
+            update();
+            return;
+        }
+        KConfigGroup group = KSharedConfig::openConfig()->group(QStringLiteral("StudioPressureCurves"));
+        group.writeEntry("curves", m_curves);
+        update();
+    }
+
+private:
+    static constexpr QSize tile {48, 26};
+
+    QRectF rectOf(int i) const
+    {
+        return QRectF(i * (tile.width() + KisModernStyle::space1), 0, tile.width(), tile.height());
+    }
+
+    QRectF closeOf(int i) const
+    {
+        const QRectF box = rectOf(i);
+        return QRectF(box.right() - 13, box.top() + 1, 12, 12);
+    }
+
+    int indexAt(const QPoint &pos) const
+    {
+        for (int i = 0; i <= m_curves.size(); i++) {
+            if (rectOf(i).contains(pos)) return i;
+        }
+        return -1;
+    }
+
+    static QString currentCurve()
+    {
+        return KisSettingsRegistry::instance()->value(curveId).toString();
+    }
+
+    /// Two curves alike once read: their points, not how they were written
+    static bool same(const QString &a, const QString &b)
+    {
+        if (a == b) return true;
+        if (a.isEmpty() || b.isEmpty()) return false;
+        return KisCubicCurve(a) == KisCubicCurve(b);
+    }
+
+    int savedIndex(const QString &curve) const
+    {
+        for (int i = 0; i < m_curves.size(); i++) {
+            if (same(m_curves[i], curve)) return i;
+        }
+        return -1;
+    }
+
+    CurveFollower m_curve; ///< repaints when the curve changes
+    QStringList m_curves;
+    int m_hover {-1};
+    bool m_onClose {false};
+};
+
 qreal signedArea(const QPolygonF &polygon)
 {
     qreal area = 0;
@@ -332,4 +493,9 @@ QWidget *KisStudioPenPreview::pad(QWidget *parent)
 QWidget *KisStudioPenPreview::pressureStroke(QWidget *parent)
 {
     return new PressureStroke(parent);
+}
+
+QWidget *KisStudioPenPreview::pressurePresets(QWidget *parent)
+{
+    return new PressurePresets(parent);
 }
