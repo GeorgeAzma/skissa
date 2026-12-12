@@ -17,8 +17,14 @@ Only what is still open, grouped by area; finished items live in git history and
 ## Panels (`layout.md`)
 - [ ] Panels jump to unexpected places; snap boxes seem larger or smaller than what is seen; snapping misses where expected. Reproduce by dragging in the app before changing code.
 
-## Selection, fill and brushes as one system (owner's most wanted)
-The owner wants selection/lasso, fill and brushes to work as one system with no extra clicks. Proposal (owner to confirm): the gesture says what, the tool says the result. Tap = the area under the pen (`KisColorDrop`'s area, line art across layers, auto gap); a loop = everything enclosed, gaps closed, under the lines (Krita's Enclose and Fill underneath; CSP's 隙間無く囲って塗る and its fills, https://tips.clip-studio.com/en-us/articles/6283); a scrub = where the pen went (a fill scrub gives leftover pixels the neighbouring fill). Shift adds, Alt takes away, everywhere. With a selection tool the result is a selection, with a brush or fill it is color. Straight edges by holding the pen still mid-lasso; rectangle and ellipse as the shape snap of a loop; "Select last stroke"; painting the selection with any brush.
+## One tool system: brushes, selection, fill (owner's top priority, Dec 13)
+Owner's words, in short: unify every tool that can be unified without losing function or ease. Brushes, selection, fill (and Push, eraser) become one system of "engines", each exposing its own parameters: shown on the top bar now, later perhaps as a widget/UI group. Designed from first principles as if Skissa had it from the start: minimal UI, same working patterns everywhere, nothing new to learn unless necessary; as intuitive and fast as the effects system (in principle).
+- Selections feel badly bugged, not working as they should: find and fix first. A selection stroke is drawn with minimal latency and the exact same smoothing as brushes.
+- Select everything inside line art (same system as fill).
+- Fill doesn't feel right: rough sketchy line art with big gaps feels limited; look for bugs and inconveniences.
+- Brush or eraser coloring along the line art without crossing it (or under it: decide from the artist's view; "Stay inside the lines" exists since `8cef671ff8`, check it is that). Selections get the same option, the same system, fast and intuitive; Krita's own along-the-edge selection need not be reused.
+- Brush presets stop being the only kind of item: the list becomes more like a shortcut list or a UI group/widget holding brushes, selection, fill and others, rendering brushes' icons or strokes nicely. Tags then matter mostly for brushes: work out how tags fit with no regressions.
+- Earlier proposal (owner had not confirmed): the gesture says what, the engine says the result. Tap = the area under the pen (`KisColorDrop`'s area, line art across layers, auto gap); a loop = everything enclosed, gaps closed (Krita's Enclose and Fill; CSP's 隙間無く囲って塗る, https://tips.clip-studio.com/en-us/articles/6283); a scrub = where the pen went. Shift adds, Alt takes away. Straight edges by holding still mid-lasso; rectangle/ellipse as a loop's shape snap; "Select last stroke"; painting the selection with any brush. See also `groups-plan.md` (one item model) and "Tools, fewer and by intent" below.
 - [ ] One simple selection bar with every option (modes, Grow, Soft, Follow edges, Deselect, Invert, similar color's threshold).
 - [ ] Handles to reshape a selection (grow/soft handles exist: `KisStudioSelectionHandles`); "Snap to edges" on any selection (Follow edges' step finder over a whole outline).
 - [ ] Panel corrections for a drop's guesses (owner to pick): which layer it painted (seen / active / new), what stops it (lines / colors); reading only line layers when lines are split over groups; recolor keeping painted shading.
@@ -59,6 +65,9 @@ Earlier undecided picks (ratings, Dec 6): one brush sorting (keep colors for kin
 4. Brush state in many places (smoothing per brush file, the eraser's memory, brush per layer, Push's own size): one answer to "what does a brush remember".
 5. Pressure in three layers (global curve and presets, each brush's curves, smooth pressure): one curve per brush, the global one its default.
 6. Ad hoc constants: panels snap 16 px to each other but 20 px to edges; slow-drag thresholds from feel (100/200 px/s); "offered once" flags (`StudioRailPushOffered`). Derive from how people move.
+
+## Effects and layer styles
+- [ ] Shape (and any effect) with two rows of presets is overloaded: simplify. Effects and layer styles are alike in spirit and should share one visual language, whichever is most intuitive and fast.
 
 ## Layers and look (suggestions not yet decided)
 - Blend modes as icons; CSP-style clipping over Krita's groups (same data); linear-light or OKLab blending for Multiply and the like.
