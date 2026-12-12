@@ -47,6 +47,7 @@ class KisCoordinatesConverter;
 class KoViewConverter;
 class KisAbstractCanvasWidget;
 class KisPopupPalette;
+class KisPopupWidgetInterface;
 
 
 /**
@@ -214,6 +215,8 @@ public: // KisCanvas2 methods
     QRect renderingLimit() const;
 
     KisPopupPalette* popupPalette();
+    /// What a right click on the canvas opens: the Studio's ring, else Krita's popup palette
+    KisPopupWidgetInterface *canvasPopup();
 
     /**
      * @return a reference to alter this canvas' input action groups mask

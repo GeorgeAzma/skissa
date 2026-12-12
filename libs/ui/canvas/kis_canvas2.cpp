@@ -81,6 +81,8 @@
 
 #include <kis_favorite_resource_manager.h>
 #include <kis_popup_palette.h>
+#include "KisStudioCanvasRing.h"
+#include "KisStudioLayout.h"
 
 #include "input/kis_input_manager.h"
 #include "kis_painting_assistants_decoration.h"
@@ -241,6 +243,7 @@ public:
     bool proofingConfigUpdated = false;
 
     KisPopupPalette *popupPalette = 0;
+    KisStudioCanvasRing *studioRing = 0;
     KisDisplayColorConverter displayColorConverter;
 
     KisCanvasUpdatesCompressor projectionUpdatesCompressor;
@@ -441,6 +444,9 @@ void KisCanvas2::setCanvasWidget(KisAbstractCanvasWidget *widget)
 {
     if (m_d->popupPalette) {
         m_d->popupPalette->setParent(widget->widget());
+    }
+    if (m_d->studioRing) {
+        m_d->studioRing->setParent(widget->widget());
     }
 
     if (m_d->canvasWidget) {
@@ -804,6 +810,9 @@ void KisCanvas2::createCanvas(bool useOpenGL)
 
     if (m_d->popupPalette) {
         m_d->popupPalette->setParent(m_d->canvasWidget->widget());
+    }
+    if (m_d->studioRing) {
+        m_d->studioRing->setParent(m_d->canvasWidget->widget());
     }
 
 }
@@ -1385,6 +1394,12 @@ KisPopupPalette *KisCanvas2::popupPalette()
     return m_d->popupPalette;
 }
 
+KisPopupWidgetInterface *KisCanvas2::canvasPopup()
+{
+    if (m_d->studioRing) return m_d->studioRing;
+    return m_d->popupPalette;
+}
+
 void KisCanvas2::slotTrySwitchShapeManager()
 {
     // Still needs to be recalculated in some cases, like when deleting vector layers
@@ -1596,6 +1611,9 @@ void KisCanvas2::setFavoriteResourceManager(KisFavoriteResourceManager* favorite
     connect(m_d->popupPalette, SIGNAL(zoomLevelChanged(int)), this, SLOT(slotPopupPaletteRequestedZoomChange(int)));
     connect(m_d->popupPalette, SIGNAL(sigUpdateCanvas()), this, SLOT(updateCanvas()));
     connect(m_d->view->mainWindow(), SIGNAL(themeChanged()), m_d->popupPalette, SLOT(slotUpdateIcons()));
+    if (KisStudioLayout::isEnabledInConfig()) {
+        m_d->studioRing = new KisStudioCanvasRing(viewManager(), favoriteResourceManager, m_d->canvasWidget->widget());
+    }
 }
 
 void KisCanvas2::slotPopupPaletteRequestedZoomChange(int zoom ) {

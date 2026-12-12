@@ -34,7 +34,14 @@ public:
 
     int priority() const override {return 1;}
 
+    void begin(int shortcut, QEvent *event) override;
+    void inputEvent(QEvent *event) override;
     void end(QEvent *) override;
+
+private:
+    /// The Studio's ring opened at the press, with the button still held (a fling picks on release)
+    bool m_ringHeld {false};
+    QPoint m_ringPress;
 };
 
 #endif // KIS_POPUP_WIDGET_ACTION_H

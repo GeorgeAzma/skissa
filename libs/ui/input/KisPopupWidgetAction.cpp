@@ -19,6 +19,8 @@
 #include "kis_tool_proxy.h"
 #include "kis_popup_palette.h"
 #include "kis_input_manager.h"
+#include "KisStudioCanvasRing.h"
+#include <KoPointerEvent.h>
 
 struct SinglePressEventEater : public QObject
 {
@@ -49,8 +51,48 @@ KisPopupWidgetAction::~KisPopupWidgetAction()
 {
 }
 
+namespace {
+QPoint globalOf(QEvent *event)
+{
+    const std::optional<QPointF> pos = KoPointerEvent::fetchGlobalPositionFromPointerEvent(event);
+    return pos ? pos->toPoint() : QCursor::pos();
+}
+}
+
+void KisPopupWidgetAction::begin(int shortcut, QEvent *event)
+{
+    KisAbstractInputAction::begin(shortcut, event);
+    m_ringHeld = false;
+    // the Studio's ring opens at the press: held, the release picks what the pointer went to
+    if (inputManager()->toolProxy()->popupActionsMenu()) return;
+    auto *ring = dynamic_cast<KisStudioCanvasRing *>(inputManager()->toolProxy()->popupWidget());
+    if (!ring || ring->onScreen()) return;
+    QPoint pos = eventPos(event);
+    if (pos.isNull()) pos = inputManager()->canvas()->canvasWidget()->mapFromGlobal(QCursor::pos());
+    inputManager()->registerPopupWidget(ring);
+    ring->popup(pos);
+    m_ringHeld = true;
+    m_ringPress = globalOf(event);
+}
+
+void KisPopupWidgetAction::inputEvent(QEvent *event)
+{
+    if (!m_ringHeld) return;
+    if (auto *ring = dynamic_cast<KisStudioCanvasRing *>(inputManager()->toolProxy()->popupWidget())) {
+        if (ring->onScreen()) ring->hoverAt(globalOf(event));
+    }
+}
+
 void KisPopupWidgetAction::end(QEvent *event)
 {
+    if (m_ringHeld) {
+        m_ringHeld = false;
+        auto *ring = dynamic_cast<KisStudioCanvasRing *>(inputManager()->toolProxy()->popupWidget());
+        const QPoint at = globalOf(event);
+        // a tap leaves it open for a click; a press moved away picks on release
+        if (ring && ring->onScreen() && (at - m_ringPress).manhattanLength() > 12) ring->releaseAt(at);
+        return;
+    }
     if (QMenu *popupMenu = inputManager()->toolProxy()->popupActionsMenu()) { // Handle popup menus...
         QEvent::Type requestingEventType = event ? event->type() : QEvent::None;
         std::optional<QPointF> basePopupPos = KoPointerEvent::fetchGlobalPositionFromPointerEvent(event);
