@@ -3,13 +3,11 @@
 Only what is still open, grouped by area; finished items live in git history and the area docs. Tick an item when it is done and say what changed in its area doc; ticked items are cleared out from time to time. The owner has Clip Studio Paint EX until about March 2027: look at its features and UI when useful.
 
 ## Waiting for the owner's feedback
-- The right-click ring, pressure presets, pictures from a browser into References, slow-drag panel snapping and corner resize (Dec 12): the owner will test and report.
+- Pressure presets, pictures from a browser into References, slow-drag panel snapping and corner resize (Dec 12): the owner will test and report.
 
-## Right-click ring (`KisStudioCanvasRing`, `layout.md`)
-- [ ] It doesn't appear: right click still opens Krita's palette although `libkritaui` has the ring (`KisCanvas2::canvasPopup` seems to return the palette). Find why first.
-- [ ] The artist's own slots with the same gestures as everywhere (drag to swap, right click to replace from Find, reset); a fitting Straighten icon.
-- Design: what the hand reaches for mid-stroke (a brush, a color, the size, undo, the layer under the pen, the view put straight); tap leaves it open, a held right click flung toward a slot picks on release; at the pointer at once, whole, on glass; never covers the spot under the pen.
-- It is one of four things opening under the pen (O1): end as the one place, made of the same items as the rail and bars.
+## Right-click radial (`KisStudioPenPanel`, `small-systems.md`)
+- A second ring (`KisStudioCanvasRing`) was built and removed: the radial already replaces Krita's palette and took the click. What it had that the radial could take as slot kinds, only if wanted: the size by dragging the middle out or in, recent colors as drops, Straighten view, Layer here (the layer painted under the pen, again for the one below).
+- [ ] It is one of four things opening under the pen (O1): end as the one place, made of the same items as the rail and bars.
 
 ## Keys (`KisKeysPage.cpp`, `small-systems.md` shortcuts)
 - [ ] Defaults: the fewest, most obvious keys painters expect, no collisions, working with a Wacom Intuos Pro's express keys and pen buttons (rotate, smooth zoom, pan, undo, size, eyedropper); check each in the app.
@@ -59,7 +57,7 @@ Rail: Brush, Select/Fill, Move, Push, Text, plus what the artist pins. Smart pat
 Earlier undecided picks (ratings, Dec 6): one brush sorting (keep colors for kinds), one deform tool (only if strictly better; perspective stays), one brush editor (the owner thinks of widgets as on-canvas editors), blend mode grouping, palette with pinned colors, tap picks similar color (felt odd then; see the one system above). Held: shader effects so well made a few lines recreate any Skissa effect (design first, with the owner).
 
 ## Unprincipled spots (fix 1–3 first)
-1. Four things open under the pen (Krita's popup palette, the ring, Rings, the pen popup), each picking its own way: one place, made of the same items as the rail and bars.
+1. Three things open under the pen (the right-click radial, Rings, the pen popup), each picking its own way: one place, made of the same items as the rail and bars.
 2. Krita's modes kept behind ⋯ (Transform's perspective, warp, cage, mesh; Push's Restore, Push sideways, Restore shape): each earns a gesture or goes.
 3. Tool options hidden widget by widget by name (`KisStudioToolStrip::tuck`): each tool should name what it shows instead.
 4. Brush state in many places (smoothing per brush file, the eraser's memory, brush per layer, Push's own size): one answer to "what does a brush remember".

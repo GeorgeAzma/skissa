@@ -401,7 +401,8 @@ KisPopupWidgetInterface *KisToolPaint::popupWidget()
         return nullptr;
     }
 
-    return kisCanvas->canvasPopup();
+    KisPopupWidgetInterface* popupWidget = kisCanvas->popupPalette();
+    return popupWidget;
 }
 
 void KisToolPaint::mouseReleaseEvent(KoPointerEvent *event)

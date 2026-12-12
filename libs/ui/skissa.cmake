@@ -64,7 +64,6 @@ set(skissa_ui_SRCS
     KisStudioFontPicker.cpp
     KisStudioSettings.cpp
     KisStudioPenPreview.cpp
-    KisStudioCanvasRing.cpp
     KisStudioSmoothing.cpp
     KisStudioStartPage.cpp
     KisStudioTips.cpp
