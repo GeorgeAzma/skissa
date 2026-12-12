@@ -59,6 +59,8 @@
 #include <kactioncollection.h>
 #include <kis_icon_utils.h>
 #include <kis_canvas2.h>
+#include <kis_coordinates_converter.h>
+#include <kis_slider_spin_box.h>
 #include <kis_painting_assistants_decoration.h>
 #include <ksharedconfig.h>
 #include <kis_config.h>
@@ -953,6 +955,170 @@ void KisStudioToolStrip::addTransformModes(QWidget *options)
         connect(source, &QAbstractButton::toggled, more, showMode);
     }
     showMode();
+
+    addPushModes(options, menu);
+}
+
+void KisStudioToolStrip::addPushModes(QWidget *options, QMenu *menu)
+{
+    QPointer<QAbstractButton> push = options->findChild<QAbstractButton *>(QStringLiteral("liquifyButton"));
+    QPointer<KisDoubleSliderSpinBox> size = options->findChild<KisDoubleSliderSpinBox *>(QStringLiteral("liquifySizeSlider"));
+    QPointer<QAbstractButton> reverse = options->findChild<QAbstractButton *>(QStringLiteral("liquifyReverseDirectionChk"));
+    QPointer<QAbstractButton> sizePressure = options->findChild<QAbstractButton *>(QStringLiteral("liquifySizePressureBox"));
+    QPointer<QAbstractButton> amountPressure = options->findChild<QAbstractButton *>(QStringLiteral("liquifyAmountPressureBox"));
+    if (!push || !size || !reverse) return;
+
+    // as a brush: pressure sets how hard it pushes, the size stays as set
+    auto likeABrush = [sizePressure, amountPressure]() {
+        if (sizePressure && sizePressure->isChecked()) sizePressure->setChecked(false);
+        if (amountPressure && !amountPressure->isChecked()) amountPressure->setChecked(true);
+    };
+
+    // what each does, Krita's mode either way
+    struct Mode {
+        const char *source;
+        bool reversed;
+        const char *icon;
+        QString name;
+    };
+    const QList<Mode> modes = {
+        {"liquifyMove", false, "studio_push_along", i18nc("@info:tooltip Push mode: shove the picture along the stroke", "Push")},
+        {"liquifyScale", false, "studio_push_grow", i18nc("@info:tooltip Push mode: swell the picture out from the brush", "Grow")},
+        {"liquifyScale", true, "studio_push_shrink", i18nc("@info:tooltip Push mode: pinch the picture in to the brush", "Shrink")},
+        {"liquifyRotate", false, "studio_push_twirl", i18nc("@info:tooltip Push mode: turn the picture under the brush clockwise", "Twirl")},
+        {"liquifyRotate", true, "studio_push_twirl_back", i18nc("@info:tooltip Push mode: turn the picture under the brush counterclockwise", "Twirl back")},
+    };
+
+    QList<QPointer<QWidget>> own;
+    addGap();
+    if (m_layout->count() > 0) own << m_layout->itemAt(m_layout->count() - 1)->widget();
+    QList<QPair<QPointer<QToolButton>, Mode>> buttons;
+    QList<QPointer<QAbstractButton>> sources;
+    for (const Mode &mode : modes) {
+        QPointer<QAbstractButton> source = options->findChild<QAbstractButton *>(QLatin1String(mode.source));
+        if (!source) continue;
+        sources << source;
+        QToolButton *button = addButton(KisIconUtils::loadIcon(QLatin1String(mode.icon)), mode.name);
+        own << button;
+        buttons << qMakePair(QPointer<QToolButton>(button), mode);
+        const bool reversed = mode.reversed;
+        connect(button, &QToolButton::clicked, this, [source, reverse, size, reversed, likeABrush]() {
+            if (!source || !reverse || !size) return;
+            // one size for every mode, as one brush has
+            const qreal kept = size->value();
+            if (!source->isChecked()) source->click();
+            if (reverse->isChecked() != reversed) reverse->setChecked(reversed);
+            if (!qFuzzyCompare(size->value(), kept)) size->setValue(kept);
+            likeABrush();
+        });
+    }
+    // its size by ratios, as a brush's
+    auto *scrubber = new KisStudioScrubber(KisStudioScrubber::Kind::Size, i18nc("@info:tooltip Push's brush size", "Size"), this);
+    scrubber->setRange(size->minimum(), size->maximum());
+    scrubber->setValue(size->value());
+    scrubber->setDefaultValue(60);
+    connect(scrubber, &KisStudioScrubber::valueCommitted, this, [size](qreal value) {
+        if (size) size->setValue(value);
+    });
+    connect(scrubber, &KisStudioScrubber::valueChanging, this, [size](qreal value) {
+        if (size) size->setValue(value);
+    });
+    connect(size, &KisDoubleSliderSpinBox::valueChanged, scrubber, [scrubber](qreal value) { scrubber->setValue(value); });
+    const QPointer<KisMainWindow> window = windowOf(this);
+    QPointer<KisStudioToolStrip> strip = this;
+    scrubber->setLook([window, size, strip]() {
+        KisStudioScrubber::Look look;
+        look.color = strip ? strip->palette().color(QPalette::Text) : QColor(Qt::black);
+        if (size) look.size = size->value();
+        KisViewManager *view = window ? window->viewManager() : nullptr;
+        if (KisCanvas2 *canvas = view ? view->canvasBase() : nullptr) {
+            const KisCoordinatesConverter *converter = canvas->coordinatesConverter();
+            look.zoom = QLineF(converter->imageToWidget(QPointF(0, 0)), converter->imageToWidget(QPointF(1, 0))).length();
+        }
+        return look;
+    });
+    m_layout->addWidget(scrubber);
+    own << scrubber;
+
+    // the bar has them all: the options keep the finer ones (amount, spacing, build-up)
+    if (QWidget *frame = options->findChild<QWidget *>(QStringLiteral("liquifyOptionsLayout"))) {
+        tuck(frame->findChild<QWidget *>(QStringLiteral("label_2")));
+        tuck(frame->findChild<QWidget *>(QStringLiteral("lblSize")));
+    }
+    for (const char *name : {"liquifyMove", "liquifyScale", "liquifyRotate", "liquifyOffset", "liquifyUndo", "liquifyRestoreShape",
+                             "liquifySizeSlider", "liquifySizePressureBox", "liquifyAmountPressureBox", "liquifyReverseDirectionChk"}) {
+        tuck(options->findChild<QWidget *>(QLatin1String(name)));
+    }
+
+    // Krita's other liquify modes, behind ⋯ while pushing
+    QList<QPointer<QAction>> extras;
+    if (menu) {
+        extras << menu->addSeparator();
+        auto *set = new QActionGroup(menu);
+        const QList<QPair<const char *, QString>> others = {
+            {"liquifyUndo", i18nc("Push mode: brush the picture back to how it was", "Restore")},
+            {"liquifyOffset", i18nc("Push mode: shove the picture to the side of the stroke", "Push sideways")},
+            {"liquifyRestoreShape", i18nc("Push mode: undo the stretching but keep the moves", "Restore shape")},
+        };
+        for (const auto &other : others) {
+            QPointer<QAbstractButton> source = options->findChild<QAbstractButton *>(QLatin1String(other.first));
+            if (!source) continue;
+            QAction *action = menu->addAction(other.second);
+            action->setCheckable(true);
+            set->addAction(action);
+            extras << action;
+            connect(action, &QAction::triggered, source, [source, reverse, likeABrush]() {
+                if (!source) return;
+                if (!source->isChecked()) source->click();
+                if (reverse && reverse->isEnabled() && reverse->isChecked()) reverse->setChecked(false);
+                likeABrush();
+            });
+            connect(menu, &QMenu::aboutToShow, action, [source, action]() {
+                if (source) action->setChecked(source->isChecked());
+            });
+        }
+    }
+
+    // Krita's mode buttons stay one of a set once tucked away from their row
+    auto *set = new QButtonGroup(this);
+    for (const char *name : {"liquifyMove", "liquifyScale", "liquifyRotate", "liquifyOffset", "liquifyUndo", "liquifyRestoreShape"}) {
+        if (auto *source = options->findChild<QAbstractButton *>(QLatin1String(name))) set->addButton(source);
+    }
+
+    // the lit mode follows Krita's mode and direction
+    auto showMode = [buttons, options = QPointer<QWidget>(options), reverse]() {
+        if (!options || !reverse) return;
+        for (const auto &entry : buttons) {
+            if (!entry.first) continue;
+            auto *source = options->findChild<QAbstractButton *>(QLatin1String(entry.second.source));
+            entry.first->setChecked(source && source->isChecked() && reverse->isChecked() == entry.second.reversed);
+        }
+    };
+    for (const QPointer<QAbstractButton> &source : sources) {
+        if (source) connect(source, &QAbstractButton::toggled, this, showMode);
+    }
+    connect(reverse, &QAbstractButton::toggled, this, showMode);
+    showMode();
+
+    // only while Push is the mode
+    auto showOwn = [own, extras, push, likeABrush]() {
+        const bool pushing = push && push->isChecked();
+        for (const QPointer<QWidget> &widget : own) {
+            if (widget) widget->setVisible(pushing);
+        }
+        for (const QPointer<QAction> &action : extras) {
+            if (action) action->setVisible(pushing);
+        }
+        if (pushing) likeABrush();
+    };
+    connect(push, &QAbstractButton::toggled, this, showOwn);
+    showOwn();
+
+    // ⋯ stays the bar's last
+    if (m_more) {
+        m_layout->removeWidget(m_more);
+        m_layout->addWidget(m_more);
+    }
 }
 
 void KisStudioToolStrip::mirrorCombo(QComboBox *combo, const QVector<int> &indexes, const QVector<QIcon> &icons)

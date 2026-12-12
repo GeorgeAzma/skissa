@@ -150,6 +150,26 @@ def mirror(vertical, on=False):
     return '<g transform="matrix(0 1 1 0 0 0)">%s</g>' % g if vertical else g
 
 
+def corners(inward):
+    # four short arrows on the diagonals, their heads out at the corners (or in at the middle)
+    body = ''
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            ix, iy, ox, oy = 12 + sx * 2.5, 12 + sy * 2.5, 12 + sx * 8, 12 + sy * 8
+            hx, hy = (ix, iy) if inward else (ox, oy)
+            d = 1 if inward else -1
+            body += p('M%s %sL%s %s' % (f(ix), f(iy), f(ox), f(oy)))
+            body += p('M%s %sL%s %sL%s %s' % (f(hx + d * sx * 3.6), f(hy), f(hx), f(hy), f(hx), f(hy + d * sy * 3.6)))
+    return body
+
+
+GROW = corners(False)
+SHRINK = corners(True)
+# a spiral turning clockwise, its outer end an arrowhead
+TWIRL = (p('M12 12a1.75 1.75 0 0 1 1.75 1.75 3.5 3.5 0 0 1-3.5 3.5 5.25 5.25 0 0 1-5.25-5.25A7 7 0 0 1 12 5a8 8 0 0 1 8 8')
+         + p('M17.2 11.2 20 13.6l2-3'))
+
+
 ICONS = {
     # ---- tools: what is on the rail and on the top bar's tool chip
     'paint': BRUSH,

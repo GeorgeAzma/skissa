@@ -45,7 +45,7 @@ public:
     static void reset(KisMainWindow *mainWindow);
     /// Whether the brush in use paints whole pixels (pixel art), where pixel perfect lines are offered
     static bool pixelBrush(KisMainWindow *mainWindow);
-    /// How far, in screen pixels, a lasso's line trails the pen: the brush tool's smoothing, 0 when off
+    /// How far, in screen pixels, a line pulled on a string (a lasso's, Push's) trails the pen: the brush tool's smoothing, 0 when off
     static qreal lassoReach(KoCanvasBase *canvas);
 
     static qreal distanceToAmount(qreal distance);

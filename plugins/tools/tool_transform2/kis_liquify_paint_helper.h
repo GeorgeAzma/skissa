@@ -31,6 +31,9 @@ public:
 
     void hoverPaint(KoPointerEvent *event);
 
+    /// How far, in screen pixels, the stroke trails the pen on a string (the brush's smoothing), 0 for none
+    void setReach(qreal reach);
+
     QPainterPath brushOutline(const KisLiquifyProperties &props);
 
 private:

@@ -510,6 +510,16 @@
         <file>light_hamburger_menu_dots.svg</file>
         <file>dark_hamburger_menu.svg</file>
         <file>light_hamburger_menu.svg</file>
+        <file>dark_studio_push_along.svg</file>
+        <file>light_studio_push_along.svg</file>
+        <file>dark_studio_push_grow.svg</file>
+        <file>light_studio_push_grow.svg</file>
+        <file>dark_studio_push_shrink.svg</file>
+        <file>light_studio_push_shrink.svg</file>
+        <file>dark_studio_push_twirl.svg</file>
+        <file>light_studio_push_twirl.svg</file>
+        <file>dark_studio_push_twirl_back.svg</file>
+        <file>light_studio_push_twirl_back.svg</file>
         <file>dark_studio_reference_on.svg</file>
         <file>light_studio_reference_on.svg</file>
         <file>dark_studio_squint_on.svg</file>

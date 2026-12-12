@@ -64,7 +64,9 @@ QRect KisLiquifyInPlace::transform(const ToolTransformArgs &args, KisPaintDevice
     }
     QMutexLocker stateLocker(&state->lock);
 
-    KisLiquifyTransformWorker &worker = *args.liquifyWorker();
+    // each layer's own copy: the layers' jobs run at once on one args, and reading a worker's points detaches them
+    QScopedPointer<KisLiquifyTransformWorker> own(new KisLiquifyTransformWorker(*args.liquifyWorker()));
+    KisLiquifyTransformWorker &worker = *own;
 
     QRect changed;
     if (!state->result || !state->worker || !worker.runChanges(*state->worker, src, state->result, &changed)) {
@@ -75,7 +77,7 @@ QRect KisLiquifyInPlace::transform(const ToolTransformArgs &args, KisPaintDevice
         state->result = result;
         changed = before | result->extent();
     }
-    state->worker.reset(new KisLiquifyTransformWorker(worker));
+    state->worker.reset(own.take());
 
     if (!inPlace) {
         if (!state->base) {

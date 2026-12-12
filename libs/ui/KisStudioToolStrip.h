@@ -46,6 +46,8 @@ private:
     /// Adds a button that clicks \p source and follows its checked state
     QToolButton *mirror(QAbstractButton *source, const QIcon &icon = QIcon());
     void addTransformModes(QWidget *options);
+    /// Push's own modes and size, shown while Push is the mode; Krita's other liquify modes in \p menu
+    void addPushModes(QWidget *options, QMenu *menu);
     void mirrorCombo(QComboBox *combo, const QVector<int> &indexes, const QVector<QIcon> &icons);
 
     /// Grow and Soft, on the selection there is (selection tools)

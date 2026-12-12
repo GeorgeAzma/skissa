@@ -6,6 +6,7 @@
 #include "kis_liquify_paint_helper.h"
 
 #include <QElapsedTimer>
+#include <QLineF>
 #include <QPainterPath>
 
 #include "kis_algebra_2d.h"
@@ -37,6 +38,7 @@ struct KisLiquifyPaintHelper::Private
     QElapsedTimer strokeTime;
 
     bool hasPaintedAtLeastOnce;
+    qreal reach {0};
 
     KisDistanceInformation previousDistanceInfo;
     KisPaintOpUtils::PositionHistory lastOutlinePos;
@@ -97,6 +99,15 @@ void KisLiquifyPaintHelper::continuePaint(KoPointerEvent *event)
     KisPaintInformation pi =
         m_d->infoBuilder->continueStroke(event, m_d->strokeTime.elapsed());
 
+    if (m_d->reach > 0) {
+        // the brush is pulled behind the pen on a string, so a shaky hand pushes steadily
+        QLineF pull(m_d->previousPaintInfo.pos(), pi.pos());
+        const qreal reach = m_d->reach / qMax(m_d->converter->effectiveZoom(), 0.01);
+        if (pull.length() <= reach) return;
+        pull.setLength(pull.length() - reach);
+        pi.setPos(pull.p2());
+    }
+
     KisPaintOpUtils::paintLine(*m_d->paintOp.data(),
                                m_d->previousPaintInfo,
                                pi,
@@ -121,6 +132,11 @@ bool KisLiquifyPaintHelper::endPaint(KoPointerEvent *event)
     m_d->paintOp.reset();
 
     return !m_d->hasPaintedAtLeastOnce;
+}
+
+void KisLiquifyPaintHelper::setReach(qreal reach)
+{
+    m_d->reach = reach;
 }
 
 void KisLiquifyPaintHelper::hoverPaint(KoPointerEvent *event)

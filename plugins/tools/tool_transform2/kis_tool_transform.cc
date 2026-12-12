@@ -83,6 +83,7 @@
 
 #include "strokes/transform_stroke_strategy.h"
 #include "strokes/inplace_transform_stroke_strategy.h"
+#include "KisStudioSmoothing.h"
 
 KisToolTransform::KisToolTransform(KoCanvasBase * canvas)
     : KisTool(canvas, KisCursor::rotateCursor())
@@ -369,6 +370,9 @@ void KisToolTransform::beginActionImpl(KoPointerEvent *event, bool usePrimaryAct
         bool result = false;
 
         if (usePrimaryAction) {
+            if (currentStrategy() == m_liquifyStrategy.data()) {
+                m_liquifyStrategy->setReach(KisStudioSmoothing::lassoReach(canvas()));
+            }
             result = currentStrategy()->beginPrimaryAction(event);
         } else {
             result = currentStrategy()->beginAlternateAction(event, action);

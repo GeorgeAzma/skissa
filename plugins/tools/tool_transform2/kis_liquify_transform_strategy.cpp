@@ -144,6 +144,11 @@ bool KisLiquifyTransformStrategy::acceptsClicks() const
     return true;
 }
 
+void KisLiquifyTransformStrategy::setReach(qreal reach)
+{
+    m_d->helper.setReach(reach);
+}
+
 bool KisLiquifyTransformStrategy::beginPrimaryAction(KoPointerEvent *event)
 {
     m_d->lastDocPos = event->point;

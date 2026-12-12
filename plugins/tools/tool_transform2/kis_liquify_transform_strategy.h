@@ -39,6 +39,8 @@ public:
     void externalConfigChanged() override;
 
     bool beginPrimaryAction(KoPointerEvent *event) override;
+    /// How far the next strokes trail the pen, in screen pixels
+    void setReach(qreal reach);
     void continuePrimaryAction(KoPointerEvent *event) override;
     bool endPrimaryAction(KoPointerEvent *event) override;
     void hoverActionCommon(KoPointerEvent *event) override;
