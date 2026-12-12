@@ -334,6 +334,12 @@ ICONS = {
     'pin': p('M9 3.5h6l-.9 5.6 3.4 3.9h-11l3.4-3.9Z') + p('M12 13v7.5'),
     # a swirl: the transform tool's Push (liquify)
     'push': p('M12 12a1.75 1.75 0 0 1 1.75 1.75 3.5 3.5 0 0 1-3.5 3.5 5.25 5.25 0 0 1-5.25-5.25A7 7 0 0 1 12 5a8.5 8.5 0 0 1 8.5 8.5'),
+    # Push's modes: a brush shoving the picture along, out from its middle, in to it, and turning it either way
+    'push_along': c(7.5, 12, 3.5) + p('M11 12h9.5') + p('M17 8.5l3.5 3.5-3.5 3.5'),
+    'push_grow': GROW,
+    'push_shrink': SHRINK,
+    'push_twirl': TWIRL,
+    'push_twirl_back': '<g transform="matrix(-1 0 0 1 24 0)">%s</g>' % TWIRL,
     'pin_on': solid('M9 3.5h6l-.9 5.6 3.4 3.9h-11l3.4-3.9Z') + p('M12 13v7.5'),
     # two links of a chain: kept together, and apart
     'link': p('M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1') + p('M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1'),
