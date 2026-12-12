@@ -307,11 +307,14 @@ public:
     int heightForWidth(int width) const override
     {
         // the bottom row's raised side and its legend too
-        return int(5.85 * qMin<qreal>(width / m_units, 52.0)) + 10;
+        return int(5.85 * qMin<qreal>(width / m_units, largest)) + 10;
     }
 
+    /// The largest key, so the list of commands under the keyboard keeps its room in a short window
+    qreal largest {52.0};
+
 protected:
-    qreal unit() const { return qMin<qreal>(width() / m_units, 52.0); }
+    qreal unit() const { return qMin<qreal>(width() / m_units, largest); }
 
     QRectF cellRect(const KeyCell &cell) const
     {
@@ -1627,9 +1630,9 @@ KisKeysPage::KisKeysPage(QWidget *parent)
         {QStringLiteral("Ctrl"), Qt::ControlModifier},
         {QStringLiteral("Shift"), Qt::ShiftModifier},
         {QStringLiteral("Alt"), Qt::AltModifier},
-        {QStringLiteral("Ctrl Shift"), Qt::ControlModifier | Qt::ShiftModifier},
-        {QStringLiteral("Ctrl Alt"), Qt::ControlModifier | Qt::AltModifier},
-        {QStringLiteral("Alt Shift"), Qt::AltModifier | Qt::ShiftModifier},
+        {QStringLiteral("Ctrl+Shift"), Qt::ControlModifier | Qt::ShiftModifier},
+        {QStringLiteral("Ctrl+Alt"), Qt::ControlModifier | Qt::AltModifier},
+        {QStringLiteral("Alt+Shift"), Qt::AltModifier | Qt::ShiftModifier},
     };
     for (const auto &entry : layerList) {
         auto *button = new QToolButton(this);
@@ -1841,6 +1844,18 @@ void KisKeysPage::showEvent(QShowEvent *event)
     QWidget::showEvent(event);
     // Watch key events app-wide so held modifiers switch the layer
     qApp->installEventFilter(this);
+}
+
+void KisKeysPage::resizeEvent(QResizeEvent *event)
+{
+    QWidget::resizeEvent(event);
+    // the keyboard takes at most about two fifths of the page's height
+    const qreal largest = qBound<qreal>(22.0, (height() * 0.4 - 10) / 5.85, 52.0);
+    if (d->map && !qFuzzyCompare(d->map->largest, largest)) {
+        d->map->largest = largest;
+        d->map->updateGeometry();
+        d->map->update();
+    }
 }
 
 void KisKeysPage::hideEvent(QHideEvent *event)

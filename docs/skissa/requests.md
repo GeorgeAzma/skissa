@@ -12,7 +12,7 @@ Only what is still open, grouped by area; finished items live in git history and
 ## Keys (`KisKeysPage.cpp`, `small-systems.md` shortcuts)
 - [ ] Defaults: the fewest, most obvious keys painters expect, no collisions, working with a Wacom Intuos Pro's express keys and pen buttons (rotate, smooth zoom, pan, undo, size, eyedropper); check each in the app.
 - [ ] Right click or a pen side button held for an action, e.g. lasso while held (switch to it while held, back on release).
-- [ ] Whole-page review: in a 1280-wide window keys 1–9 all read "Tool"; the list under the keyboard shows only about four rows; modifier tabs say "Ctrl Shift" (⇧ too small in this font). Turn and zoom (Shift+Space, Shift+middle) is default only in a fresh key setup: check how it feels.
+- [ ] Turn and zoom (Shift+Space, Shift+middle, default only in a fresh key setup): the owner to say how it feels with the pen.
 
 ## Panels (`layout.md`)
 - [ ] Panels jump to unexpected places; snap boxes seem larger or smaller than what is seen; snapping misses where expected. Reproduce by dragging in the app before changing code.

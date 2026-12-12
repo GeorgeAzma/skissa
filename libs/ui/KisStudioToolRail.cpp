@@ -1475,6 +1475,16 @@ void KisStudioToolRail::rebuild()
         d->widgets << button;
         d->widgetItem << i;
     }
+    // a number key shows the picture of the button it picks (on the Keys page and in Find)
+    int place = 0;
+    for (QWidget *widget : qAsConst(d->widgets)) {
+        auto *button = dynamic_cast<RailButton *>(widget);
+        if (!button || place >= d->railKeys.size()) continue;
+        if (QAction *key = d->railKeys[place++]) key->setIcon(button->icon());
+    }
+    for (; place < d->railKeys.size(); place++) {
+        if (QAction *key = d->railKeys[place]) key->setIcon(QIcon());
+    }
     updatePlus();
 }
 
