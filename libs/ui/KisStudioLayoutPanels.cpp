@@ -367,6 +367,7 @@ bool KisStudioLayout::joinAt(KisStudioPanelColumn *column, const QRect &placed, 
     QRect indicator;
     int nearest = snap + 1;
     Q_FOREACH (KisStudioPanelColumn *other, d->columns()) {
+        if (!column->snapping()) break;
         // the panel buttons with none of their panels open
         const bool bare = other == d->panelColumn && !other->panelsShown() && !d->panelsTucked && !arePanelsHidden();
         if (other == column || other->isHidden() || (!bare && (!other->panelsShown() || other->panels().isEmpty()))) continue;
