@@ -290,7 +290,7 @@ void KisSelectionDecoration::drawDecoration(QPainter& gc, const QRectF& updateRe
         gc.setOpacity(m_opacity);
 
         if (KisConfig(true).readEntry("StudioSelectionSoft", true)) {
-            // Skissa: a still edge, a shadow just outside it fading over a few screen pixels, so the edge reads on
+            // Skissa: a still edge, a shadow outside it fading over a few dozen screen pixels, so the edge reads on
             // any picture without crawling and the rest of the picture keeps its colors
             gc.save();
             QPainterPath outside;
@@ -299,17 +299,22 @@ void KisSelectionDecoration::drawDecoration(QPainter& gc, const QRectF& updateRe
             outside.addPath(m_outlinePath);
             gc.setClipPath(outside, Qt::IntersectClip);
             gc.setRenderHint(QPainter::Antialiasing, true);
-            const qreal widths[] = {20, 13, 8, 4.5};
+            const qreal widths[] = {80, 48, 26, 12, 5};
             for (const qreal width : widths) {
-                QPen shade(QColor(0, 0, 0, 22), width, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);
+                QPen shade(QColor(0, 0, 0, 20), width, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);
                 shade.setCosmetic(true);
                 gc.setPen(shade);
                 gc.drawPath(m_outlinePath);
             }
             gc.restore();
+            // a light line over a soft dark one, as the lasso draws it, readable on white and black alike
+            gc.setRenderHint(QPainter::Antialiasing, true);
+            QPen under(QColor(0, 0, 0, 110), 3.25, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);
+            under.setCosmetic(true);
+            gc.setPen(under);
+            gc.drawPath(m_outlinePath);
             QPen edge(QColor(255, 255, 255, 235), 1.25, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);
             edge.setCosmetic(true);
-            gc.setRenderHint(QPainter::Antialiasing, true);
             gc.setPen(edge);
             gc.drawPath(m_outlinePath);
         } else {

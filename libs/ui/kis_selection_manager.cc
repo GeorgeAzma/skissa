@@ -82,6 +82,12 @@
 #include "kis_tool_shape.h"
 #include "kis_config_notifier.h"
 
+static bool hasVisibleSelection(KisView *view)
+{
+    KisSelectionSP selection = view ? view->selection() : KisSelectionSP();
+    return selection && (selection->hasNonEmptyPixelSelection() || selection->hasNonEmptyShapeSelection());
+}
+
 KisSelectionManager::KisSelectionManager(KisViewManager * view)
         : m_view(view)
         , m_adapter(new KisNodeCommandsAdapter(view))
@@ -239,6 +245,7 @@ void KisSelectionManager::setView(QPointer<KisView>imageView)
         connect(this, SIGNAL(currentSelectionChanged()), decoration, SLOT(selectionChanged()));
         connect(m_imageView->image()->undoAdapter(), SIGNAL(selectionChanged()), SLOT(selectionChanged()));
         connect(m_imageView->canvasBase()->toolProxy(), SIGNAL(toolChanged(QString)), SLOT(clipboardDataChanged()));
+        m_hadSelection = hasVisibleSelection(m_imageView);
 
     }
 }
@@ -350,6 +357,13 @@ void KisSelectionManager::updateStatusBar()
 
 void KisSelectionManager::selectionChanged()
 {
+    // a new selection shows its outline even when the last one's was hidden
+    const bool has = hasVisibleSelection(m_imageView);
+    if (has && !m_hadSelection && m_selectionDecoration && !m_selectionDecoration->selectionVisible()) {
+        toggleDisplaySelection();
+    }
+    m_hadSelection = has;
+
     m_view->updateGUI();
     Q_EMIT currentSelectionChanged();
 }

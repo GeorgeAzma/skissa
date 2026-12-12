@@ -171,6 +171,7 @@ private:
 
     QList<QAction*> m_pluginActions;
     QPointer<KisSelectionDecoration> m_selectionDecoration;
+    bool m_hadSelection {false};
 
 };
 
