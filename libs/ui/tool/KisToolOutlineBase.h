@@ -81,6 +81,7 @@ private:
     bool m_hasUserInteractionRunning;
     QScopedPointer<KisInputActionGroupsMaskGuard> m_blockModifyingActionsGuard;
 
+    void paintLassoLine(QPainter &gc, const QPainterPath &outline);
     void updateFeedback();
     void updateContinuedMode();
     void updateCanvas();

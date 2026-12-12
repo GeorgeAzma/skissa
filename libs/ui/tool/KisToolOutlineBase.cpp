@@ -321,13 +321,32 @@ void KisToolOutlineBase::endPrimaryAction(KoPointerEvent *event)
     }
 }
 
+void KisToolOutlineBase::paintLassoLine(QPainter &gc, const QPainterPath &outline)
+{
+    // a light line over a soft dark one reads on any picture without the outline's flicker or color
+    gc.save();
+    gc.setRenderHint(QPainter::Antialiasing);
+    const qreal width = decorationThickness();
+    QPen dark(QColor(0, 0, 0, 110), width + 2);
+    dark.setCosmetic(true);
+    dark.setJoinStyle(Qt::RoundJoin);
+    dark.setCapStyle(Qt::RoundCap);
+    gc.strokePath(outline, dark);
+    QPen light(QColor(255, 255, 255, 235), width);
+    light.setCosmetic(true);
+    light.setJoinStyle(Qt::RoundJoin);
+    light.setCapStyle(Qt::RoundCap);
+    gc.strokePath(outline, light);
+    gc.restore();
+}
+
 void KisToolOutlineBase::paint(QPainter& gc, const KoViewConverter &converter)
 {
     if (mode() == KisTool::PAINT_MODE && !m_snapped.isEmpty()) {
         QPainterPath outline;
         outline.addPolygon(pixelToView(QPolygonF(m_snapped)));
         outline.closeSubpath();
-        paintToolOutline(&gc, outline);
+        paintLassoLine(gc, outline);
     } else if ((mode() == KisTool::PAINT_MODE || m_continuedMode) && !m_points.isEmpty()) {
         QPainterPath outline;
         outline.moveTo(pixelToView(m_points.first()));
@@ -341,7 +360,7 @@ void KisToolOutlineBase::paint(QPainter& gc, const KoViewConverter &converter)
         if (m_clickMode) {
             for (const QPointF &corner : qAsConst(m_points)) outline.addEllipse(pixelToView(corner), 3, 3);
         }
-        paintToolOutline(&gc, outline);
+        paintLassoLine(gc, outline);
     }
 
     KisToolShape::paint(gc, converter);
