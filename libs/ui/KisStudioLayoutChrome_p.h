@@ -78,6 +78,21 @@ public:
         later();
     }
 
+    /// The group's corner dragged: the last panel's height, as its own handle would. \p dy from the press; \p done once let go
+    void dragLast(int dy, bool started, bool done)
+    {
+        QDockWidget *last = nullptr;
+        for (QDockWidget *dock : panels()) {
+            if (!dock->isHidden()) last = dock;
+        }
+        if (!last || !resizedByUser) return;
+        if (started) m_dragStart = last->height();
+        m_dragged = last;
+        resizedByUser(last, qMax(1, m_dragStart + dy), false);
+        relayout(true);
+        if (done) keepAsShown(last);
+    }
+
     /// The height all its shown panels want, with their handles
     int wantedHeight()
     {

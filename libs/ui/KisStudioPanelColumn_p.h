@@ -71,6 +71,7 @@ public:
         m_grip->setObjectName(QStringLiteral("studioPanelsEdge"));
         m_grip->setCursor(Qt::SizeHorCursor);
         m_grip->setAttribute(Qt::WA_NoSystemBackground);
+        m_grip->setMouseTracking(true);
         m_grip->installEventFilter(this);
         canvasArea->installEventFilter(this);
         m_glide.setDuration(KisModernStyle::changeDuration);
@@ -249,6 +250,10 @@ protected:
             case QEvent::MouseButtonPress:
                 if (static_cast<QMouseEvent *>(event)->button() == Qt::LeftButton) {
                     m_resizing = true;
+                    // from the corner, the height too: the last panel of the lane at that edge
+                    m_cornerLane = atCorner(static_cast<QMouseEvent *>(event)->pos()) ? (m_left ? m_stacks.size() - 1 : 0) : -1;
+                    m_cornerPressY = globalMousePos(static_cast<QMouseEvent *>(event)).y();
+                    if (m_cornerLane >= 0 && m_cornerLane < m_stacks.size()) m_stacks[m_cornerLane]->dragLast(0, true, false);
                     // the outer edge stays where it is
                     m_outer = m_left ? x() : geometry().right() + 1;
                     update();
@@ -256,6 +261,10 @@ protected:
                 }
                 break;
             case QEvent::MouseMove:
+                if (!m_resizing) {
+                    const bool corner = atCorner(static_cast<QMouseEvent *>(event)->pos());
+                    m_grip->setCursor(!corner ? Qt::SizeHorCursor : m_left ? Qt::SizeFDiagCursor : Qt::SizeBDiagCursor);
+                }
                 if (m_resizing && !(static_cast<QMouseEvent *>(event)->buttons() & Qt::LeftButton)) {
                     // let go in another window, whose release never comes here: done at the width it has
                     m_resizing = false;
@@ -267,6 +276,9 @@ protected:
                 if (m_resizing) {
                     const QWidget *area = parentWidget();
                     const int x = area->mapFromGlobal(globalMousePos(static_cast<QMouseEvent *>(event))).x();
+                    if (m_cornerLane >= 0 && m_cornerLane < m_stacks.size()) {
+                        m_stacks[m_cornerLane]->dragLast(globalMousePos(static_cast<QMouseEvent *>(event)).y() - m_cornerPressY, false, false);
+                    }
                     // the lane at the edge takes the change
                     const int lane = m_left ? m_widths.size() - 1 : 0;
                     const int others = totalWidth() - laneWidth(lane);
@@ -282,6 +294,10 @@ protected:
             case QEvent::MouseButtonRelease:
                 if (m_resizing && static_cast<QMouseEvent *>(event)->button() == Qt::LeftButton) {
                     m_resizing = false;
+                    if (m_cornerLane >= 0 && m_cornerLane < m_stacks.size()) {
+                        m_stacks[m_cornerLane]->dragLast(globalMousePos(static_cast<QMouseEvent *>(event)).y() - m_cornerPressY, false, true);
+                    }
+                    m_cornerLane = -1;
                     if (resized) resized(true);
                     if (!isDocked() && moved) moved(m_left, m_spot);
                     update();
@@ -661,6 +677,12 @@ private:
         return wanted;
     }
 
+    /// Whether \p pos on the grip is at the group's bottom corner, where a drag sizes both ways
+    bool atCorner(const QPoint &pos) const
+    {
+        return pos.y() >= m_grip->height() - 24;
+    }
+
     /// The resize grip covers the inner edge, only while the panels are shown
     void placeGrip()
     {
@@ -711,6 +733,8 @@ private:
     QElapsedTimer m_clock;
     QVector<QPair<qint64, QPoint>> m_trail; ///< where the pointer was while dragging, by time
     bool m_slow {false};
+    int m_cornerLane {-1}; ///< the lane whose last panel a corner drag sizes, or -1
+    int m_cornerPressY {0};
 };
 
 /**
