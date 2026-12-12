@@ -258,6 +258,7 @@ Answered in the session that wrote this (questions only, nothing to build): fill
 - [x] Rotate and zoom with one held key: sideways movement turns the canvas, up and down zooms (a key like Space+drag or a mouse button; pick from the existing view gestures so it fits, not as an extra mode).
 
 **G. Right-click menu** (one session): rethink from intent (what an artist reaches for over the canvas): better UI/UX, more useful, quicker to react; decide whether it becomes a ring (F).
+[x] First version built (`KisStudioCanvasRing`; not yet tried in the app): ring, drops, size in the middle, undo/redo/straighten, fling. [ ] Left: the layers under the pen; the artist's own slots (Rings' gestures); Straighten's icon.
 Design (Dec 12; build it, no further OK needed): it is Krita's popup palette (`libs/ui/kis_popup_palette.cpp`, barely touched). Replace it in the Studio, keep Krita's for classic.
 - What it is for: what the hand reaches for mid-stroke without travelling to the chrome: a brush, a color, the size, undo, the layer under the pen, the view put straight.
 - One ring, the Rings' engine (`KisStudioRings`: tap leaves it open for a click, held right click flicks toward a slot and picks on release, so a repeated pick becomes a motion). It replaces the Rings group on the Keys page (F).
@@ -266,11 +267,11 @@ Design (Dec 12; build it, no further OK needed): it is Krita's popup palette (`l
 - Under the ring, one row: undo, redo, the layers with paint under the pen (Krita's pick-layer list), view straight (rotation and flip reset).
 - Appears at the pointer at once, whole, on glass (`KisStudioMotion::showFaded`); thumbnails cached so it opens in one frame; hover lights at once; it never covers the spot under the pen (opens centered on it, the middle is see-through).
 
-**H. Panel layout** (one session; `layout.md`): panels jump to unexpected places, their snap boxes seem larger or smaller than what is seen, and snapping misses where expected. A slow drag near another panel doesn't snap (snap only at fast and medium speed). With "Next" 5 (corner resize).
+**H. Panel layout** (one session; `layout.md`): [x] a slow approach doesn't snap (`followSpeed`; not yet tried in the app). [ ] The rest: panels jump to unexpected places, their snap boxes seem larger or smaller than what is seen, and snapping misses where expected. A slow drag near another panel doesn't snap (snap only at fast and medium speed). With "Next" 5 (corner resize).
 
-**I. Pressure curve presets**: save pen pressure curves; small thumbnails above the curve to switch and compare, one to add, an X on hover to delete.
+**I. Pressure curve presets** [x] (`pressurePresets`; not yet tried in the app): save pen pressure curves; small thumbnails above the curve to switch and compare, one to add, an X on hover to delete.
 
-**J. References from anywhere**: a drop from the file explorer works; from a browser (Pinterest and the like) it does not: take web URLs (download), an `<img>` in dropped HTML, and Windows' virtual files (FileGroupDescriptor/FileContents). Check in the app with Chrome and Firefox.
+**J. References from anywhere** [x] (`fetch`; not yet tried with Chrome or Firefox): a drop from the file explorer works; from a browser (Pinterest and the like) it does not: take web URLs (download), an `<img>` in dropped HTML, and Windows' virtual files (FileGroupDescriptor/FileContents). Check in the app with Chrome and Firefox.
 
 **K. Fill and selection as one engine** (proposal first, owner wants suggestions): enclose-and-fill without gaps (CSP's 隙間無く囲って塗る), lasso fill, paint-unfilled-area brush, fill referring to other layers (https://tips.clip-studio.com/en-us/articles/6283); unified with lasso, Area and the selection tap (D's last item).
 Proposal (Dec 12, awaiting the owner's pick): one engine, two results. Select and Fill take the same gestures: a tap is the area under it (`KisColorDrop`'s area, line art across layers, auto gap), a drag is a lasso around everything to take (enclosed regions with their gaps closed, under the lines: Krita's Enclose and Fill underneath), Shift adds, Alt takes away; Fill also scrubs (a stroke over leftover pixels gives them the neighbouring fill). With a selection tool the result is a selection, with Fill it is color. Straight edges by holding the pen still mid-lasso. Also "Select last stroke" (right-click menu) and painting the selection with any brush.
