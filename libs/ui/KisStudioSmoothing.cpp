@@ -501,6 +501,19 @@ qreal KisStudioSmoothing::amountToDistance(qreal amount)
     return minDistance * std::pow(maxDistance / minDistance, qBound(0.0, amount, 1.0));
 }
 
+qreal KisStudioSmoothing::lassoReach(KoCanvasBase *canvas)
+{
+    KisCanvas2 *kisCanvas = dynamic_cast<KisCanvas2 *>(canvas);
+    KisViewManager *view = kisCanvas ? kisCanvas->viewManager() : nullptr;
+    if (!view || !view->toolManager()) return 0;
+    KisToolFreehand *tool = dynamic_cast<KisToolFreehand *>(
+        view->toolManager()->toolById(canvas, QStringLiteral("KritaShape/KisToolBrush")));
+    KisSmoothingOptionsSP options = tool ? tool->smoothingOptions() : KisSmoothingOptionsSP();
+    if (!options || !smooths(options->smoothingType())) return 0;
+    // a string the line is pulled on: half the brush's reach feels as steady, without lagging as far behind
+    return 0.5 * options->smoothnessDistanceMin();
+}
+
 qreal KisStudioSmoothing::amount(KisMainWindow *mainWindow)
 {
     KisSmoothingOptionsSP options = KisStudioSmoothing::options(mainWindow);

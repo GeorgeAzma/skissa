@@ -470,7 +470,8 @@ void KisToolFreehandHelper::initPaintImpl(qreal startAngle,
     // If airbrushing, paint an initial dab immediately. This is a workaround for an issue where
     // some paintops (Dyna, Particle, Sketch) might never initialize their spacing/timing
     // information until paintAt is called.
-    if (airbrushing && !m_d->replaying) {
+    // Every brush paints its first dab at the press, so a tap shows at once rather than when the pen lifts.
+    if (!m_d->replaying) {
         paintAt(pi);
     }
 }

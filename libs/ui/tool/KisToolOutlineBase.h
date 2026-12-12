@@ -71,6 +71,10 @@ private:
     /// A selection's line, held still at its end: the clean shape it roughly drew (KisSelectionGestures)
     QVector<QPointF> m_snapped;
     QPointF m_stillAt;
+    /// How far the freehand line trails the pen, in screen pixels (the brush's smoothing)
+    qreal m_reach {0};
+    /// Whether the pen left the stroke's start, though a trailing line may not have yet
+    bool m_strayed {false};
     QTimer m_hold;
     ToolType m_type;
     int m_numberOfContinuedModePoints;

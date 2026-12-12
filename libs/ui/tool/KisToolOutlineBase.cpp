@@ -21,6 +21,7 @@
 
 #include "KisToolOutlineBase.h"
 #include "KisSelectionGestures.h"
+#include "KisStudioSmoothing.h"
 #include <kis_image.h>
 #include "input/KisInputActionGroup.h"
 
@@ -235,6 +236,8 @@ void KisToolOutlineBase::beginPrimaryAction(KoPointerEvent *event)
     } else {
         m_numberOfContinuedModePoints = 0;
         m_points.append(convertToPixelCoord(event));
+        m_reach = m_type == SELECT ? KisStudioSmoothing::lassoReach(canvas()) : 0;
+        m_strayed = false;
     }
 }
 
@@ -251,9 +254,7 @@ void KisToolOutlineBase::continuePrimaryAction(KoPointerEvent *event)
     QPointF point = convertToPixelCoord(event);
     if (m_type == SELECT && !m_continuedMode && !m_points.isEmpty()) {
         const qreal zoom = QLineF(pixelToView(QPointF(0, 0)), pixelToView(QPointF(1, 0))).length();
-        if (KisSelectionGestures::followsEdges() && image()) {
-            point = KisSelectionGestures::onEdge(image()->projection(), m_points.last(), point, KisSelectionGestures::edgeBand / qMax(zoom, 0.01));
-        }
+        if (QLineF(pixelToView(point), pixelToView(m_points.first())).length() > 4) m_strayed = true;
         // a rough box or ellipse held still at its end snaps clean
         if (QLineF(pixelToView(point), pixelToView(m_stillAt)).length() > 4) {
             m_stillAt = point;
@@ -262,6 +263,17 @@ void KisToolOutlineBase::continuePrimaryAction(KoPointerEvent *event)
                 canvas()->updateCanvas(canvas()->canvasWidget()->rect());
             }
             m_hold.start(KisSelectionGestures::holdMs);
+        }
+        if (m_reach > 0) {
+            // the line is pulled behind the pen on a string, so a shaky hand draws it steady
+            QLineF pull(m_points.last(), point);
+            const qreal reach = m_reach / qMax(zoom, 0.01);
+            if (pull.length() <= reach) return;
+            pull.setLength(pull.length() - reach);
+            point = pull.p2();
+        }
+        if (KisSelectionGestures::followsEdges() && image()) {
+            point = KisSelectionGestures::onEdge(image()->projection(), m_points.last(), point, KisSelectionGestures::edgeBand / qMax(zoom, 0.01));
         }
     }
     m_points.append(point);
@@ -280,7 +292,7 @@ void KisToolOutlineBase::endPrimaryAction(KoPointerEvent *event)
     }
     if (m_type == SELECT && !m_continuedMode && event->spontaneous()) {
         // a click, not a drag: the selection goes on as corners
-        bool still = true;
+        bool still = !m_strayed;
         for (const QPointF &p : qAsConst(m_points)) {
             if (QLineF(pixelToView(p), pixelToView(m_points.first())).length() > 4) still = false;
         }

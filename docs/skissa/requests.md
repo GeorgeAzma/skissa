@@ -197,9 +197,13 @@ Not decided (owner unsure; bring a proposal, don't build): 3 one brush sorting (
   Done: cursors over a sample stroke, swatches for checkerboard, pixel grid and selection; the Changed view lists only changed rows, each with a reset; six sections (Canvas under Appearance, Files under System) with quiet sentence-case headings; More folds in Cursors, Interface, Saving, Starting and Speed. Squint past 300% showed only grey (the read came back mostly empty) and is fixed. The pad's "°" needs a tilting pen to see; the source is right.
 
 ## Next (Dec 7, owner: "finish everything, start with lasso smoothing and push brush")
-1. Lasso smoothing: the lasso's freehand line goes through the brush's own smoothing (one law, same setting and feel); `KisToolOutlineBase` has none yet. Part of D; then the rest of D.
+1. [x] Lasso smoothing: the freehand line trails the pen on a string from the brush's smoothing (`tools.md`). Then the rest of D.
 2. Push as a brush (answer 25, "Tools" and "Tags, brushes" above): a Skissa entry in the brush list (not a preset file: Liquify isn't a paint engine, presets must open in Krita); size by ratio, pressure sets strength, smoothing; Liquify's modes (push, grow, shrink, twirl) on its bar so it replaces the Liquify tool; several selected layers.
 3. Then: finish B (timeline, its session holds uncommitted edits), E, and the open items above, in list order.
+4. [ ] Reference panels feel odd: rethink references from intent (an image the artist looks at while painting) before fixing details.
+5. [ ] Panels can't be resized from a corner: a corner drag sizes both edges at once.
+6. [x] Brush latency vs hold to sample: hold to sample never waited; Krita's helper painted no dab at the press (only on a move, or at release for a tap). Every brush now dabs at the press (`initPaintImpl`); a hold still cancels it to sample.
+7. [ ] Release the finished changes (owner asked Dec 7): blocked while other sessions' edits sit uncommitted (`skissa-release.py` needs a clean tree); release once they commit.
 
 ## Second list (Dec 6, evening; work in this order, one fresh session per area)
 
