@@ -5,6 +5,7 @@
  */
 
 #include <QApplication>
+#include <QBuffer>
 #include <QClipboard>
 #include <QCursor>
 #include <QFile>
@@ -17,9 +18,13 @@
 #include <QKeyEvent>
 #include <QMenu>
 #include <QMimeData>
+#include <QNetworkAccessManager>
+#include <QNetworkReply>
+#include <QNetworkRequest>
 #include <QPainter>
 #include <QPainterPath>
 #include <QPointer>
+#include <QRegularExpression>
 #include <functional>
 #include <QTimer>
 #include <QToolTip>
@@ -190,7 +195,7 @@ protected:
             // nothing to look at yet: the whole panel is the place to put pictures, a click or a drop
             const QColor ink = palette().color(QPalette::Text);
             const QRectF area = QRectF(rect()).adjusted(1, 1, -1, -1);
-            const bool lit = m_dropping || underMouse();
+            const bool lit = m_dropping || m_fetching > 0 || underMouse();
             painter.setPen(QPen(withAlpha(ink, lit ? 0.35 : 0.18), 1.5, Qt::DashLine, Qt::RoundCap));
             painter.setBrush(withAlpha(ink, m_dropping ? 0.10 : lit ? 0.06 : 0.03));
             painter.drawPath(KisModernStyle::squircle(area, KisModernStyle::cardRadius));
@@ -427,7 +432,8 @@ protected:
 
     void dragEnterEvent(QDragEnterEvent *event) override
     {
-        if (event->mimeData()->hasUrls() || event->mimeData()->hasImage()) {
+        const QMimeData *data = event->mimeData();
+        if (data->hasUrls() || data->hasImage() || data->hasHtml() || data->text().trimmed().startsWith(QLatin1String("http"))) {
             event->acceptProposedAction();
             m_dropping = true;
             update();
@@ -741,8 +747,83 @@ private:
             const QString path = folder() + QLatin1Char('/') + QUuid::createUuid().toString(QUuid::WithoutBraces) + QStringLiteral(".png");
             if (!image.isNull() && image.save(path)) paths << path;
         }
+        if (paths.isEmpty()) {
+            // from a browser: the picture's own address in the dropped HTML, else the links
+            QList<QUrl> web;
+            if (data->hasHtml()) {
+                static const QRegularExpression img(QStringLiteral("<img[^>]*\\ssrc\\s*=\\s*[\"']([^\"']+)[\"']"),
+                                                    QRegularExpression::CaseInsensitiveOption);
+                const QRegularExpressionMatch match = img.match(data->html());
+                if (match.hasMatch()) web << QUrl(match.captured(1).replace(QStringLiteral("&amp;"), QStringLiteral("&")));
+            }
+            if (web.isEmpty()) {
+                Q_FOREACH (const QUrl &url, data->urls()) {
+                    if (!url.isLocalFile()) web << url;
+                }
+            }
+            if (web.isEmpty() && data->hasText()) {
+                const QUrl url(data->text().trimmed());
+                if (url.scheme().startsWith(QLatin1String("http")) || url.scheme() == QLatin1String("data")) web << url;
+            }
+            for (const QUrl &url : web) fetch(url, 1);
+            return !web.isEmpty();
+        }
         add(paths);
         return !paths.isEmpty();
+    }
+
+    /// Saves the picture's bytes into the references folder; false when they aren't a picture
+    bool keep(const QByteArray &bytes)
+    {
+        QBuffer buffer;
+        buffer.setData(bytes);
+        if (!buffer.open(QIODevice::ReadOnly)) return false;
+        const QByteArray format = QImageReader::imageFormat(&buffer);
+        if (format.isEmpty() || QImage::fromData(bytes).isNull()) return false;
+        QDir().mkpath(folder());
+        const QString path = folder() + QLatin1Char('/') + QUuid::createUuid().toString(QUuid::WithoutBraces) + QLatin1Char('.')
+            + QString::fromLatin1(format);
+        QFile file(path);
+        if (!file.open(QIODevice::WriteOnly) || file.write(bytes) != bytes.size()) return false;
+        file.close();
+        add({path});
+        return true;
+    }
+
+    /// Fetches a picture from the web; a page is followed once to the picture it shares (og:image)
+    void fetch(const QUrl &url, int followPages)
+    {
+        if (url.scheme() == QLatin1String("data")) {
+            const QString text = url.toString(QUrl::FullyEncoded);
+            const int comma = text.indexOf(QLatin1Char(','));
+            if (comma > 0 && text.left(comma).endsWith(QLatin1String(";base64"))) {
+                keep(QByteArray::fromBase64(text.mid(comma + 1).toLatin1()));
+            }
+            return;
+        }
+        if (!url.isValid() || !url.scheme().startsWith(QLatin1String("http"))) return;
+        if (!m_net) m_net = new QNetworkAccessManager(this);
+        QNetworkRequest request(url);
+        request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
+        request.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("Mozilla/5.0"));
+        QNetworkReply *reply = m_net->get(request);
+        m_fetching++;
+        update();
+        QPointer<ReferencesView> self(this);
+        connect(reply, &QNetworkReply::finished, this, [self, reply, followPages]() {
+            reply->deleteLater();
+            if (!self) return;
+            self->m_fetching--;
+            self->update();
+            if (reply->error() != QNetworkReply::NoError) return;
+            const QByteArray bytes = reply->readAll();
+            if (self->keep(bytes) || followPages <= 0) return;
+            static const QRegularExpression shared(
+                QStringLiteral("<meta[^>]*(?:property|name)\\s*=\\s*[\"'](?:og:image|twitter:image)[\"'][^>]*content\\s*=\\s*[\"']([^\"']+)[\"']"),
+                QRegularExpression::CaseInsensitiveOption);
+            const QRegularExpressionMatch match = shared.match(QString::fromUtf8(bytes));
+            if (match.hasMatch()) self->fetch(reply->url().resolved(QUrl(match.captured(1))), followPages - 1);
+        });
     }
 
     void addFromFiles()
@@ -788,6 +869,8 @@ private:
     int m_hoverTab {-1};
     qreal m_tabs {0}; ///< how much the tabs show over the picture
     bool m_dropping {false}; ///< pictures are dragged over it
+    QNetworkAccessManager *m_net {nullptr};
+    int m_fetching {0}; ///< pictures on their way from the web
     QVariantAnimation m_fade;
     QTimer m_offerEnd;
     bool m_pressed {false};
