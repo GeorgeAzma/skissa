@@ -33,7 +33,7 @@ The owner wants selection/lasso, fill and brushes to work as one system with no 
 - Skipped for now: editable vector strokes (a stroke layer kept as data: vector eraser, width by brushing, re-brushing).
 
 ## Canvas speed (wanted, principled)
-- [ ] Transform's preview turns full quality once it rests (Krita's LoD strokes run full size only at the end).
+- [ ] Transform's preview turns full quality once it rests (Krita's LoD strokes run full size only at the end): the whole image is in LoD for the stroke (`InplaceTransformStrokeStrategy`, `forceLodMode || slow` in `kis_tool_transform.cc`), so a sharp rest needs the LoD0 jobs run mid-stroke and the canvas switched back; a big engine change, not started.
 - [ ] Everything at the display's full refresh rate: find what caps frames (compressors, timers, the canvas update path).
 
 ## Timeline (`KisStudioTimeline`)
