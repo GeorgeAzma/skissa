@@ -11,6 +11,7 @@
 #include <QScopedPointer>
 
 #include "kis_transform_strategy_base.h"
+#include <kis_smoothing_options.h>
 
 class QPointF;
 class QPainter;
@@ -40,7 +41,7 @@ public:
 
     bool beginPrimaryAction(KoPointerEvent *event) override;
     /// How far the next strokes trail the pen, in screen pixels
-    void setReach(qreal reach);
+    void setSmoothing(KisSmoothingOptionsSP options);
     void continuePrimaryAction(KoPointerEvent *event) override;
     bool endPrimaryAction(KoPointerEvent *event) override;
     void hoverActionCommon(KoPointerEvent *event) override;

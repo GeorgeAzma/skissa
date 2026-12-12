@@ -42,6 +42,12 @@ public:
 
     SelectionMode tryOverrideSelectionMode(KisSelectionSP activeSelection, SelectionMode currentMode, SelectionAction currentAction) const;
 
+    /// Whether drawn selections follow the line art (Stay inside the lines, shared with brushes)
+    static bool followsLines();
+    /// Turns \p selection, as drawn, into the line art's areas it means (KisColorDrop::followLines); false where
+    /// the picture has none, leaving it as drawn. Run in the selection's stroke.
+    static bool followLines(KisImageWSP image, KisPixelSelectionSP selection);
+
 
 private:
     QPointer<KisCanvas2> m_canvas;

@@ -55,10 +55,13 @@ void KisToolSelectElliptical::finishRect(const QRectF &rect, qreal roundCornersX
         return;
     }
 
-    const SelectionMode mode =
+    const SelectionMode drawnMode =
         helper.tryOverrideSelectionMode(kisCanvas->viewManager()->selection(),
                                         selectionMode(),
                                         selectionAction());
+    // following the line art takes pixels
+    const bool followLines = KisSelectionToolHelper::followsLines();
+    const SelectionMode mode = followLines ? PIXEL_SELECTION : drawnMode;
 
     if (mode == PIXEL_SELECTION) {
         KisProcessingApplicator applicator(currentImage(),
@@ -79,7 +82,7 @@ void KisToolSelectElliptical::finishRect(const QRectF &rect, qreal roundCornersX
         getRotatedPath(path, rect.center(), getRotationAngle());
 
         KUndo2Command *cmd = new KisCommandUtils::LambdaCommand(
-            [tmpSel, antiAlias, grow, feather, path]() mutable
+            [tmpSel, antiAlias, grow, feather, path, followLines, image = KisImageWSP(currentImage())]() mutable
             -> KUndo2Command * {
                 KisPainter painter(tmpSel);
                 painter.setPaintColor(KoColor(Qt::black, tmpSel->colorSpace()));
@@ -90,6 +93,7 @@ void KisToolSelectElliptical::finishRect(const QRectF &rect, qreal roundCornersX
                 painter.setStrokeStyle(KisPainter::StrokeStyleNone);
 
                 painter.paintPainterPath(path);
+                const bool followed = followLines && KisSelectionToolHelper::followLines(image, tmpSel);
 
                 if (grow > 0) {
                     KisGrowSelectionFilter biggy(grow, grow);
@@ -111,7 +115,7 @@ void KisToolSelectElliptical::finishRect(const QRectF &rect, qreal roundCornersX
                                                                      feather));
                 }
 
-                if (grow == 0 && feather == 0) {
+                if (grow == 0 && feather == 0 && !followed) {
                     tmpSel->setOutlineCache(path);
                 } else {
                     tmpSel->invalidateOutlineCache();

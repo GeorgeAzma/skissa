@@ -21,7 +21,7 @@
 
 #include "KisToolOutlineBase.h"
 #include "KisSelectionGestures.h"
-#include "KisStudioSmoothing.h"
+#include "KisStrokeSmoother.h"
 #include <kis_image.h>
 #include "input/KisInputActionGroup.h"
 
@@ -32,6 +32,9 @@ KisToolOutlineBase::KisToolOutlineBase(KoCanvasBase * canvas, ToolType type, con
     , m_numberOfContinuedModePoints(0)
     , m_hasUserInteractionRunning(false)
 {
+    connect(&m_poll, &QTimer::timeout, this, [this]() {
+        if (m_smoother && mode() == KisTool::PAINT_MODE) appendLine(m_smoother->poll());
+    });
     m_hold.setSingleShot(true);
     connect(&m_hold, &QTimer::timeout, this, [this]() {
         if (mode() != KisTool::PAINT_MODE || m_continuedMode) return;
@@ -236,8 +239,29 @@ void KisToolOutlineBase::beginPrimaryAction(KoPointerEvent *event)
     } else {
         m_numberOfContinuedModePoints = 0;
         m_points.append(convertToPixelCoord(event));
-        m_reach = m_type == SELECT ? KisStudioSmoothing::lassoReach(canvas()) : 0;
         m_strayed = false;
+    }
+    m_smoother.reset();
+    m_poll.stop();
+    if (m_type == SELECT) {
+        KisCanvas2 *kisCanvas = dynamic_cast<KisCanvas2 *>(canvas());
+        const qreal zoom = kisCanvas ? kisCanvas->coordinatesConverter()->effectiveZoom() : 1.0;
+        m_smoother.reset(new KisStrokeSmoother(KisStrokeSmoother::brushOptions(canvas()), zoom));
+        m_smoother->begin(m_points.last(), event->pressure(), event->pos(), event->time());
+        if (m_smoother->stabilizes()) m_poll.start(m_smoother->pollInterval());
+    }
+}
+
+void KisToolOutlineBase::appendLine(const QVector<QPointF> &points)
+{
+    if (points.isEmpty()) return;
+    const qreal zoom = QLineF(pixelToView(QPointF(0, 0)), pixelToView(QPointF(1, 0))).length();
+    for (QPointF point : points) {
+        if (!m_points.isEmpty() && KisSelectionGestures::followsEdges() && image()) {
+            point = KisSelectionGestures::onEdge(image()->projection(), m_points.last(), point, KisSelectionGestures::edgeBand / qMax(zoom, 0.01));
+        }
+        m_points.append(point);
+        updateFeedback();
     }
 }
 
@@ -251,9 +275,8 @@ void KisToolOutlineBase::continuePrimaryAction(KoPointerEvent *event)
         return;
     }
 
-    QPointF point = convertToPixelCoord(event);
+    const QPointF point = convertToPixelCoord(event);
     if (m_type == SELECT && !m_continuedMode && !m_points.isEmpty()) {
-        const qreal zoom = QLineF(pixelToView(QPointF(0, 0)), pixelToView(QPointF(1, 0))).length();
         if (QLineF(pixelToView(point), pixelToView(m_points.first())).length() > 4) m_strayed = true;
         // a rough box or ellipse held still at its end snaps clean
         if (QLineF(pixelToView(point), pixelToView(m_stillAt)).length() > 4) {
@@ -264,17 +287,10 @@ void KisToolOutlineBase::continuePrimaryAction(KoPointerEvent *event)
             }
             m_hold.start(KisSelectionGestures::holdMs);
         }
-        if (m_reach > 0) {
-            // the line is pulled behind the pen on a string, so a shaky hand draws it steady
-            QLineF pull(m_points.last(), point);
-            const qreal reach = m_reach / qMax(zoom, 0.01);
-            if (pull.length() <= reach) return;
-            pull.setLength(pull.length() - reach);
-            point = pull.p2();
-        }
-        if (KisSelectionGestures::followsEdges() && image()) {
-            point = KisSelectionGestures::onEdge(image()->projection(), m_points.last(), point, KisSelectionGestures::edgeBand / qMax(zoom, 0.01));
-        }
+    }
+    if (m_smoother) {
+        appendLine(m_smoother->add(point, event->pressure(), event->pos(), event->time()));
+        return;
     }
     m_points.append(point);
     updateFeedback();
@@ -284,6 +300,11 @@ void KisToolOutlineBase::endPrimaryAction(KoPointerEvent *event)
 {
     CHECK_MODE_SANITY_OR_RETURN(KisTool::PAINT_MODE);
     setMode(KisTool::HOVER_MODE);
+    m_poll.stop();
+    if (m_smoother) {
+        if (m_movedCorner < 0) appendLine(m_smoother->end());
+        m_smoother.reset();
+    }
     if (m_movedCorner >= 0) {
         m_movedCorner = -1;
         canvas()->updateCanvas(canvas()->canvasWidget()->rect());
@@ -418,6 +439,8 @@ void KisToolOutlineBase::endStroke()
     m_hasUserInteractionRunning = false;
 
     m_hold.stop();
+    m_poll.stop();
+    m_smoother.reset();
     if (!m_snapped.isEmpty()) m_points = m_snapped;
     m_snapped.clear();
     finishOutline(m_points);
@@ -437,6 +460,8 @@ void KisToolOutlineBase::cancelStroke()
     m_hasUserInteractionRunning = false;
 
     m_hold.stop();
+    m_poll.stop();
+    m_smoother.reset();
     m_snapped.clear();
     m_points.clear();
     endShape();

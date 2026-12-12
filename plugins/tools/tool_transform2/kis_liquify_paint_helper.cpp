@@ -18,6 +18,7 @@
 #include "kis_coordinates_converter.h"
 #include "kis_liquify_paintop.h"
 #include "kis_liquify_properties.h"
+#include <tool/KisStrokeSmoother.h>
 
 struct KisLiquifyPaintHelper::Private
 {
@@ -38,7 +39,8 @@ struct KisLiquifyPaintHelper::Private
     QElapsedTimer strokeTime;
 
     bool hasPaintedAtLeastOnce;
-    qreal reach {0};
+    KisSmoothingOptionsSP smoothing;
+    QScopedPointer<KisStrokeSmoother> smoother;
 
     KisDistanceInformation previousDistanceInfo;
     KisPaintOpUtils::PositionHistory lastOutlinePos;
@@ -90,6 +92,26 @@ void KisLiquifyPaintHelper::startPaint(KoPointerEvent *event, const KoCanvasReso
 
     m_d->updatePreviousPaintInfo(pi);
     m_d->hasPaintedAtLeastOnce = false;
+    m_d->smoother.reset();
+    if (m_d->smoothing) {
+        m_d->smoother.reset(new KisStrokeSmoother(m_d->smoothing, m_d->converter->effectiveZoom()));
+        m_d->smoother->begin(pi.pos(), pi.pressure(), event->pos(), event->time());
+    }
+}
+
+void KisLiquifyPaintHelper::paintTo(const QVector<QPointF> &points, const KisPaintInformation &input)
+{
+    for (const QPointF &point : points) {
+        KisPaintInformation pi(input);
+        pi.setPos(point);
+        KisPaintOpUtils::paintLine(*m_d->paintOp.data(),
+                                   m_d->previousPaintInfo,
+                                   pi,
+                                   &m_d->currentDistance,
+                                   false, false);
+        m_d->updatePreviousPaintInfo(pi);
+        m_d->hasPaintedAtLeastOnce = true;
+    }
 }
 
 void KisLiquifyPaintHelper::continuePaint(KoPointerEvent *event)
@@ -99,29 +121,24 @@ void KisLiquifyPaintHelper::continuePaint(KoPointerEvent *event)
     KisPaintInformation pi =
         m_d->infoBuilder->continueStroke(event, m_d->strokeTime.elapsed());
 
-    if (m_d->reach > 0) {
-        // the brush is pulled behind the pen on a string, so a shaky hand pushes steadily
-        QLineF pull(m_d->previousPaintInfo.pos(), pi.pos());
-        const qreal reach = m_d->reach / qMax(m_d->converter->effectiveZoom(), 0.01);
-        if (pull.length() <= reach) return;
-        pull.setLength(pull.length() - reach);
-        pi.setPos(pull.p2());
+    if (m_d->smoother) {
+        // the stabilizer moves on with the pen's reports
+        QVector<QPointF> points = m_d->smoother->add(pi.pos(), pi.pressure(), event->pos(), event->time());
+        points += m_d->smoother->poll();
+        paintTo(points, pi);
+        return;
     }
-
-    KisPaintOpUtils::paintLine(*m_d->paintOp.data(),
-                               m_d->previousPaintInfo,
-                               pi,
-                               &m_d->currentDistance,
-                               false, false);
-
-    m_d->updatePreviousPaintInfo(pi);
-    m_d->hasPaintedAtLeastOnce = true;
+    paintTo({pi.pos()}, pi);
 }
 
 bool KisLiquifyPaintHelper::endPaint(KoPointerEvent *event)
 {
     KIS_ASSERT_RECOVER(m_d->paintOp) { return false; }
 
+    if (m_d->smoother) {
+        paintTo(m_d->smoother->end(), m_d->previousPaintInfo);
+        m_d->smoother.reset();
+    }
     if (!m_d->hasPaintedAtLeastOnce) {
         KisPaintInformation pi =
             m_d->infoBuilder->continueStroke(event, m_d->strokeTime.elapsed());
@@ -134,9 +151,9 @@ bool KisLiquifyPaintHelper::endPaint(KoPointerEvent *event)
     return !m_d->hasPaintedAtLeastOnce;
 }
 
-void KisLiquifyPaintHelper::setReach(qreal reach)
+void KisLiquifyPaintHelper::setSmoothing(KisSmoothingOptionsSP options)
 {
-    m_d->reach = reach;
+    m_d->smoothing = options;
 }
 
 void KisLiquifyPaintHelper::hoverPaint(KoPointerEvent *event)

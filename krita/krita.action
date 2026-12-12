@@ -2829,7 +2829,7 @@
       <icon>studio_enclose</icon>
       <text>Stay &amp;Inside the Lines</text>
       <whatsThis/>
-      <toolTip>Strokes keep to the area of the line art they start in</toolTip>
+      <toolTip>Strokes keep to the area they start in; selections take the areas they circle</toolTip>
       <iconText>Inside lines</iconText>
       <activationFlags>0</activationFlags>
       <activationConditions>0</activationConditions>

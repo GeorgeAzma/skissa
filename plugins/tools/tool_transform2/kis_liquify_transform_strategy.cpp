@@ -144,9 +144,9 @@ bool KisLiquifyTransformStrategy::acceptsClicks() const
     return true;
 }
 
-void KisLiquifyTransformStrategy::setReach(qreal reach)
+void KisLiquifyTransformStrategy::setSmoothing(KisSmoothingOptionsSP options)
 {
-    m_d->helper.setReach(reach);
+    m_d->helper.setSmoothing(options);
 }
 
 bool KisLiquifyTransformStrategy::beginPrimaryAction(KoPointerEvent *event)

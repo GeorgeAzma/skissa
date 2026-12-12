@@ -31,6 +31,8 @@ public:
 
     /// The smoothing of the brush tool in use in \p mainWindow's view; null when that tool has none
     static KisSmoothingOptionsSP options(KisMainWindow *mainWindow);
+    /// The brush tool's smoothing in \p canvas's view, whichever tool is in use; null without one
+    static KisSmoothingOptionsSP brushOptions(KoCanvasBase *canvas);
     /// 0 when off, up to 1; -1 without smoothing to show
     static qreal amount(KisMainWindow *mainWindow);
     /// Off at 0; turning it on picks the kind used last (weighted at first)
@@ -45,8 +47,6 @@ public:
     static void reset(KisMainWindow *mainWindow);
     /// Whether the brush in use paints whole pixels (pixel art), where pixel perfect lines are offered
     static bool pixelBrush(KisMainWindow *mainWindow);
-    /// How far, in screen pixels, a line pulled on a string (a lasso's, Push's) trails the pen: the brush tool's smoothing, 0 when off
-    static qreal lassoReach(KoCanvasBase *canvas);
 
     static qreal distanceToAmount(qreal distance);
     static qreal amountToDistance(qreal amount);

@@ -37,6 +37,8 @@
 #include "kis_action_manager.h"
 #include "kis_action.h"
 #include <QMenu>
+#include "KisColorDrop.h"
+#include "KisSettingsRegistry.h"
 
 
 KisSelectionToolHelper::KisSelectionToolHelper(KisCanvas2* canvas, const KUndo2MagicString& name)
@@ -433,4 +435,21 @@ SelectionMode KisSelectionToolHelper::tryOverrideSelectionMode(KisSelectionSP ac
     }
 
     return currentMode;
+}
+
+bool KisSelectionToolHelper::followsLines()
+{
+    return KisSettingsRegistry::instance()->value(QStringLiteral("StrokeInsideLines")).toBool();
+}
+
+bool KisSelectionToolHelper::followLines(KisImageWSP image, KisPixelSelectionSP selection)
+{
+    KisImageSP strong = image;
+    if (!strong || !selection) return false;
+    KisPixelSelectionSP lined = KisColorDrop::followLines(strong->projection(), strong->bounds(), selection);
+    if (!lined) return false;
+    selection->clear();
+    selection->applySelection(lined, SELECTION_ADD);
+    selection->invalidateOutlineCache();
+    return true;
 }

@@ -401,6 +401,7 @@ KisLineArtRegions::KisLineArtRegions(const std::vector<quint8> &wall, const QRec
         m_strand.assign(1, false);
         m_extents.assign(1, QRect(0, 0, width, height));
         m_nearStart.assign(2, 0);
+        m_enclosed.assign(1, {});
         return;
     }
 
@@ -479,6 +480,8 @@ KisLineArtRegions::KisLineArtRegions(const std::vector<quint8> &wall, const QRec
     // where each region is, and which strands touch
     m_extents.assign(size_t(m_count), QRect());
     std::vector<std::pair<qint32, qint32>> touching;
+    // strands beside wide regions, to find the strands one shape surrounds
+    std::vector<std::pair<qint32, qint32>> besideWide;
     for (int y = 0; y < height; y++) {
         int runStart = 0;
         for (int x = 0; x < width; x++) {
@@ -488,9 +491,13 @@ KisLineArtRegions::KisLineArtRegions(const std::vector<quint8> &wall, const QRec
                 m_extents[size_t(a)] |= QRect(runStart, y, x - runStart + 1, 1);
                 runStart = x + 1;
             }
-            if (!m_strand[size_t(a)]) continue;
-            if (x + 1 < width && labels[p + 1] != a && m_strand[size_t(labels[p + 1])]) touching.emplace_back(a, labels[p + 1]);
-            if (y + 1 < height && labels[p + width] != a && m_strand[size_t(labels[p + width])]) touching.emplace_back(a, labels[p + width]);
+            for (const qint32 b : {x + 1 < width ? labels[p + 1] : a, y + 1 < height ? labels[p + width] : a}) {
+                if (b == a) continue;
+                const bool strandA = m_strand[size_t(a)], strandB = m_strand[size_t(b)];
+                if (strandA && strandB) touching.emplace_back(a, b);
+                else if (strandA) besideWide.emplace_back(a, b);
+                else if (strandB) besideWide.emplace_back(b, a);
+            }
         }
     }
     const size_t one = touching.size();
@@ -502,6 +509,40 @@ KisLineArtRegions::KisLineArtRegions(const std::vector<quint8> &wall, const QRec
     for (int r = 0; r < m_count; r++) m_nearStart[size_t(r) + 1] += m_nearStart[size_t(r)];
     m_near.resize(touching.size());
     for (size_t i = 0; i < touching.size(); i++) m_near[i] = touching[i].second;
+
+    // a group of touching strands beside a single wide region lies inside it (hatching, shading strokes) and fills with it
+    std::vector<qint32> group(size_t(m_count), -1);
+    std::vector<std::vector<qint32>> groups;
+    for (int r = 0; r < m_count; r++) {
+        if (!m_strand[size_t(r)] || group[size_t(r)] >= 0) continue;
+        const qint32 g = qint32(groups.size());
+        groups.emplace_back();
+        std::vector<qint32> todo {r};
+        group[size_t(r)] = g;
+        while (!todo.empty()) {
+            const qint32 a = todo.back();
+            todo.pop_back();
+            groups.back().push_back(a);
+            for (qint32 i = m_nearStart[size_t(a)]; i < m_nearStart[size_t(a) + 1]; i++) {
+                const qint32 b = m_near[size_t(i)];
+                if (group[size_t(b)] < 0) {
+                    group[size_t(b)] = g;
+                    todo.push_back(b);
+                }
+            }
+        }
+    }
+    std::vector<qint32> wideOf(groups.size(), -1);
+    for (const auto &t : besideWide) {
+        qint32 &wide = wideOf[size_t(group[size_t(t.first)])];
+        wide = wide == -1 || wide == t.second ? t.second : -2;
+    }
+    m_enclosed.assign(size_t(m_count), {});
+    for (size_t g = 0; g < groups.size(); g++) {
+        if (wideOf[g] < 0) continue;
+        std::vector<qint32> &inside = m_enclosed[size_t(wideOf[g])];
+        inside.insert(inside.end(), groups[g].begin(), groups[g].end());
+    }
 }
 
 int KisLineArtRegions::regionAt(const QPoint &point) const
@@ -522,7 +563,12 @@ std::vector<bool> KisLineArtRegions::pick(const QPoint &point) const
     const int start = regionAt(point);
     if (start < 0) return taken;
     taken[size_t(start)] = true;
-    if (!m_strand[size_t(start)]) return taken;
+    if (!m_strand[size_t(start)]) {
+        if (size_t(start) < m_enclosed.size()) {
+            for (const qint32 r : m_enclosed[size_t(start)]) taken[size_t(r)] = true;
+        }
+        return taken;
+    }
     std::vector<qint32> todo {start};
     while (!todo.empty()) {
         const qint32 r = todo.back();

@@ -1543,6 +1543,18 @@ void KisStudioToolStrip::setOptionWidgets(const QList<QPointer<QWidget>> &widget
                 edges->setChecked(KisSelectionGestures::followsEdges());
                 connect(edges, &QToolButton::toggled, edges, [](bool on) { KisSelectionGestures::setFollowsEdges(on); });
             }
+            // drawn selections follow the line art, as strokes keep inside it: one switch for both
+            const QString tool = KisStudioTools::activeToolId();
+            KisMainWindow *window = windowOf(this);
+            QAction *inside = window ? window->actionCollection()->action(QStringLiteral("stroke_inside_lines")) : nullptr;
+            if (inside && (tool == QLatin1String("KisToolSelectOutline") || tool == QLatin1String("KisToolSelectRectangular")
+                           || tool == QLatin1String("KisToolSelectElliptical"))) {
+                QToolButton *lines = addButton(inside->icon(), i18nc("@info:tooltip a selection follows the line art", "Stay inside the lines"));
+                lines->setCheckable(true);
+                lines->setChecked(inside->isChecked());
+                connect(lines, &QToolButton::toggled, inside, &QAction::setChecked);
+                connect(inside, &QAction::toggled, lines, &QToolButton::setChecked);
+            }
             // the bar's Grow and Soft do what Krita's grow and feather did (kept while set, so nothing set is hidden);
             // the selection actions bar is a setting, not a tool's option
             if (QCheckBox *bar = withId<QCheckBox>(selection, QStringLiteral("sapCheckBox"))) tuck(bar->parentWidget());

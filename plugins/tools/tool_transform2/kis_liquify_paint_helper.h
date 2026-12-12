@@ -7,11 +7,15 @@
 #ifndef __KIS_LIQUIFY_PAINT_HELPER_H
 #define __KIS_LIQUIFY_PAINT_HELPER_H
 
+#include <QPointF>
 #include <QScopedPointer>
+#include <QVector>
+#include <kis_smoothing_options.h>
 
 class KisLiquifyTransformWorker;
 class KisCoordinatesConverter;
 class KoPointerEvent;
+class KisPaintInformation;
 class KisLiquifyProperties;
 class QPainterPath;
 class KoCanvasResourceProvider;
@@ -31,12 +35,15 @@ public:
 
     void hoverPaint(KoPointerEvent *event);
 
-    /// How far, in screen pixels, the stroke trails the pen on a string (the brush's smoothing), 0 for none
-    void setReach(qreal reach);
+    /// Steadies the stroke as the brush tool steadies its own (KisStrokeSmoother); null for none
+    void setSmoothing(KisSmoothingOptionsSP options);
 
     QPainterPath brushOutline(const KisLiquifyProperties &props);
 
 private:
+    /// Pushes along the line to each of \p points, the pen's other readings as \p input has them
+    void paintTo(const QVector<QPointF> &points, const KisPaintInformation &input);
+
     struct Private;
     const QScopedPointer<Private> m_d;
 };

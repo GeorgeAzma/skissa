@@ -174,8 +174,10 @@ void KisToolSelectContiguous::selectAt(const QPoint &pos, SelectionAction action
     int threshold = m_threshold;
     int opacitySpread = m_opacitySpread;
     int closeGap = m_closeGap;
-    // Auto, as the fill's: closing gaps as wide as the lines here are
-    if (closeGap == 0) closeGap = KisColorDrop::autoGap(currentImage()->projection(), pos, rc);
+    // Auto, as the fill's: on line art the area the lines enclose, as a fill finds it; elsewhere gaps as wide as the lines here are closed
+    const bool byRegions = closeGap == 0 && contiguousSelectionMode == FloodFill
+        && KisColorDrop::linesAt(currentImage(), pos);
+    if (closeGap == 0 && !byRegions) closeGap = KisColorDrop::autoGap(currentImage()->projection(), pos, rc);
     bool useSelectionAsBoundary = m_useSelectionAsBoundary;
     bool antiAlias = antiAliasSelection();
     int grow = growSelection();
@@ -212,7 +214,18 @@ void KisToolSelectContiguous::selectAt(const QPoint &pos, SelectionAction action
                  selection,
                  pos,
                  sourceDevice,
-                 existingSelection]() mutable -> KUndo2Command * {
+                 existingSelection,
+                 byRegions,
+                 image = KisImageWSP(currentImage())]() mutable -> KUndo2Command * {
+                    if (byRegions) {
+                        KisImageSP strong = image;
+                        KisSelectionSP inside = strong ? KisColorDrop::insideLines(strong, nullptr, pos, nullptr) : nullptr;
+                        if (inside) {
+                            selection->applySelection(inside->pixelSelection(), SELECTION_REPLACE);
+                            selection->invalidateOutlineCache();
+                            return 0;
+                        }
+                    }
                     KisFillPainter fillpainter(dev);
                     fillpainter.setHeight(rc.height());
                     fillpainter.setWidth(rc.width());

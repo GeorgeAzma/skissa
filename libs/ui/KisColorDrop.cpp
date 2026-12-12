@@ -1567,6 +1567,69 @@ KisSelectionSP KisColorDrop::insideLines(KisImageSP image, KisNodeSP node, const
     }
 }
 
+KisPixelSelectionSP KisColorDrop::followLines(KisPaintDeviceSP picture, const QRect &bounds, KisPixelSelectionSP drawn)
+{
+    if (!picture || !drawn) return nullptr;
+    try {
+        const QSharedPointer<const KisLineArtRegions> regions = KisLineArtRegions::of(picture, bounds);
+        if (!regions || regions->count() < 1) return nullptr;
+        const QRect area = drawn->selectedExactRect() & regions->bounds();
+        if (area.isEmpty()) return nullptr;
+        const std::vector<qint32> &labels = regions->labels();
+        const QRect all = regions->bounds();
+        const int width = all.width();
+        const size_t count = size_t(regions->count());
+        std::vector<qint64> size(count, 0), covered(count, 0);
+        for (const qint32 label : labels) {
+            if (label >= 0) size[size_t(label)]++;
+        }
+        std::vector<QPoint> seen(count);
+        KisSequentialConstIterator it(drawn, area);
+        while (it.nextPixel()) {
+            if (*it.rawDataConst() < MAX_SELECTED / 2) continue;
+            const qint32 label = labels[size_t(it.y() - all.y()) * width + (it.x() - all.x())];
+            if (label < 0) continue;
+            if (!covered[size_t(label)]) seen[size_t(label)] = QPoint(it.x(), it.y());
+            covered[size_t(label)]++;
+        }
+        const bool underLines = Options::read().underLines;
+        std::vector<bool> taken(count, false);
+        QRect takenArea;
+        size_t most = 0;
+        for (size_t r = 0; r < count; r++) {
+            if (covered[r] > covered[most]) most = r;
+            if (covered[r] * 2 < size[r] || !covered[r]) continue;
+            taken[r] = true;
+            takenArea |= QRect(seen[r], QSize(1, 1));
+        }
+        if (takenArea.isEmpty()) {
+            // a loop within one area keeps to it, as a stroke does
+            if (!covered[most]) return nullptr;
+            KisPixelSelectionSP inside = regions->selectionAt(seen[most], underLines);
+            inside->applySelection(drawn, SELECTION_INTERSECT);
+            inside->invalidateOutlineCache();
+            return inside;
+        }
+        KisPixelSelectionSP result = new KisPixelSelection();
+        KisSequentialIterator out(result, all);
+        while (out.nextPixel()) {
+            const qint32 label = labels[size_t(out.y() - all.y()) * width + (out.x() - all.x())];
+            if (label < 0 || !taken[size_t(label)]) continue;
+            if (!underLines && regions->isInk(QPoint(out.x(), out.y()))) continue;
+            *out.rawData() = MAX_SELECTED;
+        }
+        result->invalidateOutlineCache();
+        return result;
+    } catch (const std::bad_alloc &) {
+        return nullptr;
+    }
+}
+
+bool KisColorDrop::linesAt(KisImageSP image, const QPoint &point)
+{
+    return image && image->bounds().contains(point) && lookAt(image->projection(), point).lines();
+}
+
 const QString KisColorDrop::colorsMark = QStringLiteral("skissacolors");
 
 bool KisColorDrop::isColorsLayer(KisNodeSP node)

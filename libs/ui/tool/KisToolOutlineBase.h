@@ -15,6 +15,7 @@
 #include <QTimer>
 
 class KisInputActionGroupsMaskGuard;
+class KisStrokeSmoother;
 
 class KRITAUI_EXPORT KisToolOutlineBase : public KisToolShape
 {
@@ -71,8 +72,10 @@ private:
     /// A selection's line, held still at its end: the clean shape it roughly drew (KisSelectionGestures)
     QVector<QPointF> m_snapped;
     QPointF m_stillAt;
-    /// How far the freehand line trails the pen, in screen pixels (the brush's smoothing)
-    qreal m_reach {0};
+    /// Steadies a selection's freehand line as the brush steadies its strokes
+    QScopedPointer<KisStrokeSmoother> m_smoother;
+    /// The stabilizer's clock while the pen is down
+    QTimer m_poll;
     /// Whether the pen left the stroke's start, though a trailing line may not have yet
     bool m_strayed {false};
     QTimer m_hold;
@@ -82,6 +85,8 @@ private:
     QScopedPointer<KisInputActionGroupsMaskGuard> m_blockModifyingActionsGuard;
 
     void paintLassoLine(QPainter &gc, const QPainterPath &outline);
+    /// Adds a selection's freehand points, each moved onto an edge while Follow edges is on
+    void appendLine(const QVector<QPointF> &points);
     void updateFeedback();
     void updateContinuedMode();
     void updateCanvas();

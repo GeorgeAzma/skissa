@@ -61,6 +61,14 @@ public:
      * \p selection when there is one; null where the picture has no areas (empty or too large).
      */
     static KisSelectionSP insideLines(KisImageSP image, KisNodeSP node, const QPoint &point, KisSelectionSP selection);
+    /**
+     * A selection \p drawn on line art, following the lines: the areas it mostly covers, whole (under the lines as
+     * fills reach); when it covers none, the part of it inside the area holding most of it. Null where \p picture
+     * has no areas (empty or too large).
+     */
+    static KisPixelSelectionSP followLines(KisPaintDeviceSP picture, const QRect &bounds, KisPixelSelectionSP drawn);
+    /// Whether the picture at \p point is line art, as a drop decides (most of its ink there thin)
+    static bool linesAt(KisImageSP image, const QPoint &point);
     /// The widest gap a fill closes
     static constexpr int maxGap = 64;
     /// Whether \p node is a layer of colors made by fills, which read the whole picture rather than themselves

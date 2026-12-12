@@ -85,6 +85,7 @@ set(skissa_ui_SRCS
     input/KisLayerHover.cpp
     opengl/KisOpenGLGlass.cpp
     tool/KisStrokeShape.cpp
+    tool/KisStrokeSmoother.cpp
     tool/KisStudioShapeEdit.cpp
     tool/strokes/KisCoarseFilterPreview.cpp
     widgets/KisBlendModePicker.cpp

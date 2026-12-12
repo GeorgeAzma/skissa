@@ -52,7 +52,8 @@ public:
     bool isInk(const QPoint &point) const;
     bool isStrand(int region) const { return region >= 0 && region < m_count && m_strand[size_t(region)]; }
 
-    /// The regions a click at \p point fills: its own, and from a strand every strand it reaches
+    /// The regions a click at \p point fills: its own, and from a strand every strand it reaches; from a wide
+    /// region the strands only it surrounds
     std::vector<bool> pick(const QPoint &point) const;
 
     /**
@@ -80,6 +81,8 @@ private:
     /// Strands touching each strand: m_near[m_nearStart[r] .. m_nearStart[r + 1])
     std::vector<qint32> m_nearStart;
     std::vector<qint32> m_near;
+    /// Strands that only this wide region surrounds (hatching inside a shape), taken with it
+    std::vector<std::vector<qint32>> m_enclosed;
 };
 
 #endif
