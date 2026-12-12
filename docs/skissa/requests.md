@@ -258,7 +258,7 @@ Answered in the session that wrote this (questions only, nothing to build): fill
 - [x] Rotate and zoom with one held key: sideways movement turns the canvas, up and down zooms (a key like Space+drag or a mouse button; pick from the existing view gestures so it fits, not as an extra mode).
 
 **G. Right-click menu** (one session): rethink from intent (what an artist reaches for over the canvas): better UI/UX, more useful, quicker to react; decide whether it becomes a ring (F).
-[x] First version built (`KisStudioCanvasRing`; not yet tried in the app): ring, drops, size in the middle, undo/redo/straighten, fling. [ ] Left: the layers under the pen; the artist's own slots (Rings' gestures); Straighten's icon.
+[x] First version built (`KisStudioCanvasRing`; not yet tried in the app): ring, drops, size in the middle, undo/redo/straighten, Layer here (again: the one below), fling. [ ] Left: the artist's own slots (Rings' gestures); Straighten's icon.
 Design (Dec 12; build it, no further OK needed): it is Krita's popup palette (`libs/ui/kis_popup_palette.cpp`, barely touched). Replace it in the Studio, keep Krita's for classic.
 - What it is for: what the hand reaches for mid-stroke without travelling to the chrome: a brush, a color, the size, undo, the layer under the pen, the view put straight.
 - One ring, the Rings' engine (`KisStudioRings`: tap leaves it open for a click, held right click flicks toward a slot and picks on release, so a repeated pick becomes a motion). It replaces the Rings group on the Keys page (F).

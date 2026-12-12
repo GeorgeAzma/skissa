@@ -28,6 +28,10 @@
 #include "kis_action_manager.h"
 #include "kis_canvas_resource_provider.h"
 #include "kis_favorite_resource_manager.h"
+#include "kis_node_manager.h"
+#include <kis_image.h>
+#include <kis_layer.h>
+#include <kis_paint_device.h>
 #include <brushengine/kis_paintop_preset.h>
 
 namespace {
@@ -86,6 +90,23 @@ protected:
     }
 };
 
+/// The visible paint layers with paint at \p point, topmost first
+void layersWithPaintAt(KisNodeSP node, const QPoint &point, KisNodeList &found)
+{
+    for (KisNodeSP child = node ? node->lastChild() : KisNodeSP(); child; child = child->prevSibling()) {
+        if (!child->visible() || !qobject_cast<KisLayer *>(child.data())) continue;
+        if (child->childCount() > 0) {
+            layersWithPaintAt(child, point, found);
+            continue;
+        }
+        KisPaintDeviceSP device = child->paintDevice();
+        if (!device || !device->exactBounds().contains(point)) continue;
+        KoColor color;
+        device->pixel(point.x(), point.y(), &color);
+        if (color.opacityU8() > 0) found << child;
+    }
+}
+
 void trigger(KisViewManager *view, const QString &name)
 {
     if (!view || !view->actionManager()) return;
@@ -103,6 +124,7 @@ struct KisStudioCanvasRing::Private {
     QVector<KoColor> recent;
     QVector<Button> buttons;
     RowGlass *row {nullptr};
+    QPoint openedAt; ///< where it opened, on the canvas widget
     Part hover;
     Part pressed;
     bool sizing {false};
@@ -185,6 +207,8 @@ KisStudioCanvasRing::KisStudioCanvasRing(KisViewManager *view, KisFavoriteResour
              KisAction *mirror = v && v->actionManager() ? v->actionManager()->actionByName(QStringLiteral("mirror_canvas")) : nullptr;
              if (mirror && mirror->isChecked()) mirror->trigger();
          }},
+        {QStringLiteral("studio_layers"), false, i18nc("@info:tooltip pick the layer painted where the ring opened; again for the one below", "Layer here"),
+         [this](KisViewManager *) { pickLayerHere(); }},
     };
     setMouseTracking(true);
     setFocusPolicy(Qt::StrongFocus);
@@ -241,6 +265,7 @@ void KisStudioCanvasRing::popup(const QPoint &position)
     d->hover = {};
     d->pressed = {};
     d->sizing = false;
+    d->openedAt = position;
 
     // its middle at the pen, kept whole on the canvas
     QPoint at = position - d->middle().toPoint();
@@ -429,6 +454,22 @@ void KisStudioCanvasRing::choose(int kind, int index)
     }
     dismiss();
     Q_EMIT finished();
+}
+
+void KisStudioCanvasRing::pickLayerHere()
+{
+    KisCanvas2 *canvas = d->view ? d->view->canvasBase() : nullptr;
+    KisImageSP image = d->view ? d->view->image().toStrongRef() : KisImageSP();
+    if (!canvas || !image || !d->view->nodeManager()) return;
+    const QPoint pixel = canvas->coordinatesConverter()->widgetToImage(QPointF(d->openedAt)).toPoint();
+    KisNodeList found;
+    layersWithPaintAt(image->root(), pixel, found);
+    if (found.isEmpty()) return;
+    // again picks the next one down
+    const int now = found.indexOf(d->view->nodeManager()->activeNode());
+    KisNodeSP pick = found[(now + 1) % found.size()];
+    d->view->nodeManager()->slotNonUiActivatedNode(pick);
+    QToolTip::showText(mapToGlobal(d->buttonRect(3).topLeft().toPoint()), pick->name(), this);
 }
 
 void KisStudioCanvasRing::hoverAt(const QPoint &global)

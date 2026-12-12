@@ -51,6 +51,8 @@ protected:
 
 private:
     void choose(int kind, int index);
+    /// Makes the layer painted where it opened current; again, the one below it
+    void pickLayerHere();
 
     struct Private;
     const std::unique_ptr<Private> d;
