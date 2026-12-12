@@ -6,7 +6,6 @@ Decisions areas 1–5: done
 Decisions area 6: done
 
 ## Crashes and data (first)
-- [ ] Effects crash when opened with a similar-color selection active. The app must never crash. Not reproduced on sunset.png; the Dec 4 dump was an exception escaping a worker thread: jobs now catch and log it (`A job threw …` in the usage log), so the next one names its type. Push crashes (Dec 3) fixed.
 - [x] After reopening from an autosave, Save asks for a name again; it should save over the file the autosave came from.
 
 ## Layers panel
@@ -282,3 +281,17 @@ Proposal (Dec 12, awaiting the owner's pick): one engine, two results. Select an
 Proposal (Dec 12, awaiting the owner's pick): (1) "Stay inside the lines", one switch on any brush: a stroke keeps to the line-art area it started in (`KisLineArtRegions`), which gives erase along edges, painting inside and gap touch-ups. (2) Ribbon tips: a new paint op that bends the tip image along the smoothed path, its width by pressure: chains, frills, lace, with no gaps at curves. (3) .sut import: a .sut is SQLite holding tip PNGs and settings; map them to the pixel engine, tips kept exact, the rest approximate. (4) Further off: strokes kept as data (an editable stroke layer, saved as pixels Krita opens plus data it ignores), which gives CSP's vector eraser to crossings, width adjusting by brushing, re-brushing a line, and a stroke turned into a selection.
 
 **M. Phone** (ideas given Dec 12, owner to pick numbers; nothing to build until then): 1 companion pad (touch shortcuts, two-finger turn and zoom, color picker, the PC screen all canvas); 2 reference screen (a reference or the whole image beside a zoomed-in canvas); 3 camera in (a sketch or a real color into the image or References, straightened); 4 live preview at real size; 5 sketching on the phone in files and brushes that open in Skissa as they were; 6 hand-off through one shared folder, no account.
+
+**Owner's answers on the Dec 12 ranking** (later; don't start until the owner says):
+- Effects crash: dropped until the owner reproduces it.
+- Selection redesign (D): decent; wanted most is selection/lasso, fill and brushes as one system with no extra clicks (see K).
+- Canvas speed (E): wanted, done in a principled way.
+- Keys leftovers (F), panels jumping (H): ok.
+- Line-art brushes (L1): erase or paint along the edge is wanted, as any other brush in the UI (a brush setting, not a tool).
+- Chain/frill (L2) and .sut import (L3): only if they can work as in CSP with a minimal UI.
+- Fill extras: closing gaps by hand should need nothing special (switch to a brush and back); keep only if that isn't already easy.
+- References rethink, one tip/pattern picker: only with clear wins and few downsides.
+- Timeline: just functional and intuitive; the owner has no opinion on details.
+- Editable vector strokes (L4): skipped for now.
+- Phone (M): the owner will pick once they've read the list.
+- The owner will give feedback on the ring, presets, browser drops and panels once tested.
