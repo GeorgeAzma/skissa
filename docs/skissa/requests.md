@@ -48,7 +48,7 @@ Decisions area 6: done
 - [x] Eyedropper button in the color panel, the color sampler tool's action (answer 28).
 - [x] Shift+E for the Fill tool (answer 27). 1–9 stay Tool 1–9 on the rail: moving them to effects would take them from the tools; ask the owner which keys effects get.
 - [ ] One picker that searches tips and patterns together (answer 13): not started.
-- [ ] Push in the brush list (answer 25): each Push stroke is now kept at once as one undo step (no apply); the brush-list entry is not built.
+- [ ] Push in the brush list (answer 25): not built. The list shows only database resources (`KisResourceItemChooser`, ordered and tagged by `KisBrushListArranger`), so Push needs a row of its own there (a proxy row picking the `KisToolTransformLiquify` action, kept out of tags, order and drags, or given its own place in them). Ask the owner whether a pinned row at the top of the list is enough.
 - [x] "Fine brush" with a pencil icon: odd name; hide it.
 - [s] Brush renames: suggest simpler names (Super soft → Haze; Incredibly smooth?).
 - [x] Per-layer brush memory off by default, on in Settings (answer 38).
@@ -104,8 +104,8 @@ Decisions area 6: done
 - [x] On-canvas handles (selection, transform) badly antialiased. (Handles centered on device pixels so their 1 px outlines are crisp; GL drawing not done.)
 
 ## Tools
-- [ ] Push never changes the layer (done). Left: act like a brush; strokes not in history (must undo); stays sharp? (Each stroke is now one undo step, applied on release.)
-- [ ] Push/Liquify on several selected layers; everything should work on multiple layers.
+- [x] Push never changes the layer; acts like a brush: its modes and a ratio Size on its bar, pressure sets strength, the brush's string smoothing, each stroke one undo step (`KisStudioToolStrip::addPushModes`, tools.md). Stays sharp? not looked at.
+- [x] Push/Liquify on several selected layers (the layers' jobs shared one worker and crashed; each has its own copy now, `KisLiquifyInPlace::transform`). Checked: 6 strokes on two layers, no crash; whether both layers moved is not checked by eye.
 - [s] Shapes, lines as brushes with special engines; all tools as brushes / one panel (groups idea).
 - [s] Right click redesigned from intent; remove useless Krita rings/popups.
 - [s] Shortcuts review; shortcuts for common effects.
@@ -197,8 +197,7 @@ Not decided (owner unsure; bring a proposal, don't build): 3 one brush sorting (
 
 ## Next (Dec 7, owner: "finish everything, start with lasso smoothing and push brush")
 1. [x] Lasso smoothing: the freehand line trails the pen on a string from the brush's smoothing (`tools.md`). Then the rest of D.
-2. Push as a brush (answer 25, "Tools" and "Tags, brushes" above): a Skissa entry in the brush list (not a preset file: Liquify isn't a paint engine, presets must open in Krita); size by ratio, pressure sets strength, smoothing; Liquify's modes (push, grow, shrink, twirl) on its bar so it replaces the Liquify tool; several selected layers.
-   - Started (Dec 12): icons `push_along/grow/shrink/twirl/twirl_back` are in `make_studio_icons.py`, not generated yet. Plan: in `KisStudioToolStrip::addTransformModes`, while `liquifyButton` is checked, show Push/Grow/Shrink (`liquifyScale`, reverse off/on)/Twirl/Twirl back (`liquifyRotate`, reverse off/on) buttons and a `Kind::Size` scrubber on `liquifySizeSlider` (keep size across modes), set `liquifyAmountPressureBox` on and `liquifySizePressureBox` off, tuck the mode row, pressure boxes and reverse; Restore (UNDO), Sideways (OFFSET), Restore shape behind ⋯ only in Push. Smoothing: `KisLiquifyPaintHelper::continuePaint` pulls `pi` on a string of `KisStudioSmoothing::lassoReach` (set from `KisToolTransform::beginActionImpl`). Several layers: the stroke already takes `selectedNodes()`; check it in the app.
+2. [x] Push as a brush (answer 25): done but the brush-list entry (open under "Tags, brushes").
 3. Then: finish B (timeline, its session holds uncommitted edits), E, and the open items above, in list order.
 4. [ ] Reference panels feel odd: rethink references from intent (an image the artist looks at while painting) before fixing details.
 5. [x] Panels can't be resized from a corner: the bottom of a group's resize edge is a corner, sizing the width and the last panel's height at once (`dragLast`; not yet tried in the app).
@@ -295,3 +294,11 @@ Proposal (Dec 12, awaiting the owner's pick): (1) "Stay inside the lines", one s
 - Editable vector strokes (L4): skipped for now.
 - Phone (M): the owner will pick once they've read the list.
 - The owner will give feedback on the ring, presets, browser drops and panels once tested.
+
+**N. Tools, fewer and by intent** (opinion given Dec 12; for later, owner to pick). Five intents, one tool each; the rest become settings, gestures or outputs:
+1. Draw: one Brush. Eraser stays a mode of any brush (as now). Line: hold the pen still at a stroke's end to straighten it (and a quick shape snap: ellipse, rectangle), so the Line tool and most of Shapes go. Dyna, Multibrush and Calligraphy become brush settings (smoothing kind, symmetry as a view switch). Curve stays as "draw, then bend".
+2. Areas: Select and Fill as one gesture set (see K): tap = area, loop = enclosed, scrub = where the pen went, Shift adds, Alt takes away. Rectangle, ellipse, lasso, polygon, Area, similar color, magnetic, Enclose and Fill and the Fill tool collapse into it; the tool only says the result (selection or color). Gradient is a fill whose drag sets its direction. Rectangle and ellipse come back as the shape snap of a loop.
+3. Reshape: Move with handles on the picture (corners free for perspective, an edge pulled to bend, a double click for a grid) plus the Push brush; perspective, warp, cage, mesh and Liquify as modes go. Crop is Move on the canvas's own edges (canvas size).
+4. Text: as it is, typed on the canvas.
+5. Look: sampling is a hold on any tool (exists); zoom, pan and turn are gestures, not tools; Measure becomes a guide that shows its length; assistants and guides are one Guides with snapping.
+Rail: Brush, Select/Fill, Move, Push, Text, plus what the artist pins. Smart patch becomes an effect brush (Patch). Keep a removed tool reachable through Find while people relearn.
