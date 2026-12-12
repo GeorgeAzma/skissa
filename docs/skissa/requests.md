@@ -48,7 +48,7 @@ Decisions area 6: done
 - [x] Eyedropper button in the color panel, the color sampler tool's action (answer 28).
 - [x] Shift+E for the Fill tool (answer 27). 1–9 stay Tool 1–9 on the rail: moving them to effects would take them from the tools; ask the owner which keys effects get.
 - [ ] One picker that searches tips and patterns together (answer 13): not started.
-- [ ] Push in the brush list (answer 25): not built. The list shows only database resources (`KisResourceItemChooser`, ordered and tagged by `KisBrushListArranger`), so Push needs a row of its own there (a proxy row picking the `KisToolTransformLiquify` action, kept out of tags, order and drags, or given its own place in them). Ask the owner whether a pinned row at the top of the list is enough.
+- [ ] Push in the brush list (answer 25): no special row (the owner turned down a pinned row as a hack). Brushes, Push, the lasso, fill and the other tools become one kind of item, put in any list, tagged, pinned, colored and ordered with the same gestures; picking one sets what the pen does. Build it as part of the one item model (`groups-plan.md`).
 - [x] "Fine brush" with a pencil icon: odd name; hide it.
 - [s] Brush renames: suggest simpler names (Super soft → Haze; Incredibly smooth?).
 - [x] Per-layer brush memory off by default, on in Settings (answer 38).
@@ -302,3 +302,12 @@ Proposal (Dec 12, awaiting the owner's pick): (1) "Stay inside the lines", one s
 4. Text: as it is, typed on the canvas.
 5. Look: sampling is a hold on any tool (exists); zoom, pan and turn are gestures, not tools; Measure becomes a guide that shows its length; assistants and guides are one Guides with snapping.
 Rail: Brush, Select/Fill, Move, Push, Text, plus what the artist pins. Smart patch becomes an effect brush (Patch). Keep a removed tool reachable through Find while people relearn.
+
+**O. Unprincipled spots** (found Dec 12, owner asked; fix 1–3 first):
+1. Four things open from a click or key (Krita's popup palette, the right-click ring, Rings, the pen popup), each picking brushes or values its own way: one place under the pen, made of the same items as the rail and bars.
+2. Krita's modes kept behind ⋯ (Transform's perspective, warp, cage, mesh; Push's Restore, Push sideways, Restore shape): each earns a gesture (handles on the picture) or goes.
+3. Tool options hidden widget by widget by name in `KisStudioToolStrip` (`tuck`): a list that breaks as Krita adds widgets; each tool should name what it shows instead.
+4. Brush state in many places (smoothing per brush file, the eraser's memory, brush per layer, Push's own size): one answer to "what does a brush remember", kept in one place.
+5. Pressure in three layers (global curve and its presets, each brush's curves, smooth pressure): one curve per brush, the global one as its default.
+6. Ad hoc constants: panels snap 16 px to each other but 20 px to edges; slow-drag thresholds from feel (100/200 px/s); "offered once" flags (`StudioRailPushOffered`). Derive from how people move (snap by physical size, speed relative to it).
+7. Seven selection tools and four fill tools for "this area" (see N and K).
