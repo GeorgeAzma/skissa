@@ -365,7 +365,9 @@ void KisToolTransform::beginActionImpl(KoPointerEvent *event, bool usePrimaryAct
     }
 
     if (!m_strokeId) {
-        startStroke(m_currentArgs.mode(), action == KisTool::ChangeSize);
+        const ToolTransformArgs::TransformMode transformMode = m_currentArgs.mode();
+        startStroke(transformMode, action == KisTool::ChangeSize);
+        m_pushWaitsForStroke = usePrimaryAction && transformMode == ToolTransformArgs::LIQUIFY;
     } else if (!m_transaction.rootNodes().isEmpty()) {
         bool result = false;
 
@@ -390,6 +392,15 @@ void KisToolTransform::beginActionImpl(KoPointerEvent *event, bool usePrimaryAct
 
 void KisToolTransform::continueActionImpl(KoPointerEvent *event, bool usePrimaryAction, KisTool::AlternateAction action)
 {
+    if (m_pushWaitsForStroke && usePrimaryAction && mode() != KisTool::PAINT_MODE &&
+        !m_transaction.rootNodes().isEmpty() && currentStrategy() == m_liquifyStrategy.data()) {
+
+        m_pushWaitsForStroke = false;
+        m_liquifyStrategy->setSmoothing(KisStrokeSmoother::brushOptions(canvas()));
+        if (m_liquifyStrategy->beginPrimaryAction(event)) {
+            setMode(KisTool::PAINT_MODE);
+        }
+    }
     if (mode() != KisTool::PAINT_MODE) return;
     if (m_transaction.rootNodes().isEmpty()) return;
 
@@ -408,6 +419,7 @@ void KisToolTransform::continueActionImpl(KoPointerEvent *event, bool usePrimary
 
 void KisToolTransform::endActionImpl(KoPointerEvent *event, bool usePrimaryAction, KisTool::AlternateAction action)
 {
+    m_pushWaitsForStroke = false;
     if (mode() != KisTool::PAINT_MODE) return;
 
     setMode(KisTool::HOVER_MODE);

@@ -535,7 +535,16 @@ ToolTransformArgs KisTransformUtils::resetArgsForMode(ToolTransformArgs::Transfo
         args.setEditingTransformPoints(true);
     } else if (mode == ToolTransformArgs::LIQUIFY) {
         args.setMode(ToolTransformArgs::LIQUIFY);
-        const QRect srcRect = transaction.originalRect().toAlignedRect();
+        QRect srcRect = transaction.originalRect().toAlignedRect();
+        // Push carries paint anywhere on the canvas, not only within what the layer already holds
+        if (!srcRect.isEmpty()) {
+            Q_FOREACH (KisNodeSP node, transaction.transformedNodes()) {
+                if (node->paintDevice()) {
+                    srcRect |= node->paintDevice()->defaultBounds()->bounds();
+                    break;
+                }
+            }
+        }
         if (!srcRect.isEmpty()) {
             args.initLiquifyTransformMode(srcRect);
         }

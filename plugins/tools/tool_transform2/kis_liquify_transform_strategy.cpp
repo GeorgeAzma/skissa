@@ -152,7 +152,12 @@ void KisLiquifyTransformStrategy::setSmoothing(KisSmoothingOptionsSP options)
 bool KisLiquifyTransformStrategy::beginPrimaryAction(KoPointerEvent *event)
 {
     m_d->lastDocPos = event->point;
-    m_d->helper.configurePaintOp(*m_d->currentArgs.liquifyProperties(), m_d->currentArgs.liquifyWorker());
+    KisLiquifyProperties props = *m_d->currentArgs.liquifyProperties();
+    // Alt takes away, as with every tool: the stroke brings back the picture as it was
+    if (event->modifiers() & Qt::AltModifier) {
+        props.setMode(KisLiquifyProperties::UNDO);
+    }
+    m_d->helper.configurePaintOp(props, m_d->currentArgs.liquifyWorker());
     m_d->helper.startPaint(event, m_d->manager);
 
     m_d->recalculateTransformations();

@@ -266,6 +266,8 @@ private:
     KisPaintDeviceSP m_externalSourceForNextActivation;
 
     bool m_actuallyMoveWhileSelected {false}; // true <=> selection has been moved while clicked
+    // a Push pressed while its stroke was still being set up: it begins once the stroke is ready
+    bool m_pushWaitsForStroke {false};
 
     KisPaintDeviceSP m_selectedPortionCache;
     KisStrokeId m_strokeId;
