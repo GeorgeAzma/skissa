@@ -11,7 +11,6 @@ Only what is still open, grouped by area; finished items live in git history and
 
 ## Keys (`KisKeysPage.cpp`, `small-systems.md` shortcuts)
 - [ ] Defaults: the fewest, most obvious keys painters expect, no collisions, working with a Wacom Intuos Pro's express keys and pen buttons (rotate, smooth zoom, pan, undo, size, eyedropper); check each in the app.
-- [ ] Right click or a pen side button held for an action, e.g. lasso while held (switch to it while held, back on release).
 - [ ] Turn and zoom (Shift+Space, Shift+middle, default only in a fresh key setup): the owner to say how it feels with the pen.
 
 ## Panels (`layout.md`)
@@ -47,7 +46,7 @@ Owner's words, in short: unify every tool that can be unified without losing fun
 - [ ] Everything at the display's full refresh rate: find what caps frames (compressors, timers, the canvas update path).
 
 ## Timeline (`KisStudioTimeline`)
-- [ ] Functional and intuitive (the owner has no opinion on details): height following its rows; glass for the strip under the canvas.
+- [ ] Functional and intuitive (the owner has no opinion on details): glass for the strip under the canvas (it is a dock beside the canvas, not over it: glass needs it floated over the canvas). Its height following the rows is built, not yet seen with an animated image.
 
 ## References
 - [ ] Rethink from intent (an image the artist looks at while painting) only if there are clear wins.

@@ -11,6 +11,7 @@
 #include <QFileInfo>
 #include <QHelpEvent>
 #include <QKeyEvent>
+#include <QMainWindow>
 #include <QMap>
 #include <QMenu>
 #include <QMouseEvent>
@@ -131,6 +132,7 @@ struct KisStudioTimeline::Private {
     QVector<QMetaObject::Connection> connections;
     QVector<QMetaObject::Connection> channelConnections;
     QVector<Row> rows;
+    int fittedRows {0};
 
     qreal frameWidth {14};
     qreal scrollX {0};
@@ -298,6 +300,7 @@ struct KisStudioTimeline::Private {
     }
 
     void rebuild();
+    void fitHeight();
     void scheduleRebuild() { rebuildSoon.start(); }
     void updateButtons();
     void followPlayhead();
@@ -358,7 +361,24 @@ void KisStudioTimeline::Private::rebuild()
     firstRow = qBound(0, firstRow, maxFirstRow());
     const int current = rowOf(active);
     if (current >= 0 && current < firstRow) firstRow = current;
+    fitHeight();
     q->update();
+}
+
+void KisStudioTimeline::Private::fitHeight()
+{
+    // as tall as its rows, up to a few, so a single drawing doesn't take a strip of the canvas;
+    // a height dragged by hand lasts until the rows change
+    const int shown = qBound(1, int(rows.size()), 6);
+    if (shown == fittedRows || !q->isVisible()) return;
+    QWidget *parent = q->parentWidget();
+    while (parent && !qobject_cast<QDockWidget *>(parent)) parent = parent->parentWidget();
+    QDockWidget *dock = qobject_cast<QDockWidget *>(parent);
+    QMainWindow *window = dock ? qobject_cast<QMainWindow *>(dock->parentWidget()) : nullptr;
+    if (!window || dock->isFloating()) return;
+    fittedRows = shown;
+    const int frame = dock->height() - q->height();
+    window->resizeDocks({dock}, {rulerHeight + shown * rowHeight + KisModernStyle::space1 + frame}, Qt::Vertical);
 }
 
 void KisStudioTimeline::Private::updateButtons()
@@ -656,6 +676,13 @@ void KisStudioTimeline::setCanvas(KisCanvas2 *canvas)
     }
     d->rebuild();
     d->updateButtons();
+}
+
+void KisStudioTimeline::showEvent(QShowEvent *event)
+{
+    QWidget::showEvent(event);
+    d->fittedRows = 0;
+    QTimer::singleShot(0, this, [this]() { d->fitHeight(); });
 }
 
 QSize KisStudioTimeline::sizeHint() const
