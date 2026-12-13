@@ -11,7 +11,6 @@ Only what is still open, grouped by area; finished items live in git history and
 
 ## Keys (`KisKeysPage.cpp`, `small-systems.md` shortcuts)
 - [ ] Defaults: the fewest, most obvious keys painters expect, no collisions, working with a Wacom Intuos Pro's express keys and pen buttons (rotate, smooth zoom, pan, undo, size, eyedropper); check each in the app. Found so far (not changed): the input profile (`krita/data/input/kritadefault.profile`) puts zoom on 1/2/3 and rotate on 4/5/6 while actions `studio_rail_1..9` hold 1–9: see which wins in the app, then drop the dead ones (keep reset rotation reachable). S is both `studio_squint` and S+drag flow. Ctrl+wheel is unbound (Wacom's touch ring and mouse habit): bind it to zoom too. Plain wheel zooms, so Wacom's "Pan/Scroll" pen button (wheel events) and touchpad scrolls zoom instead of panning: pixel-precise wheel events (no 120 notches) should pan. Alt+click as eyedropper (CSP, Photoshop) would take Alt from selection tools' subtract: only with the tool-system session. `.action` duplicates are all tool-local (text and path tools), no real collision.
-- [ ] Turn and zoom (Shift+Space, Shift+middle, default only in a fresh key setup): the owner to say how it feels with the pen.
 
 ## Panels (`layout.md`)
 - [ ] Panels jump to unexpected places; snap boxes seem larger or smaller than what is seen; snapping misses where expected. Reproduce by dragging in the app before changing code.
@@ -30,7 +29,7 @@ Owner's words, in short: unify every tool that can be unified without losing fun
 - [x] A fast smoothed lasso cut a sliver off the shape near where the loop started and ended: the trailing smoothing cuts inside every curve and the loop's start. On release the lasso settles onto the pen's path smoothed centered (`KisStrokeSmoother::settle`). Seen in the app: a fast r 120 loop around the 105 px circle fills it whole.
 - [ ] Push can't move paint past the box around what the layer holds (Krita's liquify grid spans only `transaction.originalRect()`, `KisTransformUtils::resetArgsForMode`). Growing it to the image's bounds made Push do nothing at all (try `KisLiquifyInPlace` and level of detail first). Bend uses the same grid (`resetArgsForMode` LIQUIFY), but its puppet is built on `transaction.originalRect()` and only maps the grid's points (`writeArgs`), so a grown grid costs Bend a map per extra point, not a bigger solve. Nothing in `KisLiquifyInPlace::transform` or `KisLiquifyTransformWorker::runChanges` assumes the grid matches the content; check first whether the earlier try's bounds came out empty (`if (!srcRect.isEmpty())` then leaves no worker, which would do nothing); take the bounds from a transformed node's `paintDevice()->defaultBounds()->bounds()`.
 - [x] Lasso line (`3a47172a75`) seen in the app mid-stroke: light over a soft dark edge, readable on black and on the checkerboard. Captures through PrintWindow (full content) show the canvas's overlays.
-- [ ] Selection edge (`9fd381d2d7`): in the apart twin (fresh profile) a finished selection showed only thin black dashes, invisible over black paint, with no white line and no shadow, though `StudioSelectionSoft` defaults to on. Find why (the profile's value, the decoration's mode, or another outline drawn instead) and see it in the app.
+- [ ] Selection edge (`9fd381d2d7`): the plain dashes came from the apart profile, which had `StudioSelectionSoft=false` (switched off by an earlier test; nothing writes it unasked). With it on, see the edge in the app.
 - [ ] Still to check by hand (synthetic keys can't): Shift/Alt adding and taking away with a real keyboard, also with Stay inside the lines on; latency of a long lasso on a big image.
 - [ ] One list of items (`tools-plan.md`, step 2): engine items in the brush list, kept per tag in `StudioTagItems`.
 - [ ] One simple selection bar with every option (modes, Grow, Soft, Follow edges, Deselect, Invert, similar color's threshold).
@@ -39,10 +38,9 @@ Owner's words, in short: unify every tool that can be unified without losing fun
 - Closing gaps by hand should need nothing special (switch to a brush and back); build nothing for it unless that turns out hard.
 
 ## Brushes
-- [ ] Chain and frill brushes: a paint op bending the tip image along the smoothed path, width by pressure, no gaps at curves. Only if it works as CSP's does, with a minimal UI.
-- [ ] CSP brush (.sut) import: SQLite holding tip PNGs and settings, mapped to the pixel engine (tips exact, the rest approximate). Only if doable well.
-- [ ] Push in the brush list: no special row (the owner turned a pinned row down as a hack). Brushes, Push, the lasso, fill and other tools become one kind of item (put in any list, tagged, pinned, colored, ordered with the same gestures; picking one sets what the pen does): part of the one item model (`groups-plan.md`). Also check that pushed areas stay sharp.
-- [ ] One picker searching tips and patterns together (answer 13): only with clear wins and few downsides.
+- Later (owner): chain and frill brushes, a paint op bending the tip image along the smoothed path, width by pressure, no gaps at curves; only if it works as CSP's does, with a minimal UI.
+- [ ] CSP brush (.sut) import, tips only (approved): SQLite holding tip PNGs, brought in as Krita brush tips.
+- [ ] Check that pushed areas stay sharp. (Push in the brush list is the one list of items above; no special row.)
 - Suggestions not yet decided: simpler brush names (Super soft → Haze); is Krita's G-Pen like CSP's; mask and texture system more intuitive while Krita-compatible; textured MyPaint tips; opacity brushes stacking unnaturally; smooth pressure making thin starts and ends; jumpy pen rotation (smoothing or prediction, else skip); replaying saved strokes with other brushes.
 - Skipped for now: editable vector strokes (a stroke layer kept as data: vector eraser, width by brushing, re-brushing).
 
