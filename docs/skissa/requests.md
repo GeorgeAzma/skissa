@@ -30,7 +30,7 @@ Owner's words, in short: unify every tool that can be unified without losing fun
 - [ ] Push can't move paint past the box around what the layer holds (Krita's liquify grid spans only `transaction.originalRect()`, `KisTransformUtils::resetArgsForMode`). Growing it to the image's bounds made Push do nothing at all (try `KisLiquifyInPlace` and level of detail first). Bend uses the same grid (`resetArgsForMode` LIQUIFY), but its puppet is built on `transaction.originalRect()` and only maps the grid's points (`writeArgs`), so a grown grid costs Bend a map per extra point, not a bigger solve. Nothing in `KisLiquifyInPlace::transform` or `KisLiquifyTransformWorker::runChanges` assumes the grid matches the content; check first whether the earlier try's bounds came out empty (`if (!srcRect.isEmpty())` then leaves no worker, which would do nothing); take the bounds from a transformed node's `paintDevice()->defaultBounds()->bounds()`. Tried again (patch `tool-system-push-eraser.patch` in the tool-system notes): the grid grown to the device's `defaultBounds()->bounds()` (not empty) built, but the first push in the apart twin raised `m_d->paintOp` in `KisLiquifyPaintHelper::endPaint` (an end with no begin), so it was not kept; find why the press never configured the paint op before trying again.
 - [x] Lasso line (`3a47172a75`) seen in the app mid-stroke: light over a soft dark edge, readable on black and on the checkerboard. Captures through PrintWindow (full content) show the canvas's overlays.
 - [ ] Selection edge (`9fd381d2d7`): the plain dashes came from the apart profile, which had `StudioSelectionSoft=false` (switched off by an earlier test; nothing writes it unasked). With it on, see the edge in the app.
-- [ ] Still to check by hand (synthetic keys can't): Shift/Alt adding and taking away with a real keyboard, also with Stay inside the lines on; latency of a long lasso on a big image.
+- [ ] Still to check: latency of a long lasso on a big image.
 - [ ] One list of items (`tools-plan.md`, step 2): engine items in the brush list, kept per tag in `StudioTagItems`.
 - [ ] One simple selection bar with every option (modes, Grow, Soft, Follow edges, Deselect, Invert, similar color's threshold).
 - [ ] Handles to reshape a selection (grow/soft handles exist: `KisStudioSelectionHandles`); "Snap to edges" on any selection (Follow edges' step finder over a whole outline).
@@ -39,9 +39,9 @@ Owner's words, in short: unify every tool that can be unified without losing fun
 
 ## Brushes
 - Later (owner): chain and frill brushes, a paint op bending the tip image along the smoothed path, width by pressure, no gaps at curves; only if it works as CSP's does, with a minimal UI.
-- [ ] CSP brush (.sut) import, tips only (approved): SQLite holding tip PNGs, brought in as Krita brush tips.
+- [ ] CSP brush (.sut) import, tips only (approved): SQLite holding tip PNGs, brought in as Krita brush tips. The owner likes CSP's Real G-Pen: its tip is a good first test.
 - [ ] Check that pushed areas stay sharp. (Push in the brush list is the one list of items above; no special row.)
-- Suggestions not yet decided: simpler brush names (Super soft → Haze); is Krita's G-Pen like CSP's; mask and texture system more intuitive while Krita-compatible; textured MyPaint tips; opacity brushes stacking unnaturally; smooth pressure making thin starts and ends; jumpy pen rotation (smoothing or prediction, else skip); replaying saved strokes with other brushes.
+- Owner's answers (Dec 13): masks and textures more intuitive (Krita-compatible) after the one tool system; one brush editor, settings as on-canvas widgets; smooth pressure and jumpy pen rotation are decision 3. Dropped: G-Pen comparison, opacity stacking (fine as is), textured MyPaint tips (if ever, rework the brush system on principle instead), replaying strokes with other brushes.
 - Skipped for now: editable vector strokes (a stroke layer kept as data: vector eraser, width by brushing, re-brushing).
 
 ## Canvas speed (wanted, principled)
@@ -59,7 +59,7 @@ Five intents, one tool each; the rest become settings, gestures or results:
 4. Text: as it is.
 5. Look: sampling is a hold on any tool; zoom, pan, turn are gestures; Measure a guide that shows its length; assistants and guides one Guides with snapping.
 Rail: Brush, Select/Fill, Move, Push, Text, plus what the artist pins. Smart patch becomes an effect brush. Removed tools stay reachable through Find.
-Earlier undecided picks (ratings, Dec 6): one brush sorting (keep colors for kinds), one deform tool (only if strictly better; perspective stays), one brush editor (the owner thinks of widgets as on-canvas editors), blend mode grouping, palette with pinned colors, tap picks similar color (felt odd then; see the one system above). Held: shader effects so well made a few lines recreate any Skissa effect (design first, with the owner).
+Still open with the owner: blend modes found and tried by intent (a better way than a list, for quick experimenting: design first); palette with pinned colors (the owner is unsure how it differs from now: show first); one brush sorting (explain first). Held: shader effects so well made a few lines recreate any Skissa effect (design first, with the owner).
 
 ## Owner's decisions, Dec 13 (do in this order of value; each only if it stays principled)
 1. **One thing under the pen:** the radial, Rings and the pen popup become one ring of items (the same items as the rail and bars); each ring is bound to a button or key (held: fling and let go; tapped: stays open); a brush's settings are its item's card on right click. The aim: anything the artist does often, reached without moving the brush. Go ahead if it is clearly the most efficient design.
@@ -75,10 +75,10 @@ Earlier undecided picks (ratings, Dec 6): one brush sorting (keep colors for kin
 11. **Overview rotation:** smooth, with a gentle catch at right angles (not fixed steps).
 12. **The mouse is the view hand** (the owner draws with the left hand and pans with a mouse in the right). Confirmed: right drag turns (sideways) and zooms (up and down), as Shift+Space does; a right tap undoes; the ring moves to a pen side button. Also wanted: the mouse's left button stops painting while the pen still paints (Qt tells a real mouse from the pen: `QMouseEvent::source()`, and the input manager knows tablet presses), so left drag pans and every mouse button is free to bind on the Keys page. A switch in Settings (on for the owner); check it never stops a pen stroke or a click on a panel.
 
-## Layers and look (suggestions not yet decided)
-- Blend modes as icons; CSP-style clipping over Krita's groups (same data); linear-light or OKLab blending for Multiply and the like.
-- The wheel zooming the overview itself.
-- A darker inner surface gray (rows, palette); rounded-rectangle and antialiasing polish; icons and widgets instead of text in Settings; shortcuts for common effects.
+## Layers and look (owner's answers, Dec 13; careful with tokens)
+- [ ] Transform's sharp preview at rest is wanted (Canvas speed above), done carefully with tokens.
+- [ ] The wheel zooms the overview itself.
+- [ ] Icons and widgets instead of text in Settings where a picture says it better; shortcuts for common effects (comes with decision 5); a careful rounded-corner and antialiasing sweep once the big changes land. Dropped: blend modes as icons, CSP-style clipping, OKLab Multiply, a darker inner gray (the owner asks for UI redesigns when wanted).
 
 ## Phone (later, owner's call; 1 and 6 suggested)
 1 companion pad (touch shortcuts, two-finger turn and zoom, color picker, the PC screen all canvas); 2 reference screen; 3 camera in (a sketch or a real color into the image or References, straightened); 4 live preview at real size; 5 sketching on the phone in files and brushes that open in Skissa as they were; 6 hand-off through one shared folder, no account.
