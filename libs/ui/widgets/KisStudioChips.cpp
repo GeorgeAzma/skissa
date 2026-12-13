@@ -210,7 +210,7 @@ void KisStudioChips::paintEvent(QPaintEvent *)
         // pressed, a little more of the ink: the press is felt before the release acts
         ground.setAlphaF((chip.on ? 0.14 : i == m_hovered ? 0.08 : 0.05) + (i == m_pressed ? 0.07 : 0.0));
         painter.fillPath(shape, ground);
-        if (i == m_current) {
+        if (i == m_current && !chip.picture) {
             painter.setPen(QPen(accent, 1.5));
             painter.setBrush(Qt::NoBrush);
             painter.drawPath(shape);
@@ -232,11 +232,11 @@ void KisStudioChips::paintEvent(QPaintEvent *)
             painter.setClipPath(shape);
             chip.picture(painter, picture);
             painter.restore();
-            if (chip.on && i != m_current) {
-                // a picture may fill its tile: the choice that is on gets a ring
+            if (i == m_current || (chip.on && m_current < 0)) {
+                // a picture may fill its tile: the one being edited gets a ring, or, with none, the choice that is on
                 QColor ring = ink;
-                ring.setAlphaF(0.7);
-                painter.setPen(QPen(ring, 1.5));
+                ring.setAlphaF(i == m_current ? 0.85 : 0.7);
+                painter.setPen(QPen(ring, i == m_current ? 2 : 1.5));
                 painter.setBrush(Qt::NoBrush);
                 painter.drawPath(KisModernStyle::squircle(box.adjusted(0.75, 0.75, -0.75, -0.75), KisModernStyle::tileRadius));
             }

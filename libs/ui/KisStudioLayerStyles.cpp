@@ -7,7 +7,6 @@
 
 #include <QAction>
 #include <QCursor>
-#include <QGridLayout>
 #include <QPainter>
 #include <QLinearGradient>
 #include <QPainterPath>
@@ -38,7 +37,9 @@
 #include <klocalizedstring.h>
 #include <psd.h>
 
+#include "KisEffectPanels.h"
 #include "KisStudioLayout.h"
+#include "widgets/KisStudioChips.h"
 #include "widgets/KisStudioColorField.h"
 #include "widgets/KisStudioPopup.h"
 #include "widgets/KisStudioValueRow.h"
@@ -130,41 +131,6 @@ QImage contentOf(KisLayerSP layer)
 }
 
 /// A style's picture: pressed it turns on or is chosen; a ring marks the one being changed; a right click turns it off
-class StyleTile : public QToolButton
-{
-public:
-    explicit StyleTile(QWidget *parent) : QToolButton(parent)
-    {
-        setCheckable(true);
-        setAutoRaise(true);
-        setContextMenuPolicy(Qt::CustomContextMenu);
-    }
-
-    void setCurrent(bool current)
-    {
-        if (m_current == current) return;
-        m_current = current;
-        update();
-    }
-
-protected:
-    void paintEvent(QPaintEvent *event) override
-    {
-        QToolButton::paintEvent(event);
-        if (!m_current) return;
-        QPainter painter(this);
-        painter.setRenderHint(QPainter::Antialiasing, true);
-        QColor ring = palette().color(QPalette::WindowText);
-        ring.setAlphaF(0.85);
-        painter.setPen(QPen(ring, 2));
-        painter.setBrush(Qt::NoBrush);
-        painter.drawPath(KisModernStyle::squircle(QRectF(rect()).adjusted(1, 1, -1, -1), KisModernStyle::tileRadius));
-    }
-
-private:
-    bool m_current {false};
-};
-
 class StylesPopup : public KisStudioPopup
 {
 public:
@@ -196,20 +162,19 @@ public:
         auto *layout = new QVBoxLayout(this);
         fitLayout(layout, KisModernStyle::space2);
         layout->setSpacing(KisModernStyle::space2);
-        auto *grid = new QGridLayout();
-        grid->setSpacing(KisModernStyle::space1);
-        const QVector<Kind> all = kinds();
-        for (int i = 0; i < all.size(); i++) {
-            auto *tile = new StyleTile(this);
-            tile->setToolTip(all[i].name);
-            tile->setIconSize(tileSize);
-            tile->setChecked(all[i].of(m_style.data())->effectEnabled());
-            connect(tile, &QToolButton::clicked, this, [this, i]() { pressTile(i); });
-            connect(tile, &QWidget::customContextMenuRequested, this, [this, i]() { turnOff(i); });
-            grid->addWidget(tile, i / 3, i % 3);
-            m_tiles << tile;
-        }
-        layout->addLayout(grid);
+        // one row of tiles, as an effect's parts: a click turns a style on and chooses it, a click on the chosen one turns it off
+        m_tiles = new KisStudioChips(this);
+        m_tiles->setTileColumns(kinds().size(), tileSize.height() + fontMetrics().height() + 12);
+        // as wide as an effect's part tiles, so the names fit
+        m_tiles->setMinimumWidth(kinds().size() * (tileSize.width() + KisModernStyle::space1));
+        m_pictures.resize(kinds().size());
+        connect(m_tiles, &KisStudioChips::clicked, this, [this](int i) {
+            if (i >= 0 && i < kinds().size()) pressTile(i);
+        });
+        connect(m_tiles, &KisStudioChips::rightClicked, this, [this](int i) {
+            if (i >= 0 && i < kinds().size()) turnOff(i);
+        });
+        layout->addWidget(m_tiles);
 
         const KisStudioValueRow::Range pixels {0, 250, 1, i18nc("pixels", " px"), true};
         m_size = new KisStudioValueRow(i18nc("layer style", "Size"), this);
@@ -258,6 +223,7 @@ public:
         m_render.setSingleShot(true);
         m_render.setInterval(60);
         connect(&m_render, &QTimer::timeout, this, [this]() { paintTiles(); });
+        const QVector<Kind> all = kinds();
         for (int i = 0; i < all.size(); i++) {
             if (all[i].of(m_style.data())->effectEnabled()) {
                 m_kind = i;
@@ -336,10 +302,7 @@ private:
     void showValues()
     {
         const QVector<Kind> all = kinds();
-        for (int i = 0; i < m_tiles.size(); i++) {
-            m_tiles[i]->setChecked(all[i].of(m_style.data())->effectEnabled());
-            m_tiles[i]->setCurrent(i == m_kind);
-        }
+        showTiles();
         psd_layer_effects_shadow_base *effect = current();
         for (KisStudioValueRow *row : {m_size, m_distance, m_angle, m_opacity}) row->setVisible(effect);
         m_color->setVisible(effect);
@@ -391,9 +354,27 @@ private:
 
     void paintTiles()
     {
-        for (int i = 0; i < m_tiles.size(); i++) {
-            m_tiles[i]->setIcon(QIcon(QPixmap::fromImage(picture(m_content, m_style, i, kinds()[i].of(m_style.data())->effectEnabled()))));
+        const QVector<Kind> all = kinds();
+        for (int i = 0; i < all.size(); i++) {
+            m_pictures[i] = picture(m_content, m_style, i, all[i].of(m_style.data())->effectEnabled());
         }
+        showTiles();
+    }
+
+    void showTiles()
+    {
+        const QVector<Kind> all = kinds();
+        QVector<KisStudioChips::Chip> chips;
+        for (int i = 0; i < all.size(); i++) {
+            KisStudioChips::Chip chip;
+            chip.text = all[i].name;
+            chip.on = all[i].of(m_style.data())->effectEnabled();
+            chip.picture = KisEffectPanels::tilePicture(m_pictures.value(i));
+            chip.pictureKey = m_pictures.value(i).cacheKey();
+            chips << chip;
+        }
+        m_tiles->setChips(chips);
+        m_tiles->setCurrent(m_kind);
     }
 
     QPointer<KisViewManager> m_view;
@@ -402,7 +383,8 @@ private:
     KisPSDLayerStyleSP m_before;
     KisPSDLayerStyleSP m_style;
     QImage m_content;
-    QVector<StyleTile *> m_tiles;
+    KisStudioChips *m_tiles {nullptr};
+    QVector<QImage> m_pictures;
     KisStudioValueRow *m_size {nullptr};
     KisStudioValueRow *m_distance {nullptr};
     KisStudioValueRow *m_angle {nullptr};

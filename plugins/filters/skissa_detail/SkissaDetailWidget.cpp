@@ -1744,6 +1744,9 @@ namespace
 using Shading = SkissaInk::Shading;
 
 /// A look: what is drawn, how its shading is drawn (with that way's own settings), where it goes
+/// How much is shaded when a way of shading is picked with none
+constexpr float drawingShadingStart = 0.85f;
+
 SkissaInk::Settings drawingOf(float size, float lines, float shaded, float flow, Shading shading, float setting = 0,
                               SkissaInk::Colors colors = SkissaInk::Colors::Paper, float second = -1)
 {
@@ -1859,7 +1862,7 @@ struct SkissaInkWidget::Private {
     void makeLooks()
     {
         using C = SkissaInk::Colors;
-        // two rows: drawn with lines and tone, then drawn or printed with marks
+        // drawn with lines and tone; marks are the shading's own tiles
         looks = {
             {i18nc("drawing effect look", "Lines"), drawingOf(1.0f, 0.7f, 0, 0.5f, Shading::Solid)},
             {i18nc("drawing effect look", "Ink"), SkissaInk::inked()},
@@ -1867,12 +1870,6 @@ struct SkissaInkWidget::Private {
             {i18nc("drawing effect look", "Pencil"), drawingOf(0.8f, 0.4f, 0.7f, 0.3f, Shading::Soft, 0.5f, C::Paper, 0.4f)},
             {i18nc("drawing effect look", "Charcoal"), drawingOf(2.5f, 0.3f, 0.6f, 0.8f, Shading::Soft, 0.45f, C::Paper, 0.8f)},
             {i18nc("drawing effect look", "Wash"), drawingOf(2.0f, 0.3f, 0.08f, 1, Shading::Soft, 0.4f, C::Over)},
-            {i18nc("drawing effect look", "Hatching"), drawingOf(1.2f, 0.5f, 0.9f, 0.3f, Shading::Hatch, 6)},
-            {i18nc("drawing effect look: fine strokes following the shapes", "Etching"), drawingOf(1.0f, 0.4f, 0.9f, 0.8f, Shading::Strokes, 20, C::Paper, 5)},
-            {i18nc("drawing effect look: drawn in dots", "Stipple"), drawingOf(1.0f, 0.5f, 0.85f, 0.3f, Shading::Dots, 2.5f)},
-            {i18nc("drawing effect look: lines swelling where dark, as on banknotes", "Engraving"), drawingOf(1.0f, 0.5f, 0.95f, 0.3f, Shading::Engrave, 5)},
-            {i18nc("drawing effect look: printed in dots", "Halftone"), drawingOf(1.2f, 0.5f, 0.9f, 0.5f, Shading::Screen, 6)},
-            {i18nc("drawing effect look: printed in colored dots", "Pop art"), drawingOf(1.5f, 0.6f, 0.95f, 0.5f, Shading::Screen, 6, C::Colored)},
         };
         shadings = {
             {i18nc("drawing effect: shading as flat ink", "Solid"), Shading::Solid},
@@ -1990,6 +1987,12 @@ SkissaInkWidget::SkissaInkWidget(QWidget *parent, KisPaintDeviceSP dev)
     connect(d->shadingTiles, &KisStudioChips::clicked, this, [this](int index) {
         if (index < 0 || index >= d->shadings.size()) return;
         d->settings.shading = d->shadings[index].second;
+        // a way of shading is seen only with some shading
+        if (d->settings.ink <= 0) {
+            d->settings.ink = drawingShadingStart;
+            d->settings.level = levelOf(d->layerLightness, d->settings.ink);
+            d->shaded->setValue(d->settings.ink * 100);
+        }
         showRows();
         refreshTiles();
         Q_EMIT sigConfigurationItemChanged();
@@ -2193,6 +2196,7 @@ void SkissaInkWidget::makePictures()
     for (const auto &shading : d->shadings) {
         SkissaInk::Settings s = d->settings;
         s.shading = shading.second;
+        if (s.ink <= 0) s.ink = drawingShadingStart;
         asked << s;
     }
     for (const auto &coloring : d->colorings) {
@@ -2282,6 +2286,8 @@ float solidOf(KisPaintDeviceSP device)
 /// The scale the shape's tiles show the layer at, and their size
 constexpr qreal shapeTileScale = 0.5;
 const QSize shapeTileSize(120, 75);
+/// How much of each part (outline, glow, shadow, bevel, grow) its tile turns on at first
+constexpr float shapeStarts[5] {4, 30, 12, 16, 2};
 
 /// A shape to show the looks on, for a layer without one: a disc, a bar and letters
 QImage sampleShape(const QSize &size)
@@ -2336,13 +2342,18 @@ struct SkissaShapeWidget::Private {
     /// How opaque the layer's solid paint is (SkissaShape::Settings::solid)
     float solid {1};
     int part {OutlinePart};
-    /// The tiles' part of the layer, at their scale, with room around for what the looks reach
+    /// The tiles' part of the layer, at their scale, with room around for what the parts reach
     QImage base;
     QPoint corner;
-    QVector<QPair<QString, SkissaShape::Settings>> looks;
-    QVector<QImage> lookPictures;
+    bool foundShape {false};
+    /// Each part's tile: the layer with only that part, and the settings it was made with
+    QVector<QImage> partPictures {QVector<QImage>(5)};
+    QVector<SkissaShape::Settings> pictured {QVector<SkissaShape::Settings>(5)};
+    bool pictureMade[5] {};
+    /// How much of each part a click turns on: the last amount used, else a start
+    float kept[5] {shapeStarts[0], shapeStarts[1], shapeStarts[2], shapeStarts[3], shapeStarts[4]};
+    QTimer render;
 
-    KisStudioChips *lookTiles {nullptr};
     KisStudioChips *parts {nullptr};
     KisStudioValueRow *width {nullptr};
     KisStudioChips *places {nullptr};
@@ -2367,61 +2378,79 @@ struct SkissaShapeWidget::Private {
     QPoint pressed;
     SkissaShape::Settings start;
 
-    void makeLooks()
+    static float &amountOf(SkissaShape::Settings &s, int part)
     {
-        using S = SkissaShape::Settings;
-        auto with = [](std::function<void(S &)> change) {
-            S s;
-            change(s);
-            return s;
-        };
-        looks = {
-            {i18nc("shape effect look: nothing added", "None"), with([](S &) {})},
-            {i18nc("shape effect look", "Outline"), with([](S &s) { s.outline = 4; })},
-            {i18nc("shape effect look: a white border and a soft shadow", "Sticker"), with([](S &s) {
-                 s.outline = 10;
-                 s.outlineColor = Qt::white;
-                 s.shadow = 4;
-                 s.shadowSoftness = 12;
-                 s.shadowColor = QColor(0, 0, 0, 110);
-             })},
-            {i18nc("shape effect look", "Glow"), with([](S &s) { s.glow = 30; })},
-            {i18nc("shape effect look: a bright outline that glows", "Neon"), with([](S &s) {
-                 s.outline = 3;
-                 s.place = ShapePlace::Center;
-                 s.outlineColor = QColor(120, 250, 255);
-                 s.glow = 24;
-                 s.glowStrength = 0.9f;
-                 s.glowColor = QColor(40, 200, 255);
-             })},
-            {i18nc("shape effect look", "Shadow"), with([](S &s) {
-                 s.shadow = 12;
-                 s.shadowSoftness = 14;
-                 s.shadowColor = QColor(0, 0, 0, 150);
-             })},
-            {i18nc("shape effect look: a raised button with a soft shadow", "Button"), with([](S &s) {
-                 s.bevel = 16;
-                 s.bevelDepth = 0.6f;
-                 s.shadow = 4;
-                 s.shadowSoftness = 8;
-                 s.shadowColor = QColor(0, 0, 0, 110);
-             })},
-            {i18nc("shape effect look: pressed into the paper", "Cut in"), with([](S &s) {
-                 s.shadow = 5;
-                 s.shadowSoftness = 6;
-                 s.shadowColor = QColor(0, 0, 0, 170);
-                 s.shadowFall = SkissaShape::Fall::Inside;
-             })},
-            {i18nc("shape effect look: lines made bolder", "Thicker"), with([](S &s) { s.grow = 2; })},
-            {i18nc("shape effect look: lines made finer", "Thinner"), with([](S &s) { s.grow = -1; })},
-        };
+        switch (part) {
+        case OutlinePart:
+            return s.outline;
+        case GlowPart:
+            return s.glow;
+        case ShadowPart:
+            return s.shadow;
+        case BevelPart:
+            return s.bevel;
+        default:
+            return s.grow;
+        }
+    }
+
+    static bool isOn(const SkissaShape::Settings &s, int part)
+    {
+        switch (part) {
+        case OutlinePart:
+            return s.outline > 0;
+        case GlowPart:
+            return s.glow > 0 && s.glowStrength > 0;
+        case ShadowPart:
+            return s.shadowColor.alpha() > 0 && s.shadow > 0;
+        case BevelPart:
+            return s.bevel > 0 && s.bevelDepth > 0;
+        default:
+            return s.grow != 0;
+        }
+    }
+
+    /// Turns \p part on with the amount it had last, its strength back if it had none
+    static void turnOn(SkissaShape::Settings &s, int part, float amount)
+    {
+        const SkissaShape::Settings fresh;
+        amountOf(s, part) = amount;
+        if (part == GlowPart && s.glowStrength <= 0) s.glowStrength = fresh.glowStrength;
+        if (part == ShadowPart && s.shadowColor.alpha() == 0) s.shadowColor = fresh.shadowColor;
+        if (part == BevelPart && s.bevelDepth <= 0) s.bevelDepth = fresh.bevelDepth;
+    }
+
+    /// The settings with only \p part, on
+    SkissaShape::Settings only(int part) const
+    {
+        SkissaShape::Settings s = settings;
+        for (int other = OutlinePart; other <= GrowPart; other++) {
+            if (other != part) amountOf(s, other) = 0;
+        }
+        if (!isOn(s, part)) turnOn(s, part, kept[part]);
+        s.solid = foundShape ? solid : 1;
+        return s;
+    }
+
+    /// Makes the tiles whose part changed; true if any did
+    bool makePictures()
+    {
+        bool made = false;
+        for (int part = OutlinePart; part <= GrowPart; part++) {
+            const SkissaShape::Settings s = only(part);
+            if (pictureMade[part] && pictured[part] == s) continue;
+            partPictures[part] = SkissaShape::applied(base, s, shapeTileScale).copy(QRect(corner, shapeTileSize));
+            pictured[part] = s;
+            pictureMade[part] = true;
+            made = true;
+        }
+        return made;
     }
 
     void makeBase()
     {
-        int margin = 0;
-        for (const auto &look : looks) margin = std::max(margin, SkissaShape::Shape(look.second, shapeTileScale).reach());
-        margin = std::min(margin + 2, 48);
+        // room for what most parts reach at the tiles' scale
+        const int margin = 48;
         const QSize whole = shapeTileSize + QSize(2 * margin, 2 * margin);
         bool found = false;
         if (original) {
@@ -2440,13 +2469,8 @@ struct SkissaShapeWidget::Private {
             }
         }
         if (!found) base = sampleShape(whole);
+        foundShape = found;
         corner = QPoint(margin, margin);
-        // the looks don't change with the settings: their pictures are made once
-        for (const auto &look : looks) {
-            SkissaShape::Settings s = look.second;
-            s.solid = found ? solid : 1;
-            lookPictures << SkissaShape::applied(base, s, shapeTileScale).copy(QRect(corner, shapeTileSize));
-        }
     }
 };
 
@@ -2457,38 +2481,33 @@ SkissaShapeWidget::SkissaShapeWidget(QWidget *parent, KisPaintDeviceSP dev)
     if (dev) d->original = KisEffectPanels::fullSizeCopy(dev);
     d->solid = solidOf(d->original);
     d->settings.solid = d->solid;
-    d->makeLooks();
     d->makeBase();
+    d->makePictures();
+    // a part's tile is made again after its values rest
+    d->render.setSingleShot(true);
+    d->render.setInterval(120);
+    connect(&d->render, &QTimer::timeout, this, [this]() {
+        if (d->makePictures()) refreshTiles();
+    });
 
     auto *layout = new QVBoxLayout(this);
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(KisModernStyle::space1 + KisModernStyle::hairline);
 
     const int tileHeight = qMax(64, 2 * fontMetrics().height() + 34);
-    d->lookTiles = new KisStudioChips(this);
-    d->lookTiles->setTileColumns(5, tileHeight);
-    connect(d->lookTiles, &KisStudioChips::clicked, this, [this](int index) {
-        if (index < 0 || index >= d->looks.size()) return;
-        d->settings = d->looks[index].second;
-        d->settings.solid = d->solid;
-        // the tab of what the look is most about
-        const SkissaShape::Settings &s = d->settings;
-        d->part = s.outline > 0 ? OutlinePart
-            : s.glow > 0        ? GlowPart
-            : s.bevel > 0       ? BevelPart
-            : s.shadow > 0      ? ShadowPart
-            : s.grow != 0       ? GrowPart
-                                : d->part;
+    // each part a tile of the layer with only that part: a click turns it on and chooses it, a click on the chosen one turns it off
+    d->parts = new KisStudioChips(this);
+    d->parts->setTileColumns(5, tileHeight);
+    connect(d->parts, &KisStudioChips::clicked, this, [this](int index) {
+        if (index < OutlinePart || index > GrowPart) return;
+        if (!Private::isOn(d->settings, index)) {
+            Private::turnOn(d->settings, index, d->kept[index]);
+        } else if (d->part == index) {
+            Private::amountOf(d->settings, index) = 0;
+        }
+        d->part = index;
         refresh();
         Q_EMIT sigConfigurationItemChanged();
-    });
-    layout->addWidget(d->lookTiles);
-
-    d->parts = new KisStudioChips(this);
-    d->parts->setTabs(true);
-    connect(d->parts, &KisStudioChips::clicked, this, [this](int index) {
-        d->part = index;
-        showRows();
     });
     layout->addWidget(d->parts);
 
@@ -2498,9 +2517,10 @@ SkissaShapeWidget::SkissaShapeWidget(QWidget *parent, KisPaintDeviceSP dev)
     KisFilterSP shapeFilter = KisFilterRegistry::instance()->value(QStringLiteral("skissa_shape"));
     const SkissaShape::Settings defaults = shapeFilter ? SkissaShape::Settings::from(*shapeFilter->defaultConfiguration(KisGlobalResourcesInterface::instance()))
                                                        : SkissaShape::Settings();
-    // a right click on a part's tab resets that part
+    // a right click on a part's tile resets that part
     connect(d->parts, &KisStudioChips::rightClicked, this, [this, defaults](int index) {
         SkissaShape::Settings &s = d->settings;
+        if (index >= OutlinePart && index <= GrowPart) d->kept[index] = shapeStarts[index];
         switch (index) {
         case OutlinePart:
             s.outline = defaults.outline;
@@ -2664,18 +2684,6 @@ void SkissaShapeWidget::showRows()
     const SkissaShape::Settings &s = d->settings;
     const bool outlines = s.outline > 0, glows = s.glow > 0 && s.glowStrength > 0, shadows = s.shadowColor.alpha() > 0 && s.shadow > 0;
     const bool bevels = s.bevel > 0 && s.bevelDepth > 0;
-    QVector<KisStudioChips::Chip> tabs;
-    const QString names[] = {i18nc("shape effect part", "Outline"), i18nc("shape effect part", "Glow"), i18nc("shape effect part", "Shadow"),
-                             i18nc("shape effect part", "Bevel"), i18nc("shape effect part", "Grow")};
-    const bool on[] = {outlines, glows, shadows, bevels, s.grow != 0};
-    for (int i = 0; i < 5; i++) {
-        KisStudioChips::Chip chip;
-        chip.text = names[i];
-        chip.on = d->part == i;
-        chip.dot = on[i];
-        tabs << chip;
-    }
-    d->parts->setChips(tabs);
     d->width->setVisible(d->part == OutlinePart);
     d->places->setVisible(d->part == OutlinePart && outlines);
     d->outlineColorRow->setVisible(d->part == OutlinePart && outlines);
@@ -2717,17 +2725,24 @@ void SkissaShapeWidget::showRows()
 
 void SkissaShapeWidget::refreshTiles()
 {
+    const QString names[] = {i18nc("shape effect part", "Outline"), i18nc("shape effect part", "Glow"), i18nc("shape effect part", "Shadow"),
+                             i18nc("shape effect part", "Bevel"), i18nc("shape effect part", "Grow")};
     QVector<KisStudioChips::Chip> chips;
-    for (int i = 0; i < d->looks.size(); i++) {
-        const auto &look = d->looks[i];
+    bool stale = false;
+    for (int part = OutlinePart; part <= GrowPart; part++) {
+        const float amount = Private::amountOf(d->settings, part);
+        if (amount != 0) d->kept[part] = amount;
+        stale = stale || !(d->pictured[part] == d->only(part));
         KisStudioChips::Chip chip;
-        chip.text = look.first;
-        chip.on = d->settings == look.second || (look.second.changesNothing() && d->settings.changesNothing());
-        chip.picture = tilePicture(d->lookPictures.value(i));
-        chip.pictureKey = d->lookPictures.value(i).cacheKey();
+        chip.text = names[part];
+        chip.on = Private::isOn(d->settings, part);
+        chip.picture = tilePicture(d->partPictures[part]);
+        chip.pictureKey = d->partPictures[part].cacheKey();
         chips << chip;
     }
-    d->lookTiles->setChips(chips);
+    d->parts->setChips(chips);
+    d->parts->setCurrent(d->part);
+    if (stale) d->render.start();
 }
 
 void SkissaShapeWidget::canvasHovered(const QPoint &)
@@ -2797,6 +2812,8 @@ namespace
 
 /// The ways Light spreads, as its tabs
 enum LightPart { GlowLight, StarLight, StreakLight, HalationLight };
+/// How much of each part its tile turns on at first
+constexpr float lightStarts[4] {1, 1.2f, 1, 1.2f};
 
 } // namespace
 
@@ -2808,10 +2825,15 @@ struct SkissaLightWidget::Private {
     QImage frame;
     qreal frameScale {1};
     float layerTop {1};
-    QVector<QPair<QString, SkissaLight::Settings>> looks;
-    QVector<QImage> lookPictures;
+    float frameTop {1};
+    /// Each part's tile: the layer with only that part, and the settings it was made with
+    QVector<QImage> partPictures {QVector<QImage>(4)};
+    QVector<SkissaLight::Settings> pictured {QVector<SkissaLight::Settings>(4)};
+    bool pictureMade[4] {};
+    /// How much of each part a click turns on: the last amount used, else a start
+    float kept[4] {lightStarts[0], lightStarts[1], lightStarts[2], lightStarts[3]};
+    QTimer render;
 
-    KisStudioChips *lookTiles {nullptr};
     KisStudioValueRow *threshold {nullptr};
     KisStudioChips *parts {nullptr};
     KisStudioValueRow *glow {nullptr};
@@ -2830,28 +2852,46 @@ struct SkissaLightWidget::Private {
 
     SkissaLight::Settings start;
 
-    void makeLooks()
+    static float &amountOf(SkissaLight::Settings &s, int part)
     {
-        using S = SkissaLight::Settings;
-        auto with = [](std::function<void(S &)> change) {
-            S s;
-            s.glow = 0;
-            change(s);
-            return s;
-        };
-        looks = {
-            {i18nc("light effect look: nothing added", "None"), with([](S &) {})},
-            {i18nc("light effect look", "Bloom"), with([](S &s) { s.glow = 1; })},
-            {i18nc("light effect look: film's red halos around lights", "Film"), with([](S &s) {
-                 s.halation = 1.2f;
-                 s.glow = 0.3f;
-                 s.threshold = 0.65f;
-             })},
-            {i18nc("light effect look: diffraction spikes", "Star"), with([](S &s) {
-                 s.star = 1.2f;
-                 s.glow = 0.3f;
-             })},
-        };
+        switch (part) {
+        case GlowLight:
+            return s.glow;
+        case StarLight:
+            return s.star;
+        case StreakLight:
+            return s.streak;
+        default:
+            return s.halation;
+        }
+    }
+
+    /// The settings with only \p part, on
+    SkissaLight::Settings only(int part) const
+    {
+        SkissaLight::Settings s = settings;
+        for (int other = GlowLight; other <= HalationLight; other++) {
+            if (other != part) amountOf(s, other) = 0;
+        }
+        if (amountOf(s, part) <= 0) amountOf(s, part) = kept[part];
+        s.top = frameTop;
+        return s;
+    }
+
+    /// Makes the tiles whose part changed; true if any did
+    bool makePictures()
+    {
+        bool made = false;
+        for (int part = GlowLight; part <= HalationLight; part++) {
+            const SkissaLight::Settings s = only(part);
+            if (pictureMade[part] && pictured[part] == s) continue;
+            // at least a few pixels of each spread, so the tiles show its shape
+            partPictures[part] = SkissaLight::applied(frame, s, std::max(frameScale, 0.15));
+            pictured[part] = s;
+            pictureMade[part] = true;
+            made = true;
+        }
+        return made;
     }
 
     void makeFrame()
@@ -2865,17 +2905,11 @@ struct SkissaLightWidget::Private {
                 if (!picture.isNull() && !KisEffectPanels::showsLittle(picture)) frame = picture;
             }
         }
-        float frameTop = layerTop;
+        frameTop = layerTop;
         if (frame.isNull()) {
             frame = KisStudioPicker::samplePicture(lensPictureSize).convertToFormat(QImage::Format_ARGB32);
             frameTop = brightestOf(frame);
             frameScale = 0.25;
-        }
-        for (const auto &look : looks) {
-            SkissaLight::Settings s = look.second;
-            s.top = frameTop;
-            // at least a few pixels of each spread, so the tiles show its shape
-            lookPictures << SkissaLight::applied(frame, s, std::max(frameScale, 0.15));
         }
     }
 };
@@ -2885,27 +2919,37 @@ SkissaLightWidget::SkissaLightWidget(QWidget *parent, KisPaintDeviceSP dev)
     , d(new Private)
 {
     if (dev) d->original = KisEffectPanels::fullSizeCopy(dev);
-    d->makeLooks();
     d->makeFrame();
     d->settings.top = d->layerTop;
+    d->makePictures();
+    // a part's tile is made again after its values rest
+    d->render.setSingleShot(true);
+    d->render.setInterval(120);
+    connect(&d->render, &QTimer::timeout, this, [this]() {
+        if (d->makePictures()) showRows();
+    });
 
     auto *layout = new QVBoxLayout(this);
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(KisModernStyle::space1 + KisModernStyle::hairline);
 
     const int tileHeight = qMax(64, 2 * fontMetrics().height() + 34);
-    d->lookTiles = new KisStudioChips(this);
-    d->lookTiles->setTileColumns(4, tileHeight);
-    connect(d->lookTiles, &KisStudioChips::clicked, this, [this](int index) {
-        if (index < 0 || index >= d->looks.size()) return;
-        d->settings = d->looks[index].second;
-        d->settings.top = d->layerTop;
-        const SkissaLight::Settings &s = d->settings;
-        d->part = s.streak > 0 ? StreakLight : s.star > 0 ? StarLight : s.halation > 0 ? HalationLight : GlowLight;
+    // each part a tile of the layer with only that part: a click turns it on and chooses it, a click on the chosen one turns it off
+    d->parts = new KisStudioChips(this);
+    d->parts->setTileColumns(4, tileHeight);
+    connect(d->parts, &KisStudioChips::clicked, this, [this](int index) {
+        if (index < GlowLight || index > HalationLight) return;
+        float &amount = Private::amountOf(d->settings, index);
+        if (amount <= 0) {
+            amount = d->kept[index];
+        } else if (d->part == index) {
+            amount = 0;
+        }
+        d->part = index;
         refresh();
         Q_EMIT sigConfigurationItemChanged();
     });
-    layout->addWidget(d->lookTiles);
+    layout->addWidget(d->parts);
 
     const QString px = i18nc("pixels, after a number", " px");
     const QString percent = QStringLiteral("%");
@@ -2923,15 +2967,10 @@ SkissaLightWidget::SkissaLightWidget(QWidget *parent, KisPaintDeviceSP dev)
                        [this](qreal v) { d->settings.threshold = float(v / 100); });
     d->threshold->setToolTip(i18nc("@info:tooltip", "Lower lets more of the picture shine"));
 
-    d->parts = new KisStudioChips(this);
-    d->parts->setTabs(true);
-    connect(d->parts, &KisStudioChips::clicked, this, [this](int index) {
-        d->part = index;
-        showRows();
-    });
-    // a right click on a part's tab resets that part
+    // a right click on a part's tile resets that part
     connect(d->parts, &KisStudioChips::rightClicked, this, [this, defaults](int index) {
         SkissaLight::Settings &s = d->settings;
+        if (index >= GlowLight && index <= HalationLight) d->kept[index] = lightStarts[index];
         switch (index) {
         case GlowLight:
             s.glow = defaults.glow;
@@ -2960,7 +2999,6 @@ SkissaLightWidget::SkissaLightWidget(QWidget *parent, KisPaintDeviceSP dev)
         refresh();
         Q_EMIT sigConfigurationItemChanged();
     });
-    layout->addWidget(d->parts);
 
     d->glow = add(i18nc("light effect: how strong the glow is", "Strength"), 0, 400, 0, percent, defaults.glow * 100, [this](qreal v) { d->settings.glow = float(v / 100); });
     d->size = add(i18nc("light effect: how far the glow reaches", "Size"), 2, 1000, 0, px, defaults.size, [this](qreal v) { d->settings.size = float(v); });
@@ -2995,6 +3033,10 @@ SkissaLightWidget::SkissaLightWidget(QWidget *parent, KisPaintDeviceSP dev)
                       [this](qreal v) { d->settings.halation = float(v / 100); });
     d->halationSize = add(i18nc("light effect: how far film's red halos reach", "Size"), 2, 1000, 0, px, defaults.halationSize,
                           [this](qreal v) { d->settings.halationSize = float(v); });
+
+    // what shines at all applies to every part: after them, away from the tiles and their rows
+    layout->removeWidget(d->threshold);
+    layout->addWidget(d->threshold);
 
     refresh();
 }
@@ -3056,15 +3098,21 @@ void SkissaLightWidget::showRows()
     QVector<KisStudioChips::Chip> tabs;
     const QString names[] = {i18nc("light effect part", "Glow"), i18nc("light effect part: diffraction spikes", "Star"),
                              i18nc("light effect part: an anamorphic lens's streak", "Streak"), i18nc("light effect part: film's red halos", "Halation")};
-    const bool on[] = {s.glow > 0, s.star > 0, s.streak > 0, s.halation > 0};
-    for (int i = 0; i < 4; i++) {
+    bool stale = false;
+    for (int part = GlowLight; part <= HalationLight; part++) {
+        const float amount = Private::amountOf(d->settings, part);
+        if (amount > 0) d->kept[part] = amount;
+        stale = stale || !(d->pictured[part] == d->only(part));
         KisStudioChips::Chip chip;
-        chip.text = names[i];
-        chip.on = d->part == i;
-        chip.dot = on[i];
+        chip.text = names[part];
+        chip.on = amount > 0;
+        chip.picture = tilePicture(d->partPictures[part]);
+        chip.pictureKey = d->partPictures[part].cacheKey();
         tabs << chip;
     }
     d->parts->setChips(tabs);
+    d->parts->setCurrent(d->part);
+    if (stale) d->render.start();
     d->glow->setVisible(d->part == GlowLight);
     d->size->setVisible(d->part == GlowLight && s.glow > 0);
     d->star->setVisible(d->part == StarLight);
@@ -3077,19 +3125,6 @@ void SkissaLightWidget::showRows()
     d->streakColorRow->setVisible(d->part == StreakLight && s.streak > 0);
     d->halation->setVisible(d->part == HalationLight);
     d->halationSize->setVisible(d->part == HalationLight && s.halation > 0);
-
-    QVector<KisStudioChips::Chip> chips;
-    for (int i = 0; i < d->looks.size(); i++) {
-        SkissaLight::Settings look = d->looks[i].second;
-        look.top = s.top;
-        KisStudioChips::Chip chip;
-        chip.text = d->looks[i].first;
-        chip.on = s == look || (look.changesNothing() && s.changesNothing());
-        chip.picture = tilePicture(d->lookPictures.value(i));
-        chip.pictureKey = d->lookPictures.value(i).cacheKey();
-        chips << chip;
-    }
-    d->lookTiles->setChips(chips);
 }
 
 void SkissaLightWidget::canvasHovered(const QPoint &)
