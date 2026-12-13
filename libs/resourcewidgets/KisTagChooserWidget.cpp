@@ -675,7 +675,7 @@ void KisTagChooserWidget::choose(const QStringList &included, const QStringList 
     // what is chosen under the fold keeps it open
     bool folded = false;
     Q_FOREACH (const QString &key, included + excluded) {
-        folded = folded || key.startsWith(QLatin1String("kind:")) || d->rows->isFolded(key) || d->rows->rowOfKey(key) < 0;
+        folded = folded || d->rows->isFolded(key) || d->rows->rowOfKey(key) < 0;
     }
     if (folded) d->rows->setOpen(true);
     d->rows->setCombined(text);

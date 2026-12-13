@@ -1050,15 +1050,13 @@ void KisStudioToolStrip::addPushModes(QWidget *options, QMenu *menu)
         tuck(options->findChild<QWidget *>(QLatin1String(name)));
     }
 
-    // Krita's other liquify modes, behind ⋯ while pushing
+    // Restore behind ⋯ while pushing, for a pen without Alt at hand
     QList<QPointer<QAction>> extras;
     if (menu) {
         extras << menu->addSeparator();
         auto *set = new QActionGroup(menu);
         const QList<QPair<const char *, QString>> others = {
             {"liquifyUndo", i18nc("Push mode: brush the picture back to how it was", "Restore")},
-            {"liquifyOffset", i18nc("Push mode: shove the picture to the side of the stroke", "Push sideways")},
-            {"liquifyRestoreShape", i18nc("Push mode: undo the stretching but keep the moves", "Restore shape")},
         };
         for (const auto &other : others) {
             QPointer<QAbstractButton> source = options->findChild<QAbstractButton *>(QLatin1String(other.first));

@@ -39,6 +39,7 @@
 #include <KoFileDialog.h>
 
 #include "KisBrushKinds.h"
+#include "kis_config.h"
 #include "KisStudioBrushPicker.h"
 #include "KisStudioItemCard.h"
 #include "KisStudioTints.h"
@@ -51,6 +52,49 @@ namespace
 {
 
 const QString hiddenKey = QStringLiteral("skissa:hidden");
+
+/**
+ * Once per profile: each kind of brush (Blend, Ink…) becomes an ordinary tag of the brushes it holds, most useful first,
+ * folded away; from then on it is the artist's to edit. A tag of that name already there is left alone.
+ */
+void makeKindTags()
+{
+    KisConfig cfg(false);
+    if (cfg.readEntry<bool>(QStringLiteral("StudioKindTags"), false)) return;
+    cfg.writeEntry(QStringLiteral("StudioKindTags"), true);
+
+    const QString type = ResourceType::PaintOpPresets;
+    KisResourceModel all(type);
+    all.setResourceFilter(KisResourceModel::ShowAllResources);
+    QHash<QString, QPair<int, QString>> byName;
+    for (int row = 0; row < all.rowCount(); row++) {
+        const QModelIndex index = all.index(row, 0);
+        byName.insert(index.data(Qt::UserRole + KisAbstractResourceModel::Name).toString(),
+                      {index.data(Qt::UserRole + KisAbstractResourceModel::Id).toInt(),
+                       index.data(Qt::UserRole + KisAbstractResourceModel::Filename).toString()});
+    }
+
+    KisTagModel tags(type);
+    KisTagResourceModel tagging(type);
+    QStringList folded = KisResourceOrder::foldedTags(type);
+    Q_FOREACH (const auto &kind, KisBrushKinds::kinds()) {
+        const QStringList names = KisBrushKinds::byUsefulness(KisBrushKinds::brushes(kind.first));
+        if (names.isEmpty() || tags.tagForUrl(kind.second)) continue;
+        const KisTagSP tag = tags.addTag(kind.second, false, {});
+        if (!tag) continue;
+        QVector<int> ids;
+        QStringList files;
+        Q_FOREACH (const QString &name, names) {
+            if (!byName.contains(name)) continue;
+            ids << byName[name].first;
+            files << byName[name].second;
+        }
+        tagging.tagResources(tag, ids);
+        KisResourceOrder::setInTag(type, tag->url(), files);
+        folded << tag->url();
+    }
+    KisResourceOrder::setFoldedTags(type, folded);
+}
 
 /// A bar of the panel's own color, so what is on it reads over the list under it
 class DropBar : public QWidget
@@ -164,10 +208,9 @@ KisBrushListArranger::KisBrushListArranger(KisResourceItemChooser *chooser, QObj
             if (isAdding()) stopAdding();
             else startAdding();
         });
-        // under the tag list's fold: every brush by its kind, and the hidden ones
-        QVector<QPair<QString, QString>> extras = KisBrushKinds::kinds();
-        extras.append({hiddenKey, i18nc("brushes taken out of every list", "Hidden")});
-        m_tags->setExtras(extras);
+        makeKindTags();
+        // under the tag list's fold, after the folded tags: the hidden brushes
+        m_tags->setExtras({{hiddenKey, i18nc("brushes taken out of every list", "Hidden")}});
         connect(m_tags, &KisTagChooserWidget::sigCombinationChosen, this, &KisBrushListArranger::showCombination);
         connect(m_tags, &KisTagChooserWidget::sigTagChosen, this, [this](const KisTagSP tag) {
             if (tag) endCombination();
@@ -220,7 +263,6 @@ void KisBrushListArranger::showCombination(const QStringList &included, const QS
         if (!index.data(Qt::UserRole + KisAbstractResourceModel::ResourceActive).toBool()) hidden.insert(name);
     }
     auto brushesOf = [&](const QString &key) {
-        if (key.startsWith(QLatin1String("kind:"))) return KisBrushKinds::brushes(key);
         if (key == hiddenKey) return hidden;
         QSet<QString> names;
         if (key == KisAllTagsModel::urlAll()) {
@@ -247,10 +289,8 @@ void KisBrushListArranger::showCombination(const QStringList &included, const QS
     QSet<QString> shown = included.isEmpty() ? everyone : brushesOf(included.first());
     for (int i = 1; i < included.size(); i++) shown &= brushesOf(included[i]);
     Q_FOREACH (const QString &key, excluded) shown -= brushesOf(key);
-    // hidden brushes stay out of the user's tags; a kind has them all, and Hidden is them
-    bool hiddenToo = false;
-    Q_FOREACH (const QString &key, included) hiddenToo = hiddenToo || key.startsWith(QLatin1String("kind:")) || key == hiddenKey;
-    if (!hiddenToo) shown -= hidden;
+    // hidden brushes stay out of the user's tags; Hidden is them
+    if (!included.contains(hiddenKey)) shown -= hidden;
 
     m_combined = true;
     m_marked.clear();
