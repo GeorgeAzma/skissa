@@ -15,6 +15,7 @@ The owner works fast and reviews results afterwards. They mostly talk about how 
 - **"Give me suggestions" means text only.** Implement only when they say "implement", "do it", or pick numbers; then do exactly those.
 - **Nothing they ask is dropped.** Every request ends done, answered, or written into `docs/skissa/requests.md` for a session to do.
 - **It never crashes.** A crash is the first thing fixed. Guard what can be missing (image, node, canvas, selection), never let an exception leave a thread, and read the crash log or dump before guessing.
+- **Counter the owner's ideas with better ones** when you are confident from first principles (the artist's intent, how people see and move): say what you would do instead and why, briefly, rather than building the idea as given.
 - **Believe "it feels wrong"** and find the cause; don't argue from the code.
 - **Verify what you changed,** in the app, with a cropped capture of what is new or risky; say plainly what you could not verify.
 - Before changing a look they have opinions on (glass, glow), get a reference image of what they want; don't iterate on numbers blind.
