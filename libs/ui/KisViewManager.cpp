@@ -923,6 +923,16 @@ int KisViewManager::viewCount() const
 
 bool KisViewManager::KisViewManagerPrivate::blockUntilOperationsFinishedImpl(KisImageSP image, bool force)
 {
+    // an effect previewed on the canvas is finished first, outside the wait: finishing it may wait on the image
+    // itself, which inside the dialog's wait never ended and left the command that asked undone
+    static bool finishingEffect = false;
+    KisFilterManager *effects = &filterManager;
+    if (!finishingEffect && effects->isStrokeRunning()) {
+        finishingEffect = true;
+        QMetaObject::invokeMethod(effects, "slotStrokeEndRequested", Qt::DirectConnection);
+        finishingEffect = false;
+    }
+
     const int busyWaitDelay = 1000;
     KisDelayedSaveDialog dialog(image, !force ? KisDelayedSaveDialog::GeneralDialog : KisDelayedSaveDialog::ForcedDialog, busyWaitDelay, mainWindow);
     dialog.blockIfImageIsBusy();
