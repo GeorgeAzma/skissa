@@ -155,7 +155,7 @@ KisShapeLayerCanvas::KisShapeLayerCanvas(const KisShapeLayerCanvas &rhs, KisShap
         : KisShapeLayerCanvasBase(rhs, parent)
         , m_projection(new KisPaintDevice(*rhs.m_projection))
         , m_parentLayer(parent)
-        , m_asyncUpdateSignalCompressor(25, KisSignalCompressor::FIRST_ACTIVE)
+        , m_asyncUpdateSignalCompressor(KisFrameRate::frameMs(), KisSignalCompressor::FIRST_ACTIVE)
         , m_safeForcedConnection(std::bind(&KisShapeLayerCanvas::slotStartAsyncRepaint, this))
 {
     /**

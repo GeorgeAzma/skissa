@@ -36,6 +36,7 @@
 #include "KisStudioTools.h"
 #include "KisViewManager.h"
 #include "widgets/KisStudioPopup.h"
+#include <KisFrameRate.h>
 
 namespace
 {
@@ -94,7 +95,7 @@ public:
 
         // a change shows on the mask at once, a frame at most
         m_apply.setSingleShot(true);
-        m_apply.setInterval(16);
+        m_apply.setInterval(KisFrameRate::frameMs());
         connect(&m_apply, &QTimer::timeout, this, [this]() { apply(); });
         connect(settings, &KisConfigWidget::sigConfigurationItemChanged, this, [this]() {
             if (!m_apply.isActive()) m_apply.start();

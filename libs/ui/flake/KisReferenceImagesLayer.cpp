@@ -101,7 +101,7 @@ public:
         : KisShapeLayerCanvasBase(rhs, parent)
         , m_layer(parent)
         , m_fallbackProjection(new KisPaintDevice(*rhs.m_fallbackProjection))
-        , m_compressor(KisThreadSafeSignalCompressor(25, KisSignalCompressor::FIRST_ACTIVE))
+        , m_compressor(KisThreadSafeSignalCompressor(KisFrameRate::frameMs(), KisSignalCompressor::FIRST_ACTIVE))
     {
         connect(&m_compressor, SIGNAL(timeout()), this, SLOT(slotAsyncRepaint()));
     }

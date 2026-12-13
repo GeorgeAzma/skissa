@@ -22,6 +22,7 @@
 #include <kis_coordinates_converter.h>
 #include <kis_image.h>
 #include <kis_paint_device.h>
+#include <KisFrameRate.h>
 
 namespace
 {
@@ -121,7 +122,7 @@ public:
             const bool moved = rect != m_rect || qAbs(shownSize - m_shownSize) > 0.5;
             if (m_dirty || moved) refresh();
         });
-        m_fadeTick.setInterval(16);
+        m_fadeTick.setInterval(KisFrameRate::frameMs());
         QObject::connect(&m_fadeTick, &QTimer::timeout, this, [this]() {
             if (m_fade.elapsed() >= KisModernStyle::changeDuration) {
                 m_fadeTick.stop();

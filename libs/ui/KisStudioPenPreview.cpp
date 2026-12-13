@@ -22,6 +22,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include <KisFrameRate.h>
+
 namespace {
 
 const QString curveId = QStringLiteral("tabletPressureCurve");
@@ -84,7 +86,7 @@ public:
         setAttribute(Qt::WA_TabletTracking, true);
         setCursor(Qt::CrossCursor);
         m_clock.start();
-        m_fade.setInterval(30);
+        m_fade.setInterval(KisFrameRate::frameMs());
         QObject::connect(&m_fade, &QTimer::timeout, this, [this]() {
             const qint64 now = m_clock.elapsed();
             m_strokes.erase(std::remove_if(m_strokes.begin(), m_strokes.end(),

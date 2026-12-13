@@ -1836,7 +1836,7 @@ void LayerBox::slotPreviewBlendMode(const QString &id)
                 m_previewNode->setDirty();
             } else {
                 m_pendingPreviewOp = id;
-                QTimer::singleShot(16, this, [this, id]() {
+                QTimer::singleShot(KisFrameRate::frameMs(), this, [this, id]() {
                     if (m_pendingPreviewOp == id) slotPreviewBlendMode(id);
                 });
             }
@@ -1857,7 +1857,7 @@ void LayerBox::restorePreview(bool wait)
             image->barrierLock();
         } else if (!image->tryBarrierLock()) {
             m_restorePending = true;
-            QTimer::singleShot(16, this, [this]() {
+            QTimer::singleShot(KisFrameRate::frameMs(), this, [this]() {
                 if (m_restorePending) restorePreview(false);
             });
             return;
