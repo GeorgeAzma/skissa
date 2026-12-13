@@ -27,6 +27,8 @@ KRITAUI_EXPORT void install();
  * canvas updates itself.
  */
 KRITAUI_EXPORT bool presentCanvas(QWidget *canvas);
+/// Whether canvas frames wait for the pacer's clock (one a refresh), so the canvas needn't hold back its own updates
+KRITAUI_EXPORT bool paces();
 
 /// Lets Qt compose \p context's widget without waiting for the GPU, where the driver keeps shared contexts in order.
 /// Call it with \p context current.

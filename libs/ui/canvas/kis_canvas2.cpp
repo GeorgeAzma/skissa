@@ -10,6 +10,7 @@
 #include "kis_canvas2.h"
 
 #include "KisPenLatency.h"
+#include "KisUpdatePacer.h"
 
 #include <functional>
 #include <numeric>
@@ -347,7 +348,8 @@ KisCanvas2::KisCanvas2(KisCoordinatesConverter *coordConverter, KoCanvasResource
     m_d->canvasUpdateCompressor.setMode(KisSignalCompressor::FIRST_ACTIVE);
 #endif
 
-    m_d->frameRenderStartCompressor.setDelay(qMax(1, 1000 / fps));
+    // with the pacer showing a frame a refresh, uploads wait at most half of one, so they make the next frame
+    m_d->frameRenderStartCompressor.setDelay(qMax(1, 1000 / fps / (KisUpdatePacer::paces() ? 2 : 1)));
     m_d->frameRenderStartCompressor.setMode(KisSignalCompressor::FIRST_ACTIVE);
     snapGuide()->overrideSnapStrategy(KoSnapGuide::PixelSnapping, new KisSnapPixelStrategy());
 }
@@ -1191,7 +1193,9 @@ void KisCanvas2::slotDoCanvasUpdate()
      * context current. We hope that currently active context will be Qt's one,
      * which is shared with our own.
      */
-    if (m_d->canvasWidget->isBusy()) {
+    // the pacer shows a frame a refresh; held back until the last frame's fence, a change made just after a frame
+    // would wait out the compressor and miss the next refresh, so a pan would draw every other one
+    if (!KisUpdatePacer::paces() && m_d->canvasWidget->isBusy()) {
         // just restarting the timer
         m_d->canvasUpdateCompressor.start();
         return;

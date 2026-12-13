@@ -581,6 +581,15 @@ bool KisUpdatePacer::presentCanvas(QWidget *canvas)
 #endif
 }
 
+bool KisUpdatePacer::paces()
+{
+#ifdef Q_OS_WIN
+    return thePacer != nullptr;
+#else
+    return false;
+#endif
+}
+
 bool KisUpdatePacer::logging()
 {
 #ifdef Q_OS_WIN
