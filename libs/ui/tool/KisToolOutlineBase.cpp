@@ -22,6 +22,7 @@
 #include "KisToolOutlineBase.h"
 #include "KisSelectionGestures.h"
 #include "KisStrokeSmoother.h"
+#include <limits>
 #include <kis_image.h>
 #include "input/KisInputActionGroup.h"
 
@@ -247,6 +248,7 @@ void KisToolOutlineBase::beginPrimaryAction(KoPointerEvent *event)
         KisCanvas2 *kisCanvas = dynamic_cast<KisCanvas2 *>(canvas());
         const qreal zoom = kisCanvas ? kisCanvas->coordinatesConverter()->effectiveZoom() : 1.0;
         m_smoother.reset(new KisStrokeSmoother(KisStrokeSmoother::brushOptions(canvas()), zoom));
+        m_penTrail = {m_points.last()};
         m_smoother->begin(m_points.last(), event->pressure(), event->pos(), event->time());
         if (m_smoother->stabilizes()) m_poll.start(m_smoother->pollInterval());
     }
@@ -289,6 +291,7 @@ void KisToolOutlineBase::continuePrimaryAction(KoPointerEvent *event)
         }
     }
     if (m_smoother) {
+        m_penTrail.append(point);
         appendLine(m_smoother->add(point, event->pressure(), event->pos(), event->time()));
         return;
     }
@@ -302,7 +305,25 @@ void KisToolOutlineBase::endPrimaryAction(KoPointerEvent *event)
     setMode(KisTool::HOVER_MODE);
     m_poll.stop();
     if (m_smoother) {
-        if (m_movedCorner < 0) appendLine(m_smoother->end());
+        if (m_movedCorner < 0) {
+            appendLine(m_smoother->end());
+            // the line that trailed the pen catches up along the pen's own path, so the loop closes where it lifted
+            // and cuts nothing off
+            m_penTrail.append(convertToPixelCoord(event));
+            if (!m_points.isEmpty()) {
+                int nearest = m_penTrail.size() - 1;
+                qreal best = std::numeric_limits<qreal>::max();
+                // only its later half: a loop's start lies near its end too
+                for (int i = m_penTrail.size() - 1; i >= m_penTrail.size() / 2; i--) {
+                    const qreal d = QLineF(m_penTrail[i], m_points.last()).length();
+                    if (d < best) {
+                        best = d;
+                        nearest = i;
+                    }
+                }
+                appendLine(m_penTrail.mid(nearest + 1));
+            }
+        }
         m_smoother.reset();
     }
     if (m_movedCorner >= 0) {

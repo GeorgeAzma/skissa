@@ -76,6 +76,8 @@ private:
     QScopedPointer<KisStrokeSmoother> m_smoother;
     /// The stabilizer's clock while the pen is down
     QTimer m_poll;
+    /// Where the pen went, unsteadied: the line finishes along it
+    QVector<QPointF> m_penTrail;
     /// Whether the pen left the stroke's start, though a trailing line may not have yet
     bool m_strayed {false};
     QTimer m_hold;
