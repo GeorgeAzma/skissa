@@ -90,6 +90,8 @@ private:
     /// A right drag turns the view about the frame's middle; a right click straightens it
     bool m_turning {false};
     bool m_turned {false};
+    /// The view's angle after dragging \p travel pixels from \p angle
+    static qreal turnedBy(qreal angle, qreal travel);
     QPointF m_turnPress;
     qreal m_turnAngle {0.0};
     /// The overview's own magnification and where the image's middle sits from the widget's

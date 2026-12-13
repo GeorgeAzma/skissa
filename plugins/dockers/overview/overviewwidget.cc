@@ -178,6 +178,27 @@ void OverviewWidget::contextMenuEvent(QContextMenuEvent *event)
     event->accept();
 }
 
+namespace
+{
+/// Degrees turned per pixel dragged, and the pixels of travel each right angle holds
+constexpr qreal turnPerPixel = 0.75;
+constexpr qreal rightAngleHold = 12.0;
+constexpr qreal quarterTravel = 90.0 / turnPerPixel + rightAngleHold;
+}
+
+qreal OverviewWidget::turnedBy(qreal angle, qreal travel)
+{
+    // travel and angle map both ways: a quarter turn is its turning plus the hold, centered on its right angle
+    const bool square = qAbs(angle - std::round(angle / 90.0) * 90.0) < 0.01;
+    const qreal quarters = square ? std::round(angle / 90.0) : std::floor(angle / 90.0);
+    const qreal rest = angle - quarters * 90.0;
+    const qreal start = quarters * quarterTravel + (square ? 0.0 : rightAngleHold / 2 + rest / turnPerPixel);
+    const qreal at = start + travel;
+    const qreal quarter = std::floor((at + rightAngleHold / 2) / quarterTravel);
+    const qreal past = at - quarter * quarterTravel - rightAngleHold / 2;
+    return quarter * 90.0 + qMax(0.0, past) * turnPerPixel;
+}
+
 void OverviewWidget::mousePressEvent(QMouseEvent* event)
 {
     if (m_canvas && event->button() == Qt::RightButton) {
@@ -210,12 +231,14 @@ void OverviewWidget::mousePressEvent(QMouseEvent* event)
 void OverviewWidget::mouseMoveEvent(QMouseEvent* event)
 {
     if (m_turning && m_canvas) {
-        if (!m_turned && (event->pos() - m_turnPress).manhattanLength() < KisModernStyle::dragDistance(event)) return;
-        m_turned = true;
-        // up or down turns the view in 15° steps, one every few pixels, from the nearest step to where it was
-        const qreal step = 15.0;
-        const int steps = qRound((m_turnPress.y() - event->pos().y()) / 16.0);
-        const qreal target = std::round(m_turnAngle / step) * step + steps * step;
+        if (!m_turned) {
+            if ((event->pos() - m_turnPress).manhattanLength() < KisModernStyle::dragDistance(event)) return;
+            // turning starts from here, without a jump
+            m_turned = true;
+            m_turnPress = event->pos();
+        }
+        // up or down turns the view smoothly; each right angle holds it for a few pixels, so it is met exactly
+        const qreal target = turnedBy(m_turnAngle, m_turnPress.y() - event->pos().y());
         if (auto *controller = dynamic_cast<KisCanvasController *>(m_canvas->canvasController())) {
             qreal delta = std::fmod(target - controller->rotation(), 360.0);
             if (delta > 180.0) delta -= 360.0;
