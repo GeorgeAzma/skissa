@@ -73,7 +73,7 @@ Earlier undecided picks (ratings, Dec 6): one brush sorting (keep colors for kin
 9. **.sut import, tips only:** approved. Chain and frill brushes: later. One picker for tips and patterns: no.
 10. **One snap reach** everywhere (about 3 mm on the physical screen) and "aiming" as one measured slow speed for panels and handles: approved.
 11. **Overview rotation:** smooth, with a gentle catch at right angles (not fixed steps).
-12. **Right click with the mouse hand** (the owner draws with the left hand and pans with a mouse in the right): see the proposal in the chat of Dec 13; the owner to confirm.
+12. **Right click with the mouse hand** (the owner draws with the left hand and pans with a mouse in the right): proposed: the mouse hand is the view hand, so right drag turns (sideways) and zooms (up and down), as Shift+Space does, and a right tap undoes; the ring moves to a pen side button, under the drawing hand. The owner to confirm.
 
 ## Layers and look (suggestions not yet decided)
 - Blend modes as icons; CSP-style clipping over Krita's groups (same data); linear-light or OKLab blending for Multiply and the like.
