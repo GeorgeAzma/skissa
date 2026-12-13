@@ -56,6 +56,8 @@
 #include "input/kis_input_profile.h"
 #include "input/kis_input_profile_manager.h"
 #include "input/kis_shortcut_configuration.h"
+#include "input/kis_tool_invocation_action.h"
+#include "KisStudioToolRail.h"
 #include "kis_config.h"
 
 namespace
@@ -633,11 +635,6 @@ struct KisKeysPage::Private
     /// The layer picked with the buttons; modifiers held on the real keyboard override it
     Qt::KeyboardModifiers pickedLayer;
 
-    QString hint() const
-    {
-        return i18nc("@info keys page", "Drag commands onto keys · right-click a key to clear it");
-    }
-
     void showNote(const QString &text)
     {
         note->setText(text);
@@ -882,6 +879,29 @@ struct KisKeysPage::Private
     static QString holdTitle(KisAbstractInputAction *action, const QString &mode)
     {
         if (mode == QLatin1String("Turn and Zoom Mode")) return i18nc("held key: drag sideways to turn, up and down to zoom", "Turn and zoom");
+        if (action->id() == QLatin1String("Tool Invocation")) {
+            // a tool used only while held, named as the rail names it
+            static const QHash<int, QString> tools = {
+                {KisToolInvocationAction::LineToolShortcut, QStringLiteral("KritaShape/KisToolLine")},
+                {KisToolInvocationAction::EllipseToolShortcut, QStringLiteral("KritaShape/KisToolEllipse")},
+                {KisToolInvocationAction::RectToolShortcut, QStringLiteral("KritaShape/KisToolRectangle")},
+                {KisToolInvocationAction::MoveToolShortcut, QStringLiteral("KritaTransform/KisToolMove")},
+                {KisToolInvocationAction::FillToolShortcut, QStringLiteral("KritaFill/KisToolFill")},
+                {KisToolInvocationAction::GradientToolShortcut, QStringLiteral("KritaFill/KisToolGradient")},
+                {KisToolInvocationAction::MeasureToolShortcut, QStringLiteral("KritaShape/KisToolMeasure")},
+                {KisToolInvocationAction::EllipseSelToolShortcut, QStringLiteral("KisToolSelectElliptical")},
+                {KisToolInvocationAction::RectSelToolShortcut, QStringLiteral("KisToolSelectRectangular")},
+                {KisToolInvocationAction::ContigSelToolShortcut, QStringLiteral("KisToolSelectContiguous")},
+                {KisToolInvocationAction::FreehandSelToolShortcut, QStringLiteral("KisToolSelectOutline")},
+            };
+            const int index = action->shortcutIndexes().value(mode, -1);
+            if (KoToolFactoryBase *factory = KoToolRegistry::instance()->value(tools.value(index))) {
+                return KisSentenceCase::of(KisStudioToolRail::toolName(factory));
+            }
+            if (index == KisToolInvocationAction::ActivateWithOtherColorShortcut) {
+                return i18nc("held key: paint with the background color", "Paint with the other color");
+            }
+        }
         const QString name = heldName(action->name());
         const QString first = action->name().section(QLatin1Char(' '), 0, 0);
         const bool plain = mode.isEmpty() || mode == action->name() || mode == QLatin1String("Normal")
@@ -1727,14 +1747,15 @@ KisKeysPage::KisKeysPage(QWidget *parent)
     faintInk.setAlphaF(0.6);
     faint.setColor(QPalette::WindowText, faintInk);
     d->note->setPalette(faint);
+    // empty until something happens to tell; its line kept, so the list doesn't jump
+    d->note->setMinimumHeight(d->note->fontMetrics().height());
     layout->addWidget(d->note);
     d->noteTimer.setSingleShot(true);
     d->noteTimer.setInterval(6000);
-    connect(&d->noteTimer, &QTimer::timeout, this, [this]() { d->note->setText(d->hint()); });
+    connect(&d->noteTimer, &QTimer::timeout, d->note, &QLabel::clear);
     d->storeTimer.setSingleShot(true);
     d->storeTimer.setInterval(300);
     connect(&d->storeTimer, &QTimer::timeout, this, [this]() { d->storeEdited(); });
-    d->note->setText(d->hint());
 
     d->collectCommands();
     d->fillContexts();
