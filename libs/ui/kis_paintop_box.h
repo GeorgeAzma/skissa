@@ -306,6 +306,8 @@ private:
     bool             m_dirtyPresetsEnabled {false};
     bool             m_eraserBrushSizeEnabled {false};
     bool             m_eraserBrushOpacityEnabled {false};
+    // the pen's eraser end turned erasing on, so its tip turns it off again
+    bool             m_erasingByPenEnd {false};
 
     KisSignalAutoConnectionsStore m_presetConnections;
     QScopedPointer<KisAcyclicSignalConnector> m_optionsWidgetConnections;

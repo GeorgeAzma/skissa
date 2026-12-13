@@ -649,7 +649,7 @@ struct KisStudioToolRail::Private
     bool loadingPreset {false};
     /// Whether the eraser is in use, as chosen (the Erase slot, its key), not as the brush in use says
     bool erasing {false};
-    /// Swapping between the eraser's brush and the brush slot's (setErasing())
+    /// setErasing() is turning the eraser switch itself
     bool swappingEraser {false};
     KisStudioToolRail *q {nullptr};
 
@@ -1971,14 +1971,6 @@ void KisStudioToolRail::rememberPreset()
     const QString name = resources->currentPreset()->name();
     KisStudioBrushPicker::recordUse(name);
 
-    // a brush picked while erasing is the eraser's
-    if (d->erasing) {
-        if (!d->swappingEraser) {
-            KisSettingsRegistry::writeLater(QStringLiteral("StudioBrushPreset_") + d->slotWithMode(BrushMode::Erase), name);
-        }
-        return;
-    }
-
     // a pinned brush lights its own button, and Paint keeps the brush it had
     if (d->items.contains(brushPrefix + name)) {
         if (d->brushSlot != brushPrefix + name) {
@@ -2015,19 +2007,11 @@ void KisStudioToolRail::rememberPreset()
 
 void KisStudioToolRail::setErasing(bool on)
 {
+    // the eraser is a switch on the brush in hand: no brush of its own
     KisCanvasResourceProvider *resources = d->resources();
-    const bool changed = on != d->erasing;
     d->erasing = on;
     if (!resources || d->swappingEraser) return;
     d->swappingEraser = true;
-    if (changed && resources->currentPreset()) {
-        const QString eraser = d->slotWithMode(BrushMode::Erase);
-        const QString leaving = on ? d->brushSlot : eraser;
-        const QString entering = on ? eraser : d->brushSlot;
-        if (!leaving.isEmpty()) KisSettingsRegistry::writeLater(QStringLiteral("StudioBrushPreset_") + leaving, resources->currentPreset()->name());
-        // the eraser starts with the brush in use: until it has one of its own, nothing changes
-        if (!entering.isEmpty()) loadPresetForSlot(entering);
-    }
     if (resources->eraserMode() != on) resources->setEraserMode(on);
     d->swappingEraser = false;
     updateActiveSlot();

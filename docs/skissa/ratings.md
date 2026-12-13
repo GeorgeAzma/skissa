@@ -26,7 +26,7 @@ Verdicts: **keep** · **polish** (small fixes) · **rework** (right idea, wrong 
 | System | F | P | U | I | M | Verdict, why |
 |---|---|---|---|---|---|---|
 | 9 slots, 30 tools, variants remembered | 5 | 4 | 5 | 4 | 3 | polish: 30 is many; see the deform merge below |
-| Erase slot with its own brush | 5 | 5 | 5 | 5 | 4 | keep |
+| Erase as a switch on the brush in hand | 5 | 5 | 5 | 5 | 5 | keep |
 | One lasso (drag freehand, click corners) | 5 | 5 | 5 | 4 | 5 | keep; a tap can't pick similar color (limitation) |
 | Selection gestures (rough shape snaps clean) | 4 | 5 | 4 | 3 | 4 | polish: "hold still" isn't discoverable; show the snapped shape as a ghost while held |
 | Grow and Soft grips, soft edge shown | 4 | 4 | 4 | 4 | 4 | keep; finish "drag inside moves the pixels" |

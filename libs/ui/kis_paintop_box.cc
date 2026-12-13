@@ -1020,6 +1020,21 @@ void KisPaintopBox::slotInputDeviceChanged(const KoInputDevice& inputDevice)
 
     m_currTabletToolID = TabletToolID(inputDevice);
 
+    // Skissa: one brush in hand whatever touches the tablet; the pen's eraser end erases with it
+    if (m_resourceProvider->currentPreset()) {
+        if (inputDevice.pointer() == KoInputDevice::Pointer::Eraser) {
+            if (!m_eraseAction->isChecked()) {
+                m_erasingByPenEnd = true;
+                // triggered, as its key is, so the rail takes it as the artist's choice
+                m_eraseAction->trigger();
+            }
+        } else if (m_erasingByPenEnd) {
+            m_erasingByPenEnd = false;
+            if (m_eraseAction->isChecked()) m_eraseAction->trigger();
+        }
+        return;
+    }
+
     if (toolData == m_tabletToolMap.end()) {
         KisConfig cfg(true);
         KisPaintOpPresetResourceServer *rserver = KisResourceServerProvider::instance()->paintOpPresetServer();
@@ -1239,21 +1254,19 @@ void KisPaintopBox::slotToggleEraseMode(bool checked)
 
         KisPaintOpSettingsSP settings = m_resourceProvider->currentPreset()->settings();
 
-        // remember brush size. set the eraser size to the normal brush size if not set
+        // the brush keeps its own size; the eraser has one size, whichever brush erases
+        KisConfig cfg(false);
+        qreal newSize = currentSize;
         if (checked) {
             settings->setSavedBrushSize(currentSize);
-            if (qFuzzyIsNull(settings->savedEraserSize())) {
-                settings->setSavedEraserSize(currentSize);
-            }
+            newSize = cfg.readEntry<qreal>(QStringLiteral("StudioEraserSize"), currentSize);
         } else {
-            settings->setSavedEraserSize(currentSize);
-            if (qFuzzyIsNull(settings->savedBrushSize())) {
-                settings->setSavedBrushSize(currentSize);
+            cfg.writeEntry(QStringLiteral("StudioEraserSize"), currentSize);
+            if (!qFuzzyIsNull(settings->savedBrushSize())) {
+                newSize = settings->savedBrushSize();
             }
         }
 
-        //update value in UI (this is the main place the value is 'stored' in memory)
-        qreal newSize = checked ? settings->savedEraserSize() : settings->savedBrushSize();
         m_resourceProvider->setSize(newSize);
     }
     if (oldEraserMode != checked && m_eraserBrushOpacityEnabled) {
@@ -1261,21 +1274,18 @@ void KisPaintopBox::slotToggleEraseMode(bool checked)
 
         KisPaintOpSettingsSP settings = m_resourceProvider->currentPreset()->settings();
 
-        // remember brush opacity. set the eraser opacity to the normal brush opacity if not set
+        KisConfig cfg(false);
+        qreal newOpacity = currentOpacity;
         if (checked) {
             settings->setSavedBrushOpacity(currentOpacity);
-            if (qFuzzyIsNull(settings->savedEraserOpacity())) {
-                settings->setSavedEraserOpacity(currentOpacity);
-            }
+            newOpacity = cfg.readEntry<qreal>(QStringLiteral("StudioEraserOpacity"), currentOpacity);
         } else {
-            settings->setSavedEraserOpacity(currentOpacity);
-            if (qFuzzyIsNull(settings->savedBrushOpacity())) {
-                settings->setSavedBrushOpacity(currentOpacity);
+            cfg.writeEntry(QStringLiteral("StudioEraserOpacity"), currentOpacity);
+            if (!qFuzzyIsNull(settings->savedBrushOpacity())) {
+                newOpacity = settings->savedBrushOpacity();
             }
         }
 
-        //update value in UI (this is the main place the value is 'stored' in memory)
-        qreal newOpacity = checked ? settings->savedEraserOpacity() : settings->savedBrushOpacity();
         m_resourceProvider->setOpacity(newOpacity);
     }
 }
