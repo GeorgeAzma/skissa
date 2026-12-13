@@ -51,9 +51,6 @@ Owner's words, in short: unify every tool that can be unified without losing fun
 ## Timeline (`KisStudioTimeline`)
 - [ ] Functional and intuitive (the owner has no opinion on details): glass for the strip under the canvas (it is a dock beside the canvas, not over it: glass needs it floated over the canvas). Its height following the rows is built, not yet seen with an animated image.
 
-## References
-- [ ] Rethink from intent (an image the artist looks at while painting) only if there are clear wins.
-
 ## Tools, fewer and by intent (opinion for later; owner to pick)
 Five intents, one tool each; the rest become settings, gestures or results:
 1. Draw: one Brush. Eraser stays a mode of any brush. Hold the pen still at a stroke's end to straighten it, with a shape snap (ellipse, rectangle), so Line and most of Shapes go. Dyna, Multibrush, Calligraphy become brush settings (smoothing kind; symmetry a view switch). Curve stays ("draw, then bend").
@@ -64,20 +61,26 @@ Five intents, one tool each; the rest become settings, gestures or results:
 Rail: Brush, Select/Fill, Move, Push, Text, plus what the artist pins. Smart patch becomes an effect brush. Removed tools stay reachable through Find.
 Earlier undecided picks (ratings, Dec 6): one brush sorting (keep colors for kinds), one deform tool (only if strictly better; perspective stays), one brush editor (the owner thinks of widgets as on-canvas editors), blend mode grouping, palette with pinned colors, tap picks similar color (felt odd then; see the one system above). Held: shader effects so well made a few lines recreate any Skissa effect (design first, with the owner).
 
-## Unprincipled spots (fix 1–3 first)
-1. Three things open under the pen (the right-click radial, Rings, the pen popup), each picking its own way: one place, made of the same items as the rail and bars.
-2. Krita's modes kept behind ⋯ (Transform's perspective, warp, cage, mesh; Push's Restore, Push sideways, Restore shape): each earns a gesture or goes.
-3. Tool options hidden widget by widget by name (`KisStudioToolStrip::tuck`): each tool should name what it shows instead.
-4. Brush state in many places (smoothing per brush file, the eraser's memory, brush per layer, Push's own size): one answer to "what does a brush remember".
-5. Pressure in three layers (global curve and presets, each brush's curves, smooth pressure): one curve per brush, the global one its default.
-6. Ad hoc constants: panels snap 16 px to each other but 20 px to edges; slow-drag thresholds from feel (100/200 px/s); "offered once" flags (`StudioRailPushOffered`). Derive from how people move.
+## Owner's decisions, Dec 13 (do in this order of value; each only if it stays principled)
+1. **One thing under the pen:** the radial, Rings and the pen popup become one ring of items (the same items as the rail and bars); each ring is bound to a button or key (held: fling and let go; tapped: stays open); a brush's settings are its item's card on right click. The aim: anything the artist does often, reached without moving the brush. Go ahead if it is clearly the most efficient design.
+2. **What a brush remembers:** tip, size, opacity, smoothing, pressure curve, Stay inside the lines; nothing else holds brush state (no brush per layer, no Push size of its own, no eraser memory: the eraser is a switch on the current brush with one eraser size). Changes stay until reset (right click on the item). Approved.
+3. **Pressure:** two curves, physically meant: the pen curve in Settings (hand and tablet: force to intent, with the presets) and each brush's curve (intent to look). Smooth pressure stops being its own setting: one adaptive filter in time (1€: smooths little changes, lets quick deliberate ones through, started at the first sample so strokes don't start thin) for position, pressure, rotation and tilt, each with its own constants. It must hold at every stroke speed and stay mathematically simple. Approved.
+4. **Modes earn gestures:** Transform corner = scale, Ctrl+corner = perspective, Alt+edge = bend; cage and mesh go; Liquify is Push. Push: Alt restores (Alt takes away everywhere), Restore shape merges into it, Push sideways goes. Approved.
+5. **Any command on any input:** nearly every shortcut assignable to anything: keys, mouse buttons, pen buttons, even MIDI. Find the few that can't be and make them so.
+6. **Tool bars as groups of items** (ends `KisStudioToolStrip::tuck`): only with no downsides or regressions.
+7. **A color drop's guesses** (which layer, what stops it, recolor keeping shading): only principled rules, no arbitrary guesses; else keep fill simple to understand.
+8. **Tools by intent** (the five above): approved, in steps with the one tool system.
+9. **.sut import, tips only:** approved. Chain and frill brushes: later. One picker for tips and patterns: no.
+10. **One snap reach** everywhere (about 3 mm on the physical screen) and "aiming" as one measured slow speed for panels and handles: approved.
+11. **Overview rotation:** smooth, with a gentle catch at right angles (not fixed steps).
+12. **Right click with the mouse hand** (the owner draws with the left hand and pans with a mouse in the right): see the proposal in the chat of Dec 13; the owner to confirm.
 
 ## Layers and look (suggestions not yet decided)
 - Blend modes as icons; CSP-style clipping over Krita's groups (same data); linear-light or OKLab blending for Multiply and the like.
-- Overview rotation by fixed steps, the wheel zooming the overview itself.
+- The wheel zooming the overview itself.
 - A darker inner surface gray (rows, palette); rounded-rectangle and antialiasing polish; icons and widgets instead of text in Settings; shortcuts for common effects.
 
-## Phone (owner to pick numbers)
+## Phone (later, owner's call; 1 and 6 suggested)
 1 companion pad (touch shortcuts, two-finger turn and zoom, color picker, the PC screen all canvas); 2 reference screen; 3 camera in (a sketch or a real color into the image or References, straightened); 4 live preview at real size; 5 sketching on the phone in files and brushes that open in Skissa as they were; 6 hand-off through one shared folder, no account.
 
 ## Dropped until they recur
