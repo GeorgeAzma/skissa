@@ -48,7 +48,7 @@ Owner's words, in short: unify every tool that can be unified without losing fun
 
 ## Canvas speed (wanted, principled)
 - [ ] Transform's preview turns full quality once it rests (Krita's LoD strokes run full size only at the end): the whole image is in LoD for the stroke (`InplaceTransformStrokeStrategy`, `forceLodMode || slow` in `kis_tool_transform.cc`), so a sharp rest needs the LoD0 jobs run mid-stroke and the canvas switched back; a big engine change, not started.
-- [ ] Everything at the display's full refresh rate: find what caps frames (compressors, timers, the canvas update path).
+- [ ] Everything at the display's full refresh rate: find what caps frames (compressors, timers, the canvas update path). Already at the screen's rate: the canvas compressor (`detectFpsLimit`), freehand updates, the animation driver, the pacer; fixed 16–30 ms ticks moved to `KisFrameRate::frameMs()` (5b4d9454be). Left: measure with `KRITA_DEV_FRAMELOG` and vblank counting (a stroke, a pan, a panel glide) to find any cap still there; warp and mesh transform recalc every 40 ms (`kis_warp_transform_strategy.cpp`, tool-system's area).
 
 ## Timeline (`KisStudioTimeline`)
 - [ ] Functional and intuitive (the owner has no opinion on details): glass for the strip under the canvas (it is a dock beside the canvas, not over it: glass needs it floated over the canvas). Its height following the rows is built, not yet seen with an animated image.
