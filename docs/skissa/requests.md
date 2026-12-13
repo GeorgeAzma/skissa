@@ -10,7 +10,7 @@ Only what is still open, grouped by area; finished items live in git history and
 - [ ] It is one of three things opening under the pen (O1): end as the one place, made of the same items as the rail and bars.
 
 ## Keys (`KisKeysPage.cpp`, `small-systems.md` shortcuts)
-- [ ] Defaults: the fewest, most obvious keys painters expect, no collisions, working with a Wacom Intuos Pro's express keys and pen buttons (rotate, smooth zoom, pan, undo, size, eyedropper); check each in the app.
+- [ ] Defaults: the fewest, most obvious keys painters expect, no collisions, working with a Wacom Intuos Pro's express keys and pen buttons (rotate, smooth zoom, pan, undo, size, eyedropper); check each in the app. Found so far (not changed): the input profile (`krita/data/input/kritadefault.profile`) puts zoom on 1/2/3 and rotate on 4/5/6 while actions `studio_rail_1..9` hold 1–9: see which wins in the app, then drop the dead ones (keep reset rotation reachable). S is both `studio_squint` and S+drag flow. Ctrl+wheel is unbound (Wacom's touch ring and mouse habit): bind it to zoom too. Plain wheel zooms, so Wacom's "Pan/Scroll" pen button (wheel events) and touchpad scrolls zoom instead of panning: pixel-precise wheel events (no 120 notches) should pan. Alt+click as eyedropper (CSP, Photoshop) would take Alt from selection tools' subtract: only with the tool-system session. `.action` duplicates are all tool-local (text and path tools), no real collision.
 - [ ] Turn and zoom (Shift+Space, Shift+middle, default only in a fresh key setup): the owner to say how it feels with the pen.
 
 ## Panels (`layout.md`)
@@ -27,6 +27,7 @@ Owner's words, in short: unify every tool that can be unified without losing fun
 - [x] Lasso and Push steadied exactly as brush strokes are (`KisStrokeSmoother`); selections follow the line art with the shared Stay inside the lines switch (on the selection bar too); Area select at Auto takes the fill's area. The design is `tools-plan.md`.
 - [x] Seen in the app: lasso and Push steadied; Stay inside the lines for the brush and lasso (a loop over most of a shape takes it whole, one spilling past an edge is clipped to it); Area select at Auto takes the fill's area; hatching inside a shape fills with it. Add, subtract, corners by taps and the rectangle work.
 - [x] Selection bugs found and fixed: a drag inside a selection on a layer without that paint slid only the outline off the picture (now it moves the layer that is painted there, topmost shown, and picks it); a smoothed lasso stopped where its trailing line was when the pen lifted, and the closing chord cut off the shape's edge (it now finishes along the pen's own path).
+- [ ] A fast smoothed lasso (r 120 screen px around a 105 px circle, path.ps1 at 6 px/8 ms) still leaves a sliver of the circle near where the loop starts and ends, even finishing along the pen's path: find whether weighted smoothing shrinks the loop or the start is cut, and make the selection keep to the pen's loop.
 - [ ] Push can't move paint past the box around what the layer holds (Krita's liquify grid spans only `transaction.originalRect()`, `KisTransformUtils::resetArgsForMode`). Growing it to the image's bounds made Push do nothing at all (try `KisLiquifyInPlace` and level of detail first).
 - [ ] Still to check by hand (synthetic keys can't): Shift/Alt adding and taking away with a real keyboard, also with Stay inside the lines on; latency of a long lasso on a big image.
 - [ ] One list of items (`tools-plan.md`, step 2): engine items in the brush list, kept per tag in `StudioTagItems`.
@@ -70,9 +71,6 @@ Earlier undecided picks (ratings, Dec 6): one brush sorting (keep colors for kin
 4. Brush state in many places (smoothing per brush file, the eraser's memory, brush per layer, Push's own size): one answer to "what does a brush remember".
 5. Pressure in three layers (global curve and presets, each brush's curves, smooth pressure): one curve per brush, the global one its default.
 6. Ad hoc constants: panels snap 16 px to each other but 20 px to edges; slow-drag thresholds from feel (100/200 px/s); "offered once" flags (`StudioRailPushOffered`). Derive from how people move.
-
-## Effects and layer styles
-- [ ] Shape (and any effect) with two rows of presets is overloaded: simplify. Effects and layer styles are alike in spirit and should share one visual language, whichever is most intuitive and fast.
 
 ## Layers and look (suggestions not yet decided)
 - Blend modes as icons; CSP-style clipping over Krita's groups (same data); linear-light or OKLab blending for Multiply and the like.
