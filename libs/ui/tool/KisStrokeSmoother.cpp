@@ -29,6 +29,8 @@ struct KisStrokeSmoother::Private
     QVector<qreal> distanceHistory;
     QQueue<KisPaintInformation> deque;
     KisStabilizedEventsSampler sampler;
+    qreal speedSum {0.0};
+    int speedCount {0};
 
     KisSmoothingOptions::SmoothingType type() const
     {
@@ -38,6 +40,8 @@ struct KisStrokeSmoother::Private
     KisPaintInformation info(const QPointF &pos, qreal pressure, const QPointF &viewPos, ulong time)
     {
         const qreal drawingSpeed = qMin(1.0, speed.getNextSpeed(viewPos, time) / maxSpeed);
+        speedSum += drawingSpeed;
+        speedCount++;
         return KisPaintInformation(pos, pressure, 0, 0, 0, 0, 1.0, clock.elapsed(), drawingSpeed);
     }
 
@@ -158,6 +162,8 @@ void KisStrokeSmoother::begin(const QPointF &pos, qreal pressure, const QPointF 
 {
     m_d->speed.clear();
     m_d->clock.start();
+    m_d->speedSum = 0.0;
+    m_d->speedCount = 0;
     m_d->history.clear();
     m_d->distanceHistory.clear();
     m_d->previous = m_d->info(pos, pressure, viewPos, time);
@@ -201,6 +207,51 @@ QVector<QPointF> KisStrokeSmoother::end()
     m_d->sampler.addFinishingEvent(m_d->deque.size());
     points += m_d->stabilized();
     return points;
+}
+
+QVector<QPointF> KisStrokeSmoother::settle(const QVector<QPointF> &path) const
+{
+    const int n = path.size();
+    if (n < 3 || m_d->type() == KisSmoothingOptions::NO_SMOOTHING || !m_d->options) return path;
+
+    QVector<qreal> along(n, 0.0);
+    for (int i = 1; i < n; i++) along[i] = along[i - 1] + QLineF(path[i - 1], path[i]).length();
+    const qreal length = along.last();
+    if (length <= 0.0) return path;
+
+    qreal sigma = 0.0;
+    if (m_d->type() == KisSmoothingOptions::WEIGHTED_SMOOTHING) {
+        sigma = m_d->smoothnessDistance(m_d->speedCount ? m_d->speedSum / m_d->speedCount : 0.0) / 3.0;
+    } else {
+        // the stabilizer averages its last samples in time: as far along the path as the pen went meanwhile
+        const qreal window = m_d->smoothnessDistance(0.0) * pollInterval();
+        sigma = window * length / qMax<qreal>(1, m_d->clock.elapsed()) / std::sqrt(12.0);
+    }
+    if (sigma < 0.5) return path;
+
+    // a path ending where it began is a loop: it is steadied across the join too
+    const qreal gap = QLineF(path.last(), path.first()).length();
+    const bool loop = gap < 3 * sigma;
+    const qreal period = length + gap;
+    const qreal reach = 3 * sigma;
+
+    QVector<QPointF> settled(n);
+    for (int i = 0; i < n; i++) {
+        QPointF sum;
+        qreal weights = 0.0;
+        for (int j = 0; j < n; j++) {
+            qreal d = std::abs(along[j] - along[i]);
+            if (loop) d = qMin(d, period - d);
+            if (d > reach) continue;
+            // each point stands for the stretch of path around it
+            const qreal span = 0.5 * ((j + 1 < n ? along[j + 1] : along[j]) - (j > 0 ? along[j - 1] : along[j])) + 1e-3;
+            const qreal w = span * std::exp(-d * d / (2 * sigma * sigma));
+            sum += w * path[j];
+            weights += w;
+        }
+        settled[i] = weights > 0.0 ? sum / weights : path[i];
+    }
+    return settled;
 }
 
 bool KisStrokeSmoother::stabilizes() const

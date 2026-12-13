@@ -37,6 +37,9 @@ public:
     QVector<QPointF> poll();
     /// The points that finish the line as the pen lifts
     QVector<QPointF> end();
+    /// The pen's whole \p path steadied as much as the line, but centered on the pen rather than trailing it,
+    /// so a loop keeps its size and closes where it was drawn
+    QVector<QPointF> settle(const QVector<QPointF> &path) const;
     /// Whether poll() must be called every pollInterval() ms while the pen is down
     bool stabilizes() const;
     int pollInterval() const;

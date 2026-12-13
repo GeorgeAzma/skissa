@@ -78,6 +78,7 @@ private:
     QTimer m_poll;
     /// Where the pen went, unsteadied: the line finishes along it
     QVector<QPointF> m_penTrail;
+    int m_strokeStart {0};
     /// Whether the pen left the stroke's start, though a trailing line may not have yet
     bool m_strayed {false};
     QTimer m_hold;
