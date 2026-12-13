@@ -62,6 +62,10 @@ public:
      */
     bool matchBegin(Qt::MouseButton button);
 
+    /// Only the real mouse starts it, and only while the pen alone paints
+    void setMouseOnly(bool value);
+    bool isMouseOnly() const;
+
     QMouseEvent fakeEndEvent(const QPointF &localPos) const;
 
 private:

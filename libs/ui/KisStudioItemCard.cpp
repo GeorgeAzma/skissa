@@ -751,9 +751,8 @@ constexpr qreal usesForAKey = 4;
 /// The first key under the hand that isn't holding the pen that nothing working where \p action works has
 QKeySequence freeLeftHandKey(KisMainWindow *window, QAction *action)
 {
-    // N, R, V, W and Y are held on the canvas; the numbers are the rail's
-    static const QStringList keys = {QStringLiteral("D"), QStringLiteral("G"), QStringLiteral("C"), QStringLiteral("B"), QStringLiteral("T"),
-                                     QStringLiteral("Z")};
+    // N, R, V, W, Y and Z are held on the canvas; the numbers are the rail's
+    static const QStringList keys = {QStringLiteral("D"), QStringLiteral("G"), QStringLiteral("C"), QStringLiteral("B"), QStringLiteral("T")};
     QStringList candidates = keys;
     for (const QString &key : {QStringLiteral("Q"), QStringLiteral("E"), QStringLiteral("A"), QStringLiteral("S"), QStringLiteral("D"),
                                QStringLiteral("F"), QStringLiteral("G"), QStringLiteral("Z"), QStringLiteral("X"), QStringLiteral("C"),

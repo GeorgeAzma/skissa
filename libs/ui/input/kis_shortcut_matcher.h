@@ -266,6 +266,13 @@ public:
     void suppressAllActions(bool value);
 
     /**
+     * While on, the real mouse never paints: it starts its own bindings
+     * (KisShortcutConfiguration::MouseOnlyFlag) or the shared ones that don't
+     * paint, and the pen never starts the mouse's own bindings.
+     */
+    void setPenOnlyPaints(bool value);
+
+    /**
      * Disable one-time actions whose shortcuts conflict with the listed shortcuts
      */
     void suppressConflictingKeyActions(const QVector<QKeySequence> &shortcuts);

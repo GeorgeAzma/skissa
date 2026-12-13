@@ -285,6 +285,7 @@ QHash<QString, QString> explanations()
         {QStringLiteral("ResourceDirectory"), i18nc("@info:tooltip", "Brushes, palettes and bundles live here")},
         {QStringLiteral("StrokeShapeSnap"), i18nc("@info:tooltip", "Hold the pen still at the end of a stroke to turn it into a clean line, circle or rectangle")},
         {QStringLiteral("StrokeInsideLines"), i18nc("@info:tooltip", "Strokes keep to the area of the line art they start in")},
+        {QStringLiteral("PenOnlyPaints"), i18nc("@info:tooltip", "The mouse moves the view: drag to pan, right drag to turn and zoom, right tap to undo")},
         {QStringLiteral("compressLayersInKra"), i18nc("@info:tooltip", "Saving and opening take a little longer")},
         {QStringLiteral("TrimKra"), i18nc("@info:tooltip", "Paint outside the canvas is deleted when you save")},
         {QStringLiteral("pasteFormat"),
@@ -662,6 +663,7 @@ QVector<Setting> describeAll()
         longPress.written = [](const QVariant &value) { KisConfigNotifier::instance()->notifyLongPressChanged(value.toBool()); };
         all << longPress;
         all << toggle(QStringLiteral("KineticScrollingEnabled"), true, i18nc("setting", "Kinetic scrolling"), R::Restart);
+        all << toggle(QStringLiteral("PenOnlyPaints"), false, i18nc("setting", "Paint with the pen only"), R::Fork | R::OwnNotice);
     }
 
     // Tools, layers and undo

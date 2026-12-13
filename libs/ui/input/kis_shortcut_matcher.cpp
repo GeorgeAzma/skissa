@@ -11,6 +11,8 @@
 #include <QMouseEvent>
 #include <QTabletEvent>
 
+#include <algorithm>
+
 #include "kis_assert.h"
 #include "kis_abstract_input_action.h"
 #include "kis_stroke_shortcut.h"
@@ -123,6 +125,7 @@ public:
     KisStrokeShortcut *runningShortcut;
     KisStrokeShortcut *readyShortcut;
     QList<KisStrokeShortcut*> candidateShortcuts;
+    bool penOnlyPaints {false};
 
     KisTouchShortcut *touchShortcut;
     KisNativeGestureShortcut *nativeGestureShortcut;
@@ -1188,17 +1191,49 @@ void KisShortcutMatcher::prepareReadyShortcuts()
     }
 
     Q_FOREACH (KisStrokeShortcut *s, m_d->strokeShortcuts) {
-        if (s->matchReady(m_d->keys, m_d->buttons)) {
+        // the mouse's own bindings are found when its button goes down, so they never show while the pen hovers
+        if (!s->isMouseOnly() && s->matchReady(m_d->keys, m_d->buttons)) {
             m_d->candidateShortcuts.append(s);
         }
     }
+}
+
+void KisShortcutMatcher::setPenOnlyPaints(bool value)
+{
+    m_d->penOnlyPaints = value;
+}
+
+namespace {
+bool isRealMousePress(const QEvent *event)
+{
+    if (!event || (event->type() != QEvent::MouseButtonPress && event->type() != QEvent::MouseButtonDblClick)) {
+        return false;
+    }
+    return static_cast<const QMouseEvent *>(event)->source() == Qt::MouseEventNotSynthesized;
+}
+
+bool paints(const KisStrokeShortcut *shortcut)
+{
+    const QString id = shortcut->action()->id();
+    return id == QLatin1String("Tool Invocation") || id == QLatin1String("Alternate Invocation");
+}
 }
 
 bool KisShortcutMatcher::tryRunReadyShortcut( Qt::MouseButton button, QEvent* event )
 {
     KisStrokeShortcut *goodCandidate = 0;
 
-    Q_FOREACH (KisStrokeShortcut *s, m_d->candidateShortcuts) {
+    QList<KisStrokeShortcut*> candidates = m_d->candidateShortcuts;
+    if (m_d->penOnlyPaints && isRealMousePress(event)) {
+        candidates.erase(std::remove_if(candidates.begin(), candidates.end(), paints), candidates.end());
+        Q_FOREACH (KisStrokeShortcut *s, m_d->strokeShortcuts) {
+            if (s->isMouseOnly() && s->matchReady(m_d->keys, m_d->buttons)) {
+                candidates.append(s);
+            }
+        }
+    }
+
+    Q_FOREACH (KisStrokeShortcut *s, candidates) {
         if (s->isAvailable(m_d->actionGroupMask()) &&
             s->matchBegin(button) &&
             (!goodCandidate || s->priority() > goodCandidate->priority())) {

@@ -47,6 +47,8 @@
 #include "kis_extended_modifiers_mapper.h"
 #include "kis_input_manager_p.h"
 #include "kis_algebra_2d.h"
+#include "KisSettingsRegistry.h"
+#include <KoCanvasController.h>
 #include "config-qt-patches-present.h"
 
 
@@ -62,6 +64,16 @@ KisInputManager::KisInputManager(QObject *parent, KoToolManager *toolManager)
 
     connect(KisConfigNotifier::instance(), SIGNAL(configChanged()), SLOT(slotConfigChanged()));
     slotConfigChanged();
+
+    auto penOnly = [this]() {
+        const bool on = KisSettingsRegistry::instance()->value(QStringLiteral("PenOnlyPaints")).toBool();
+        d->matcher.setPenOnlyPaints(on);
+        if (on) KisInputProfileManager::instance()->ensureMouseBindings();
+    };
+    penOnly();
+    connect(KisSettingsRegistry::instance(), &KisSettingsRegistry::valueChanged, this, [penOnly](const QString &id) {
+        if (id == QLatin1String("PenOnlyPaints")) penOnly();
+    });
 
     connect(d->toolManager, SIGNAL(aboutToChangeTool(KoCanvasController*)), SLOT(slotAboutToChangeTool()));
     connect(d->toolManager, SIGNAL(changedTool(KoCanvasController*)), SLOT(slotToolChanged()));
@@ -509,6 +521,23 @@ bool KisInputManager::eventFilterImpl(QEvent * event)
             }
 
             break;
+        }
+
+        {
+            // a wheel that turns in notches zooms; a smooth one (a touchpad, a pen's scroll button) pans,
+            // and so does the rest of its stream, which may hold a whole notch too
+            const QPoint angle = wheelEvent->angleDelta();
+            const int step = QWheelEvent::DefaultDeltasPerStep;
+            if (angle.x() % step != 0 || angle.y() % step != 0) d->smoothWheel.start();
+            const bool smooth = d->smoothWheel.isValid() && d->smoothWheel.elapsed() < 300;
+            if (smooth && wheelEvent->modifiers() == Qt::NoModifier && !d->matcher.hasRunningShortcut()
+                && d->canvas && d->canvas->canvasController()) {
+                const QPoint pixels = wheelEvent->pixelDelta();
+                d->canvas->canvasController()->pan(-(pixels.isNull() ? angle / 2 : pixels));
+                d->accumulatedScrollDelta = QPoint();
+                retval = true;
+                break;
+            }
         }
 
         d->accumulatedScrollDelta += wheelEvent->angleDelta();

@@ -17,6 +17,7 @@ class Q_DECL_HIDDEN KisStrokeShortcut::Private
 public:
     QSet<Qt::Key> modifiers;
     QSet<Qt::MouseButton> buttons;
+    bool mouseOnly {false};
 };
 
 
@@ -39,7 +40,18 @@ int KisStrokeShortcut::priority() const
         buttonScore += maxScore - std::log2((int) button);
     }
 
-    return m_d->modifiers.size() * 0xFFFF + buttonScore * 0xFF + action()->priority();
+    // the mouse's own binding wins over a shared one on the same buttons
+    return m_d->modifiers.size() * 0xFFFF + buttonScore * 0xFF + (m_d->mouseOnly ? 0x80 : 0) + action()->priority();
+}
+
+void KisStrokeShortcut::setMouseOnly(bool value)
+{
+    m_d->mouseOnly = value;
+}
+
+bool KisStrokeShortcut::isMouseOnly() const
+{
+    return m_d->mouseOnly;
 }
 
 void KisStrokeShortcut::setButtons(const QSet<Qt::Key> &modifiers,

@@ -46,6 +46,7 @@
 #include <KoToolFactoryBase.h>
 #include <KoToolRegistry.h>
 
+#include "KisSettingsRegistry.h"
 #include "KisMainWindow.h"
 #include "kis_icon_utils.h"
 #include "KisPart.h"
@@ -1256,11 +1257,11 @@ struct KisKeysPage::Private
      * Sets a held row to \p keys and \p button, exactly what was pressed. Without a button, a key action stays
      * one and anything else is dragged with the pen tip (the left button).
      */
-    void assignHold(int index, const QList<Qt::Key> &keys, Qt::MouseButton button = Qt::NoButton)
+    void assignHold(int index, const QList<Qt::Key> &keys, Qt::MouseButtons button = Qt::NoButton)
     {
         Hold &hold = holds[index];
         hold.staged.setKeys(keys);
-        if (button != Qt::NoButton) {
+        if (button) {
             hold.staged.setType(KisShortcutConfiguration::MouseButtonType);
             hold.staged.setButtons(button);
         } else if (hold.staged.type() != KisShortcutConfiguration::KeyCombinationType) {
@@ -1268,7 +1269,7 @@ struct KisKeysPage::Private
             hold.staged.setButtons(Qt::LeftButton);
         }
         hold.removed = false;
-        hold.changed = hold.live ? !(hold.staged == *hold.live) : (!keys.isEmpty() || button != Qt::NoButton);
+        hold.changed = hold.live ? !(hold.staged == *hold.live) : (!keys.isEmpty() || button);
         refresh();
     }
 
@@ -1920,12 +1921,15 @@ bool KisKeysPage::eventFilter(QObject *watched, QEvent *event)
     if (d->recording && type == QEvent::MouseButtonPress) {
         auto *mouse = static_cast<QMouseEvent *>(event);
         const Qt::MouseButton button = mouse->button();
-        if (d->recordRow < 0 && (button != Qt::LeftButton || !d->recordedKeys.isEmpty())) {
+        // while the pen alone paints, the real mouse's buttons are bindings of their own, its left one too
+        const bool mouseHand = mouse->source() == Qt::MouseEventNotSynthesized
+            && KisSettingsRegistry::instance()->value(QStringLiteral("PenOnlyPaints")).toBool();
+        if (d->recordRow < 0 && (mouseHand || button != Qt::LeftButton || !d->recordedKeys.isEmpty())) {
             // the pen's side buttons arrive as the right and middle buttons
             const QList<Qt::Key> keys = d->recordedKeys;
             const int index = -1 - d->recordRow;
             d->stopRecording();
-            d->assignHold(index, keys, button);
+            d->assignHold(index, keys, Qt::MouseButtons(int(button) | (mouseHand ? KisShortcutConfiguration::MouseOnlyFlag : 0)));
             return true;
         }
         if (d->recordRow >= 0 && (button == Qt::XButton1 || button == Qt::XButton2)) {

@@ -28,7 +28,8 @@ public:
         RotateLeftShortcut, ///< Rotate left by a fixed amount.
         RotateRightShortcut, ///< Rotate right by a fixed amount.
         RotateResetShortcut, ///< Reset the rotation to 0.
-        RotateZoomModeShortcut ///< Sideways turns the canvas, up and down zooms it.
+        RotateZoomModeShortcut, ///< Sideways turns the canvas, up and down zooms it.
+        RotateZoomTapUndoShortcut ///< As RotateZoomModeShortcut; a tap without a drag undoes.
     };
     explicit KisRotateCanvasAction();
     ~KisRotateCanvasAction() override;

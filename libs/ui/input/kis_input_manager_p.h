@@ -9,6 +9,7 @@
 #include <QPointer>
 #include <QEvent>
 #include <QScopedPointer>
+#include <QElapsedTimer>
 
 #include "KisInputEventsEater.h"
 #include "kis_input_manager.h"
@@ -47,6 +48,9 @@ public:
     QPointer<KisToolProxy> toolProxy;
 
     bool forwardAllEventsToTool = false;
+
+    /// Started by a wheel event that doesn't turn in whole notches; its stream pans
+    QElapsedTimer smoothWheel;
 
     KisShortcutMatcher matcher;
 

@@ -30,6 +30,12 @@ class KRITAUI_EXPORT KisShortcutConfiguration
 {
 public:
     /**
+     * Set in a mouse button shortcut's buttons: it is the real mouse's own binding,
+     * used only while the pen alone paints (the "PenOnlyPaints" setting).
+     */
+    static constexpr int MouseOnlyFlag = 0x10000000;
+
+    /**
      * The type of shortcut, i.e. what kind of input does it expect.
      */
     enum ShortcutType {

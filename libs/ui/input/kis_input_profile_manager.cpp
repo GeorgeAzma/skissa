@@ -10,6 +10,7 @@
 #include <QFileInfo>
 #include "kis_input_profile.h"
 
+#include <QSet>
 #include <QMap>
 #include <QStringList>
 #include <QDir>
@@ -19,6 +20,7 @@
 #include <KoResourcePaths.h>
 #include <kconfig.h>
 #include <kconfiggroup.h>
+#include <ksharedconfig.h>
 
 #include "kis_config.h"
 #include "kis_alternate_invocation_action.h"
@@ -294,9 +296,57 @@ void KisInputProfileManager::loadProfiles()
             d->currentProfile = d->profiles.value(currentProfile);
         }
     }
+    tidyProfiles();
     if (d->currentProfile) {
         Q_EMIT currentProfileChanged();
     }
+}
+
+void KisInputProfileManager::tidyProfiles()
+{
+    // once: profiles made before the bundled one changed get the same fixes
+    KConfigGroup group = KSharedConfig::openConfig()->group(QStringLiteral("StudioInput"));
+    if (group.readEntry("tidied", 0) >= 1) return;
+
+    bool changed = false;
+    Q_FOREACH (KisInputProfile *profile, d->profiles) {
+        bool ctrlWheel = false;
+        Q_FOREACH (KisShortcutConfiguration *shortcut, profile->allShortcuts()) {
+            const QString id = shortcut->action() ? shortcut->action()->id() : QString();
+            const QList<Qt::Key> keys = shortcut->keys();
+            // zoom and turn on the digits never ran: the rail's 1-9 take them
+            if (shortcut->type() == KisShortcutConfiguration::KeyCombinationType && keys.size() == 1
+                && keys.first() >= Qt::Key_1 && keys.first() <= Qt::Key_9
+                && (id == QLatin1String("Zoom Canvas") || id == QLatin1String("Rotate Canvas"))) {
+                profile->removeShortcut(shortcut);
+                delete shortcut;
+                changed = true;
+                continue;
+            }
+            // S is the squint: flow is dragged with Z held
+            if (id == QLatin1String("Drag Value") && keys == QList<Qt::Key>{Qt::Key_S}) {
+                shortcut->setKeys({Qt::Key_Z});
+                changed = true;
+            }
+            ctrlWheel = ctrlWheel || (shortcut->type() == KisShortcutConfiguration::MouseWheelType
+                                      && keys == QList<Qt::Key>{Qt::Key_Control});
+        }
+        KisAbstractInputAction *zoom = profile->actionForId(QStringLiteral("Zoom Canvas"));
+        if (!ctrlWheel && zoom) {
+            for (auto wheel : {KisShortcutConfiguration::WheelUp, KisShortcutConfiguration::WheelDown}) {
+                auto *shortcut = new KisShortcutConfiguration();
+                shortcut->setAction(zoom);
+                shortcut->setMode(wheel == KisShortcutConfiguration::WheelUp ? KisZoomAction::ZoomInShortcut : KisZoomAction::ZoomOutShortcut);
+                shortcut->setType(KisShortcutConfiguration::MouseWheelType);
+                shortcut->setKeys({Qt::Key_Control});
+                shortcut->setWheel(wheel);
+                profile->addShortcut(shortcut);
+            }
+            changed = true;
+        }
+    }
+    if (changed) saveProfiles();
+    group.writeEntry("tidied", 1);
 }
 
 KisInputProfile* KisInputProfileManager::loadProfileInternal(const QString &fullPath)
@@ -447,6 +497,37 @@ KisInputProfile* KisInputProfileManager::loadProfileWithMigration(const ProfileE
     saveProfile(newProfile, storagePath);
 
     return newProfile;
+}
+
+void KisInputProfileManager::ensureMouseBindings()
+{
+    KisInputProfile *profile = d->currentProfile;
+    if (!profile) return;
+    QSet<int> taken;
+    Q_FOREACH (KisShortcutConfiguration *shortcut, profile->allShortcuts()) {
+        if (shortcut->type() == KisShortcutConfiguration::MouseButtonType
+            && (int(shortcut->buttons()) & KisShortcutConfiguration::MouseOnlyFlag)) {
+            taken << (int(shortcut->buttons()) & ~KisShortcutConfiguration::MouseOnlyFlag);
+        }
+    }
+
+    bool added = false;
+    auto add = [profile, &taken, &added](const QString &id, int mode, Qt::MouseButton button) {
+        KisAbstractInputAction *action = profile->actionForId(id);
+        if (!action || taken.contains(int(button))) return;
+        added = true;
+        auto *shortcut = new KisShortcutConfiguration();
+        shortcut->setAction(action);
+        shortcut->setMode(mode);
+        shortcut->setType(KisShortcutConfiguration::MouseButtonType);
+        shortcut->setButtons(Qt::MouseButtons(int(button) | KisShortcutConfiguration::MouseOnlyFlag));
+        profile->addShortcut(shortcut);
+    };
+    add(QStringLiteral("Pan Canvas"), 0, Qt::LeftButton);
+    add(QStringLiteral("Rotate Canvas"), KisRotateCanvasAction::RotateZoomTapUndoShortcut, Qt::RightButton);
+    if (!added) return;
+    saveProfiles();
+    Q_EMIT currentProfileChanged();
 }
 
 void KisInputProfileManager::saveProfiles()

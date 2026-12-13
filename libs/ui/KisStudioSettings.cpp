@@ -2018,6 +2018,11 @@ QVector<CardDef> makeCards()
             b.toggle(QStringLiteral("KineticScrollingEnabled"));
         });
 
+    add(QStringLiteral("pen"), QStringLiteral("mouse"), i18nc("settings card", "Mouse"), {QStringLiteral("PenOnlyPaints")},
+        QStringLiteral("mouse left hand right hand pan turn rotate zoom undo view hand buttons"), [](Builder &b) {
+            b.toggle(QStringLiteral("PenOnlyPaints"));
+        });
+
     // ---- Tools
     add(QStringLiteral("tools"), QStringLiteral("selecting"), i18nc("settings card", "Selecting and pasting"),
         {QStringLiteral("switchSelectionCtrlAlt"), QStringLiteral("activateTransformToolAfterPaste")}, QStringLiteral("modifiers ctrl alt paste transform"),

@@ -454,6 +454,11 @@ bool KisStudioPenPanel::eventFilter(QObject *watched, QEvent *event)
         modifiers = tablet->modifiers();
     } else {
         auto *mouse = static_cast<QMouseEvent *>(event);
+        // while the pen alone paints, the real mouse's right button is its own (KisShortcutMatcher), the pen's opens this
+        if (mouse->source() == Qt::MouseEventNotSynthesized
+            && KisSettingsRegistry::instance()->value(QStringLiteral("PenOnlyPaints")).toBool()) {
+            return false;
+        }
         global = mouse->globalPos();
         local = mouse->localPos();
         button = mouse->button();

@@ -111,6 +111,18 @@ public:
     void saveProfiles();
 
     /**
+     * Gives the current profile each of the mouse's own bindings it lacks (left drag pans, right drag
+     * turns and zooms and a right tap undoes), as profiles made before
+     * them do not.
+     */
+    void ensureMouseBindings();
+
+private:
+    void tidyProfiles();
+
+public:
+
+    /**
      * Save \c profile to \c storagePath
      */
     void saveProfile(KisInputProfile *profile, QString storagePath);

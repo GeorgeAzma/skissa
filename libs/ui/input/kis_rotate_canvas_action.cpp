@@ -8,6 +8,13 @@
 
 #include <QApplication>
 #include <QNativeGestureEvent>
+#include <QAction>
+#include <QElapsedTimer>
+#include <QTimer>
+#include <KisMainWindow.h>
+#include <KisPart.h>
+#include <kactioncollection.h>
+#include <kis_algebra_2d.h>
 #include <klocalizedstring.h>
 
 #include "kis_cursor.h"
@@ -36,6 +43,8 @@ public:
     qreal startRotation {0.0};
     qreal startZoom {1.0};
     bool allowRotation {false};
+    QElapsedTimer pressed;
+    qreal farthest {0.0};
 
     std::unique_ptr<KisCanvasNavigationActionStrategy> actionStrategy;
 };
@@ -55,6 +64,7 @@ KisRotateCanvasAction::KisRotateCanvasAction()
     shortcuts.insert(i18n("Rotate Right"), RotateRightShortcut);
     shortcuts.insert(i18n("Reset Rotation"), RotateResetShortcut);
     shortcuts.insert(i18nc("held on the canvas: drag sideways to turn, up and down to zoom", "Turn and Zoom Mode"), RotateZoomModeShortcut);
+    shortcuts.insert(i18nc("held on the canvas: drag to turn and zoom, a tap undoes", "Turn and Zoom, Tap to Undo"), RotateZoomTapUndoShortcut);
     setShortcutIndexes(shortcuts);
 }
 
@@ -123,6 +133,10 @@ void KisRotateCanvasAction::begin(int shortcut, QEvent *event)
     d->mode = (Shortcut)shortcut;
 
     switch(shortcut) {
+        case RotateZoomTapUndoShortcut:
+            d->pressed.start();
+            d->farthest = 0.0;
+            Q_FALLTHROUGH();
         case RotateZoomModeShortcut:
             d->startZoom = inputManager()->canvas()->coordinatesConverter()->zoom();
             Q_FALLTHROUGH();
@@ -159,14 +173,31 @@ void KisRotateCanvasAction::end(QEvent *event)
             dynamic_cast<KisCanvasController *>(inputManager()->canvas()->canvasController());
         KIS_SAFE_ASSERT_RECOVER_RETURN(canvasController);
 
+        // a quick press that hardly moved is a tap: the view goes back and the last step is undone
+        const bool tap = d->mode == RotateZoomTapUndoShortcut && d->farthest < 8.0 && d->pressed.isValid() && d->pressed.elapsed() < 400;
+        if (tap) {
+            canvasController->rotateCanvas(0.0);
+            canvasController->setZoom(KoZoomMode::ZOOM_CONSTANT, d->startZoom);
+        }
+
         switch (d->mode) {
         case RotateModeShortcut:
         case DiscreteRotateModeShortcut:
         case RotateZoomModeShortcut:
+        case RotateZoomTapUndoShortcut:
             canvasController->endCanvasRotation();
             break;
         default:
             break;
+        }
+
+        if (tap) {
+            // after the press is handled, so the undo never meets the input manager mid-event
+            QTimer::singleShot(0, qApp, []() {
+                KisMainWindow *window = KisPart::instance()->currentMainwindow();
+                QAction *undo = window ? window->actionCollection()->action(QStringLiteral("edit_undo")) : nullptr;
+                if (undo && undo->isEnabled()) undo->trigger();
+            });
         }
     }
 }
@@ -177,7 +208,11 @@ void KisRotateCanvasAction::cursorMovedAbsolute(const QPointF &startPos, const Q
         return;
     }
 
-    if (d->mode == RotateZoomModeShortcut) {
+    if (d->mode == RotateZoomTapUndoShortcut) {
+        d->farthest = qMax(d->farthest, KisAlgebra2D::norm(pos - startPos));
+    }
+
+    if (d->mode == RotateZoomModeShortcut || d->mode == RotateZoomTapUndoShortcut) {
         turnAndZoom(pos - startPos);
         return;
     }

@@ -21,6 +21,7 @@
 #include "kis_abstract_input_action.h"
 #include "kis_tool_invocation_action.h"
 #include "kis_stroke_shortcut.h"
+#include "kis_shortcut_configuration.h"
 #include "kis_touch_shortcut.h"
 #include "kis_native_gesture_shortcut.h"
 #include "KisTouchpadScrollShortcut.h"
@@ -364,6 +365,7 @@ void KisInputManager::Private::addStrokeShortcut(KisAbstractInputAction* action,
 BOOST_PP_REPEAT_FROM_TO(1, 25, EXTRA_BUTTON, _)
 
     if (!buttonSet.empty()) {
+        strokeShortcut->setMouseOnly(int(buttons) & KisShortcutConfiguration::MouseOnlyFlag);
         strokeShortcut->setButtons(QSet<Qt::Key>(modifiers.cbegin(), modifiers.cend()), buttonSet);
         matcher.addShortcut(strokeShortcut);
     }
