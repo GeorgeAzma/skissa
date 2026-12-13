@@ -22,6 +22,8 @@
 
 #include <kis_config.h>
 #include <kis_config_notifier.h>
+#include <ksharedconfig.h>
+#include <kconfiggroup.h>
 #include <kis_canvas2.h>
 #include <KisViewManager.h>
 #include <kis_image.h>
@@ -57,6 +59,21 @@ uint qHash(QPointer<T> value) {
     return reinterpret_cast<quintptr>(value.data());
 }
 
+namespace {
+// the first pen on the canvas decides for someone who never chose: the pen paints, the mouse moves the view
+void decidePenOnly()
+{
+    static bool checked = false;
+    if (checked) return;
+    checked = true;
+    KSharedConfigPtr config = KSharedConfig::openConfig();
+    KConfigGroup group = config->group(QStringLiteral("StudioInput"));
+    if (group.readEntry("penOnlyDecided", false) || config->group(QString()).hasKey("PenOnlyPaints")) return;
+    group.writeEntry("penOnlyDecided", true);
+    KisSettingsRegistry::instance()->setValue(QStringLiteral("PenOnlyPaints"), true);
+}
+}
+
 KisInputManager::KisInputManager(QObject *parent, KoToolManager *toolManager)
     : QObject(parent), d(new Private(this, toolManager))
 {
@@ -72,7 +89,9 @@ KisInputManager::KisInputManager(QObject *parent, KoToolManager *toolManager)
     };
     penOnly();
     connect(KisSettingsRegistry::instance(), &KisSettingsRegistry::valueChanged, this, [penOnly](const QString &id) {
-        if (id == QLatin1String("PenOnlyPaints")) penOnly();
+        if (id != QLatin1String("PenOnlyPaints")) return;
+        KSharedConfig::openConfig()->group(QStringLiteral("StudioInput")).writeEntry("penOnlyDecided", true);
+        penOnly();
     });
 
     connect(d->toolManager, SIGNAL(aboutToChangeTool(KoCanvasController*)), SLOT(slotAboutToChangeTool()));
@@ -627,6 +646,7 @@ bool KisInputManager::eventFilterImpl(QEvent * event)
     }
     case QEvent::TabletPress: {
         QTabletEvent *tabletEvent = static_cast<QTabletEvent*>(event);
+        decidePenOnly();
 
         {
             //Make sure the input actions know we are active.
@@ -897,6 +917,11 @@ void KisInputManager::slotTextModeChanged()
 
 void KisInputManager::profileChanged()
 {
+    // a profile loaded or chosen later gets the mouse's own bindings too; saving them comes back here
+    if (KisSettingsRegistry::instance()->value(QStringLiteral("PenOnlyPaints")).toBool()
+        && KisInputProfileManager::instance()->ensureMouseBindings()) {
+        return;
+    }
     d->matcher.clearShortcuts();
 
     KisInputProfile *profile = KisInputProfileManager::instance()->currentProfile();

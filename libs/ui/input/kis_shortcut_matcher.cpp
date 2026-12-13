@@ -13,6 +13,8 @@
 
 #include <algorithm>
 
+#include "kis_tool_invocation_action.h"
+
 #include "kis_assert.h"
 #include "kis_abstract_input_action.h"
 #include "kis_stroke_shortcut.h"
@@ -1212,10 +1214,12 @@ bool isRealMousePress(const QEvent *event)
     return static_cast<const QMouseEvent *>(event)->source() == Qt::MouseEventNotSynthesized;
 }
 
+// plain painting: a held key with the button (a tool held, a line) is a choice and still runs
 bool paints(const KisStrokeShortcut *shortcut)
 {
     const QString id = shortcut->action()->id();
-    return id == QLatin1String("Tool Invocation") || id == QLatin1String("Alternate Invocation");
+    return (id == QLatin1String("Tool Invocation") && shortcut->shortcutIndex() == KisToolInvocationAction::ActivateShortcut)
+        || id == QLatin1String("Alternate Invocation");
 }
 }
 

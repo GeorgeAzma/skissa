@@ -113,9 +113,9 @@ public:
     /**
      * Gives the current profile each of the mouse's own bindings it lacks (left drag pans, right drag
      * turns and zooms and a right tap undoes), as profiles made before
-     * them do not.
+     * them do not. Says whether it added any.
      */
-    void ensureMouseBindings();
+    bool ensureMouseBindings();
 
 private:
     void tidyProfiles();

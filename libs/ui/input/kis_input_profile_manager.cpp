@@ -499,10 +499,10 @@ KisInputProfile* KisInputProfileManager::loadProfileWithMigration(const ProfileE
     return newProfile;
 }
 
-void KisInputProfileManager::ensureMouseBindings()
+bool KisInputProfileManager::ensureMouseBindings()
 {
     KisInputProfile *profile = d->currentProfile;
-    if (!profile) return;
+    if (!profile) return false;
     QSet<int> taken;
     Q_FOREACH (KisShortcutConfiguration *shortcut, profile->allShortcuts()) {
         if (shortcut->type() == KisShortcutConfiguration::MouseButtonType
@@ -525,9 +525,9 @@ void KisInputProfileManager::ensureMouseBindings()
     };
     add(QStringLiteral("Pan Canvas"), 0, Qt::LeftButton);
     add(QStringLiteral("Rotate Canvas"), KisRotateCanvasAction::RotateZoomTapUndoShortcut, Qt::RightButton);
-    if (!added) return;
+    if (!added) return false;
     saveProfiles();
-    Q_EMIT currentProfileChanged();
+    return true;
 }
 
 void KisInputProfileManager::saveProfiles()
