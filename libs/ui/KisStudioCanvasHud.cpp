@@ -236,7 +236,9 @@ struct KisStudioCanvasHud::Private
     {
         const QWidget *area = hud->parentWidget();
         const int margin = 10;
-        return QRect(margin, margin, area->width() - 2 * margin - hud->width(), area->height() - 2 * margin - hud->height());
+        // above the timeline along the bottom
+        const int timeline = area->property("studioTimelineReach").toInt();
+        return QRect(margin, margin, area->width() - 2 * margin - hud->width(), area->height() - 2 * margin - hud->height() - timeline);
     }
 
     /// What it keeps off: the bars, the tool rail and the groups of panels over the canvas, where they are going

@@ -7,6 +7,7 @@
 #include "KisStudioBrushKeys.h"
 #include "KisStudioCommandPreview.h"
 #include "KisStudioLayout_p.h"
+#include "KisStudioTimelineHolder.h"
 
 #include <kis_selection.h>
 
@@ -349,7 +350,26 @@ void KisStudioLayout::enter()
             // also after Krita puts back a saved window layout, or the panel is dragged elsewhere
             // once on the way in, as a saved layout may have them side by side
             auto placed = std::make_shared<bool>(false);
-            auto toBottom = [mainWindow, dock, placed]() {
+            // the Studio's timeline is glass over the canvas's bottom edge, the canvas going on under it
+            QPointer<KisStudioTimelineHolder> holder;
+            QWidget *canvasArea = mdiArea() ? mdiArea()->parentWidget() : nullptr;
+            if (dock->objectName() == QLatin1String("TimelineDocker") && canvasArea) {
+                holder = new KisStudioTimelineHolder(canvasArea);
+                holder->reachChanged = [this]() { updateCanvasInsets(); };
+                d->pageUndos << [holder, mainWindow]() {
+                    if (!holder) return;
+                    holder->release(mainWindow);
+                    holder->deleteLater();
+                };
+            }
+            auto toBottom = [mainWindow, dock, placed, holder]() {
+                if (holder && dock->property("studioTimeline").toBool()) {
+                    if (holder->holds(dock) && dock->parentWidget() == holder) return;
+                    if (dock->isFloating()) dock->setFloating(false);
+                    mainWindow->removeDockWidget(dock);
+                    holder->hold(dock);
+                    return;
+                }
                 if (dock->isHidden()) return;
                 if (*placed && !dock->isFloating() && mainWindow->dockWidgetArea(dock) == Qt::BottomDockWidgetArea) return;
                 *placed = true;

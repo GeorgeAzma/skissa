@@ -571,7 +571,8 @@ private:
     /// so a group can sit beside the top bar
     QPair<int, int> spanY() const
     {
-        return {margin, parentWidget()->height() - margin};
+        // the timeline along the bottom is the canvas's edge for them
+        return {margin, parentWidget()->height() - margin - parentWidget()->property("studioTimelineReach").toInt()};
     }
 
     /// The pills along the canvas's edges and the window's handle, which the groups keep off

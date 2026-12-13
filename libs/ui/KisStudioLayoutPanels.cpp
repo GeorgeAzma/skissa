@@ -929,6 +929,8 @@ void KisStudioLayout::updateCanvasInsets(bool views)
         if (at.top() <= TopPill::margin) top = qMax(top, at.bottom() + 1);
         else if (at.bottom() + 1 >= area->height() - TopPill::margin) bottom = qMax(bottom, area->height() - at.top());
     }
+    // the timeline's glass strip along the bottom
+    bottom = qMax(bottom, area->property("studioTimelineReach").toInt());
     // with its panels shown, the pill covers the canvas's side, so the HUD and the view keep clear of it
     const QMargins insets(fullLeft, top, fullRight, bottom);
     if (canvasInsets(area) != insets || area->property(leftPillProperty).toInt() != pillLeft

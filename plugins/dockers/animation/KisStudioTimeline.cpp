@@ -374,11 +374,12 @@ void KisStudioTimeline::Private::fitHeight()
     QWidget *parent = q->parentWidget();
     while (parent && !qobject_cast<QDockWidget *>(parent)) parent = parent->parentWidget();
     QDockWidget *dock = qobject_cast<QDockWidget *>(parent);
-    QMainWindow *window = dock ? qobject_cast<QMainWindow *>(dock->parentWidget()) : nullptr;
-    if (!window || dock->isFloating()) return;
+    if (!dock || dock->isFloating()) return;
     fittedRows = shown;
-    const int frame = dock->height() - q->height();
-    window->resizeDocks({dock}, {rulerHeight + shown * rowHeight + KisModernStyle::space1 + frame}, Qt::Vertical);
+    const int height = rulerHeight + shown * rowHeight + KisModernStyle::space1 + dock->height() - q->height();
+    // held over the canvas, its holder takes the height
+    if (QMainWindow *window = qobject_cast<QMainWindow *>(dock->parentWidget())) window->resizeDocks({dock}, {height}, Qt::Vertical);
+    else dock->setProperty("studioFitHeight", height);
 }
 
 void KisStudioTimeline::Private::updateButtons()
