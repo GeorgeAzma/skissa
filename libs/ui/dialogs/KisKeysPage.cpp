@@ -1453,7 +1453,6 @@ struct KisKeysPage::Private
         noteTimer.start(0);
     }
 
-    /// The input that triggers a held action, as text; never empty
     /// The keys of a held row as a key cap reads them: modifiers first ("Ctrl ⇧"), then the key
     static QString heldKeysText(const QList<Qt::Key> &keys)
     {
@@ -1599,6 +1598,7 @@ KisKeysPage::KisKeysPage(QWidget *parent)
         d->stopRecording();
         d->collectHolds();
         d->rebuildHoldItems();
+        d->filter();
     });
 
     // Wide enough for the keyboard; the settings panel grows to fit

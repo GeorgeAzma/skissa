@@ -1176,11 +1176,6 @@ void NodeDelegate::drawVisibilityIcon(QPainter *p, const QStyleOptionViewItem &o
 
     p->setOpacity(oldOpacity);
 
-    //// For debugging purposes only
-// //     // p->save();
-// //     // p->setPen(Qt::blue);
-// //     // KritaUtils::renderExactRect(p, visibilityClickRect(option, index));
-// //     // p->restore();
 }
 
 bool NodeDelegate::showsDecoration(const QModelIndex &index) const
@@ -1591,8 +1586,7 @@ void NodeDelegate::changeSelectionAndCurrentIndex(const QModelIndex &index)
 
     // if only one item is selected and that too is us then in that case we don't do anything to
     // the selection.
-    if (selectionModel->selectedIndexes().size() == 1
-        && selectionModel->isRowSelected(index.row(), index.parent())) {
+    if (wasSelected && selectionModel->selectedRows().size() <= 1) {
         selectionModel->select(index, QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows);
     } else {
         selectionModel->select(index, QItemSelectionModel::Toggle | QItemSelectionModel::Rows);
@@ -1603,8 +1597,9 @@ void NodeDelegate::changeSelectionAndCurrentIndex(const QModelIndex &index)
     };
 
     // in this condition we move the current index to the best guessed previous one.
-    if (wasSelected && belongToSameRow(selectionModel->currentIndex(), index)) {
-        selectionModel->setCurrentIndex(selectionModel->selectedRows().last(), QItemSelectionModel::NoUpdate);
+    const QModelIndexList rows = selectionModel->selectedRows();
+    if (wasSelected && !rows.isEmpty() && belongToSameRow(selectionModel->currentIndex(), index)) {
+        selectionModel->setCurrentIndex(rows.last(), QItemSelectionModel::NoUpdate);
     }
 }
 
