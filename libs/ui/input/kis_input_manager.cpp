@@ -22,6 +22,7 @@
 
 #include <kis_config.h>
 #include <kis_config_notifier.h>
+#include <QTimer>
 #include <ksharedconfig.h>
 #include <kconfiggroup.h>
 #include <kis_canvas2.h>
@@ -646,7 +647,6 @@ bool KisInputManager::eventFilterImpl(QEvent * event)
     }
     case QEvent::TabletPress: {
         QTabletEvent *tabletEvent = static_cast<QTabletEvent*>(event);
-        decidePenOnly();
 
         {
             //Make sure the input actions know we are active.
@@ -696,6 +696,8 @@ bool KisInputManager::eventFilterImpl(QEvent * event)
         retval = d->matcher.buttonReleased(tabletEvent->button(), tabletEvent);
         retval = true;
         event->setAccepted(true);
+        // once its stroke is done: the bindings are made again, which would drop a stroke under way
+        QTimer::singleShot(0, this, []() { decidePenOnly(); });
 
 #if defined Q_OS_LINUX && !KRITA_QT_HAS_ENTER_LEAVE_PATCH
         // remove this hack when this patch is integrated:
