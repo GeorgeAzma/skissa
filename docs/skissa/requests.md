@@ -7,7 +7,7 @@ The owner: do everything left here in this order, without waiting for builds or 
 1. Groups (`groups-plan.md`): steps 1 to 5 are built (Dec 23). Step 6, retiring the rail, bar and pill as special cases, with decision 6 (tool bars as item groups), waits until the owner has used groups for a while. Dragging an item with a real pointer is not yet seen: drops were simulated.
 2. Tools by intent (decision 8, `tools-plan.md` step 5): done (Dec 23). The owner to say whether Crop should stay a tool of its own (it does for now, why is in the plan).
 3. A fresh UI tour (`KRITA_DEV_TOUR`) and the old UI it finds (`backlog.md`, "Old UI to retire"), with the rounded-corner and antialiasing sweep and Settings text that a picture says better.
-4. Never seen working, check in the app: the timeline (dragging its top edge, a flat rail or the top bar at the bottom), recording a mouse button on the Keys page, a pinned "Record time-lapse" button while recording, an old profile tidied at first load.
+4. Never seen working: all seen (Dec 23): the timeline (edge, flat rail and top bar at the bottom), recording a mouse button on the Keys page, a pinned "Record time-lapse" button while recording, an old profile tidied at first load.
 5. Canvas speed: panels repainting whole in canvas frames while the overview's view box moves: done (Dec 23; a pan had 100 such frames in 665, now 3 in 744, each the overview's own).
 
 Waits for the owner:

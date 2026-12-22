@@ -906,7 +906,9 @@ void KisStudioLayout::updateCanvasInsets(bool views)
         if (column->panelsShown()) (left ? fullLeft : fullRight) = qMax(left ? fullLeft : fullRight, reach);
     }
     int top = 0;
-    int bottom = 0;
+    // the timeline's glass strip along the bottom
+    const int timeline = area->property("studioTimelineReach").toInt();
+    int bottom = timeline;
     QVector<QRect> bars;
     for (TopPill *pill : {d->topPill.data(), d->windowPill.data()}) {
         if (pill && !pill->isHidden()) bars << pill->geometry();
@@ -914,10 +916,8 @@ void KisStudioLayout::updateCanvasInsets(bool views)
         if (!pill || pill->isHidden() || d->peeking.contains(pill)) continue;
         const QRect at = pill->geometry();
         if (at.top() <= TopPill::margin) top = qMax(top, at.bottom() + 1);
-        else if (at.bottom() + 1 >= area->height() - TopPill::margin) bottom = qMax(bottom, area->height() - at.top());
+        else if (at.bottom() + 1 >= area->height() - timeline - TopPill::margin) bottom = qMax(bottom, area->height() - at.top());
     }
-    // the timeline's glass strip along the bottom
-    bottom = qMax(bottom, area->property("studioTimelineReach").toInt());
     // with its panels shown, the pill covers the canvas's side, so the HUD and the view keep clear of it
     const QMargins insets(fullLeft, top, fullRight, bottom);
     if (canvasInsets(area) != insets || area->property(leftPillProperty).toInt() != pillLeft

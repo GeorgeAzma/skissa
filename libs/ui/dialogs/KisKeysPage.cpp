@@ -1439,8 +1439,6 @@ struct KisKeysPage::Private
         recordedKeys.clear();
         tree->setFocus();
         tree->grabKeyboard();
-        showNote(row < 0 ? i18nc("@info keys page", "Hold keys or press a button · Esc cancels")
-                         : i18nc("@info keys page", "Press keys · Backspace clears · Esc cancels"));
         tree->viewport()->update();
     }
 

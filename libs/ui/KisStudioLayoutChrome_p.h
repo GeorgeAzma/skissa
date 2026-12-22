@@ -953,7 +953,10 @@ public:
 protected:
     bool eventFilter(QObject *watched, QEvent *event) override
     {
-        if (watched == parentWidget() && event->type() == QEvent::Resize) {
+        if (watched == parentWidget()
+            && (event->type() == QEvent::Resize
+                || (event->type() == QEvent::DynamicPropertyChange
+                    && static_cast<QDynamicPropertyChangeEvent *>(event)->propertyName() == "studioTimelineReach"))) {
             place();
         }
         return QWidget::eventFilter(watched, event);
@@ -985,7 +988,8 @@ protected:
     }
 
 private:
-    int roomY() const { return parentWidget()->height() - 2 * margin - height(); }
+    /// Down to the canvas's bottom edge, or the timeline along it
+    int roomY() const { return parentWidget()->height() - parentWidget()->property("studioTimelineReach").toInt() - 2 * margin - height(); }
 
     /// The squeezable widget's widest for the open pill to fit \p room (QWIDGETSIZE_MAX: it fits whole); negated
     /// when even its narrowest doesn't fit
