@@ -12,6 +12,8 @@
 #include <QMouseEvent>
 #include <QPainter>
 
+#include <functional>
+
 #include "KisModernStyle.h"
 #include "KisStudioGlass.h"
 
@@ -25,24 +27,84 @@ QMargins frame()
     return QMargins(KisModernStyle::space2, KisModernStyle::space1, KisModernStyle::space2, KisModernStyle::space1);
 }
 
-/// The top edge drags the height
-bool onEdge(const QPoint &pos)
+/// The strip's top edge, held from a little above it to just inside: drags the height, a right click gives the rows' back
+class TimelineEdge : public QWidget
 {
-    return pos.y() < frame().top() + KisModernStyle::hairline;
-}
+public:
+    /// How far above the strip it reaches
+    static constexpr int above = KisModernStyle::space2;
+
+    explicit TimelineEdge(QWidget *area)
+        : QWidget(area)
+    {
+        setCursor(Qt::SizeVerCursor);
+        hide();
+    }
+
+    std::function<int()> height;
+    std::function<void(int height)> dragged;
+
+protected:
+    void mousePressEvent(QMouseEvent *event) override
+    {
+        event->accept();
+        if (event->button() == Qt::RightButton) dragged(0);
+        else if (event->button() == Qt::LeftButton) {
+            m_from = height();
+            m_pressY = event->globalPos().y();
+            update();
+        }
+    }
+    void mouseMoveEvent(QMouseEvent *event) override
+    {
+        event->accept();
+        if (m_from >= 0) dragged(qMax(1, m_from + m_pressY - event->globalPos().y()));
+    }
+    void mouseReleaseEvent(QMouseEvent *event) override
+    {
+        event->accept();
+        if (event->button() != Qt::LeftButton) return;
+        m_from = -1;
+        update();
+    }
+    void enterEvent(QEvent *) override { update(); }
+    void leaveEvent(QEvent *) override { update(); }
+    void paintEvent(QPaintEvent *) override
+    {
+        if (m_from < 0 && !underMouse()) return;
+        QPainter painter(this);
+        painter.setRenderHint(QPainter::Antialiasing, true);
+        QColor ink = palette().color(QPalette::WindowText);
+        ink.setAlphaF(0.6);
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(ink);
+        painter.drawRoundedRect(QRectF(width() / 2.0 - KisModernStyle::space4, above, 2 * KisModernStyle::space4, 3), 1.5, 1.5);
+    }
+
+private:
+    int m_from {-1};
+    int m_pressY {0};
+};
 }
 
 KisStudioTimelineHolder::KisStudioTimelineHolder(QWidget *canvasArea)
     : QWidget(canvasArea)
     , m_area(canvasArea)
 {
-    setMouseTracking(true);
     hide();
     canvasArea->installEventFilter(this);
+    auto *edge = new TimelineEdge(canvasArea);
+    m_edge = edge;
+    edge->height = [this]() { return m_dock ? m_dock->height() : 0; };
+    edge->dragged = [this](int height) {
+        m_dragged = height;
+        place();
+    };
 }
 
 KisStudioTimelineHolder::~KisStudioTimelineHolder()
 {
+    delete m_edge;
     // never take the dock down with it
     if (m_dock && m_dock->parentWidget() == this) m_dock->setParent(window());
     if (m_area) m_area->setProperty(reachProperty, QVariant());
@@ -66,6 +128,7 @@ void KisStudioTimelineHolder::release(QMainWindow *window)
     QDockWidget *dock = m_dock;
     m_dock = nullptr;
     hide();
+    if (m_edge) m_edge->hide();
     setReach(0);
     if (!dock || !window) return;
     dock->removeEventFilter(this);
@@ -88,6 +151,9 @@ void KisStudioTimelineHolder::place()
     const int gap = KisModernStyle::space2;
     setGeometry(gap, m_area->height() - gap - height, qMax(0, m_area->width() - 2 * gap), height);
     m_dock->setGeometry(margins.left(), margins.top(), qMax(0, width() - margins.left() - margins.right()), dockHeight);
+    m_edge->setGeometry(x(), y() - TimelineEdge::above, width(), TimelineEdge::above + margins.top() + KisModernStyle::hairline);
+    m_edge->setVisible(!isHidden());
+    if (!isHidden()) m_edge->raise();
     setReach(isHidden() ? 0 : height + gap);
 }
 
@@ -112,6 +178,7 @@ bool KisStudioTimelineHolder::eventFilter(QObject *watched, QEvent *event)
             break;
         case QEvent::HideToParent:
             hide();
+            if (m_edge) m_edge->hide();
             setReach(0);
             break;
         case QEvent::DynamicPropertyChange:
@@ -141,30 +208,4 @@ void KisStudioTimelineHolder::mousePressEvent(QMouseEvent *event)
 {
     // presses on the strip stay on it, never reaching the canvas under it
     event->accept();
-    if (!m_dock || !onEdge(event->pos())) return;
-    if (event->button() == Qt::RightButton) {
-        m_dragged = 0;
-        place();
-    } else if (event->button() == Qt::LeftButton) {
-        m_pressHeight = m_dock->height();
-        m_pressY = event->globalPos().y();
-    }
-}
-
-void KisStudioTimelineHolder::mouseMoveEvent(QMouseEvent *event)
-{
-    event->accept();
-    if (m_pressHeight >= 0 && m_dock) {
-        m_dragged = qMax(1, m_pressHeight + m_pressY - event->globalPos().y());
-        place();
-        return;
-    }
-    if (onEdge(event->pos())) setCursor(Qt::SizeVerCursor);
-    else unsetCursor();
-}
-
-void KisStudioTimelineHolder::mouseReleaseEvent(QMouseEvent *event)
-{
-    event->accept();
-    m_pressHeight = -1;
 }

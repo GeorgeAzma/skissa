@@ -474,6 +474,8 @@ public:
     std::function<bool(int thickness)> widened;
     /// The edge was let go
     std::function<void()> widenedTo;
+    /// Makes the tools fit a rail with \p room for its height, which \p height tells
+    std::function<void(int room, const std::function<int()> &height)> fit;
 
     explicit RailOverlay(QWidget *canvasArea)
         : QWidget(canvasArea)
@@ -552,6 +554,7 @@ public:
                         m_byPointer);
         KisStudioLayout::keepAbove(this);
         updateReach();
+        fitSoon();
     }
 
     /// Tells the panels where it is, so they keep off it: where it lands, not on the way while dragged or gliding
@@ -671,6 +674,7 @@ protected:
         m_pressed = false;
         if (m_widening) {
             m_widening = false;
+            fitSoon();
             if (widenedTo) widenedTo();
             if (reachChanged) reachChanged();
             return;
@@ -754,19 +758,43 @@ private:
         return (m_flat ? height() : width()) - around;
     }
 
+    /// After the events under way, as folding the tools changes its size
+    void fitSoon()
+    {
+        if (m_fitting || !fit || m_flat || m_tucked || m_moving || m_widening) return;
+        m_fitting = true;
+        QTimer::singleShot(0, this, [this]() {
+            if (!m_flat && !m_tucked && !m_moving && !m_widening) {
+                const QSize before = size();
+                fit(lowest() - room().top(), [this]() {
+                    layout()->activate();
+                    return layout()->sizeHint().height();
+                });
+                if (size() != before) place();
+            }
+            m_fitting = false;
+        });
+    }
+
+    /// How far down it may reach
+    int lowest() const
+    {
+        const int bottom = parentWidget()->property(bottomInsetProperty).toInt();
+        return parentWidget()->height() - (bottom > 0 ? bottom + 6 : 10);
+    }
+
     /// Where its corner can go, as offset and extent: the whole width (the panels keep off it), clear of the bars
     QRect room() const
     {
         const QWidget *area = parentWidget();
         const int top = area->property(topInsetProperty).toInt();
-        const int bottom = area->property(bottomInsetProperty).toInt();
         const int minX = 10;
         const int maxX = area->width() - 10 - width();
         // below the window's handle too, which stays when the top bar goes elsewhere
         const int handle = area->property(handleBottomProperty).toInt();
         const int minY = qMax(top > 0 ? top + 6 : 10, handle > 0 ? handle + 6 : 0);
         // placed as if open, so the grip stays where it was when tucked
-        const int maxY = area->height() - (bottom > 0 ? bottom + 6 : 10) - (m_tucked ? qMax(height(), m_openHeight) : height());
+        const int maxY = lowest() - (m_tucked ? qMax(height(), m_openHeight) : height());
         return QRect(minX, minY, qMax(0, maxX - minX), qMax(0, maxY - minY));
     }
 
@@ -788,6 +816,7 @@ private:
     bool m_edgeLit {false};
     bool m_widening {false};
     int m_startThickness {0};
+    bool m_fitting {false};
 };
 
 /**

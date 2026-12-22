@@ -40,6 +40,8 @@ public:
     /// How many tools side by side: one is a strip, more a grid
     void setColumns(int columns);
     int columns() const;
+    /// Folds the tools into more columns than set while the rail, \p height tall as it is, has only \p room for its height
+    void fitTo(int room, const std::function<int()> &height);
     /// The columns that fit a rail this thick
     static int columnsFor(int thickness);
     static constexpr int mostColumns = 6;
@@ -123,6 +125,8 @@ protected:
 
 private:
     void rebuild();
+    /// Shows the tools in \p columns
+    void fold(int columns);
     /// Opens a color picker beside \p anchor that gives item \p key its color
     void pickTint(const QString &key, QWidget *anchor, const QColor &now);
     /// The item whose button's middle is at \p pos, a color dropped there colors it; -1 for none

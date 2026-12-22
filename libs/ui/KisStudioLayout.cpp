@@ -380,12 +380,22 @@ void KisStudioLayout::enter()
                 continue;
             }
             if (dock->objectName() == QLatin1String("TimelineDocker")) {
-                // shown for an image that is animated; a still one can still open it, to start animating
+                // shown for an image that is animated, or once a still one gets its first key; a still one can open it too
                 QPointer<QDockWidget> timeline = dock;
-                auto followImage = [mainWindow, timeline]() {
+                auto firstKey = std::make_shared<QMetaObject::Connection>();
+                auto followImage = [mainWindow, timeline, firstKey]() {
+                    QObject::disconnect(*firstKey);
                     KisView *view = mainWindow->activeView();
                     if (!timeline || !view || !view->image()) return;
-                    timeline->setVisible(view->image()->animationInterface()->hasAnimation());
+                    const bool animated = view->image()->animationInterface()->hasAnimation();
+                    timeline->setVisible(animated);
+                    if (animated) return;
+                    // a layer says it changed when it becomes animated; its first key comes too early for the keys' own signal
+                    *firstKey = QObject::connect(view->image().data(), &KisImage::sigNodeChanged, timeline, [timeline, firstKey](KisNodeSP node) {
+                        if (!node || !node->isAnimated()) return;
+                        QObject::disconnect(*firstKey);
+                        timeline->setVisible(true);
+                    }, Qt::QueuedConnection);
                 };
                 d->connections << connect(mainWindow, &KisMainWindow::activeViewChanged, this, followImage);
                 QTimer::singleShot(0, dock, followImage);

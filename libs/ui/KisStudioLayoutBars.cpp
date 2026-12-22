@@ -526,6 +526,7 @@ void KisStudioLayout::createBrushRail()
         toolRail->setColumns(KisStudioToolRail::columnsFor(thickness));
         return toolRail->columns() != before;
     };
+    rail->fit = [toolRail](int room, const std::function<int()> &height) { toolRail->fitTo(room, height); };
     rail->widenedTo = [this, toolRail]() {
         KisSettingsRegistry::writeLater(toolRailColumnsKey, toolRail->columns());
         commitArrangement();

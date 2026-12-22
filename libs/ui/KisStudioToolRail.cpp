@@ -291,6 +291,10 @@ struct KisStudioToolRail::Private
     /// Lying along the top or bottom of the canvas, its tools in a row
     bool flat {false};
     int columns {1};
+    /// The columns shown: more than set while the rail has too little height
+    int folded {1};
+    /// How tall the rail is at each number of columns, as far as known since its items changed
+    QHash<int, int> heightAt;
     bool missing {false};
     QFrame *indicator {nullptr};
     QPointer<PlusButton> plus;             ///< a child of the canvas area, below the panel
@@ -761,9 +765,30 @@ void KisStudioToolRail::setColumns(int columns)
     columns = qBound(1, columns, mostColumns);
     if (d->columns == columns) return;
     d->columns = columns;
+    fold(columns);
+}
+
+void KisStudioToolRail::fold(int columns)
+{
+    if (d->folded == columns) return;
+    d->folded = columns;
+    const QHash<int, int> known = d->heightAt;
     rebuild();
+    d->heightAt = known;
     updateActiveSlot();
     takeSize();
+}
+
+void KisStudioToolRail::fitTo(int room, const std::function<int()> &height)
+{
+    if (d->flat) return;
+    // each number of columns is tried at most once each way
+    for (int i = 0; i < 2 * mostColumns; i++) {
+        d->heightAt[d->folded] = height();
+        if (d->heightAt[d->folded] > room && d->folded < mostColumns) fold(d->folded + 1);
+        else if (d->folded > d->columns && d->heightAt.value(d->folded - 1, 0) <= room) fold(d->folded - 1);
+        else break;
+    }
 }
 
 bool KisStudioToolRail::isFlat() const
@@ -1113,9 +1138,10 @@ void KisStudioToolRail::rebuild()
     }
     d->widgets.clear();
     d->widgetItem.clear();
+    d->heightAt.clear();
 
     d->dropUnusedKeys();
-    const int thickness = d->columns * (railSide + KisModernStyle::space1) - KisModernStyle::space1;
+    const int thickness = d->folded * (railSide + KisModernStyle::space1) - KisModernStyle::space1;
     d->itemsLayout->setThickness(thickness);
 
     d->missing = false;
@@ -1142,7 +1168,7 @@ void KisStudioToolRail::rebuild()
             // a value: upright on a standing rail, a slider along a lying one
             KisStudioValueRow *value = KisStudioControls::create(d->mainWindow, key, this);
             if (!value) continue;
-            if (d->flat || d->columns >= sliderColumns) {
+            if (d->flat || d->folded >= sliderColumns) {
                 value->setCompact(true);
                 value->setFixedSize(d->flat ? qMax(132, value->sizeHint().width() + 24) : thickness, d->flat ? railSide : value->sizeHint().height());
             } else {

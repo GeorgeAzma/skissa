@@ -40,8 +40,6 @@ protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
     void paintEvent(QPaintEvent *event) override;
     void mousePressEvent(QMouseEvent *event) override;
-    void mouseMoveEvent(QMouseEvent *event) override;
-    void mouseReleaseEvent(QMouseEvent *event) override;
 
 private:
     void place();
@@ -49,9 +47,8 @@ private:
 
     QPointer<QWidget> m_area;
     QPointer<QDockWidget> m_dock;
+    QPointer<QWidget> m_edge; ///< dragged for the height; the canvas area's, as it reaches above the strip
     int m_dragged {0};       ///< a height dragged by hand, lasting until the timeline asks for another
-    int m_pressHeight {-1};
-    int m_pressY {0};
     int m_reach {0};
 };
 
