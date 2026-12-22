@@ -48,6 +48,11 @@ public:
     using KisSimplifiedActionPolicyStrategy::endPrimaryAction;
 
     bool acceptsClicks() const override;
+
+    /// Whether the mesh is the transform box with an edge bent (KisTransformBentBox): then it is handled as the box
+    /// is, its inside moving it and its corners scaling it, and an edge bends under the pointer
+    void setBentBox(bool value);
+    bool isBentBox() const;
 private:
     bool splitHoveredSegment(const QPointF &pt);
     bool shouldDeleteNode(qreal distance, qreal param);

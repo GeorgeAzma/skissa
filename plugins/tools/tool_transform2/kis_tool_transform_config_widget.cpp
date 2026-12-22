@@ -654,6 +654,11 @@ void KisToolTransformConfigWidget::liquifyPreserveShapeStretchChanged(int value)
     notifyConfigChanged(false);
 }
 
+void KisToolTransformConfigWidget::setValuesEnabled(bool enabled)
+{
+    stackedWidget->setEnabled(enabled);
+}
+
 void KisToolTransformConfigWidget::updateConfig(const ToolTransformArgs &config)
 {
     blockUiSlots();

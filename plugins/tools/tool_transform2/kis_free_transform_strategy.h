@@ -45,6 +45,8 @@ public:
     void continuePrimaryAction(const QPointF &pt, bool shiftModifierActive, bool altModifierActive) override;
     void continuePrimaryAction(const QPointF &pt, bool shiftModifierActive, bool altModifierActive, bool hasOriginalModifiersSet) override;
     bool endPrimaryAction() override;
+    /// An edge is being bent: the arguments are a mesh already, still shaped by this strategy
+    bool isBendingEdge() const;
 
 Q_SIGNALS:
     void requestCanvasUpdate();

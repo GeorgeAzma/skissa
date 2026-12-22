@@ -22,6 +22,7 @@
 #include "kis_transform_utils.h"
 #include "kis_free_transform_strategy_gsl_helpers.h"
 #include "kis_algebra_2d.h"
+#include "KisTransformBentBox.h"
 #include "KisTransformPerspective.h"
 
 
@@ -48,7 +49,8 @@ enum StrokeFunction {
     PERSPECTIVECORNER,
     PERSPECTIVEEDGE,
     VANISHINGPOINT,
-    FLATTENCORNER
+    FLATTENCORNER,
+    BENDEDGE
 };
 
 bool isPerspective(StrokeFunction function)
@@ -170,6 +172,11 @@ struct KisFreeTransformStrategy::Private
     /// The lines a moved picture lined up with, shown while it is dragged
     bool showVanishing {false};
 
+    /// Where along the edge being bent it is held
+    qreal bentAt {0.5};
+    /// The box can become a mesh as it is: upright in its own frame, not in perspective, and only of pixels
+    bool canBend() const;
+
     // corners being placed on something seen at an angle, over the image as it was
     struct Flatten {
         bool active {false};
@@ -264,6 +271,20 @@ QPolygonF KisFreeTransformStrategy::Private::sourceQuad() const
     return boundsTransform.map(QPolygonF({bounds.topLeft(), bounds.topRight(), bounds.bottomRight(), bounds.bottomLeft()}));
 }
 
+bool KisFreeTransformStrategy::Private::canBend() const
+{
+    if (!transform.isAffine() || !boundsTransform.isIdentity()) return false;
+    Q_FOREACH (KisNodeSP node, transaction.transformedNodes()) {
+        if (node->inherits("KisShapeLayer")) return false;
+    }
+    return true;
+}
+
+bool KisFreeTransformStrategy::isBendingEdge() const
+{
+    return m_d->function == BENDEDGE && m_d->isTransforming;
+}
+
 bool KisFreeTransformStrategy::Private::flattenIsCurrent()
 {
     // anything else changing the transform (undo, reset, another layer) ends it
@@ -337,6 +358,21 @@ void KisFreeTransformStrategy::setTransformFunction(const QPointF &mousePos, boo
                 m_d->setShowVanishing(false);
                 return;
             }
+        }
+    }
+
+    // Alt on an edge bends it; a corner stays a corner
+    const bool onCorner = std::any_of(box.cbegin(), box.cend(), [&](const QPointF &corner) {
+        return kisDistance(mousePos, corner) < handleRadius;
+    });
+    if (plainAltHeld() && !onCorner && m_d->canBend()) {
+        const KisBezierTransformMesh straight = KisTransformBentBox::make(m_d->transaction.originalRect(), m_d->transform);
+        const int edge = KisTransformBentBox::edgeAt(straight, mousePos, handleRadius, &m_d->bentAt);
+        if (edge >= 0) {
+            m_d->function = BENDEDGE;
+            m_d->handle = edge;
+            m_d->setShowVanishing(false);
+            return;
         }
     }
 
@@ -470,6 +506,7 @@ QCursor KisFreeTransformStrategy::getCurrentCursor() const
     case PERSPECTIVECORNER:
     case PERSPECTIVEEDGE:
     case VANISHINGPOINT:
+    case BENDEDGE:
         cursor = KisCursor::pointingHandCursor();
         break;
     case FLATTENCORNER:
@@ -535,6 +572,11 @@ void KisFreeTransformStrategy::paint(QPainter &gc, const KoColorDisplayRendererI
     pen[1].setWidth(decorationThickness() * 2);
     pen[1].setCosmetic(true);
     pen[1].setColor(displayRendererInterface->convertColorToDisplayColorSpace(KoColor(Qt::lightGray, KoColorSpaceRegistry::instance()->rgb8())));
+
+    if (isBendingEdge()) {
+        KisTransformBentBox::paint(gc, *m_d->currentArgs.meshTransform(), m_d->imageToFlake, false);
+        return;
+    }
 
     auto paintVanishingLines = [&](const QPolygonF &quad) {
         gc.save();
@@ -721,6 +763,18 @@ void KisFreeTransformStrategy::continuePrimaryAction(const QPointF &mousePos,
     m_d->isTransforming = true;
     const QPointF anchorPoint = m_d->clickArgs.originalCenter() + m_d->clickArgs.rotationCenterOffset();
 
+    if (m_d->function == BENDEDGE) {
+        ToolTransformArgs args = m_d->clickArgs;
+        args.setMode(ToolTransformArgs::MESH);
+        KisBezierTransformMesh *box = args.meshTransform();
+        *box = KisTransformBentBox::make(m_d->transaction.originalRect(), m_d->clickTransform);
+        KisTransformBentBox::bend(box, m_d->handle, m_d->bentAt, mousePos - m_d->clickPos);
+        m_d->currentArgs = args;
+        m_d->recalculateTransformations();
+        Q_EMIT requestCanvasUpdate();
+        return;
+    }
+
     // the image stays as it was while a flattening's corners are placed
     if (m_d->function == FLATTENCORNER) {
         m_d->flatten.quad[m_d->handle] = mousePos;
@@ -750,6 +804,7 @@ void KisFreeTransformStrategy::continuePrimaryAction(const QPointF &mousePos,
         break;
     }
     case FLATTENCORNER:
+    case BENDEDGE:
         break;
     case MOVE: {
         QPointF diff = mousePos - m_d->clickPos;

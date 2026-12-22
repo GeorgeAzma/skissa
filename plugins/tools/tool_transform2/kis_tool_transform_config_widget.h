@@ -31,6 +31,8 @@ public:
 
 public Q_SLOTS:
     void updateConfig(const ToolTransformArgs &config);
+    /// Whether the mode's own values can be changed
+    void setValuesEnabled(bool enabled);
     void slotUpdateIcons();
 
 Q_SIGNALS:

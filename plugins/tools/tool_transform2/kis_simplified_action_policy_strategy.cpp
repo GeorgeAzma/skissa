@@ -26,11 +26,19 @@ struct KisSimplifiedActionPolicyStrategy::Private
     bool sampleFromNodeModifierActive;
     bool changeSizeModifierActive;
     bool anySamplerModifierActive;
+    bool plainAltHeld {false};
     Qt::KeyboardModifiers modifiersAtStart;
     QPointF dragOffset;
     QPointF lastImagePos;
 };
 
+
+namespace {
+bool isPlainAlt(const KoPointerEvent *event)
+{
+    return (event->modifiers() & ~Qt::KeypadModifier) == Qt::AltModifier;
+}
+}
 
 KisSimplifiedActionPolicyStrategy::KisSimplifiedActionPolicyStrategy(const KisCoordinatesConverter *_converter, KoSnapGuide *_snapGuide)
     : m_d(new Private(_converter, _snapGuide))
@@ -87,6 +95,12 @@ bool KisSimplifiedActionPolicyStrategy::beginPrimaryAction(KoPointerEvent *event
 
     m_d->modifiersAtStart = event->modifiers();
 
+    // the key may have changed since the pointer last moved
+    if (m_d->plainAltHeld != isPlainAlt(event)) {
+        m_d->plainAltHeld = isPlainAlt(event);
+        activatePrimaryAction();
+    }
+
     return beginPrimaryAction(imagePos);
 }
 
@@ -124,6 +138,7 @@ void KisSimplifiedActionPolicyStrategy::hoverActionCommon(KoPointerEvent *event)
 {
     QPointF imagePos = m_d->converter->documentToImage(event->point);
     m_d->lastImagePos = imagePos;
+    m_d->plainAltHeld = isPlainAlt(event);
 
     hoverActionCommon(imagePos);
 }
@@ -209,6 +224,11 @@ bool KisSimplifiedActionPolicyStrategy::endAlternateAction(KoPointerEvent *event
     m_d->lastImagePos = imagePos;
 
     return endPrimaryAction();
+}
+
+bool KisSimplifiedActionPolicyStrategy::plainAltHeld() const
+{
+    return m_d->plainAltHeld;
 }
 
 bool KisSimplifiedActionPolicyStrategy::shiftModifierIsUsed() const

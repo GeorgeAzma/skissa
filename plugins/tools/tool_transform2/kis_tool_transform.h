@@ -251,6 +251,8 @@ private:
     void setTransformFunction(QPointF mousePos, Qt::KeyboardModifiers modifiers);
 
     void commitChanges();
+    /// The transform with a bent box is over, or reset: the next one is Move again
+    void leaveBentBox();
 
     void initTransformMode(ToolTransformArgs::TransformMode mode);
     void initGuiAfterTransformMode();

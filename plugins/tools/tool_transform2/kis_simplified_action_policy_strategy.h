@@ -46,6 +46,9 @@ protected:
     virtual void setTransformFunction(const QPointF &mousePos, bool perspectiveModifierActive, bool shiftModifierActive, bool altModifierActive) = 0;
     virtual bool shiftModifierIsUsed() const;
 
+    /// Alt by itself, which has no action of its own: it comes with the pointer's events
+    bool plainAltHeld() const;
+
     virtual bool beginPrimaryAction(const QPointF &pt) = 0;
     virtual void continuePrimaryAction(const QPointF &pt, bool shiftModifierActive, bool altModifierActive, bool hasOriginalModifiersSet);
     virtual void continuePrimaryAction(const QPointF &pt, bool shiftModifierActive, bool altModifierActive) = 0;

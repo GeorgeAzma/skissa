@@ -5,6 +5,7 @@
  */
 
 #include "kis_mesh_transform_strategy.h"
+#include "KisTransformBentBox.h"
 #include "KoColorDisplayRendererInterface.h"
 #include "tool_transform_args.h"
 
@@ -55,6 +56,8 @@ struct KisMeshTransformStrategy::Private
         MOVE_MODE,
         ROTATE_MODE,
         SCALE_MODE,
+        BOX_CORNER,
+        BOX_EDGE,
         NOTHING
     };
     Mode mode = NOTHING;
@@ -80,6 +83,11 @@ struct KisMeshTransformStrategy::Private
     bool pointWasDragged = false;
     QPointF lastMousePos;
     QSize lastMeshSize;
+
+    bool bentBox = false;
+    /// The box's corner or edge in the hand (see KisTransformBentBox), and where along the edge
+    int boxHandle = -1;
+    qreal boxEdgeParam = 0.5;
 
     KisSignalCompressor recalculateSignalCompressor;
 
@@ -115,6 +123,32 @@ KisMeshTransformStrategy::~KisMeshTransformStrategy()
 void KisMeshTransformStrategy::setTransformFunction(const QPointF &mousePos, bool perspectiveModifierActive, bool shiftModifierActive, bool altModifierActive)
 {
     const qreal grabRadius = KisTransformUtils::effectiveHandleGrabRadius(m_d->converter);
+
+    if (m_d->bentBox) {
+        const KisBezierTransformMesh &box = *m_d->currentArgs.meshTransform();
+        m_d->hoveredControl = boost::none;
+        m_d->hoveredSegment = boost::none;
+        m_d->hoveredPatch = boost::none;
+        m_d->hoveredHandleOffset = QPointF();
+        m_d->selectedNodes.clear();
+        const auto corner = box.hitTestNode(mousePos, grabRadius);
+        if (box.isIndexValid(corner)) {
+            m_d->boxHandle = corner.nodeIndex.y() * 2 + corner.nodeIndex.x();
+            m_d->hoveredControl = corner;
+            // as on the straight box: a corner scales, with Ctrl it goes where it is put
+            m_d->mode = perspectiveModifierActive ? Private::OVER_NODE : Private::BOX_CORNER;
+            return;
+        }
+        m_d->boxHandle = KisTransformBentBox::edgeAt(box, mousePos, grabRadius, &m_d->boxEdgeParam);
+        if (m_d->boxHandle >= 0) {
+            m_d->mode = Private::BOX_EDGE;
+        } else if (box.isIndexValid(box.hitTestPatch(mousePos))) {
+            m_d->mode = Private::MOVE_MODE;
+        } else {
+            m_d->mode = Private::ROTATE_MODE;
+        }
+        return;
+    }
 
     boost::optional<KisBezierTransformMesh::SegmentIndex> hoveredSegment;
     boost::optional<KisBezierTransformMesh::ControlPointIndex> hoveredControl;
@@ -271,6 +305,11 @@ void KisMeshTransformStrategy::paint(QPainter &gc, const KoColorDisplayRendererI
 
     gc.restore();
 
+    if (m_d->bentBox) {
+        KisTransformBentBox::paint(gc, *m_d->currentArgs.meshTransform(), KisTransformUtils::imageToFlakeTransform(m_d->converter), true);
+        return;
+    }
+
     gc.save();
     gc.setTransform(KisTransformUtils::imageToFlakeTransform(m_d->converter), true);
 
@@ -376,6 +415,16 @@ QCursor KisMeshTransformStrategy::getCurrentCursor() const
         break;
     case Private::SCALE_MODE:
         cursor = KisCursor::sizeVerCursor();
+        break;
+    case Private::BOX_CORNER: {
+        const auto &mesh = *m_d->currentArgs.meshTransform();
+        const QPointF across = m_d->converter->imageToWidget(mesh.node(m_d->boxHandle % 2, m_d->boxHandle / 2).node)
+            - m_d->converter->imageToWidget(mesh.node(1 - m_d->boxHandle % 2, 1 - m_d->boxHandle / 2).node);
+        cursor = across.x() * across.y() > 0 ? KisCursor::sizeFDiagCursor() : KisCursor::sizeBDiagCursor();
+        break;
+    }
+    case Private::BOX_EDGE:
+        cursor = KisCursor::pointingHandCursor();
         break;
     case Private::NOTHING:
         cursor = KisCursor::arrowCursor();
@@ -566,6 +615,8 @@ bool KisMeshTransformStrategy::beginPrimaryAction(const QPointF &pt)
         }
         retval = false;
     } else if (m_d->mode == Private::MOVE_MODE ||
+               m_d->mode == Private::BOX_CORNER ||
+               m_d->mode == Private::BOX_EDGE ||
                m_d->mode == Private::SCALE_MODE ||
                m_d->mode == Private::ROTATE_MODE) {
 
@@ -579,7 +630,6 @@ bool KisMeshTransformStrategy::beginPrimaryAction(const QPointF &pt)
 void KisMeshTransformStrategy::continuePrimaryAction(const QPointF &pt, bool shiftModifierActive, bool altModifierActive)
 {
     Q_UNUSED(shiftModifierActive);
-    Q_UNUSED(altModifierActive);
 
     if (m_d->mode == Private::OVER_POINT ||
         m_d->mode == Private::OVER_POINT_SYMMETRIC ||
@@ -753,6 +803,24 @@ void KisMeshTransformStrategy::continuePrimaryAction(const QPointF &pt, bool shi
         } else {
             m_d->currentArgs.meshTransform()->translate(offset);
         }
+    } else if (m_d->mode == Private::BOX_EDGE) {
+        *m_d->currentArgs.meshTransform() = m_d->initialMeshState;
+        KisTransformBentBox::bend(m_d->currentArgs.meshTransform(), m_d->boxHandle, m_d->boxEdgeParam, pt - m_d->mouseClickPos);
+    } else if (m_d->mode == Private::BOX_CORNER) {
+        // about the opposite corner, or with Alt the middle, keeping proportions
+        const KisBezierTransformMesh &start = m_d->initialMeshState;
+        const QPointF held = start.node(m_d->boxHandle % 2, m_d->boxHandle / 2).node;
+        const QPointF still = altModifierActive ? m_d->initialRotationCenter
+                                                : start.node(1 - m_d->boxHandle % 2, 1 - m_d->boxHandle / 2).node;
+        const QPointF arm = held - still;
+        const qreal length = QPointF::dotProduct(arm, arm);
+        if (length > 1.0) {
+            const qreal scale = qMax(0.01, QPointF::dotProduct(arm + pt - m_d->mouseClickPos, arm) / length);
+            *m_d->currentArgs.meshTransform() = start;
+            m_d->currentArgs.meshTransform()->transform(QTransform::fromTranslate(-still.x(), -still.y())
+                                                        * QTransform::fromScale(scale, scale)
+                                                        * QTransform::fromTranslate(still.x(), still.y()));
+        }
     } else if (m_d->mode == Private::SCALE_MODE) {
         const qreal scale = 1.0 - (pt - m_d->lastMousePos).y() / m_d->initialSelectionMaxDimension;
 
@@ -799,6 +867,18 @@ void KisMeshTransformStrategy::continuePrimaryAction(const QPointF &pt, bool shi
 bool KisMeshTransformStrategy::endPrimaryAction()
 {
     return m_d->mode != Private::NOTHING;
+}
+
+void KisMeshTransformStrategy::setBentBox(bool value)
+{
+    m_d->bentBox = value;
+    m_d->mode = Private::NOTHING;
+    m_d->selectedNodes.clear();
+}
+
+bool KisMeshTransformStrategy::isBentBox() const
+{
+    return m_d->bentBox;
 }
 
 bool KisMeshTransformStrategy::acceptsClicks() const

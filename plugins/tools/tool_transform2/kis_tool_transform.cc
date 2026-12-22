@@ -278,7 +278,7 @@ void KisToolTransform::slotConvexHullCalculated(QPolygon hull, void *strokeStrat
 
 KisTransformStrategyBase* KisToolTransform::currentStrategy() const
 {
-    if (m_currentArgs.mode() == ToolTransformArgs::FREE_TRANSFORM) {
+    if (m_currentArgs.mode() == ToolTransformArgs::FREE_TRANSFORM || m_freeStrategy->isBendingEdge()) {
         return m_freeStrategy.data();
     } else if (m_currentArgs.mode() == ToolTransformArgs::WARP) {
         return m_warpStrategy.data();
@@ -429,11 +429,18 @@ void KisToolTransform::endActionImpl(KoPointerEvent *event, bool usePrimaryActio
         currentStrategy()->acceptsClicks()) {
 
         bool result = false;
+        const bool bentEdge = m_freeStrategy->isBendingEdge();
 
         if (usePrimaryAction) {
             result = currentStrategy()->endPrimaryAction(event);
         } else {
             result = currentStrategy()->endAlternateAction(event, action);
+        }
+
+        // the box is a mesh from here on, handled as the box was
+        if (bentEdge && m_currentArgs.mode() == ToolTransformArgs::MESH) {
+            m_meshStrategy->setBentBox(true);
+            m_meshStrategy->externalConfigChanged();
         }
 
         if (result) {
@@ -622,7 +629,8 @@ KisToolTransform::TransformToolMode KisToolTransform::transformMode() const
         mode = PerspectiveTransformMode;
         break;
     case ToolTransformArgs::MESH:
-        mode = MeshTransformMode;
+        // a box with an edge bent is still Move
+        mode = m_meshStrategy->isBentBox() ? FreeTransformMode : MeshTransformMode;
         break;
     default:
         KIS_ASSERT_RECOVER_NOOP(0 && "unexpected transform mode");
@@ -1137,8 +1145,16 @@ void KisToolTransform::endStroke()
     m_strokeStrategyCookie = 0;
     m_strokeId.clear();
     m_changesTracker.reset();
+    leaveBentBox();
     m_transaction = TransformTransactionProperties(QRectF(), &m_currentArgs, KisNodeList(), {});
     outlineChanged();
+}
+
+void KisToolTransform::leaveBentBox()
+{
+    if (!m_meshStrategy->isBentBox()) return;
+    m_meshStrategy->setBentBox(false);
+    if (m_currentArgs.mode() == ToolTransformArgs::MESH) m_currentArgs.setMode(ToolTransformArgs::FREE_TRANSFORM);
 }
 
 void KisToolTransform::slotTransactionGenerated(TransformTransactionProperties transaction, ToolTransformArgs args, void *strokeStrategyCookie)
@@ -1214,6 +1230,7 @@ void KisToolTransform::cancelStroke()
     m_strokeStrategyCookie = 0;
     m_strokeId.clear();
     m_changesTracker.reset();
+    leaveBentBox();
     m_transaction = TransformTransactionProperties(QRectF(), &m_currentArgs, KisNodeList(), {});
     outlineChanged();
 }
@@ -1310,7 +1327,12 @@ void KisToolTransform::updateOptionWidget()
     }
     else {
         m_optionsWidget->setEnabled(true);
-        m_optionsWidget->updateConfig(m_currentArgs);
+        // a bent box is still Move, but its values no longer say its shape
+        const bool bent = m_meshStrategy->isBentBox();
+        ToolTransformArgs shown = m_currentArgs;
+        if (bent) shown.setMode(ToolTransformArgs::FREE_TRANSFORM);
+        m_optionsWidget->updateConfig(shown);
+        m_optionsWidget->setValuesEnabled(!bent);
     }
 }
 
@@ -1347,6 +1369,7 @@ void KisToolTransform::slotResetTransform(ToolTransformArgs::TransformMode mode)
 {
     ToolTransformArgs *config = m_transaction.currentConfig();
     const ToolTransformArgs::TransformMode previousMode = config->mode();
+    leaveBentBox();
     config->setMode(mode);
 
     if (mode == ToolTransformArgs::WARP) {
@@ -1399,7 +1422,7 @@ void KisToolTransform::slotResetTransform(ToolTransformArgs::TransformMode mode)
 
 void KisToolTransform::slotCancelTransform()
 {
-    slotResetTransform(m_transaction.currentConfig()->mode());
+    slotResetTransform(m_meshStrategy->isBentBox() ? ToolTransformArgs::FREE_TRANSFORM : m_transaction.currentConfig()->mode());
 }
 
 void KisToolTransform::slotRestartTransform()
@@ -1411,7 +1434,7 @@ void KisToolTransform::slotRestartTransform()
 
     ToolTransformArgs savedArgs(m_currentArgs);
     cancelStroke();
-    startStroke(savedArgs.mode(), true);
+    startStroke(m_currentArgs.mode(), true);
 }
 
 void KisToolTransform::slotRestartAndContinueTransform()
@@ -1423,7 +1446,7 @@ void KisToolTransform::slotRestartAndContinueTransform()
 
     ToolTransformArgs savedArgs(m_currentArgs);
     endStroke();
-    startStroke(savedArgs.mode(), false);
+    startStroke(m_currentArgs.mode(), false);
 }
 
 void KisToolTransform::slotEditingFinished()
