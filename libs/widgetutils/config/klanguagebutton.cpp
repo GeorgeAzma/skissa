@@ -89,6 +89,8 @@ KLanguageButtonPrivate::KLanguageButtonPrivate(KLanguageButton *parent)
     QHBoxLayout *layout = new QHBoxLayout(parent);
     layout->setContentsMargins(0, 0, 0, 0);
     layout->addWidget(button);
+    // names of languages: written as they are
+    button->setProperty("keepCase", true);
 
     parent->setFocusProxy(button);
     parent->setFocusPolicy(button->focusPolicy());

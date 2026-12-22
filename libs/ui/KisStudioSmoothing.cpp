@@ -767,7 +767,7 @@ void KisStudioStrokePage::rebuild()
             KisStudioValueRow::Range percent;
             percent.maximum = 100;
             percent.suffix = QStringLiteral("%");
-            auto *ending = addRow(i18nc("how a smoothed line ends", "Stroke Ending"), percent, options->tailAggressiveness() * 100,
+            auto *ending = addRow(i18nc("how a smoothed line ends", "Stroke ending"), percent, options->tailAggressiveness() * 100,
                                   KisConfig(true).lineSmoothingTailAggressiveness(true) * 100);
             ending->setToolTip(i18nc("@info:tooltip", "0% the end lags → 100% it ends at the pen"));
             connect(ending, &KisStudioValueRow::valueChanged, this, [change](qreal value) {

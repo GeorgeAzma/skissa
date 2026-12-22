@@ -729,6 +729,57 @@ bool isInput(const QWidget *widget)
            || qobject_cast<const QLineEdit *>(widget);
 }
 
+/// True while something in \p root can be changed on the tool's card
+bool holdsInputs(const QWidget *root)
+{
+    Q_FOREACH (QWidget *widget, root->findChildren<QWidget *>()) {
+        if (isInput(widget) && widget->isVisibleTo(root)) return true;
+    }
+    return false;
+}
+
+/// On a tool's card, titles only tell several sections apart, and lines lie only between two that hold something
+void tidySections(const QList<QPointer<QWidget>> &sections)
+{
+    auto held = [sections]() {
+        QList<QWidget *> held;
+        Q_FOREACH (const QPointer<QWidget> &section, sections) {
+            if (section && !section->isHidden() && holdsInputs(section)) held << section;
+        }
+        return held;
+    };
+    QVector<QPointer<TuckedWhile>> tucked;
+    Q_FOREACH (const QPointer<QWidget> &section, sections) {
+        if (!section) continue;
+        if (QLabel *title = headerOf(section)) {
+            // the pattern's form has a title of its own
+            const bool titled = section->findChild<QWidget *>(QStringLiteral("gbPatternTransform"));
+            tucked << new TuckedWhile(title, [held, section, titled]() { return titled || held().size() < 2 || !held().contains(section.data()); });
+        }
+        // KoToolDocker puts the line right after its section, in a layout inside the card's own
+        QFrame *line = nullptr;
+        const QList<QGridLayout *> grids = section->parentWidget() ? section->parentWidget()->findChildren<QGridLayout *>() : QList<QGridLayout *>();
+        for (QGridLayout *grid : grids) {
+            const int at = grid->indexOf(section);
+            QLayoutItem *next = at >= 0 ? grid->itemAt(at + 1) : nullptr;
+            if (next) line = qobject_cast<QFrame *>(next->widget());
+        }
+        if (line && line->frameShape() == QFrame::HLine) {
+            tucked << new TuckedWhile(line, [held, section]() { return !held().contains(section.data()) || section == held().last(); });
+        }
+    }
+    // filling with a pattern brings a section of its own
+    Q_FOREACH (const QPointer<QWidget> &section, sections) {
+        QComboBox *fill = section ? section->findChild<QComboBox *>(QStringLiteral("cmbFill")) : nullptr;
+        if (!fill) continue;
+        QObject::connect(fill, QOverload<int>::of(&QComboBox::currentIndexChanged), section, [tucked]() {
+            for (const QPointer<TuckedWhile> &part : tucked) {
+                if (part) part->apply();
+            }
+        }, Qt::QueuedConnection);
+    }
+}
+
 } // namespace
 
 KisStudioToolStrip::KisStudioToolStrip(QWidget *parent)
@@ -1544,6 +1595,17 @@ void KisStudioToolStrip::setOptionWidgets(const QList<QPointer<QWidget>> &widget
             new TuckedWhile(button, [watched]() { return watched && !watched->isEnabled(); });
         }
 
+        // the names written in values ("Close Gap: Auto")
+        auto named = [](const QString &text) {
+            const int colon = text.indexOf(QLatin1Char(':'));
+            return colon < 0 ? text : KisSentenceCase::of(text.left(colon)) + text.mid(colon);
+        };
+        Q_FOREACH (QSpinBox *value, widget->findChildren<QSpinBox *>()) {
+            value->setPrefix(named(value->prefix()));
+            value->setSpecialValueText(named(value->specialValueText()));
+        }
+        Q_FOREACH (QDoubleSpinBox *value, widget->findChildren<QDoubleSpinBox *>()) value->setPrefix(named(value->prefix()));
+
         // the help button: a paragraph of text the tool should not need
         tuck(widget->findChild<QWidget *>(QStringLiteral("quickHelpButton")));
 
@@ -1644,8 +1706,6 @@ void KisStudioToolStrip::setOptionWidgets(const QList<QPointer<QWidget>> &widget
             tuck(path->findChild<QLabel *>(QString(), Qt::FindDirectChildrenOnly));
             tuckOption(withId<QWidget>(path, QStringLiteral("buttonCompleteSelection")));
             tuckOption(withId<QWidget>(path, QStringLiteral("buttonDiscardSelection")));
-            Q_FOREACH (QSpinBox *value, path->findChildren<QSpinBox *>()) value->setPrefix(KisSentenceCase::of(value->prefix()));
-            Q_FOREACH (QDoubleSpinBox *value, path->findChildren<QDoubleSpinBox *>()) value->setPrefix(KisSentenceCase::of(value->prefix()));
         }
 
         // the color sampler: from the whole image or the layer, and how wide a patch it averages
@@ -1669,6 +1729,8 @@ void KisStudioToolStrip::setOptionWidgets(const QList<QPointer<QWidget>> &widget
             addMoreSwitch(widget->findChild<QAbstractButton *>(QStringLiteral("cbUpdateCurrentColor")));
             tuck(widget->findChild<QWidget *>(QStringLiteral("cbNormaliseValues")));
             tuck(widget->findChild<QWidget *>(QStringLiteral("listViewChannels")));
+            // they set apart what is on the bar now
+            for (const char *line : {"line1", "line2"}) tuck(widget->findChild<QWidget *>(QLatin1String(line)));
         }
 
         // what Move moves: the layer under the pointer, or the current one
@@ -1857,6 +1919,8 @@ void KisStudioToolStrip::setOptionWidgets(const QList<QPointer<QWidget>> &widget
 
     m_hasOptions = m_layout->count() > 0;
     updateGeometry();
+    // the card may be laid out after the bar
+    QTimer::singleShot(0, this, [widgets]() { tidySections(widgets); });
 }
 
 void KisStudioToolStrip::addFillWith(KisOptionButtonStrip *fills)
@@ -2216,10 +2280,7 @@ void KisStudioToolStrip::addEncloseAndFill(QWidget *options)
 bool KisStudioToolStrip::optionsLeft() const
 {
     Q_FOREACH (const QPointer<QWidget> &root, m_options) {
-        if (!root) continue;
-        Q_FOREACH (QWidget *widget, root->findChildren<QWidget *>()) {
-            if (isInput(widget) && widget->isVisibleTo(root)) return true;
-        }
+        if (root && holdsInputs(root)) return true;
     }
     return false;
 }

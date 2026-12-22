@@ -7,6 +7,7 @@
 #include "kis_guides_manager.h"
 
 #include <QMenu>
+#include <KisSentenceCase.h>
 #include <QGuiApplication>
 #include "kis_guides_decoration.h"
 #include <KoRuler.h>
@@ -758,7 +759,7 @@ QAction* KisGuidesManager::Private::createShortenedAction(const QString &text, c
     QAction *action = 0;
     KisAction *parentAction = 0;
 
-    action = new QAction(text, parent);
+    action = new QAction(KisSentenceCase::of(text), parent);
     action->setCheckable(true);
     parentAction = actionManager->actionByName(parentId);
     action->setChecked(parentAction->isChecked());
@@ -772,7 +773,7 @@ void KisGuidesManager::slotShowSnapOptions()
     const QPoint pos = QCursor::pos();
     QMenu menu;
 
-    menu.addSection(i18n("Snap to:"));
+    menu.addSection(i18nc("title of the menu of what the pointer snaps to", "Snap to"));
     menu.addAction(m_d->createShortenedAction(i18n("Grid"), "view_snap_to_grid", &menu));
     menu.addAction(m_d->createShortenedAction(i18n("Guides"), "view_snap_to_guides", &menu));
     menu.addAction(m_d->createShortenedAction(i18n("Pixel"), "view_snap_to_pixel", &menu));

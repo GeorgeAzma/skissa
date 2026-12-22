@@ -9,25 +9,20 @@ What a sweep of the whole UI found, and the rules it is judged by. Read this bef
 - **Stacking:** popups, cards, tooltips and the drag ghost are top-level windows; nothing drawn by a panel overlaps another panel's content. A label never prints over another (the "Hidden" chip did). A tooltip never covers what it describes.
 - **Color means the artist's choice:** item colors (`KisStudioTints`) are the artist's sorting; the app's own colors stay ink, accent and the blend previews. A tinted tile is a wash under a transparent icon, a stripe along the bottom of a picture.
 
-## Found in the tour (November 2026)
+## Found in the tours (November and December 2026)
 
-Retire or restyle (still Krita's forms, colons, Title Case, small type; the grid, LUT, compositions and mixer panels are no longer built, Move's, the Fill tool's and the colorize mask's forms are tucked):
+November's list is done: shape and selection sizes, the line tool's help and "Snap eraser", the path and magnetic selections' forms, Transform's Filter, Measure's readout, and the panels Krita had for what the Studio does otherwise. December's tour (`tour\2026-12-23`; its last part, paging through tool panels, not run) found, and fixed:
 
-- Rectangle/ellipse (shape and selection) Size: tucked (done); the canvas handles size them.
-- Line tool: the "?" help button is tucked on every paint tool (done); left: grey "Snap eraser" (principle 3).
-- Bezier and magnetic selection: "Path options" header, "Activate angle snap", "Filter Radius"/"Search Radius" Title Case, Complete/Discard buttons that are greyed until a path exists.
-- Transform: "Filter: Smooth" with greyed Reset/Apply (the bar's ⋯ has them).
-- On-canvas brush editor: "No settings chosen for this brush" grey text; "Opacity: 1" not a percent.
-- Measure: "Distance 0.0 Pixels (px)" then an empty "Angle".
-- Arrange: its panel tooltip prints over the panel's own content.
+- Captions on the first page of a tabbed dialog kept their colons and Title Case (a page is polished before its texts are set): `KisModernStyle::polish` tidies a dialog's captions once more when it is whole.
+- A tool's card showed titles with nothing to tell apart, or nothing under them, and lines at its ends (`tidySections` in `KisStudioToolStrip.cpp`); "Close Gap" in values, the Snap menu, "Stroke Ending", Qt's "Select All".
+- A language's name lost its capital ("American english"): "keepCase" on the button.
 
-Two clicks where one would do:
+Left:
 
-- A brush's color and tags: one right-click menu (done: color row under the name).
-- Grid on/off: View menu or panel; wants the zoom pill.
-- A rail tool's color: one row of colors on its card, as on a brush (done); dropping a color on it is one move.
+- Krita's color selector popups (`show_color_selector`, `show_mypaint_shade_selector`, `show_minimal_shade_selector`, their wide-gamut twins, color history, common colors) are bare squares of the retired selector panels, still in Find and on their keys. The Studio's color picker at the pointer could answer all of them.
+- Two clicks where one would do: the grid on and off wants the zoom pill.
 
-Stacking: the drag ghost (done), "Hidden" chip (done), the selection bar on pan/zoom (done). Tour photos show earlier panels through glass: a tour artifact, check by hand.
+What only looks wrong in the photos: dialogs on black with white fields (glass without its canvas), retired panels and empty tool cards (the tour opens what the Studio never does), earlier panels through glass, the text tool's card as noise.
 
 ## Plans weighed
 

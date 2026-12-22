@@ -29,6 +29,7 @@
 #include <QStyleHints>
 #include <QMouseEvent>
 #include <QComboBox>
+#include <QDialog>
 #include <QDockWidget>
 #include <QEvent>
 #include <QFontDatabase>
@@ -1114,6 +1115,40 @@ private:
     double m_start {0};
     bool m_scrubbing {false};
 };
+
+/// Krita's forms are in Title Case with colons: their captions (not what they show) are written the app's way, in sentence
+/// case and with no colon, which a caption beside its field doesn't need (see KisSentenceCase)
+void tidyCaptions(QWidget *widget)
+{
+    static const QRegularExpression colon(QStringLiteral("\\s*[:\\x{FF1A}]\\s*$"));
+    auto caption = [](QString text) { return KisSentenceCase::of(text.remove(colon)); };
+    if (QLabel *label = qobject_cast<QLabel *>(widget)) {
+        const QString text = label->text();
+        const bool plain = label->textFormat() != Qt::RichText && !(label->textFormat() == Qt::AutoText && Qt::mightBeRichText(text));
+        // a short line ending in a colon introduces what follows it: a caption too
+        // "keepCase": a name the user gave (a brush), shown as written
+        if (plain && !label->property("keepCase").toBool() && (labelsAField(label) || (text.contains(colon) && text.size() < 48 && !text.contains(QLatin1Char('\n'))))) {
+            const QString shown = caption(text);
+            if (shown != text) label->setText(shown);
+        }
+    } else if (qobject_cast<QCheckBox *>(widget) || qobject_cast<QRadioButton *>(widget) || qobject_cast<QPushButton *>(widget)) {
+        auto *button = static_cast<QAbstractButton *>(widget);
+        if (button->property("keepCase").toBool()) return;
+        const QString shown = caption(button->text());
+        if (!button->text().isEmpty() && shown != button->text()) button->setText(shown);
+    } else if (auto *group = qobject_cast<QGroupBox *>(widget)) {
+        const QString shown = KisSentenceCase::groupTitle(caption(group->title()));
+        if (shown != group->title()) group->setTitle(shown);
+    } else if (auto *tabs = qobject_cast<QTabWidget *>(widget)) {
+        for (int i = 0; i < tabs->count(); i++) tabs->setTabText(i, KisSentenceCase::of(tabs->tabText(i)));
+    } else if (qobject_cast<QMenu *>(widget) && widget->parentWidget() && widget->parentWidget()->inherits("QLineEdit")) {
+        // Qt's own menu of a text field ("Select All")
+        Q_FOREACH (QAction *action, widget->actions()) {
+            const QString shown = KisSentenceCase::of(action->text());
+            if (shown != action->text()) action->setText(shown);
+        }
+    }
+}
 } // namespace
 
 void KisModernStyle::polish(QWidget *widget)
@@ -1136,28 +1171,10 @@ void KisModernStyle::polish(QWidget *widget)
         widget->setAttribute(Qt::WA_Hover, true);
     }
 
-    // Krita's forms are in Title Case with colons: their captions (not what they show) are written the app's way,
-    // in sentence case and with no colon, which a caption beside its field doesn't need (see KisSentenceCase)
-    static const QRegularExpression colon(QStringLiteral("\\s*[:\\x{FF1A}]\\s*$"));
-    auto caption = [](QString text) { return KisSentenceCase::of(text.remove(colon)); };
-    if (QLabel *label = qobject_cast<QLabel *>(widget)) {
-        const QString text = label->text();
-        const bool plain = label->textFormat() != Qt::RichText && !(label->textFormat() == Qt::AutoText && Qt::mightBeRichText(text));
-        // a short line ending in a colon introduces what follows it: a caption too
-        // "keepCase": a name the user gave (a brush), shown as written
-        if (plain && !label->property("keepCase").toBool() && (labelsAField(label) || (text.contains(colon) && text.size() < 48 && !text.contains(QLatin1Char('\n'))))) {
-            const QString shown = caption(text);
-            if (shown != text) label->setText(shown);
-        }
-    } else if (qobject_cast<QCheckBox *>(widget) || qobject_cast<QRadioButton *>(widget) || qobject_cast<QPushButton *>(widget)) {
-        auto *button = static_cast<QAbstractButton *>(widget);
-        const QString shown = caption(button->text());
-        if (!button->text().isEmpty() && shown != button->text()) button->setText(shown);
-    } else if (auto *group = qobject_cast<QGroupBox *>(widget)) {
-        const QString shown = KisSentenceCase::groupTitle(caption(group->title()));
-        if (shown != group->title()) group->setTitle(shown);
-    } else if (auto *tabs = qobject_cast<QTabWidget *>(widget)) {
-        for (int i = 0; i < tabs->count(); i++) tabs->setTabText(i, KisSentenceCase::of(tabs->tabText(i)));
+    tidyCaptions(widget);
+    // a page put in a tab widget is polished before its form gets its texts: once more when the whole is ready
+    if (qobject_cast<QDialog *>(widget) || qobject_cast<QTabWidget *>(widget)) {
+        Q_FOREACH (QWidget *part, widget->findChildren<QWidget *>()) tidyCaptions(part);
     }
     // a tab bar's scroll arrows sit over its tabs: drawn see-through, the tab's text showed through them
     if (qobject_cast<QToolButton *>(widget) && qobject_cast<QTabBar *>(widget->parentWidget())) {
