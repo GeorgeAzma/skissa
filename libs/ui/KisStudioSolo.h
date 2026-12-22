@@ -29,7 +29,7 @@ bool shows(KisImageSP image, KisNodeSP node);
  * other left out of the picture as a solo leaves layers out. Called with other layers, or none, it shows both again.
  */
 void compare(KisImageSP image, const KisNodeList &two);
-/// \p copy, made of \p original for saving: drawn again whole, as the copy of a soloed picture shows only the solo
+/// \p copy, made of \p original for saving: drawn again whole if a solo or a comparison leaves layers out of its picture
 void redrawForSaving(KisDocument *copy, KisImageSP original);
 }
 

@@ -34,6 +34,29 @@ QHash<const KisImage *, QList<KisNodeWSP>> &shownOf()
     return shown;
 }
 
+/// Two layers compared, and which of them is left out now
+struct Comparing {
+    KisNodeWSP lower;
+    KisNodeWSP upper;
+    KisNodeWSP out;
+};
+QHash<const KisImage *, Comparing> &comparingOf()
+{
+    static QHash<const KisImage *, Comparing> comparing;
+    return comparing;
+}
+
+/// Once \p image is gone nothing is kept of it, as the next image opened may take its address
+void forgetWithImage(KisImageSP image)
+{
+    const KisImage *key = image.data();
+    QObject::connect(key, &QObject::destroyed, qApp, [key]() {
+        hiddenOf().remove(key);
+        shownOf().remove(key);
+        comparingOf().remove(key);
+    });
+}
+
 /// Changes what the picture leaves out where no update is running, then draws it again
 class SoloStroke : public KisSimpleStrokeStrategy
 {
@@ -110,6 +133,7 @@ bool start(KisImageSP image, const KisNodeList &layers)
     for (KisNodeSP layer : layers) shown << KisNodeWSP(layer);
     hiddenOf().insert(image.data(), hidden);
     shownOf().insert(image.data(), shown);
+    forgetWithImage(image);
     run(image, [hidden]() {
         for (const KisNodeWSP &node : hidden) {
             if (KisNodeSP strong = node.toStrongRef()) strong->projectionLeaf()->setTemporaryHiddenFromRendering(true);
@@ -132,14 +156,8 @@ void stop(KisImageSP image)
 
 void compare(KisImageSP image, const KisNodeList &two)
 {
-    // the pair compared in each image, and which of them is left out now
-    struct Comparing {
-        KisNodeWSP lower;
-        KisNodeWSP upper;
-        KisNodeWSP out;
-    };
-    static QHash<const KisImage *, Comparing> comparing;
     if (!image) return;
+    QHash<const KisImage *, Comparing> &comparing = comparingOf();
     auto setOut = [image](KisNodeWSP out, bool hidden) {
         run(image, [out, hidden]() {
             if (KisNodeSP strong = out.toStrongRef()) strong->projectionLeaf()->setTemporaryHiddenFromRendering(hidden);
@@ -160,6 +178,7 @@ void compare(KisImageSP image, const KisNodeList &two)
         now.upper = upper;
         now.lower = upper == two[0] ? two[1] : two[0];
         now.out = nullptr;
+        forgetWithImage(image);
     }
     // the upper one goes first, then they take turns
     KisNodeWSP next = now.out.data() == now.upper.data() ? now.lower : now.upper;
@@ -186,7 +205,11 @@ bool shows(KisImageSP image, KisNodeSP node)
 
 void redrawForSaving(KisDocument *copy, KisImageSP original)
 {
-    if (!copy || !copy->image() || !isActive(original)) return;
+    if (!copy || !copy->image() || !original) return;
+    const KisNodeSP leftOut = KisLayerUtils::recursiveFindNode(original->root(), [](KisNodeSP node) {
+        return node->projectionLeaf()->isTemporaryHiddenFromRendering();
+    });
+    if (!leftOut) return;
     // the copy's layers aren't left out (that isn't copied), but its picture was copied as shown
     copy->image()->refreshGraphAsync();
     copy->image()->waitForDone();
