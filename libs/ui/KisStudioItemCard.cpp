@@ -441,7 +441,9 @@ public:
         if (!widget || qobject_cast<KisStudioItemCard *>(widget->window())) return false;
         KisMainWindow *window = KisPart::instance()->currentMainwindow();
         if (!window) return false;
-        const QKeySequence sequence(button == Qt::XButton1 ? Qt::Key_Back : Qt::Key_Forward);
+        const Qt::KeyboardModifiers modifiers =
+            static_cast<QMouseEvent *>(event)->modifiers() & (Qt::ControlModifier | Qt::ShiftModifier | Qt::AltModifier);
+        const QKeySequence sequence(int(modifiers) | (button == Qt::XButton1 ? Qt::Key_Back : Qt::Key_Forward));
         Q_FOREACH (QAction *action, KisStudioShortcuts::allActions(window)) {
             if (!action->isEnabled() || !action->shortcuts().contains(sequence)) continue;
             action->trigger();
@@ -834,7 +836,8 @@ bool KisStudioItemCard::event(QEvent *event)
     if (d->recording && event->type() == QEvent::MouseButtonPress) {
         const Qt::MouseButton button = static_cast<QMouseEvent *>(event)->button();
         if (button == Qt::XButton1 || button == Qt::XButton2) {
-            QKeyEvent key(QEvent::KeyPress, button == Qt::XButton1 ? Qt::Key_Back : Qt::Key_Forward, Qt::NoModifier);
+            QKeyEvent key(QEvent::KeyPress, button == Qt::XButton1 ? Qt::Key_Back : Qt::Key_Forward,
+                          static_cast<QMouseEvent *>(event)->modifiers());
             keyPressEvent(&key);
             return true;
         }
