@@ -288,6 +288,8 @@ public:
     int shownPercent {-1};
     /// The user asked for this check, so the download's progress is shown to them
     bool telling {false};
+    /// The user asked while a check of its own was already on its way
+    bool askedWhileLooking {false};
     /// The version whose download couldn't be unpacked
     QString unpackFailed;
 
@@ -309,8 +311,11 @@ public:
                 telling = true;
                 shownPercent = -1;
                 progress();
+            } else if (asked && state == Looking) {
+                // the check on its way tells how it went
+                askedWhileLooking = true;
             } else if (asked) {
-                tell(i18nc("@info, %1 a version", "Downloading Skissa %1…", found));
+                tell(i18nc("@action, %1 a version", "Getting Skissa %1 ready…", found));
             }
             return;
         }
@@ -340,9 +345,11 @@ public:
         const State before = state;
         state = Looking;
         QNetworkReply *reply = network.get(request);
-        connect(reply, &QNetworkReply::finished, this, [this, reply, asked, before, fallback]() {
+        connect(reply, &QNetworkReply::finished, this, [this, reply, askedAtStart = asked, before, fallback]() {
             reply->deleteLater();
             state = before;
+            const bool asked = askedAtStart || askedWhileLooking;
+            askedWhileLooking = false;
             const QJsonObject release = reply->error() == QNetworkReply::NoError ? QJsonDocument::fromJson(reply->readAll()).object() : QJsonObject();
             QString latest = release.value(QStringLiteral("tag_name")).toString();
             if (latest.isEmpty()) {
