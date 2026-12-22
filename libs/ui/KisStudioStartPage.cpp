@@ -1812,6 +1812,10 @@ private:
         if (filter == m_filter) return;
         m_filter = filter;
         m_selected = 0;
+        // places among the pictures shown before
+        m_hovered = -1;
+        m_pressed = -1;
+        m_pressedClose = false;
         m_keyboard = true;
         relayout();
         if (QScrollArea *scroller = scrollArea()) scroller->verticalScrollBar()->setValue(0);

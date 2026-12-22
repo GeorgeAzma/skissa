@@ -12,7 +12,8 @@
 #include <QApplication>
 #include <QDrag>
 #include <QDragEnterEvent>
-#include <QFile>
+#include <QMessageBox>
+#include <QSaveFile>
 #include <QHBoxLayout>
 #include <QHelpEvent>
 #include <QLineEdit>
@@ -1182,14 +1183,11 @@ void PaletteDockerDock::slotExportPalette(KoColorSetSP palette)
     QString newPath;
     if ((newPath = dialog.filename()).isEmpty()) { return; }
 
-    QFile file(newPath);
-    if (!file.open(QIODevice::WriteOnly)) {
-        warnKrita << "Could not open the file for writing:" << newPath;
-        return;
-    }
+    // whole or not at all: a full disk leaves the file it would replace as it was
+    QSaveFile file(newPath);
     // the file is the sign it worked
-    if (!palette->saveToDevice(&file)) {
-        warnKrita << "Could export to the file:" << newPath;
+    if (!file.open(QIODevice::WriteOnly) || !palette->saveToDevice(&file) || !file.commit()) {
+        QMessageBox::warning(this, i18nc("@title:window", "Palette"), i18n("The palette could not be saved: %1", file.errorString()));
     }
 }
 

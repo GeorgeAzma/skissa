@@ -168,7 +168,6 @@ private:
     QModelIndex gapAt(const QPoint &pos, int *gapY) const;
     /// A sideways drag on a row sets its opacity, a quarter as fast when \p fine; true while it does
     bool handleOpacityDrag(const QPoint &pos, bool fine);
-    inline void addActionToMenu(QMenu *menu, const QString &id);
     /// A short entry for \p action, its shortcut beside it; none if \p onlyIfEnabled and it is disabled
     QAction *addMenuEntry(QMenu *menu, QAction *action, const QString &label, bool onlyIfEnabled = false);
     QAction *addMenuEntry(QMenu *menu, const QString &id, const QString &label, bool onlyIfEnabled = false);

@@ -805,6 +805,8 @@ private:
         if (!m_net) m_net = new QNetworkAccessManager(this);
         QNetworkRequest request(url);
         request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
+        // a site that stops answering doesn't leave the panel waiting for ever
+        request.setTransferTimeout(30000);
         request.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("Mozilla/5.0"));
         QNetworkReply *reply = m_net->get(request);
         m_fetching++;
@@ -822,7 +824,8 @@ private:
                 QStringLiteral("<meta[^>]*(?:property|name)\\s*=\\s*[\"'](?:og:image|twitter:image)[\"'][^>]*content\\s*=\\s*[\"']([^\"']+)[\"']"),
                 QRegularExpression::CaseInsensitiveOption);
             const QRegularExpressionMatch match = shared.match(QString::fromUtf8(bytes));
-            if (match.hasMatch()) self->fetch(reply->url().resolved(QUrl(match.captured(1))), followPages - 1);
+            // in a page's source an address has its & written out; a signed one fails with it left in
+            if (match.hasMatch()) self->fetch(reply->url().resolved(QUrl(match.captured(1).replace(QLatin1String("&amp;"), QLatin1String("&")))), followPages - 1);
         });
     }
 

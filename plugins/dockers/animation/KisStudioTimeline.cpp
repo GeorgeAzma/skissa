@@ -635,7 +635,8 @@ QToolButton *KisStudioTimeline::onionButton() const
 
 void KisStudioTimeline::setCanvas(KisCanvas2 *canvas)
 {
-    if (d->canvas == canvas) return;
+    // a closed image's canvas is null already, its layers still in the rows
+    if (d->canvas == canvas && (canvas || d->rows.isEmpty())) return;
     for (const QMetaObject::Connection &connection : d->connections) disconnect(connection);
     d->connections.clear();
     d->canvas = canvas;
@@ -1060,8 +1061,10 @@ void KisStudioTimeline::mouseMoveEvent(QMouseEvent *event)
         if (rowIndex < 0) break;
         const Row &row = d->rows[rowIndex];
         if (d->drag == Drag::Hold && d->holdLast) {
-            // the last drawing ends where it is let go; an empty drawing beside it can't be cut shorter
-            d->delta = qMax(frames, d->emptyDrawing(row, d->holdKey) ? 0 : d->holdKey + 1 - d->holdEdge);
+            // the last drawing ends where it is let go; an empty drawing beside it can't be cut shorter, nor can a
+            // value (a group's opacity), which has no empty drawing to end it
+            const bool endless = row.channel != KisKeyframeChannel::Raster.id() || d->emptyDrawing(row, d->holdKey);
+            d->delta = qMax(frames, endless ? 0 : d->holdKey + 1 - d->holdEdge);
         } else {
             const QSet<int> moving = d->movingKeys(row, d->drag);
             if (moving.isEmpty()) break;

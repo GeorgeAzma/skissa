@@ -838,6 +838,8 @@ public:
     int outFps {30};
     QString exportedFile;
 #endif
+    /// The frames are being copied into a folder
+    bool copyingFrames {false};
     QTimer pausedTimer;
     QTimer warningTimer;
 
@@ -996,7 +998,7 @@ public:
     void updateExportEnabled()
     {
 #ifndef Q_OS_ANDROID
-        const bool exporting = exporter;
+        const bool exporting = exporter || copyingFrames;
 #else
         const bool exporting = false;
 #endif
@@ -1148,7 +1150,8 @@ public:
         q->setWidget(page);
 
         QObject::connect(&listing, &QFutureWatcher<QStringList>::finished, q, [this]() {
-            showFrames(listing.result());
+            // the image may have closed meanwhile
+            showFrames(canvas ? listing.result() : QStringList());
             if (listAgain) {
                 listAgain = false;
                 refreshFrames();
@@ -1329,13 +1332,15 @@ public:
         for (int n = 2; QFileInfo::exists(folder); n++) folder = QStringLiteral("%1 %2").arg(folder).arg(n);
         exportButton->setText(i18nc("the time-lapse video is being made", "Saving…"));
         exportButton->setProgress(0.01);
+        copyingFrames = true;
+        updateExportEnabled();
         auto *watcher = new QFutureWatcher<QString>(q);
         QObject::connect(watcher, &QFutureWatcher<QString>::finished, q, [this, watcher]() {
             const QString first = watcher->result();
             watcher->deleteLater();
-            exportButton->setProgress(0);
+            copyingFrames = false;
             if (first.isEmpty()) {
-                exportButton->setText(saveText());
+                q->onExporterFinishedWithError(i18n("The frames could not be copied. Is the disk full?"));
                 return;
             }
             q->exportSettings->videoFilePath = first;
@@ -1348,7 +1353,11 @@ public:
             for (int i = 0; i < all.size(); i++) {
                 const QFileInfo frame(all[i]);
                 const QString target = QDir(folder).filePath(QStringLiteral("%1.%2").arg(i + 1, digits, 10, QLatin1Char('0')).arg(frame.suffix()));
-                if (!QFile::copy(all[i], target)) return QString();
+                if (!QFile::copy(all[i], target)) {
+                    // the folder is new, all in it copied here
+                    QDir(folder).removeRecursively();
+                    return QString();
+                }
                 if (first.isEmpty()) first = target;
             }
             return first;
@@ -1677,7 +1686,7 @@ void RecorderDockerDock::onExporterFinishedWithError(QString error)
 #ifndef Q_OS_ANDROID
     d->finishExport();
     d->exportButton->setText(d->saveText());
-    QMessageBox::critical(this, i18nc("@title:window", "Time-lapse"), i18n("The video could not be saved:") % "\n\n" % error);
+    QMessageBox::critical(this, i18nc("@title:window", "Time-lapse"), i18n("The time-lapse could not be saved:") % "\n\n" % error);
 #else
     Q_UNUSED(error);
 #endif

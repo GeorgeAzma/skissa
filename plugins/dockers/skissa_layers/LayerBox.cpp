@@ -473,13 +473,6 @@ inline void LayerBox::connectActionToButton(KisViewManager* viewManager, QAbstra
     connect(viewManager->mainWindowAsQWidget(), SIGNAL(themeChanged()), this, SLOT(slotUpdateIcons()));
 }
 
-inline void LayerBox::addActionToMenu(QMenu *menu, const QString &id)
-{
-    if (m_canvas) {
-        menu->addAction(m_canvas->viewManager()->actionManager()->actionByName(id));
-    }
-}
-
 void LayerBox::updateVectorChoices()
 {
     if (!m_canvas || !m_image) return;
@@ -687,6 +680,11 @@ LayerBox::LayerBox()
     });
 
     m_newLayerMenu = new QMenu(this);
+    // filled as it opens, for the image it opens on
+    connect(m_newLayerMenu, &QMenu::aboutToShow, this, [this]() {
+        m_newLayerMenu->clear();
+        fillNewLayerMenu(m_newLayerMenu, true);
+    });
     m_wdgLayerBox->bnAdd->setMenu(m_newLayerMenu);
     m_wdgLayerBox->bnAdd->setPopupMode(QToolButton::MenuButtonPopup);
 
@@ -1070,23 +1068,6 @@ void LayerBox::setCanvas(KoCanvasBase *canvas)
         expandNodesRecursively(m_image->rootLayer(), m_filteringModel, m_wdgLayerBox->listLayers);
         m_wdgLayerBox->listLayers->scrollTo(m_wdgLayerBox->listLayers->currentIndex());
         updateAvailableLabels();
-
-        addActionToMenu(m_newLayerMenu, "add_new_paint_layer");
-        connect(m_newLayerMenu->addAction(KisIconUtils::loadIcon(QStringLiteral("arrowdown")), i18nc("@action:inmenu a new paint layer under the current one", "Add paint layer below")),
-                &QAction::triggered, this, &LayerBox::addLayerBelow);
-        addActionToMenu(m_newLayerMenu, "add_new_group_layer");
-        addActionToMenu(m_newLayerMenu, "add_new_clone_layer");
-        addActionToMenu(m_newLayerMenu, "add_new_shape_layer");
-        addActionToMenu(m_newLayerMenu, "add_new_adjustment_layer");
-        addActionToMenu(m_newLayerMenu, "add_new_fill_layer");
-        addActionToMenu(m_newLayerMenu, "add_new_file_layer");
-        m_newLayerMenu->addSeparator();
-        addActionToMenu(m_newLayerMenu, "add_new_transparency_mask");
-        addActionToMenu(m_newLayerMenu, "add_new_filter_mask");
-        addActionToMenu(m_newLayerMenu, "add_new_fast_color_overlay_mask");
-        addActionToMenu(m_newLayerMenu, "add_new_colorize_mask");
-        addActionToMenu(m_newLayerMenu, "add_new_transform_mask");
-        addActionToMenu(m_newLayerMenu, "add_new_selection_mask");
     }
 }
 
@@ -1094,9 +1075,6 @@ void LayerBox::setCanvas(KoCanvasBase *canvas)
 void LayerBox::unsetCanvas()
 {
     setEnabled(false);
-    if (m_canvas) {
-        m_newLayerMenu->clear();
-    }
 
     m_filteringModel->unsetDummiesFacade();
     disconnect(m_image, 0, this, 0);
@@ -1708,6 +1686,9 @@ bool LayerBox::handleOpacityDrag(const QPoint &pos, bool fine)
         m_opacityNode = node;
         m_opacityStart = node->opacity() * 100.0 / 255.0;
         m_opacityOriginal = m_opacityStart;
+        // let go before it moves on, it stays as it is
+        m_newOpacity = m_opacityStart;
+        m_changedOpacityNode = node;
         view->viewport()->setCursor(Qt::SizeHorCursor);
         // counted from here, so the value doesn't jump by the distance that made it a drag
         m_opacityPressPos = pos;
