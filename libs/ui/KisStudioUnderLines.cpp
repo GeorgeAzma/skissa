@@ -34,7 +34,8 @@ namespace
 /// Whether a layer is line art is read from a window of the picture around the pen: once for each layer and brush
 /// picked, and while the pen hovers, off the window's thread, so a stroke starts at once
 struct Decision {
-    const void *layer {nullptr};
+    /// Weak: a layer added once this one is gone may take its address
+    KisNodeWSP layer;
     const void *brush {nullptr};
     QFuture<KisColorDrop::FillTarget> found;
     /// The Colors layer used since, once added
@@ -58,9 +59,9 @@ void KisStudioUnderLines::prepare(KisImageSP image, KisPaintOpPresetSP preset, K
 {
     if (!image || !current || !behind(preset)) return;
     Decision &d = decision();
-    if (d.layer == current.data() && d.brush == preset.data()) return;
+    if (d.layer.toStrongRef() == current && d.brush == preset.data()) return;
     d = Decision();
-    d.layer = current.data();
+    d.layer = current;
     d.brush = preset.data();
     d.found = QtConcurrent::run([image, current, point]() {
         // out of memory on a huge image paints on the current layer instead of leaving the thread
