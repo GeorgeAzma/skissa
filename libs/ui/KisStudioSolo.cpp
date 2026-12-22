@@ -206,6 +206,11 @@ bool shows(KisImageSP image, KisNodeSP node)
 void redrawForSaving(KisDocument *copy, KisImageSP original)
 {
     if (!copy || !copy->image() || !original) return;
+    // one layer alone is Krita's isolation, which the copy takes over
+    if (copy->image()->isolationRootNode()) {
+        copy->image()->stopIsolatedMode();
+        copy->image()->waitForDone();
+    }
     const KisNodeSP leftOut = KisLayerUtils::recursiveFindNode(original->root(), [](KisNodeSP node) {
         return node->projectionLeaf()->isTemporaryHiddenFromRendering();
     });
