@@ -73,3 +73,9 @@ Append newest last. Skim before debugging something odd: most entries are traps 
 
 - Never set `QFont::NoSubpixelAntialias` on the UI font: in Qt 5 it takes a DirectWrite grayscale path that draws stems about twice as wide and soft. Qt already falls back to thin, gamma-correct grayscale where ClearType cannot work (glass, translucent popups). Compare text options with a tiny Qt program rendering them side by side (`krita-deps/texttest`).
 - A scripted drag that starts on an item (a tool, a pinned value pulled out) begins a real Windows drag that waits for the mouse: the twin looks hung and captures fail. Drop items with `colordrop.ps1` phases 8 and 9 (`KRITA_DEV_ITEMS`), and kill the twin if it happened. `KRITA_DEV_PID` must be set again in every shell call.
+
+- An image being cloned hands itself to its layers from its constructor, before anything owns it: a strong pointer taken to it there deletes it when let go. Queue what needs one.
+- A window or view closed while the app waits on an image (`blockUntilOperationsFinished` runs an event loop) is deleted inside that wait: keep what follows it in a `QPointer`, or put the delete off.
+- Switching images gives a docker `setCanvas(B)` with no `unsetCanvas()` before it: what `setCanvas` adds (menu rows, connections) must be taken out there first, or it grows at every switch.
+- A lambda that returns `a + b` of strings returns Qt's string builder, which points into temporaries already gone. Give it `-> QString`.
+- `git add -u` takes in what another session saved a second ago: stage by path, always.
