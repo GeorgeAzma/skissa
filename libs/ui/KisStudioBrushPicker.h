@@ -8,17 +8,12 @@
 
 #include "widgets/KisStudioPicker.h"
 
-#include <memory>
-
 class KisMainWindow;
 class KisViewManager;
-struct KisStudioBrushStrokes;
 
 /**
- * Picker for brush presets. Each tile shows the brush's stroke as the brush
- * lists paint it (KisPresetStrokeThumbnails), or its picture while brushes show
- * as pictures. Brushes that aren't pinned are grouped by Krita's tags. An
- * alternate map view lays all brushes out by how their strokes look.
+ * Picker for brush presets, each tile the brush's picture. Brushes that aren't
+ * pinned are grouped by Krita's tags.
  */
 class KRITAUI_EXPORT KisStudioBrushPicker : public KisStudioPicker
 {
@@ -34,9 +29,6 @@ public:
     static QString neighbour(KisMainWindow *mainWindow, const QString &current, int step);
     /// Makes the preset named \p presetName the current brush
     static void use(KisViewManager *view, const QString &presetName);
-    /// The brush's stroke as the brush lists paint it, in black for a light paper; null while it is painted, and
-    /// while brushes show as pictures
-    static QImage strokePicture(const QString &presetName);
     /// Strips the bundled presets' sorting prefix: "d) Ink-2 Fineliner" -> "Ink-2 Fineliner"
     static QString title(const QString &presetName);
     /// Whether the preset in \p file is one of Krita's that Skissa ships under a short name: listed once, as Skissa's
@@ -45,11 +37,6 @@ public:
     static bool paintToolActive();
     /// The user's pinned brushes, in their order
     static QStringList yourBrushes();
-    static void setYourBrushes(const QStringList &presetNames);
-
-private:
-    /// The strokes are created first because the picker's Source needs them
-    KisStudioBrushPicker(KisMainWindow *mainWindow, std::shared_ptr<KisStudioBrushStrokes> strokes);
 };
 
 #endif // KISSTUDIOBRUSHPICKER_H

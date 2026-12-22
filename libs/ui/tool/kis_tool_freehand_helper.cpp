@@ -978,7 +978,7 @@ QString KisToolFreehandHelper::smoothingKey() const
     const KisSmoothingOptions &o = *m_d->smoothingOptions;
     return QStringLiteral("%1 %2 %3 %4 %5 %6 %7 %8 %9 %10")
         .arg(int(o.smoothingType())).arg(o.smoothnessDistanceMin()).arg(o.smoothnessDistanceMax()).arg(o.tailAggressiveness())
-        .arg(o.smoothPressure()).arg(o.useScalableDistance()).arg(o.useDelayDistance()).arg(o.delayDistance())
+        .arg(o.pressureStrength()).arg(o.useScalableDistance()).arg(o.useDelayDistance()).arg(o.delayDistance())
         .arg(o.finishStabilizedCurve()).arg(o.stabilizeSensors());
 }
 

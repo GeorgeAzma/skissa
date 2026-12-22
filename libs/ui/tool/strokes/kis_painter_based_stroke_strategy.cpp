@@ -26,7 +26,6 @@
 #include "kis_paintop_registry.h"
 #include "kis_paintop_preset.h"
 #include "kis_paintop_settings.h"
-#include <KoCompositeOpRegistry.h>
 
 #include <commands_new/kis_saved_commands.h>
 #include "kis_command_utils.h"
@@ -468,7 +467,6 @@ void KisPainterBasedStrokeStrategy::finishStrokeCallback()
     }
 
 }
-
 
 void KisPainterBasedStrokeStrategy::cancelStrokeCallback()
 {

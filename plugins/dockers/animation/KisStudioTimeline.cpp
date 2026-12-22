@@ -628,11 +628,6 @@ KisStudioTimeline::~KisStudioTimeline()
     for (const QMetaObject::Connection &connection : d->channelConnections) disconnect(connection);
 }
 
-QToolButton *KisStudioTimeline::onionButton() const
-{
-    return d->onion;
-}
-
 void KisStudioTimeline::setCanvas(KisCanvas2 *canvas)
 {
     // a closed image's canvas is null already, its layers still in the rows

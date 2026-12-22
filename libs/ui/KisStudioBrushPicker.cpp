@@ -9,13 +9,10 @@
 #include "KisStudioTools.h"
 
 #include <QApplication>
-#include <QMouseEvent>
 #include <QPainter>
-#include <QPainterPath>
 #include <QRegularExpression>
 #include <QFileInfo>
 #include <QSet>
-#include <QTimer>
 
 #include <algorithm>
 
@@ -35,58 +32,46 @@
 #include "kis_canvas_resource_provider.h"
 #include "kis_config.h"
 #include "kis_paintop_preset.h"
-#include "widgets/KisPresetStrokeThumbnails.h"
 #include <KisModernStyle.h>
-#include <KisLanczos.h>
-
-/**
- * The brushes the tiles show, and the ink their strokes are painted in.
- */
-struct KisStudioBrushStrokes {
-    struct Brush {
-        QString name;
-        QString md5;
-        int resourceId {-1};
-        QString title;
-        QString engine;
-        /// For the order the brushes were dragged into
-        QString file;
-        QStringList tags;
-        QPersistentModelIndex index;    ///< in the catalog's model
-    };
-
-    struct Catalog {
-        QStringList ids;                ///< sorted by title
-        QHash<QString, Brush> brushes;
-        /// Krita's tags in the order the brush panel lists them, each with the brushes it is the first tag of
-        QVector<KisStudioPicker::Group> tagGroups;
-        /// the brushes without a tag, sorted by title
-        QStringList untagged;
-        /// the presets, kept for their icons: decoding them all took most of the loading
-        std::shared_ptr<KisResourceModel> model;
-        QHash<QString, QImage> icons;
-
-        QImage icon(const QString &id)
-        {
-            auto it = icons.constFind(id);
-            if (it != icons.constEnd()) return *it;
-            const QModelIndex index = brushes.value(id).index;
-            const QImage image = index.isValid() ? index.data(Qt::UserRole + KisAbstractResourceModel::Thumbnail).value<QImage>() : QImage();
-            icons.insert(id, image);
-            return image;
-        }
-    };
-
-    std::shared_ptr<Catalog> catalog;
-    /// the text's color, as the brush lists paint strokes in: they read on the panel on any theme
-    QColor ink;
-};
 
 namespace {
 
 using Group = KisStudioPicker::Group;
-using Brush = KisStudioBrushStrokes::Brush;
-using Catalog = KisStudioBrushStrokes::Catalog;
+
+struct Brush {
+    QString name;
+    QString md5;
+    int resourceId {-1};
+    QString title;
+    QString engine;
+    /// For the order the brushes were dragged into
+    QString file;
+    QStringList tags;
+    QPersistentModelIndex index;    ///< in the catalog's model
+};
+
+/// The brushes the tiles show
+struct Catalog {
+    QStringList ids;                ///< sorted by title
+    QHash<QString, Brush> brushes;
+    /// Krita's tags in the order the brush panel lists them, each with the brushes it is the first tag of
+    QVector<Group> tagGroups;
+    /// the brushes without a tag, sorted by title
+    QStringList untagged;
+    /// the presets, kept for their icons: decoding them all took most of the loading
+    std::shared_ptr<KisResourceModel> model;
+    QHash<QString, QImage> icons;
+
+    QImage icon(const QString &id)
+    {
+        auto it = icons.constFind(id);
+        if (it != icons.constEnd()) return *it;
+        const QModelIndex index = brushes.value(id).index;
+        const QImage image = index.isValid() ? index.data(Qt::UserRole + KisAbstractResourceModel::Thumbnail).value<QImage>() : QImage();
+        icons.insert(id, image);
+        return image;
+    }
+};
 
 const QString pinnedKey = QStringLiteral("StudioBrushes");
 const QString recentKey = QStringLiteral("StudioRecentBrushes");
@@ -251,56 +236,7 @@ QStringList initialBrushes()
     return names;
 }
 
-std::shared_ptr<KisStudioBrushStrokes> makeStrokes()
-{
-    auto strokes = std::make_shared<KisStudioBrushStrokes>();
-    strokes->catalog = catalog();
-    return strokes;
-}
-
-/// The stroke the brush lists show for \p id in \p ink: null while it is painted, and for a brush that paints nothing alone
-QImage strokeOf(const Catalog &catalog, const QString &id, const QColor &ink)
-{
-    const auto brush = catalog.brushes.constFind(id);
-    if (brush == catalog.brushes.constEnd()) return QImage();
-    return KisPresetStrokeThumbnails::instance()->stroke(brush->resourceId, brush->md5, ink);
-}
-
-/// \p stroke's painted part at \p size, kept for the tiles and cells on screen
-QImage strokeAt(const QImage &stroke, const QSize &size)
-{
-    if (size.isEmpty()) return QImage();
-    static QHash<QString, QImage> made;
-    // the one used longest ago first
-    static QList<QString> used;
-    static qint64 bytes = 0;
-    const QString key = QStringLiteral("%1 %2x%3").arg(stroke.cacheKey()).arg(size.width()).arg(size.height());
-    auto it = made.constFind(key);
-    if (it != made.constEnd()) {
-        if (used.last() != key) {
-            used.removeOne(key);
-            used.append(key);
-        }
-        return *it;
-    }
-    const QImage scaled = KisLanczos::scaled(stroke.copy(KisPresetStrokeThumbnails::paintedPart(stroke)), size);
-    while (bytes > (16 << 20) && !used.isEmpty()) bytes -= made.take(used.takeFirst()).sizeInBytes();
-    made.insert(key, scaled);
-    used.append(key);
-    bytes += scaled.sizeInBytes();
-    return scaled;
-}
-
-/// \p stroke as the brush lists show it: what it painted, as large as \p area lets it be, in its middle
-void drawStroke(QPainter &painter, const QRectF &area, const QImage &stroke)
-{
-    const QSizeF fitted = QSizeF(KisPresetStrokeThumbnails::paintedPart(stroke).size()).scaled(area.size(), Qt::KeepAspectRatio);
-    const QRectF place(area.center() - QPointF(fitted.width(), fitted.height()) / 2, fitted);
-    painter.drawImage(place, strokeAt(stroke, (place.size() * painter.device()->devicePixelRatioF()).toSize()));
-}
-
-/// @param strokes the tiles' strokes; null for a source that is never displayed
-KisStudioPicker::Source brushSource(std::shared_ptr<Catalog> catalog, std::shared_ptr<KisStudioBrushStrokes> strokes)
+KisStudioPicker::Source brushSource(std::shared_ptr<Catalog> catalog)
 {
     KisStudioPicker::Source source;
     source.pinnedKey = pinnedKey;
@@ -332,22 +268,19 @@ KisStudioPicker::Source brushSource(std::shared_ptr<Catalog> catalog, std::share
         aliases << brush.engine;
         return aliases;
     };
-    if (strokes) {
-        source.paintPreview = [catalog, strokes](QPainter &painter, const QRect &rect, const QString &id) {
-            Q_UNUSED(strokes);
-            // the brush's own picture: a small square says which brush at a glance, where a stroke needs a wide
-            // tile and left most of the picker empty
-            const QImage icon = catalog->icon(id);
-            if (icon.isNull()) return;
-            const int side = rect.height() - 2 * KisModernStyle::space1;
-            const QRectF tile(rect.center().x() - side / 2, rect.top() + KisModernStyle::space1, side, side);
-            painter.save();
-            painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
-            painter.setClipPath(KisModernStyle::squircle(tile, qMax<qreal>(4.0, side * 0.16)), Qt::IntersectClip);
-            painter.drawImage(tile, icon);
-            painter.restore();
-        };
-    }
+    source.paintPreview = [catalog](QPainter &painter, const QRect &rect, const QString &id) {
+        // the brush's own picture: a small square says which brush at a glance, where a stroke needs a wide
+        // tile and left most of the picker empty
+        const QImage icon = catalog->icon(id);
+        if (icon.isNull()) return;
+        const int side = rect.height() - 2 * KisModernStyle::space1;
+        const QRectF tile(rect.center().x() - side / 2, rect.top() + KisModernStyle::space1, side, side);
+        painter.save();
+        painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
+        painter.setClipPath(KisModernStyle::squircle(tile, qMax<qreal>(4.0, side * 0.16)), Qt::IntersectClip);
+        painter.drawImage(tile, icon);
+        painter.restore();
+    };
     source.tiles = true;
     // a picture and its name under it
     source.tileSize = QSize(76, 92);
@@ -365,36 +298,13 @@ QString currentPresetName(KisMainWindow *mainWindow)
 
 } // namespace
 
-
 KisStudioBrushPicker::KisStudioBrushPicker(KisMainWindow *mainWindow)
-    : KisStudioBrushPicker(mainWindow, makeStrokes())
+    : KisStudioPicker(brushSource(catalog()), currentPresetName(mainWindow), QSet<QString>(), mainWindow)
 {
-}
-
-KisStudioBrushPicker::KisStudioBrushPicker(KisMainWindow *mainWindow, std::shared_ptr<KisStudioBrushStrokes> strokes)
-    : KisStudioPicker(brushSource(strokes->catalog, strokes), currentPresetName(mainWindow), QSet<QString>(), mainWindow)
-{
-    // the brush lists' ink, on the panel as theirs is
-    strokes->ink = palette().color(QPalette::Text);
-    strokes->ink.setAlpha(255);
-
     connect(this, &KisStudioPicker::sigPicked, this, [mainWindow](const QString &id) {
         recordUse(id);
         use(mainWindow->viewManager(), id);
     });
-
-    // brushes as their pictures: no strokes to wait for
-    if (!KisPresetStrokeThumbnails::isEnabled()) return;
-
-    // once for the strokes finished within a moment of each other: they arrive one by one
-    auto *strokesShown = new QTimer(this);
-    strokesShown->setSingleShot(true);
-    strokesShown->setInterval(50);
-    connect(strokesShown, &QTimer::timeout, this, &KisStudioPicker::updatePreviews);
-    connect(KisPresetStrokeThumbnails::instance(), &KisPresetStrokeThumbnails::changed, strokesShown, [strokesShown]() {
-        if (!strokesShown->isActive()) strokesShown->start();
-    });
-
 }
 
 QStringList KisStudioBrushPicker::recentBrushes()
@@ -416,7 +326,7 @@ void KisStudioBrushPicker::recordUse(const QString &presetName)
 
 QString KisStudioBrushPicker::neighbour(KisMainWindow *, const QString &current, int step)
 {
-    const QStringList yours = pinnedIds(brushSource(catalog(), nullptr));
+    const QStringList yours = pinnedIds(brushSource(catalog()));
     if (yours.isEmpty()) {
         return QString();
     }
@@ -444,12 +354,6 @@ void KisStudioBrushPicker::use(KisViewManager *view, const QString &presetName)
     } else {
         resources->setPaintOpPreset(preset);
     }
-}
-
-QImage KisStudioBrushPicker::strokePicture(const QString &presetName)
-{
-    // in black, for the light paper the canvas ring lays it on
-    return KisPresetStrokeThumbnails::isEnabled() ? strokeOf(*catalog(), presetName, Qt::black) : QImage();
 }
 
 bool KisStudioBrushPicker::isReplaced(const QString &file)
@@ -481,10 +385,5 @@ bool KisStudioBrushPicker::paintToolActive()
 
 QStringList KisStudioBrushPicker::yourBrushes()
 {
-    return pinnedIds(brushSource(catalog(), nullptr));
-}
-
-void KisStudioBrushPicker::setYourBrushes(const QStringList &presetNames)
-{
-    setPinnedIds(brushSource(catalog(), nullptr), presetNames);
+    return pinnedIds(brushSource(catalog()));
 }

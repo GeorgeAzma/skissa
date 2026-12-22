@@ -51,7 +51,6 @@ public:
     /// The region at \p point, -1 outside
     int regionAt(const QPoint &point) const;
     bool isInk(const QPoint &point) const;
-    bool isStrand(int region) const { return region >= 0 && region < m_count && m_strand[size_t(region)]; }
 
     /// The regions a click at \p point fills: its own, and from a strand every strand it reaches; from a wide
     /// region the strands only it surrounds

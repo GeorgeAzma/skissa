@@ -26,8 +26,6 @@ public:
     ~KisStudioTimeline() override;
 
     void setCanvas(KisCanvas2 *canvas);
-    /// Where the onion skins' settings open
-    QToolButton *onionButton() const;
 
     QSize sizeHint() const override;
     QSize minimumSizeHint() const override;

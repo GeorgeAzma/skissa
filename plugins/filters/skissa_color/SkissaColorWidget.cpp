@@ -688,7 +688,7 @@ SkissaColorWidget::SkissaColorWidget(QWidget *parent, KisPaintDeviceSP dev)
         refreshChips();
         Q_EMIT sigConfigurationItemChanged();
     };
-    d->curve->describe = [this](qreal x, qreal y) { return d->valueText(x, true) + QStringLiteral("  →  ") + d->valueText(y, false); };
+    d->curve->describe = [this](qreal x, qreal y) -> QString { return d->valueText(x, true) + QStringLiteral("  →  ") + d->valueText(y, false); };
 
     // the curve with what it goes by under it, and the discs in a column beside it
     auto *middle = new QHBoxLayout();

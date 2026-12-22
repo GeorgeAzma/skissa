@@ -804,10 +804,10 @@ QFont::Style KoFontRegistry::slantMode(FT_FaceSP face)
             if (os2Table) {
                 isItalic = os2Table->fsSelection & OS2_ITALIC;
                 isOblique = os2Table->fsSelection & OS2_OBLIQUE;
-            }
-            if (os2Table->fsSelection & OS2_REGULAR) {
-                isItalic = false;
-                isOblique = false;
+                if (os2Table->fsSelection & OS2_REGULAR) {
+                    isItalic = false;
+                    isOblique = false;
+                }
             }
         }
         return isItalic? isOblique? QFont::StyleOblique: QFont::StyleItalic: QFont::StyleNormal;

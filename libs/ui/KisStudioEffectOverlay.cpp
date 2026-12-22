@@ -1666,6 +1666,9 @@ bool KisStudioEffectOverlay::eventFilter(QObject *watched, QEvent *event)
     if ((event->type() == QEvent::KeyPress || event->type() == QEvent::KeyRelease)
         && static_cast<QKeyEvent *>(event)->key() == Qt::Key_Space && !static_cast<QKeyEvent *>(event)->isAutoRepeat()) {
         d->spaceHeld = event->type() == QEvent::KeyPress;
+    } else if (event->type() == QEvent::ApplicationDeactivate) {
+        // let go in another program, whose key release never comes here
+        d->spaceHeld = false;
     }
     return QWidget::eventFilter(watched, event);
 }

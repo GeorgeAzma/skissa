@@ -370,7 +370,7 @@ SkissaDetailWidget::SkissaDetailWidget(QWidget *parent, KisPaintDeviceSP dev)
         refreshTiles();
         Q_EMIT sigConfigurationItemChanged();
     };
-    d->view->describe = [](qreal x, qreal y) { return radiusText(radiusAt(x)) + QStringLiteral("  ") + gainText(gainOf(y)); };
+    d->view->describe = [](qreal x, qreal y) -> QString { return radiusText(radiusAt(x)) + QStringLiteral("  ") + gainText(gainOf(y)); };
     d->view->backdrop = [this](QPainter &painter, const QRectF &box) { paintSizes(painter, box, palette().color(QPalette::WindowText)); };
     layout->addWidget(d->view);
 
@@ -600,7 +600,7 @@ SkissaNoiseWidget::SkissaNoiseWidget(QWidget *parent, KisPaintDeviceSP dev)
         refreshTiles();
         Q_EMIT sigConfigurationItemChanged();
     };
-    d->view->describe = [](qreal x, qreal y) { return radiusText(radiusAt(x)) + QStringLiteral("  ") + QString::number(qRound(y * 100)) + QStringLiteral("%"); };
+    d->view->describe = [](qreal x, qreal y) -> QString { return radiusText(radiusAt(x)) + QStringLiteral("  ") + QString::number(qRound(y * 100)) + QStringLiteral("%"); };
     d->view->backdrop = [this](QPainter &painter, const QRectF &box) { paintSizes(painter, box, palette().color(QPalette::WindowText)); };
     curveRow->addWidget(d->view, 1);
     auto *shuffle = new QToolButton(this);

@@ -215,12 +215,6 @@ public:
     int combinedRow() const { return rowOf(Combined); }
     bool isNewTag(const QModelIndex &index) const { return index.isValid() && typeOf(index) == NewTag; }
     bool isFoldRow(const QModelIndex &index) const { return index.isValid() && typeOf(index) == Fold; }
-    /// Whether the row is in the fold (a folded tag or an extra), between "New tag…" and the chevron
-    bool isInFold(const QModelIndex &index) const
-    {
-        const int fold = foldRow();
-        return fold >= 0 && index.isValid() && index.row() > newTagRow() && index.row() < fold;
-    }
     /// The tag's url or the extra's key; empty for the other rows
     QString keyAt(const QModelIndex &index) const
     {

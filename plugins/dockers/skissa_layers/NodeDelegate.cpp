@@ -980,7 +980,7 @@ void NodeDelegate::Private::getChildrenIndex(QList<QModelIndex> &items, const QM
     qint32 childs = view->model()->rowCount(index);
     QModelIndex child;
     // STEP 1: Go.
-    for (quint16 i = 0; i < childs; ++i) {
+    for (int i = 0; i < childs; ++i) {
         child = view->model()->index(i, 0, index);
         items.append(child);
         getChildrenIndex(items, child);
@@ -992,7 +992,7 @@ void NodeDelegate::Private::getSiblingsIndex(QList<QModelIndex> &items, const QM
     qint32 numberOfLeaves = view->model()->rowCount(index.parent());
     QModelIndex item;
     // STEP 1: Go.
-    for (quint16 i = 0; i < numberOfLeaves; ++i) {
+    for (int i = 0; i < numberOfLeaves; ++i) {
         item = view->model()->index(i, 0, index.parent());
         if (item != index) {
             items.append(item);

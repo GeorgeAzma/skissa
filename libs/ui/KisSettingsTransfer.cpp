@@ -35,6 +35,7 @@
 
 #include <KritaVersionWrapper.h>
 
+#include "KisSafeSave.h"
 #include "KisSettingsRegistry.h"
 #include <KisResourceLocator.h>
 #include <KisResourceModel.h>
@@ -775,7 +776,7 @@ void curateBrushes()
         "v) Distort Move", "v) Distort Grow", "v) Distort Shrink",
     };
     // Rakurri's set: only the ones renamed above stay
-    const QRegularExpression rakurri(QStringLiteral("^r[a-z]{2}\) "));
+    const QRegularExpression rakurri(QStringLiteral("^r[a-z]{2}\\) "));
     auto shown = [](const QString &name) { return QString(name).replace(QLatin1Char('_'), QLatin1Char(' ')); };
     QHash<QString, QString> newName;
     for (const auto &rename : renames) newName.insert(rename.first, rename.second);
@@ -863,10 +864,7 @@ bool writeBackup(const BackupContents &contents, const QString &path, QString *e
         }
         ok = ok && store->finalize();
     }
-    if (ok) {
-        QFile::remove(path);
-        ok = QFile::rename(part, path);
-    }
+    ok = ok && KisSafeSave::replaceWith(part, path) == QFileDevice::NoError;
     if (!ok) {
         QFile::remove(part);
         return fail(error, i18nc("@info", "The backup couldn't be written."));

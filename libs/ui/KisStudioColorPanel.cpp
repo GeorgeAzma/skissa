@@ -133,14 +133,6 @@ QColor rgbFromOklch(const Oklch &c)
     return rgbFromLinear(r, g, b);
 }
 
-/// The sRGB color, or an invalid QColor if it is out of gamut
-QColor rgbIfInGamut(const Oklch &c)
-{
-    qreal r, g, b;
-    linearRgbFromOklch(c, r, g, b);
-    return inGamut(r, g, b) ? rgbFromLinear(r, g, b) : QColor();
-}
-
 /// The highest in-gamut chroma at this lightness and hue
 qreal maxChroma(qreal l, qreal h)
 {
