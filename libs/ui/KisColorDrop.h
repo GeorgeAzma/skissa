@@ -67,6 +67,8 @@ public:
      * has no areas (empty or too large).
      */
     static KisPixelSelectionSP followLines(KisPaintDeviceSP picture, const QRect &bounds, KisPixelSelectionSP drawn);
+    /// The same on all of \p image, whose layers of fills count as no lines
+    static KisPixelSelectionSP followLines(KisImageSP image, KisPixelSelectionSP drawn);
     /// Whether the picture at \p point is line art, as a drop decides: most of its ink there thin, or that of \p active
     /// (flats hide the lines' share of the picture), or \p active or the layer beside it holds its flats
     static bool linesAt(KisImageSP image, const QPoint &point, KisNodeSP active);

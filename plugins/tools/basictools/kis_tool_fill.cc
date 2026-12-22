@@ -386,11 +386,13 @@ void KisToolFill::fillLoop(const QVector<QPointF> &drawn, KisNodeWSP from)
     image()->addJob(m_fillStrokeId,
                     new KisStrokeStrategyUndoCommandBased::Data(
                         KUndo2CommandSP(new KisCommandUtils::LambdaCommand(
-                            [mask, selection, shape, inside, antiAlias, grow, feather, bounds, picture = m_referencePaintDevice]() mutable -> KUndo2Command * {
+                            [mask, selection, shape, inside, antiAlias, grow, feather, bounds, picture = m_referencePaintDevice,
+                             whole = m_referencePaintDevice == image()->projection() ? KisImageSP(image()) : KisImageSP()]() mutable -> KUndo2Command * {
                                 KisPixelSelectionSP pixels = mask->pixelSelection();
                                 paintShape(pixels, shape, antiAlias);
                                 if (inside) {
-                                    if (KisPixelSelectionSP lined = KisColorDrop::followLines(picture, bounds, pixels)) {
+                                    if (KisPixelSelectionSP lined = whole ? KisColorDrop::followLines(whole, pixels)
+                                                                         : KisColorDrop::followLines(picture, bounds, pixels)) {
                                         pixels->clear();
                                         pixels->applySelection(lined, SELECTION_ADD);
                                     }

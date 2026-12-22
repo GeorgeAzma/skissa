@@ -482,6 +482,8 @@ KisLineArtRegions::KisLineArtRegions(const std::vector<quint8> &wall, const QRec
     std::vector<std::pair<qint32, qint32>> touching;
     // strands beside wide regions, to find the strands one shape surrounds
     std::vector<std::pair<qint32, qint32>> besideWide;
+    // strands that meet a wide region with no ink between them
+    std::vector<bool> open(size_t(m_count), false);
     for (int y = 0; y < height; y++) {
         int runStart = 0;
         for (int x = 0; x < width; x++) {
@@ -494,6 +496,7 @@ KisLineArtRegions::KisLineArtRegions(const std::vector<quint8> &wall, const QRec
             for (const qint32 b : {x + 1 < width ? labels[p + 1] : a, y + 1 < height ? labels[p + width] : a}) {
                 if (b == a) continue;
                 const bool strandA = m_strand[size_t(a)], strandB = m_strand[size_t(b)];
+                if (strandA != strandB && !wall[p] && !wall[x + 1 < width && b == labels[p + 1] ? p + 1 : p + width]) open[size_t(strandA ? a : b)] = true;
                 if (strandA && strandB) touching.emplace_back(a, b);
                 else if (strandA) besideWide.emplace_back(a, b);
                 else if (strandB) besideWide.emplace_back(b, a);
@@ -510,7 +513,8 @@ KisLineArtRegions::KisLineArtRegions(const std::vector<quint8> &wall, const QRec
     m_near.resize(touching.size());
     for (size_t i = 0; i < touching.size(); i++) m_near[i] = touching[i].second;
 
-    // a group of touching strands beside a single wide region lies inside it (hatching, shading strokes) and fills with it
+    // a group of touching strands beside a single wide region lies inside it (hatching, shading strokes) and fills with it,
+    // unless a line closes it off: a lock of hair is a shape of its own, while hatching opens at the ends of its strokes
     std::vector<qint32> group(size_t(m_count), -1);
     std::vector<std::vector<qint32>> groups;
     for (int r = 0; r < m_count; r++) {
@@ -533,13 +537,20 @@ KisLineArtRegions::KisLineArtRegions(const std::vector<quint8> &wall, const QRec
         }
     }
     std::vector<qint32> wideOf(groups.size(), -1);
+    std::vector<int> rim(groups.size(), 0), opened(groups.size(), 0);
+    std::vector<bool> counted(size_t(m_count), false);
     for (const auto &t : besideWide) {
+        if (!counted[size_t(t.first)]) {
+            counted[size_t(t.first)] = true;
+            rim[size_t(group[size_t(t.first)])]++;
+            opened[size_t(group[size_t(t.first)])] += open[size_t(t.first)];
+        }
         qint32 &wide = wideOf[size_t(group[size_t(t.first)])];
         wide = wide == -1 || wide == t.second ? t.second : -2;
     }
     m_enclosed.assign(size_t(m_count), {});
     for (size_t g = 0; g < groups.size(); g++) {
-        if (wideOf[g] < 0) continue;
+        if (wideOf[g] < 0 || opened[g] * 2 < rim[g]) continue;
         std::vector<qint32> &inside = m_enclosed[size_t(wideOf[g])];
         inside.insert(inside.end(), groups[g].begin(), groups[g].end());
     }

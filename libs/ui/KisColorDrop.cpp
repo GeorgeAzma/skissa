@@ -27,6 +27,7 @@
 #include <QLineEdit>
 #include <QFutureWatcher>
 #include <QMimeData>
+#include <QMutex>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPointer>
@@ -71,6 +72,9 @@
 #include "kis_icon.h"
 #include "kis_node_manager.h"
 #include "kis_image.h"
+#include "kis_adjustment_layer.h"
+#include "kis_layer_utils.h"
+#include "kis_painter.h"
 #include "kis_paint_layer.h"
 #include <KoProperties.h>
 #include "kis_sequential_iterator.h"
@@ -1547,12 +1551,87 @@ int KisColorDrop::autoGap(KisPaintDeviceSP reference, const QPoint &point, const
     return gapFor(automatic, reference, point, bounds);
 }
 
+namespace
+{
+bool holdsFills(KisNodeSP node)
+{
+    return qobject_cast<KisPaintLayer *>(node.data())
+        && (node->nodeProperties().boolProperty(KisColorDrop::colorsMark) || node->name() == colorsLayerName());
+}
+
+/// Composes the visible layers of \p parent onto \p picture, less the layers of fills. \p key gets what they are made of.
+void composeLines(KisNodeSP parent, KisPaintDeviceSP picture, QByteArray *key)
+{
+    for (KisNodeSP node = parent->firstChild(); node; node = node->nextSibling()) {
+        KisLayer *layer = qobject_cast<KisLayer *>(node.data());
+        // an adjustment layer's picture is what lies below it, fills and all
+        if (!layer || !node->visible() || holdsFills(node) || qobject_cast<KisAdjustmentLayer *>(node.data())) continue;
+        const KisPaintDeviceSP own = node->projection();
+        KisGroupLayer *group = qobject_cast<KisGroupLayer *>(node.data());
+        const bool among = group && KisLayerUtils::recursiveFindNode(node, [](KisNodeSP n) { return holdsFills(n); });
+        if (key) {
+            key->append(QByteArray::number(quintptr(node.data()), 16) + ' ' + QByteArray::number(node->opacity()) + ' '
+                        + node->compositeOpId().toLatin1() + ' ' + QByteArray::number(int(layer->alphaChannelDisabled())) + ' '
+                        + QByteArray::number(node->x()) + ' ' + QByteArray::number(node->y()) + ' '
+                        + QByteArray::number(own && !among ? own->sequenceNumber() : -1) + ';');
+        }
+        if (among && group->passThroughMode()) {
+            composeLines(node, picture, key);
+            continue;
+        }
+        KisPaintDeviceSP source = own;
+        if (among) {
+            source = picture ? new KisPaintDevice(picture->colorSpace()) : KisPaintDeviceSP();
+            composeLines(node, source, key);
+        }
+        if (!picture || !source) continue;
+        const QRect rect = source->extent();
+        if (rect.isEmpty()) continue;
+        KisPainter painter(picture);
+        painter.setCompositeOpId(node->compositeOpId());
+        painter.setOpacityU8(node->opacity());
+        if (layer->alphaChannelDisabled()) painter.setChannelFlags(layer->channelFlags());
+        painter.bitBlt(rect.topLeft(), source, rect);
+    }
+}
+
+/**
+ * The areas of the image's line art. Fills already laid are no lines, however dark or narrow they are, so the layers
+ * made by fills are left out of the picture that is read.
+ */
+QSharedPointer<const KisLineArtRegions> regionsIn(KisImageSP image)
+{
+    if (!KisLayerUtils::recursiveFindNode(image->root(), [](KisNodeSP node) { return holdsFills(node) && node->visible(); })) {
+        return KisLineArtRegions::of(image->projection(), image->bounds());
+    }
+    static QMutex mutex;
+    static QByteArray lastKey;
+    static QSharedPointer<const KisLineArtRegions> last;
+    QByteArray key = QByteArray::number(quintptr(image.data()), 16) + ';';
+    composeLines(image->root(), nullptr, &key);
+    {
+        QMutexLocker locker(&mutex);
+        if (last && lastKey == key && last->bounds() == image->bounds()) return last;
+    }
+    KisPaintDeviceSP picture = new KisPaintDevice(image->colorSpace());
+    picture->setDefaultPixel(image->projection()->defaultPixel());
+    composeLines(image->root(), picture, nullptr);
+    const QSharedPointer<const KisLineArtRegions> regions = KisLineArtRegions::of(picture, image->bounds());
+    QMutexLocker locker(&mutex);
+    last = regions;
+    lastKey = key;
+    return regions;
+}
+
+KisPixelSelectionSP followRegions(const QSharedPointer<const KisLineArtRegions> &regions, KisPixelSelectionSP drawn);
+}
+
 KisSelectionSP KisColorDrop::insideLines(KisImageSP image, KisNodeSP node, const QPoint &point, KisSelectionSP selection)
 {
     if (!image || !image->bounds().contains(point)) return nullptr;
     try {
         // only ink counts as a wall, so the regions stay the same while colors are painted and are found again at once
-        const QSharedPointer<const KisLineArtRegions> regions = KisLineArtRegions::of(image->projection(), image->bounds());
+        const QSharedPointer<const KisLineArtRegions> regions = regionsIn(image);
         if (!regions || regions->regionAt(point) < 0) return nullptr;
         KisPaintDeviceSP target = node && node->paintDevice() ? node->paintDevice() : nullptr;
         KisPixelSelectionSP area = regions->selectionAt(point, Options::read().underLines, target);
@@ -1570,8 +1649,24 @@ KisSelectionSP KisColorDrop::insideLines(KisImageSP image, KisNodeSP node, const
 KisPixelSelectionSP KisColorDrop::followLines(KisPaintDeviceSP picture, const QRect &bounds, KisPixelSelectionSP drawn)
 {
     if (!picture || !drawn) return nullptr;
+    return followRegions(KisLineArtRegions::of(picture, bounds), drawn);
+}
+
+KisPixelSelectionSP KisColorDrop::followLines(KisImageSP image, KisPixelSelectionSP drawn)
+{
+    if (!image || !drawn) return nullptr;
     try {
-        const QSharedPointer<const KisLineArtRegions> regions = KisLineArtRegions::of(picture, bounds);
+        return followRegions(regionsIn(image), drawn);
+    } catch (const std::bad_alloc &) {
+        return nullptr;
+    }
+}
+
+namespace
+{
+KisPixelSelectionSP followRegions(const QSharedPointer<const KisLineArtRegions> &regions, KisPixelSelectionSP drawn)
+{
+    try {
         if (!regions || regions->count() < 1) return nullptr;
         const QRect area = drawn->selectedExactRect() & regions->bounds();
         if (area.isEmpty()) return nullptr;
@@ -1623,6 +1718,7 @@ KisPixelSelectionSP KisColorDrop::followLines(KisPaintDeviceSP picture, const QR
     } catch (const std::bad_alloc &) {
         return nullptr;
     }
+}
 }
 
 bool KisColorDrop::linesAt(KisImageSP image, const QPoint &point, KisNodeSP active)

@@ -446,7 +446,7 @@ bool KisSelectionToolHelper::followLines(KisImageWSP image, KisPixelSelectionSP 
 {
     KisImageSP strong = image;
     if (!strong || !selection) return false;
-    KisPixelSelectionSP lined = KisColorDrop::followLines(strong->projection(), strong->bounds(), selection);
+    KisPixelSelectionSP lined = KisColorDrop::followLines(strong, selection);
     if (!lined) return false;
     selection->clear();
     selection->applySelection(lined, SELECTION_ADD);
