@@ -97,6 +97,7 @@ set(skissa_ui_SRCS
     widgets/KisBrushListArranger.cpp
     KisStudioMaskEditor.cpp
     widgets/KisStudioChips.cpp
+    widgets/KisStudioItemStrip.cpp
     widgets/KisStudioCurve.cpp
     widgets/KisStudioDabPictures.cpp
     widgets/KisStudioHistoryScrubber.cpp

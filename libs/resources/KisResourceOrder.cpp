@@ -44,6 +44,7 @@ void writeList(const QString &key, const QStringList &items)
 const QString KisResourceOrder::tagsKey = QStringLiteral("StudioTagOrder");
 const QString KisResourceOrder::resourcesKey = QStringLiteral("StudioTagResourceOrder");
 const QString KisResourceOrder::allNameKey = QStringLiteral("StudioAllTagName");
+const QString KisResourceOrder::itemsKey = QStringLiteral("StudioTagItems");
 
 KisResourceOrder *KisResourceOrder::instance()
 {
@@ -72,25 +73,69 @@ void KisResourceOrder::setTags(const QString &type, const QStringList &urls)
     writeList(tagsKey, items);
 }
 
-QStringList KisResourceOrder::inTag(const QString &type, const QString &tagUrl)
+namespace
+{
+/// The part of the list \p key kept for tag \p tagUrl
+QStringList readTag(const QString &key, const QString &type, const QString &tagUrl)
 {
     const QString prefix = type + separator + tagUrl + separator;
     QStringList names;
-    Q_FOREACH (const QString &item, readList(resourcesKey)) {
+    Q_FOREACH (const QString &item, readList(key)) {
         if (item.startsWith(prefix)) names << item.mid(prefix.size());
     }
     return names;
 }
 
-void KisResourceOrder::setInTag(const QString &type, const QString &tagUrl, const QStringList &fileNames)
+void writeTag(const QString &key, const QString &type, const QString &tagUrl, const QStringList &names)
 {
     const QString prefix = type + separator + tagUrl + separator;
     QStringList items;
-    Q_FOREACH (const QString &item, readList(resourcesKey)) {
+    Q_FOREACH (const QString &item, readList(key)) {
         if (!item.startsWith(prefix)) items << item;
     }
-    Q_FOREACH (const QString &name, fileNames) items << prefix + name;
-    writeList(resourcesKey, items);
+    Q_FOREACH (const QString &name, names) items << prefix + name;
+    writeList(key, items);
+}
+} // namespace
+
+QStringList KisResourceOrder::inTag(const QString &type, const QString &tagUrl)
+{
+    return readTag(resourcesKey, type, tagUrl);
+}
+
+void KisResourceOrder::setInTag(const QString &type, const QString &tagUrl, const QStringList &fileNames)
+{
+    writeTag(resourcesKey, type, tagUrl, fileNames);
+}
+
+QStringList KisResourceOrder::itemsInTag(const QString &type, const QString &tagUrl)
+{
+    return readTag(itemsKey, type, tagUrl);
+}
+
+void KisResourceOrder::setItemsInTag(const QString &type, const QString &tagUrl, const QStringList &keys)
+{
+    writeTag(itemsKey, type, tagUrl, keys);
+}
+
+void KisResourceOrder::followTagRename(const QString &type, const QString &before, const QString &after)
+{
+    if (before == after) return;
+    auto follow = [&](QStringList urls) {
+        urls.removeAll(after);
+        const int at = urls.indexOf(before);
+        if (at >= 0) urls[at] = after;
+        return urls;
+    };
+    if (tags(type).contains(before)) setTags(type, follow(tags(type)));
+    if (foldedTags(type).contains(before)) setFoldedTags(type, follow(foldedTags(type)));
+    const QStringList files = inTag(type, before);
+    if (!files.isEmpty()) setInTag(type, after, files);
+    const QStringList keys = itemsInTag(type, before);
+    if (!keys.isEmpty()) {
+        setItemsInTag(type, after, keys);
+        setItemsInTag(type, before, {});
+    }
 }
 
 namespace

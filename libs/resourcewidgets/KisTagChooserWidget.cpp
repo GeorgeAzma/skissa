@@ -774,6 +774,7 @@ void KisTagChooserWidget::renameTag(KisTagSP tag, const QString& tagName)
     }
 
     if (result) {
+        KisResourceOrder::followTagRename(d->resourceType, tag->url(), tagName);
         d->model->sort(KisAllTagsModel::Name);
         if (wasCurrent) {
             KisTagSP renamedTag = d->model->tagForUrl(tagName);

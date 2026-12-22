@@ -41,6 +41,7 @@
 
 #include <KoColorSpaceRegistry.h>
 #include <KisColorDrop.h>
+#include <KisStudioItemCard.h>
 #include <KisDocument.h>
 #include <KisMainWindow.h>
 #include <KisPart.h>
@@ -73,7 +74,7 @@ public:
         static const UINT actionMessage = RegisterWindowMessageW(L"KritaDevAction");
         const MSG *msg = static_cast<MSG *>(message);
         if (msg->message == colorDropMessage) {
-            // the low byte: 0 over the canvas, 1 dropped, 2 left, 3 auto flats, 4 recolor the active layer, 5-7 a drag over widgets; the rest is the color as 0xRRGGBB
+            // the low byte: 0 over the canvas, 1 dropped, 2 left, 3 auto flats, 4 recolor the active layer, 5-7 a drag over widgets, 8-10 the same drag of an item (KRITA_DEV_ITEMS, its number the last two digits); the rest is the color as 0xRRGGBB
             colorDrop(int(msg->wParam & 0xff), QColor::fromRgb(QRgb(quint64(msg->wParam) >> 8)),
                       QPoint(GET_X_LPARAM(msg->lParam), GET_Y_LPARAM(msg->lParam)));
             return true;
@@ -165,7 +166,14 @@ private:
     {
         static QPointer<QWidget> target;
         static QMimeData data;
-        data.setColorData(rgb);
+        data.clear();
+        if (phase >= 8) {
+            phase -= 3;
+            const QStringList items = qEnvironmentVariable("KRITA_DEV_ITEMS").split(QLatin1Char(';'));
+            data.setData(KisStudioShortcuts::itemMimeType(), items.value(rgb.blue()).toUtf8());
+        } else {
+            data.setColorData(rgb);
+        }
         QWidget *under = window->childAt(windowPos);
         while (under && !under->acceptDrops()) under = under->parentWidget();
         if (phase == 7 || under != target) {

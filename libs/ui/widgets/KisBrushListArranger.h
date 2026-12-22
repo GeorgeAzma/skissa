@@ -15,6 +15,7 @@
 class KisResourceItemChooser;
 class KisTagChooserWidget;
 class KisStudioChips;
+class KisStudioItemStrip;
 class QLabel;
 class QDropEvent;
 class QToolButton;
@@ -60,7 +61,10 @@ private:
     void pickSource(int index);
     /// Lists the hidden brushes instead of the others
     void showHidden(bool shown);
-    void placeSources();
+    /// What sits over the brushes, the sources or the tag's tools, in the room the list keeps for it
+    void placeHeader();
+    /// The tag shown, for its tools
+    void showItems();
     /// The list's search (Krita's tag filter widget)
     QWidget *searchField() const;
     /// The row a drop at \p pos goes before; the line showing it
@@ -93,9 +97,12 @@ private:
     QSet<int> m_members;
     QToolButton *m_import {nullptr};
     KisStudioChips *m_sources {nullptr};
+    /// The tools and commands in the tag shown
+    KisStudioItemStrip *m_items {nullptr};
     /// Each chip's tag; Recent is the first chip when there are recent brushes, All the last (no tag)
     QVector<KisTagSP> m_sourceTags;
     bool m_hasRecent {false};
+    int m_headerRoom {0};
     /// The chip of hidden brushes (Krita's inactive ones), last when there are any; -1 without
     int m_hiddenChip {-1};
     bool m_showingHidden {false};

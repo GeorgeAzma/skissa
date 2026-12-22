@@ -19,6 +19,7 @@
 #include <QMimeData>
 #include <QPainter>
 #include <QPainterPath>
+#include <QTimer>
 #include <QToolButton>
 #include <QUrl>
 
@@ -47,6 +48,7 @@
 #include <KisResourceTagMenu.h>
 #include "KisStudioTools.h"
 #include "widgets/KisStudioChips.h"
+#include "widgets/KisStudioItemStrip.h"
 
 namespace
 {
@@ -207,6 +209,20 @@ KisBrushListArranger::KisBrushListArranger(KisResourceItemChooser *chooser, QObj
     m_sources->hide();
     connect(m_sources, &KisStudioChips::clicked, this, &KisBrushListArranger::pickSource);
 
+    // the tag's tools and commands, over its brushes
+    m_items = new KisStudioItemStrip(chooser->itemView());
+    m_items->hide();
+    connect(m_items, &KisStudioItemStrip::resized, this, &KisBrushListArranger::placeHeader);
+    if (QWidget *search = searchField()) {
+        if (QLineEdit *field = search->findChild<QLineEdit *>()) {
+            connect(field, &QLineEdit::textChanged, m_items, [this](const QString &text) {
+                m_items->setSearch(text);
+                placeHeader();
+            });
+        }
+    }
+    if (m_tags) connect(m_tags, &KisTagChooserWidget::sigTagChosen, this, &KisBrushListArranger::showItems, Qt::QueuedConnection);
+
     if (m_tags) {
         m_tags->setAddButton(i18nc("@info:tooltip", "Add brushes"), [this]() {
             if (isAdding()) stopAdding();
@@ -297,6 +313,7 @@ void KisBrushListArranger::showCombination(const QStringList &included, const QS
     if (!included.contains(hiddenKey)) shown -= hidden;
 
     m_combined = true;
+    showItems();
     m_marked.clear();
     KisTagFilterResourceProxyModel *model = m_chooser->tagFilterModel();
     model->setHidesPutAway(false);
@@ -549,10 +566,9 @@ struct ScrollAreaMargins : public QAbstractScrollArea {
 
 void KisBrushListArranger::showSources(bool shown)
 {
-    KisResourceItemListView *view = m_chooser->itemView();
     if (!shown) {
         m_sources->hide();
-        static_cast<ScrollAreaMargins *>(static_cast<QAbstractScrollArea *>(view))->setViewportMargins(0, 0, 0, 0);
+        placeHeader();
         m_chooser->tagFilterModel()->setOnly(QStringList(), false);
         showHidden(false);
         return;
@@ -595,19 +611,36 @@ void KisBrushListArranger::showSources(bool shown)
     }
     m_sources->setChips(chips);
     m_sources->show();
-    placeSources();
+    placeHeader();
     pickSource(0);
 }
 
-void KisBrushListArranger::placeSources()
+void KisBrushListArranger::placeHeader()
 {
-    if (!m_sources->isVisible()) return;
+    if (!m_items) return;
     KisResourceItemListView *view = m_chooser->itemView();
+    const bool adding = !m_sources->isHidden();
+    m_items->setVisible(!adding && m_items->wanted());
+    QWidget *header = adding ? static_cast<QWidget *>(m_sources) : m_items->isHidden() ? nullptr : m_items;
     const int side = KisModernStyle::space1;
-    const int width = view->width() - 2 * side;
-    const int height = m_sources->heightForWidth(width);
-    m_sources->setGeometry(side, side, width, height);
-    static_cast<ScrollAreaMargins *>(static_cast<QAbstractScrollArea *>(view))->setViewportMargins(0, height + 2 * side, 0, 0);
+    int room = 0;
+    if (header) {
+        const int width = view->width() - 2 * side;
+        const int height = header->heightForWidth(width);
+        header->setGeometry(side, side, width, height);
+        room = height + 2 * side;
+    }
+    // no brush, but an item: the list isn't empty
+    view->setProperty("studioEmptyText", m_items->isHidden() ? QVariant() : QVariant(QString()));
+    if (room == m_headerRoom) return;
+    m_headerRoom = room;
+    static_cast<ScrollAreaMargins *>(static_cast<QAbstractScrollArea *>(view))->setViewportMargins(0, room, 0, 0);
+}
+
+void KisBrushListArranger::showItems()
+{
+    const KisTagSP tag = orderedTag();
+    m_items->setTag(tag && !m_combined ? tag->url() : QString());
 }
 
 void KisBrushListArranger::pickSource(int index)
@@ -823,7 +856,15 @@ bool KisBrushListArranger::eventFilter(QObject *watched, QEvent *event)
 {
     KisResourceItemListView *view = m_chooser->itemView();
     if (watched == view && event->type() == QEvent::Resize) {
-        placeSources();
+        placeHeader();
+        return false;
+    }
+    if (watched == view && event->type() == QEvent::Show) {
+        // once the window has its commands
+        QTimer::singleShot(0, this, [this]() {
+            showItems();
+            m_items->complete();
+        });
         return false;
     }
     if (watched == view && event->type() == QEvent::KeyPress && isAdding()) {
@@ -1000,10 +1041,17 @@ bool KisBrushListArranger::eventFilter(QObject *watched, QEvent *event)
             showDropLine(drag->pos());
             return true;
         }
+        // a tool or a command goes over the brushes; one of the tag's own dragged down here is on its way out
+        if (!isAdding() && !m_items->isDragging() && m_items->takes(drag->mimeData())) {
+            drag->acceptProposedAction();
+            m_items->dragOver(drag->mimeData(), view->viewport()->mapToGlobal(drag->pos()));
+            return true;
+        }
         return false;
     }
     case QEvent::DragLeave:
         hideDropLine();
+        m_items->leaveDrag();
         return false;
     case QEvent::Drop: {
         auto *drop = static_cast<QDropEvent *>(event);
@@ -1026,6 +1074,12 @@ bool KisBrushListArranger::eventFilter(QObject *watched, QEvent *event)
         const QString brush = draggedBrush(drop->mimeData());
         if (!brush.isEmpty() && dropBrush(brush, drop->pos())) {
             drop->acceptProposedAction();
+            return true;
+        }
+        if (!isAdding() && !m_items->isDragging() && m_items->takes(drop->mimeData())) {
+            drop->setDropAction(Qt::CopyAction);
+            drop->accept();
+            m_items->drop(drop->mimeData(), view->viewport()->mapToGlobal(drop->pos()));
             return true;
         }
         return false;

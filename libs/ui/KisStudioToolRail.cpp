@@ -1883,6 +1883,19 @@ void KisStudioToolRail::activateTool(const QString &slotId, const QString &toolI
     updateActiveSlot();
 }
 
+bool KisStudioToolRail::isInUse(const QString &key) const
+{
+    const QString toolId = KisStudioTools::activeToolId();
+    if (key.startsWith(toolPrefix)) return key.mid(toolPrefix.size()) == toolId;
+    if (!key.startsWith(slotPrefix)) return false;
+    const QString id = key.mid(slotPrefix.size());
+    const ToolSlot slot = d->slots.value(id);
+    if (slot.brush == BrushMode::None || !isBrushTool(toolId)) return slot.tools.contains(toolId);
+    QAction *erase = d->eraseAction();
+    const bool erasing = erase && erase->isChecked();
+    return slot.brush == BrushMode::Erase ? erasing : !erasing && d->brushSlot == id;
+}
+
 void KisStudioToolRail::updateActiveSlot()
 {
     const QString toolId = KisStudioTools::activeToolId();
@@ -1960,6 +1973,7 @@ void KisStudioToolRail::updateActiveSlot()
         }
         button->update();
     }
+    Q_EMIT toolInUseChanged();
 }
 
 void KisStudioToolRail::rememberPreset()

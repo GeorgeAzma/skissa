@@ -26,6 +26,8 @@ public:
     static const QString resourcesKey;
     /// kritarc key: the name the user gave the tag of all resources
     static const QString allNameKey;
+    /// kritarc key: "type\ttag url\titem key" in order
+    static const QString itemsKey;
 
     static KisResourceOrder *instance();
 
@@ -35,6 +37,11 @@ public:
     /// The file names of the resources in tag \p tagUrl, in the order the user gave them
     static QStringList inTag(const QString &type, const QString &tagUrl);
     static void setInTag(const QString &type, const QString &tagUrl, const QStringList &fileNames);
+    /// What else than resources the user put in tag \p tagUrl (tools, commands), by the interface's keys for them
+    static QStringList itemsInTag(const QString &type, const QString &tagUrl);
+    static void setItemsInTag(const QString &type, const QString &tagUrl, const QStringList &keys);
+    /// A tag renamed is another tag to the database: it keeps its place, its order, its items and whether it is folded
+    static void followTagRename(const QString &type, const QString &before, const QString &after);
     /// The file names of \p type's resources left out of the list of all of them; search and tags still find them
     static QStringList putAway(const QString &type);
     static void setPutAway(const QString &type, const QStringList &fileNames);

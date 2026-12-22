@@ -50,6 +50,8 @@ public:
     QVector<SlotEntry> slotEntries() const;
     /// Picks the slot's tool, putting the slot back on the rail if it was taken off
     void pickSlot(const QString &slotId);
+    /// Whether \p key ("slot:…", "tool:…") is the tool in use, on the rail or not
+    bool isInUse(const QString &key) const;
     /// Rebuilds the buttons, e.g. once the commands they represent exist
     void refresh();
     /// Whether an item had no command yet when the buttons were last built
@@ -59,6 +61,10 @@ public:
     static QString toolName(KoToolFactoryBase *factory);
     /// Whether \p controller belongs to this window's active view; tool signals are global
     static bool isOwnController(KisMainWindow *mainWindow, KoCanvasController *controller);
+
+Q_SIGNALS:
+    /// Another tool, brush or eraser is in use (see isInUse())
+    void toolInUseChanged();
 
 protected:
     bool eventFilter(QObject *watched, QEvent *event) override;

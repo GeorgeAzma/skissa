@@ -439,6 +439,7 @@ QVector<Setting> describeAll()
         all << itemList(QStringLiteral("StudioPinnedPatterns"), i18nc("setting", "Favorite patterns"));
         all << itemList(KisResourceOrder::tagsKey, i18nc("setting", "Tag order"));
         all << itemList(KisResourceOrder::resourcesKey, i18nc("setting", "Order in tags"));
+        all << itemList(KisResourceOrder::itemsKey, i18nc("setting", "Tools in tags"));
         all << itemList(KisResourceOrder::allNameKey, i18nc("setting", "Name of the tag of all"));
         all << itemList(QStringLiteral("StudioRecipes"), i18nc("setting", "Recipes"));
 
@@ -1181,7 +1182,7 @@ KisSettingsRegistry::KisSettingsRegistry()
     KisResourceOrder::setWriter([](const QString &key, const QStringList &items) { writeList(key, items); });
     connect(this, &KisSettingsRegistry::valueChanged, this, [this](const QString &id) {
         if (replaying() && (id == KisResourceOrder::tagsKey || id == KisResourceOrder::resourcesKey
-                            || id == KisResourceOrder::allNameKey)) {
+                            || id == KisResourceOrder::itemsKey || id == KisResourceOrder::allNameKey)) {
             KisResourceOrder::noteChanged();
         }
     });
