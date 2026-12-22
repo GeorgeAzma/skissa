@@ -51,6 +51,16 @@ bool KisStudioItems::hasPicture(const QString &key)
     return key.startsWith(QLatin1String("brush:")) || key.startsWith(QLatin1String("pattern:")) || key.startsWith(QLatin1String("gradient:"));
 }
 
+bool KisStudioItems::inPalette(const QStringList &items, int index)
+{
+    constexpr int fewColors = 3;
+    int first = index;
+    int last = index;
+    while (first > 0 && items[first - 1].startsWith(colorPrefix())) first--;
+    while (last + 1 < items.size() && items[last + 1].startsWith(colorPrefix())) last++;
+    return items[index].startsWith(colorPrefix()) && last - first + 1 >= fewColors;
+}
+
 QIcon KisStudioItems::dropIcon(const QColor &color)
 {
     QIcon icon;

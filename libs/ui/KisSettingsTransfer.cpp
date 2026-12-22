@@ -82,6 +82,7 @@ QString nameOf(const Setting &setting)
 /// their buttons, pinned controls and items, the tool rail, rings, the color panel's style, the recorder's choices
 const QStringList arrangedKeys = {
     QStringLiteral("StudioLayout"), QStringLiteral("StudioBarItems"), QStringLiteral("StudioViewPillItems"), QStringLiteral("StudioControlItems"),
+    QStringLiteral("StudioGroups"), QStringLiteral("StudioPanelItems"),
     QStringLiteral("StudioRailItems"), QStringLiteral("StudioHiddenVariants"), QStringLiteral("StudioBrushes"),
     QStringLiteral("StudioEffects"), QStringLiteral("StudioBlendModeGroups"), QStringLiteral("StudioEffectGroups"), QStringLiteral("StudioBrushGroups"),
     QStringLiteral("StudioPinned"), QStringLiteral("StudioRing"), QStringLiteral("StudioColorHues"), QStringLiteral("StudioColorShape"), QStringLiteral("StudioColorKeepLightness"),

@@ -425,6 +425,11 @@ QVector<Setting> describeAll()
         all << itemList(QStringLiteral("StudioRailItems"), i18nc("setting", "Tools"));
         all << itemList(QStringLiteral("StudioBarItems"), i18nc("setting", "Top bar buttons"));
         all << itemList(QStringLiteral("StudioViewPillItems"), i18nc("setting", "Zoom pill buttons"));
+        // the groups floating over the canvas (KisStudioGroups)
+        all << make(Kind::Text, QStringLiteral("StudioGroups"), QString(), i18nc("setting", "Floating groups"),
+                    KisSettingsRegistry::Fork | KisSettingsRegistry::OwnNotice | KisSettingsRegistry::Arranged);
+        all << make(Kind::Text, QStringLiteral("StudioPanelItems"), QString(), i18nc("setting", "Buttons in panels"),
+                    KisSettingsRegistry::Fork | KisSettingsRegistry::OwnNotice | KisSettingsRegistry::Arranged);
         all << itemList(QStringLiteral("StudioRadialSlots"), i18nc("setting", "Main ring"));
         all << itemList(QStringLiteral("StudioLayoutPanels"), i18nc("setting", "Panel buttons"));
         {

@@ -46,6 +46,10 @@ public:
      * alone: two raising themselves on the same layout change would swap places and repaint each time
      */
     static void keepAbove(QWidget *overlay);
+    /// \p wanted moved the least it takes to be clear of what is over the canvas beside \p overlay (the bars, the tool
+    /// rail, the panels, the floating groups; a group only of those before it), where those are going; its corner stays
+    /// within \p room
+    static QRect clearOfOthers(const QWidget *overlay, const QRect &wanted, const QRect &room);
 
     /// Where the panels and bars are (places, groups, lanes, sizes, folds) as one value, so that each change of it is
     /// one step of the undo history: as it is now, and as of the last step

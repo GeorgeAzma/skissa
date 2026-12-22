@@ -43,6 +43,12 @@ public:
     /// The columns that fit a rail this thick
     static int columnsFor(int thickness);
     static constexpr int mostColumns = 6;
+    /// A tool's button, square
+    static constexpr int side = 40;
+    /// A strip this many tools wide has room for a value as a slider
+    static constexpr int sliderColumns = 3;
+    /// A color of a palette: a small drop, two in a tool's width
+    static void makeSmallDrop(KisStudioItemButton *button);
 
     /// Appends the item with Find key \p key, unless it is already on the rail
     void addItem(const QString &key);
@@ -128,8 +134,6 @@ private:
     /// A gap before the item at \p index
     void insertGap(int index);
     void clearGap();
-    /// Whether widget \p w has a line of the rail to itself
-    bool fillsLine(int w) const;
     /// Takes its new size at once (Qt shows new buttons only later): the rail being dragged places itself by it
     void takeSize();
     void showIndicator(int itemIndex, int thickness);

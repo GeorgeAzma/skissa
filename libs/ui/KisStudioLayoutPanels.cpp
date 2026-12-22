@@ -680,6 +680,11 @@ KisStudioPanelColumn *KisStudioLayout::createColumn(int group, bool left)
     column->stackMade = [this](PanelStack *stack) {
         // a group with no panel shown is hidden: one shown again brings it back
         stack->shownChanged = [this]() { QTimer::singleShot(0, this, [this]() { updateColumns(); }); };
+        stack->itemsOf = [this](const QDockWidget *dock) { return d->floatingGroups ? d->floatingGroups->panelItems(dock->objectName()) : nullptr; };
+        stack->itemDropped = [this](const QDockWidget *dock, QDropEvent *event) {
+            if (d->floatingGroups) d->floatingGroups->dropOnPanel(dock->objectName(), event);
+        };
+        if (d->floatingGroups) connect(d->floatingGroups, &KisStudioGroups::panelItemsChanged, stack, [stack]() { stack->later(); });
         stack->userHeight = [this](const QDockWidget *dock) { return d->heights.value(dock->objectName(), 0); };
         stack->settled = [this](QDockWidget *dock, int height) {
             d->heights.insert(dock->objectName(), height);

@@ -198,6 +198,48 @@ void KisStudioLayout::keepAbove(QWidget *overlay)
     }
 }
 
+QRect KisStudioLayout::clearOfOthers(const QWidget *overlay, const QRect &wanted, const QRect &room)
+{
+    static const QStringList pills = {QStringLiteral("studioToolRail"), QStringLiteral("studioPanels"), QStringLiteral("studioFarPanels"),
+                                      QStringLiteral("studioTopPill"), QStringLiteral("studioWindowPill"), QStringLiteral("studioWindowHandle")};
+    QVector<QRect> taken;
+    // a group has its place among the groups, the older ones first; anything else keeps off them all
+    const QVariant own = overlay->property(KisStudioGroups::orderProperty);
+    for (QObject *child : overlay->parentWidget()->children()) {
+        auto *widget = qobject_cast<QWidget *>(child);
+        if (!widget || widget == overlay || widget->isHidden()) continue;
+        const QString name = widget->objectName();
+        const QVariant order = widget->property(KisStudioGroups::orderProperty);
+        const bool group = order.isValid() && (!own.isValid() || order.toInt() < own.toInt());
+        if (!group && !pills.contains(name) && !name.startsWith(QLatin1String("studioPanelGroup"))) continue;
+        // a group gliding somewhere is already there
+        const QRect target = widget->property("studioTarget").toRect();
+        taken << (target.isValid() ? target : widget->geometry());
+    }
+    auto clear = [&taken](const QRect &at) {
+        return std::none_of(taken.begin(), taken.end(), [&at](const QRect &them) { return them.intersects(at); });
+    };
+    if (clear(wanted)) return wanted;
+    // beside, above or below any of them, or in a corner two of them make
+    const int gap = 6;
+    QVector<int> xs{wanted.x()};
+    QVector<int> ys{wanted.y()};
+    for (const QRect &them : qAsConst(taken)) {
+        xs << them.right() + 1 + gap << them.left() - gap - wanted.width();
+        ys << them.bottom() + 1 + gap << them.top() - gap - wanted.height();
+    }
+    QRect best;
+    for (int x : qAsConst(xs)) {
+        for (int y : qAsConst(ys)) {
+            if (x < room.left() || x > room.left() + room.width() || y < room.top() || y > room.top() + room.height()) continue;
+            const QRect at(QPoint(x, y), wanted.size());
+            if (!clear(at)) continue;
+            if (best.isNull() || (at.topLeft() - wanted.topLeft()).manhattanLength() < (best.topLeft() - wanted.topLeft()).manhattanLength()) best = at;
+        }
+    }
+    return best.isNull() ? wanted : best;
+}
+
 qreal KisStudioLayout::spotShare(int offset, int room, int grown)
 {
     return shareOf(offset, room, grown);
@@ -473,6 +515,7 @@ void KisStudioLayout::enter()
     }
 
     showStartPage(true);
+    if (!d->floatingGroups) d->floatingGroups = new KisStudioGroups(mainWindow, this);
     createRail();
     createBrushRail();
     createTopBar();
@@ -865,6 +908,7 @@ void KisStudioLayout::leave()
     if (d->brushRail) {
         d->brushRail->hide();
     }
+    if (d->floatingGroups) d->floatingGroups->setShown(false);
     if (d->topBar) {
         d->topBar->hide();
     }
@@ -958,6 +1002,7 @@ void KisStudioLayout::normalize()
     if (d->brushRail) {
         d->brushRail->setVisible(!railHidden);
     }
+    if (d->floatingGroups) d->floatingGroups->setShown(!railHidden);
     adoptTopBars();
     // the rail's commands only exist once the GUI is built, which happens after the rail; this runs at
     // every setting change, so only then

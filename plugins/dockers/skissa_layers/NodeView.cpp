@@ -5,6 +5,8 @@
 */
 #include "NodeView.h"
 
+#include <KisStudioItemCard.h>
+
 #include <KisModernStyle.h>
 #include "NodePropertyAction_p.h"
 #include "NodeDelegate.h"
@@ -679,6 +681,13 @@ int NodeView::cursorPageIndex() const
 
 void NodeView::dragEnterEvent(QDragEnterEvent *ev)
 {
+    // a tool or a brush is nothing to a layer: it goes to the panel's foot (KisStudioGroups)
+    const QByteArray item = ev->mimeData()->data(KisStudioShortcuts::itemMimeType());
+    if (!item.isEmpty() && !item.startsWith("effect:") && !ev->mimeData()->hasColor()) {
+        ev->ignore();
+        return;
+    }
+
     DRAG_WHILE_DRAG_WORKAROUND_START();
 
     QVariant data = QVariant::fromValue(

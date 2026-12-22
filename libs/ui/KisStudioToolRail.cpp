@@ -75,6 +75,7 @@
 #include "KisSettingsRegistry.h"
 #include "KisStudioItems.h"
 #include "KisStudioItemButton.h"
+#include "KisStudioGroups.h"
 #include "KisStudioStripLayout.h"
 #include "KisStudioBarButtons.h"
 #include "KisStudioControls.h"
@@ -106,12 +107,7 @@ const QString brushEditorItem = QStringLiteral("action:show_brush_editor");
 /// A brush's setting pinned as a value
 const QString brushSettingPrefix = QStringLiteral("brushsetting:");
 /// A tool's side, and how thick a rail of one column is
-constexpr int railSide = 40;
-/// Pinned colors side by side are small drops, so a palette takes little of the rail: two in a tool's width
-constexpr int smallDrop = (railSide - KisModernStyle::space1) / 2;
-constexpr int fewColors = 3;
-/// A rail this wide has room for a value as a slider
-constexpr int sliderColumns = 3;
+constexpr int railSide = KisStudioToolRail::side;
 
 QColor pinnedColor(const QString &key)
 {
@@ -732,6 +728,14 @@ int KisStudioToolRail::columnsFor(int thickness)
     return qBound(1, qRound(qreal(thickness + KisModernStyle::space1) / (railSide + KisModernStyle::space1)), mostColumns);
 }
 
+void KisStudioToolRail::makeSmallDrop(KisStudioItemButton *button)
+{
+    constexpr int drop = (railSide - KisModernStyle::space1) / 2;
+    button->setFixedSize(drop, drop);
+    button->setIconSize(QSize(drop + 4, drop + 4));
+    button->showsKey = false;
+}
+
 int KisStudioToolRail::columns() const
 {
     return d->columns;
@@ -745,12 +749,6 @@ void KisStudioToolRail::setColumns(int columns)
     rebuild();
     updateActiveSlot();
     takeSize();
-}
-
-bool KisStudioToolRail::fillsLine(int w) const
-{
-    const QSize size = d->widgets[w]->size();
-    return (d->flat ? size.height() : size.width()) >= d->itemsLayout->thickness();
 }
 
 bool KisStudioToolRail::isFlat() const
@@ -987,29 +985,9 @@ int KisStudioToolRail::gapAt(const QPoint &pos) const
 
 void KisStudioToolRail::showIndicator(int itemIndex, int thickness)
 {
-    // between two in a line of a grid: a bar beside the one it goes before, or after the last
     int before = 0;
     while (before < d->widgets.size() && d->widgetItem[before] < itemIndex) before++;
-    const bool atEnd = before == d->widgets.size();
-    if (!d->widgets.isEmpty() && !fillsLine(atEnd ? before - 1 : before)) {
-        const QRect r = d->widgets[atEnd ? before - 1 : before]->geometry();
-        if (d->flat) d->indicator->setGeometry(r.left() + 2, atEnd ? r.bottom() + 2 : qMax(0, r.top() - 3), r.width() - 4, thickness);
-        else d->indicator->setGeometry(atEnd ? r.right() + 2 : qMax(0, r.left() - 3), r.top() + 2, thickness, r.height() - 4);
-        d->indicator->show();
-        d->indicator->raise();
-        return;
-    }
-    auto end = [this](const QRect &r) { return d->flat ? r.right() : r.bottom(); };
-    auto start = [this](const QRect &r) { return d->flat ? r.left() : r.top(); };
-    int y = d->widgets.isEmpty() ? 6 : end(d->widgets.last()->geometry()) + 2;
-    for (int w = 0; w < d->widgets.size(); w++) {
-        if (d->widgetItem[w] >= itemIndex) {
-            y = start(d->widgets[w]->geometry()) - 3;
-            break;
-        }
-    }
-    if (d->flat) d->indicator->setGeometry(y - thickness / 2, 8, thickness, height() - 16);
-    else d->indicator->setGeometry(8, y - thickness / 2, width() - 16, thickness);
+    d->indicator->setGeometry(d->itemsLayout->markBefore(before, thickness));
     d->indicator->show();
     d->indicator->raise();
 }
@@ -1179,15 +1157,8 @@ void KisStudioToolRail::rebuild()
             continue;
         }
         if (key.startsWith(colorPrefix)) {
-            // colors in a row, as many as a palette's
-            int first = i;
-            int last = i;
-            while (first > 0 && d->items[first - 1].startsWith(colorPrefix)) first--;
-            while (last + 1 < d->items.size() && d->items[last + 1].startsWith(colorPrefix)) last++;
-            if (last - first + 1 >= fewColors) {
-                button->setFixedSize(smallDrop, smallDrop);
-                button->setIconSize(QSize(smallDrop + 4, smallDrop + 4));
-                button->showsKey = false;
+            if (KisStudioItems::inPalette(d->items, i)) {
+                makeSmallDrop(button);
             }
         }
         const int place = int(std::count_if(d->widgets.begin(), d->widgets.end(), [](QWidget *w) { return dynamic_cast<KisStudioItemButton *>(w); })) + 1;
@@ -1505,6 +1476,7 @@ void KisStudioToolRail::showItemCard(const QString &key, QWidget *anchor, const 
                                              [this, key, anchor = QPointer<QWidget>(anchor), tint]() { if (anchor) pickTint(key, anchor, tint); }));
     }
     if (place.extra) place.extra(card);
+    KisStudioGroups::addNewGroup(card, d->mainWindow, key, strip);
     card->addHeaderCommand({KisIconUtils::loadIcon(QStringLiteral("edit-delete")),
                       i18nc("@info:tooltip", "Remove"),
                       [remove = place.remove, key]() { remove(key); }});
@@ -1599,19 +1571,7 @@ void KisStudioToolRail::contextMenuEvent(QContextMenuEvent *event)
 
 int KisStudioToolRail::dropIndex(const QPoint &pos) const
 {
-    for (int w = 0; w < d->widgets.size(); w++) {
-        // as if the rail stood
-        const QRect r = d->widgets[w]->geometry();
-        const int along = d->flat ? pos.x() : pos.y();
-        const int across = d->flat ? pos.y() : pos.x();
-        const int middle = d->flat ? r.center().x() : r.center().y();
-        const int half = (d->flat ? r.width() : r.height()) / 2 + KisModernStyle::space1 / 2;
-        // before one with a line to itself, or before one further along its line or on a line below
-        const bool before = fillsLine(w) ? along < middle
-                                         : along < middle - half || (along <= middle + half && across < (d->flat ? r.center().y() : r.center().x()));
-        if (before) return d->widgetItem[w];
-    }
-    return d->items.size();
+    return d->widgetItem.value(d->itemsLayout->indexAt(pos), d->items.size());
 }
 
 void KisStudioToolRail::dragEnterEvent(QDragEnterEvent *event)

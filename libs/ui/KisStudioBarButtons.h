@@ -24,8 +24,8 @@ class KisStudioBarButtons : public QWidget
 {
     Q_OBJECT
 public:
-    /// Where the buttons are: the top bar, or the pill with the zoom (its own buttons, none at first)
-    enum Place { TopBar, ViewPill };
+    /// Where the buttons are: the top bar, the pill with the zoom, or a group floating over the canvas or at the foot of a panel (KisStudioGroups)
+    enum Place { TopBar, ViewPill, Floating };
 
     explicit KisStudioBarButtons(KisMainWindow *mainWindow, QWidget *parent = nullptr, Place place = TopBar);
     ~KisStudioBarButtons() override;
@@ -34,6 +34,17 @@ public:
     void updateForTool();
     QStringList items() const;
     void setItems(const QStringList &items);
+    /// Keeps what a floating group holds, which has no setting of its own
+    std::function<void(const QStringList &items)> store;
+    /// What a floating group shows: \p items, \p columns tools side by side
+    void show(const QStringList &items, int columns);
+    using QWidget::show;
+    /// As many tools side by side as fit in \p width; returns how tall that comes out
+    int fitWidth(int width);
+    int columns() const;
+
+    /// Whether \p tool paints with the brush
+    static bool paintsWithBrush(const QString &tool);
 
     /// The bar of \p mainWindow
     static KisStudioBarButtons *of(KisMainWindow *mainWindow);
@@ -68,7 +79,7 @@ private:
     void rebuild();
     void startDrag(int index, QWidget *source, const QPixmap &pixmap);
     void showCard(int index);
-    int dropIndex(int x) const;
+    int dropIndex(const QPoint &pos) const;
     /// The button whose middle is at \p pos, as its item's index: a color dropped there colors it; -1 for none
     int tintTargetAt(const QPoint &pos) const;
     /// Remakes the buttons and tells whoever shows what is on the bar

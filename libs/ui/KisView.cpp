@@ -11,6 +11,8 @@
 #include "KisStudioGradientDrag.h"
 #include "kis_pixel_selection.h"
 #include "KisStudioItemDrop.h"
+#include "KisStudioItems.h"
+#include "KisStudioGroups.h"
 #include "KisStudioPatternDrag.h"
 #include "KisStudioSymbols.h"
 #include <KisProfile.h>
@@ -471,6 +473,9 @@ void KisView::dragEnterEvent(QDragEnterEvent *event)
     if (shouldAcceptDrag(event)) {
         event->accept();
         setFocus(); // activate view if it should accept the drop
+    } else if (!KisStudioItems::keyOf(event->mimeData()).isEmpty()) {
+        // an item the canvas has no use for, until Alt makes a group of it
+        event->accept();
     } else {
         event->ignore();
     }
@@ -482,6 +487,14 @@ void KisView::dropEvent(QDropEvent *event)
     dbgUI << "\t Formats: " << event->mimeData()->formats();
     dbgUI << "\t Urls: " << event->mimeData()->urls();
     dbgUI << "\t Has images: " << event->mimeData()->hasImage();
+
+    // with Alt, a group of tools over the canvas
+    if (KisStudioGroups::takes(event)) {
+        KisStudioGroups::of(mainWindow())->make(KisStudioItems::keyOf(event->mimeData()), mapToGlobal(event->pos()));
+        event->setDropAction(Qt::CopyAction);
+        event->accept();
+        return;
+    }
 
     if (!shouldAcceptDrag(event)) {
         return;
@@ -1137,7 +1150,11 @@ void KisView::dragMoveEvent(QDragMoveEvent *event)
           << "Urls: " << event->mimeData()->urls()
           << "Has images: " << event->mimeData()->hasImage();
 
-    if (shouldAcceptDrag(event)) {
+    if (KisStudioGroups::takes(event)) {
+        d->colorDrop->leave();
+        event->setDropAction(Qt::CopyAction);
+        event->accept();
+    } else if (shouldAcceptDrag(event)) {
         KoColor color;
         if (image() && KisColorDrop::carriesColor(event->mimeData()) && KisColorDrop::colorOf(event->mimeData(), &color)) {
             if (event->keyboardModifiers() == Qt::NoModifier) {

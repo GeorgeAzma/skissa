@@ -167,32 +167,48 @@ private:
         static QPointer<QWidget> target;
         static QMimeData data;
         data.clear();
+        Qt::KeyboardModifiers held = Qt::NoModifier;
         if (phase >= 8) {
             phase -= 3;
             const QStringList items = qEnvironmentVariable("KRITA_DEV_ITEMS").split(QLatin1Char(';'));
-            data.setData(KisStudioShortcuts::itemMimeType(), items.value(rgb.blue()).toUtf8());
+            QString item = items.value(rgb.blue());
+            // "alt+" before it: with Alt held
+            if (item.startsWith(QLatin1String("alt+"))) {
+                item = item.mid(4);
+                held = Qt::AltModifier;
+            }
+            data.setData(KisStudioShortcuts::itemMimeType(), item.toUtf8());
         } else {
             data.setColorData(rgb);
         }
+        static QPointer<QWidget> entered;
         QWidget *under = window->childAt(windowPos);
-        while (under && !under->acceptDrops()) under = under->parentWidget();
-        if (phase == 7 || under != target) {
+        if (phase == 7 || !target || under != entered) {
             if (target) {
                 QDragLeaveEvent leave;
                 QApplication::sendEvent(target, &leave);
             }
             target = nullptr;
             if (phase == 7 || !under) return;
-            target = under;
-            QDragEnterEvent enter(target->mapFrom(window, windowPos), Qt::CopyAction | Qt::MoveAction, &data, Qt::LeftButton, Qt::NoModifier);
-            QApplication::sendEvent(target, &enter);
+            // up to the first that takes it, as Qt does
+            entered = under;
+            for (; under && !under->isWindow(); under = under->parentWidget()) {
+                if (!under->acceptDrops()) continue;
+                QDragEnterEvent enter(under->mapFrom(window, windowPos), Qt::CopyAction | Qt::MoveAction, &data, Qt::LeftButton, held);
+                enter.ignore();
+                QApplication::sendEvent(under, &enter);
+                if (!enter.isAccepted()) continue;
+                target = under;
+                break;
+            }
+            if (!target) return;
         }
         const QPoint pos = target->mapFrom(window, windowPos);
         if (phase == 5) {
-            QDragMoveEvent move(pos, Qt::CopyAction | Qt::MoveAction, &data, Qt::LeftButton, Qt::NoModifier);
+            QDragMoveEvent move(pos, Qt::CopyAction | Qt::MoveAction, &data, Qt::LeftButton, held);
             QApplication::sendEvent(target, &move);
         } else {
-            QDropEvent drop(pos, Qt::CopyAction | Qt::MoveAction, &data, Qt::LeftButton, Qt::NoModifier);
+            QDropEvent drop(pos, Qt::CopyAction | Qt::MoveAction, &data, Qt::LeftButton, held);
             QApplication::sendEvent(target, &drop);
             target = nullptr;
         }

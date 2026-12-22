@@ -87,6 +87,8 @@
 #include "KisSettingsRegistry.h"
 #include "KisSkissaUpdater.h"
 #include "KisStudioBarButtons.h"
+#include "KisStudioGroups.h"
+#include "KisStudioItems.h"
 #include "KisStudioBrushTweaks.h"
 #include "KisSettingsTransfer.h"
 #include "KisStudioBrushEditor.h"

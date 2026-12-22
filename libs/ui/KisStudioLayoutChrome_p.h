@@ -42,10 +42,15 @@ public:
     std::function<void(QDockWidget *above)> separated;
     /// One of its panels was shown or hidden
     std::function<void()> shownChanged;
+    /// The items the artist put at the foot of \p dock, or null
+    std::function<KisStudioBarButtons *(const QDockWidget *dock)> itemsOf;
+    /// An item was dropped on \p dock, which has no use for it itself
+    std::function<void(const QDockWidget *dock, QDropEvent *event)> itemDropped;
 
     explicit PanelStack(QWidget *parent)
         : QWidget(parent)
     {
+        setAcceptDrops(true);
         m_timer.setSingleShot(true);
         m_timer.setInterval(0);
         QObject::connect(&m_timer, &QTimer::timeout, this, [this]() { relayout(true); });
@@ -100,7 +105,7 @@ public:
         int shown = 0;
         for (QDockWidget *dock : panels()) {
             if (dock->isHidden()) continue;
-            total += measure(dock).want;
+            total += measure(dock).want + itemsHeight(dock);
             shown++;
         }
         // a handle under the last one too, so it can be made taller
@@ -140,12 +145,58 @@ protected:
         if (event->oldSize().width() != width()) later();
     }
 
+    // what the panel under it has no use for: it goes to the panel's foot
+    void dragEnterEvent(QDragEnterEvent *event) override
+    {
+        if (!KisStudioItems::keyOf(event->mimeData()).isEmpty()) event->acceptProposedAction();
+    }
+
+    void dragMoveEvent(QDragMoveEvent *event) override
+    {
+        const QDockWidget *dock = dockAt(event->pos());
+        event->setAccepted(dock);
+        if (!m_dropMark) m_dropMark = new DropMark(this);
+        if (dock) m_dropMark->showAt(dock->geometry());
+        else m_dropMark->hide();
+    }
+
+    void dragLeaveEvent(QDragLeaveEvent *) override
+    {
+        if (m_dropMark) m_dropMark->hide();
+    }
+
+    void dropEvent(QDropEvent *event) override
+    {
+        if (m_dropMark) m_dropMark->hide();
+        const QDockWidget *dock = dockAt(event->pos());
+        if (dock && itemDropped) itemDropped(dock, event);
+    }
+
 private:
     struct Measure {
         int want {0};
         int minimum {0};
         bool byHand {false};
     };
+
+    static bool isFolded(const QDockWidget *dock) { return dock->widget() && dock->widget()->property("studioFolded").toBool(); }
+
+    /// The panel at \p pos, open, or the one whose items are there
+    QDockWidget *dockAt(const QPoint &pos) const
+    {
+        QDockWidget *found = nullptr;
+        for (QDockWidget *dock : panels()) {
+            if (!dock->isHidden() && dock->y() <= pos.y()) found = dock;
+        }
+        return found && !isFolded(found) ? found : nullptr;
+    }
+
+    /// The height of the items at the foot of \p dock, laid out for the stack's width
+    int itemsHeight(const QDockWidget *dock) const
+    {
+        KisStudioBarButtons *items = itemsOf && !isFolded(dock) ? itemsOf(dock) : nullptr;
+        return items ? items->fitWidth(width() - 2 * KisModernStyle::space2) + KisModernStyle::space1 : 0;
+    }
 
     /// \p dock's main scroll area (mainScrollArea()), kept: a drag measures every panel at each move. Looked for
     /// again once it is gone, hidden or out of the panel, or the panel holds other contents
@@ -165,7 +216,7 @@ private:
         QWidget *title = dock->titleBarWidget();
         // none on the only panel of a group, whose grip moves and folds it instead (see PanelGrip::setAlone())
         const int titleHeight = title && !title->isHidden() ? qMax(title->height(), title->minimumHeight()) : 0;
-        if (dock->widget() && dock->widget()->property("studioFolded").toBool()) {
+        if (isFolded(dock)) {
             m.want = m.minimum = titleHeight;
             return m;
         }
@@ -211,10 +262,12 @@ private:
             if (!dock->isHidden()) shown << dock;
         }
         QVector<Measure> sizes;
+        QVector<int> feet;
         int total = shown.size() * gap();
         for (QDockWidget *dock : shown) {
             sizes << measure(dock);
-            total += sizes.last().want;
+            feet << itemsHeight(dock);
+            total += sizes.last().want + feet.last();
         }
         // measured again after the column was sized: it follows
         if (total != m_wanted && m_passes < 3) {
@@ -264,6 +317,14 @@ private:
             const QRect place(0, y, width(), sizes[i].want);
             if (dock->geometry() != place) dock->setGeometry(place);
             y += sizes[i].want;
+            if (itemsOf) {
+                if (KisStudioBarButtons *items = itemsOf(dock)) {
+                    if (items->parentWidget() != this) items->setParent(this);
+                    items->setGeometry(KisModernStyle::space2, y, width() - 2 * KisModernStyle::space2, qMax(0, feet[i] - KisModernStyle::space1));
+                    items->setVisible(feet[i] > 0);
+                    y += feet[i];
+                }
+            }
             PanelHandle *handle = m_handles[i];
             handle->setVisible(true);
             handle->setGeometry(0, y, width(), gap());
@@ -291,6 +352,12 @@ private:
             y += gap();
         }
         for (int i = shown.size(); i < m_handles.size(); i++) m_handles[i]->hide();
+        if (itemsOf) {
+            for (QDockWidget *dock : panels()) {
+                KisStudioBarButtons *items = dock->isHidden() ? itemsOf(dock) : nullptr;
+                if (items && items->parentWidget() == this) items->hide();
+            }
+        }
         if (m_remeasure && m_passes < 3) {
             m_passes++;
             m_timer.start();
@@ -376,6 +443,7 @@ private:
     };
     QHash<const QDockWidget *, FoundArea> m_scrollAreas;
     QList<PanelHandle *> m_handles;
+    DropMark *m_dropMark {nullptr};
     QList<QPointer<QAbstractItemModel>> m_models;
     Watcher *m_watcher {nullptr};
     QPointer<QDockWidget> m_dragged;

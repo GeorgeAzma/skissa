@@ -33,6 +33,13 @@ public:
     QSize minimumSize() const override;
     void setGeometry(const QRect &rect) override;
 
+    /// Whether item \p index has a line of the strip to itself
+    bool fillsLine(int index) const;
+    /// The item something dropped at \p pos goes before, or count() for after the last
+    int indexAt(const QPoint &pos) const;
+    /// The bar, \p thickness thick, that shows a place before item \p index
+    QRect markBefore(int index, int thickness) const;
+
 private:
     /// The items' places as if the strip stood, from its top left; \p length: how long it comes out
     QVector<QRect> places(int *length) const;

@@ -28,6 +28,9 @@ bool isPicked(const QString &key);
 /// Whether \p key has a picture of its own (a brush's stroke, a pattern, a gradient)
 bool hasPicture(const QString &key);
 
+/// Whether the color at \p index stands among enough others in a row to be a palette, shown as small drops
+bool inPalette(const QStringList &items, int index);
+
 /// A pinned color's icon: a round drop of paint like the color chip's, with a faint edge so white and black show
 QIcon dropIcon(const QColor &color);
 /// A picture as a rounded tile of \p side

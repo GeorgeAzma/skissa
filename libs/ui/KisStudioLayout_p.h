@@ -28,6 +28,7 @@ struct KisStudioLayout::Private
     QPointer<QToolButton> addPanelButton;
     /// The tool rail, with the color chip under its tools
     QPointer<QWidget> brushRail;
+    QPointer<KisStudioGroups> floatingGroups;
     QPointer<KisStudioToolRail> toolRail;
     QPointer<QWidget> windowHandle;
     /// Holds the tool chip, the tool options, size and opacity

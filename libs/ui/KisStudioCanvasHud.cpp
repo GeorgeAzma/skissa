@@ -241,54 +241,6 @@ struct KisStudioCanvasHud::Private
         return QRect(margin, margin, area->width() - 2 * margin - hud->width(), area->height() - 2 * margin - hud->height() - timeline);
     }
 
-    /// What it keeps off: the bars, the tool rail and the groups of panels over the canvas, where they are going
-    QVector<QRect> taken(const QWidget *hud) const
-    {
-        static const QStringList pills = {QStringLiteral("studioToolRail"), QStringLiteral("studioPanels"), QStringLiteral("studioFarPanels"),
-                                          QStringLiteral("studioTopPill"), QStringLiteral("studioWindowPill"), QStringLiteral("studioWindowHandle")};
-        QVector<QRect> rects;
-        for (QObject *child : hud->parentWidget()->children()) {
-            auto *widget = qobject_cast<QWidget *>(child);
-            if (!widget || widget == hud || widget->isHidden()) continue;
-            const QString name = widget->objectName();
-            if (!pills.contains(name) && !name.startsWith(QLatin1String("studioPanelGroup"))) continue;
-            // a group gliding somewhere is already there
-            const QRect target = widget->property("studioTarget").toRect();
-            rects << (target.isValid() ? target : widget->geometry());
-        }
-        return rects;
-    }
-
-    /// \p wanted moved the least it takes to be clear of \p taken, its corner within \p room
-    static QRect clearOf(const QRect &wanted, const QVector<QRect> &taken, const QRect &room)
-    {
-        auto clear = [&taken](const QRect &at) {
-            for (const QRect &them : taken) {
-                if (them.intersects(at)) return false;
-            }
-            return true;
-        };
-        if (clear(wanted)) return wanted;
-        // beside, above or below any of them, or in a corner two of them make
-        const int gap = 6;
-        QVector<int> xs{wanted.x()};
-        QVector<int> ys{wanted.y()};
-        for (const QRect &them : taken) {
-            xs << them.right() + 1 + gap << them.left() - gap - wanted.width();
-            ys << them.bottom() + 1 + gap << them.top() - gap - wanted.height();
-        }
-        QRect best;
-        for (int x : qAsConst(xs)) {
-            for (int y : qAsConst(ys)) {
-                if (x < room.left() || x > room.left() + room.width() || y < room.top() || y > room.top() + room.height()) continue;
-                const QRect at(QPoint(x, y), wanted.size());
-                if (!clear(at)) continue;
-                if (best.isNull() || (at.topLeft() - wanted.topLeft()).manhattanLength() < (best.topLeft() - wanted.topLeft()).manhattanLength()) best = at;
-            }
-        }
-        return best.isNull() ? wanted : best;
-    }
-
     QAction *action(const char *name) const
     {
         return mainWindow->actionCollection()->action(QLatin1String(name));
@@ -705,7 +657,7 @@ void KisStudioCanvasHud::reposition()
     const QSize grown = KisStudioLayout::spotGrowth(this);
     const QPoint wanted(room.left() + KisStudioLayout::spotOffset(d->spot.x(), room.width(), grown.width()),
                         room.top() + KisStudioLayout::spotOffset(d->spot.y(), room.height(), grown.height()));
-    const QRect at = Private::clearOf(QRect(wanted, size()), d->taken(this), room);
+    const QRect at = KisStudioLayout::clearOfOthers(this, QRect(wanted, size()), room);
     d->glide->moveTo(at.topLeft(), d->byPointer);
     KisStudioLayout::keepAbove(this);
 }
