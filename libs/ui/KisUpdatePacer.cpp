@@ -432,6 +432,11 @@ private:
 
     void deliver()
     {
+        // Qt posts a window's repaint at low priority, so what the last move changed (the overview's box) may still be on its way:
+        // taken now, it goes into the window's frame, not the canvas's, where every panel would be painted again
+        for (const QPointer<QWidget> &canvas : QHash<QWidget *, QPointer<QWidget>>(m_canvases)) {
+            if (canvas) QCoreApplication::sendPostedEvents(canvas->window(), QEvent::UpdateRequest);
+        }
         const QHash<QWidget *, QPointer<QWidget>> waiting = m_waiting;
         m_waiting.clear();
         const QHash<QWidget *, QPointer<QWidget>> canvases = m_canvases;

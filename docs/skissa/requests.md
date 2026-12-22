@@ -8,7 +8,7 @@ The owner: do everything left here in this order, without waiting for builds or 
 2. Tools by intent (decision 8, `tools-plan.md` step 5): done (Dec 23). The owner to say whether Crop should stay a tool of its own (it does for now, why is in the plan).
 3. A fresh UI tour (`KRITA_DEV_TOUR`) and the old UI it finds (`backlog.md`, "Old UI to retire"), with the rounded-corner and antialiasing sweep and Settings text that a picture says better.
 4. Never seen working, check in the app: the timeline (dragging its top edge, a flat rail or the top bar at the bottom), recording a mouse button on the Keys page, a pinned "Record time-lapse" button while recording, an old profile tidied at first load.
-5. Canvas speed: panels repainting whole in canvas frames while the overview's view box moves.
+5. Canvas speed: panels repainting whole in canvas frames while the overview's view box moves: done (Dec 23; a pan had 100 such frames in 665, now 3 in 744, each the overview's own).
 
 Waits for the owner:
 - The pressure filter (decision 3), tuned offline on the owner's strokes: waits for them to switch on Settings > Pen > Record pen strokes, draw for some days (slow and fast, light and heavy) and say so. The file is `pen-strokes.csv` in the profile folder (`small-systems.md`, Pen recording).
