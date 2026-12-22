@@ -24,6 +24,9 @@ KRITAUI_EXPORT void hideFaded(QWidget *widget);
 KRITAUI_EXPORT bool isShown(const QWidget *widget);
 /// Ends a fade where it is, at full opacity, leaving \p widget shown or hidden as it is now.
 KRITAUI_EXPORT void stopFade(QWidget *widget);
+/// Fades \p widget until only a trace of it shows, and back; it stays where it is and is never hidden.
+KRITAUI_EXPORT void makeClear(QWidget *widget);
+KRITAUI_EXPORT void makeWhole(QWidget *widget);
 }
 
 #endif // KISSTUDIOMOTION_H

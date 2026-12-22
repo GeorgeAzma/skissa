@@ -343,7 +343,7 @@ QString KisStudioShortcuts::cornerBadgeText(const QKeySequence &sequence)
     return badgeText(sequence);
 }
 
-void KisStudioShortcuts::paintBadge(QPainter &painter, const QRect &rect, const QString &text, const QPalette &palette)
+void KisStudioShortcuts::paintBadge(QPainter &painter, const QRect &rect, const QString &text, const QPalette &palette, bool quiet)
 {
     if (text.isEmpty()) {
         return;
@@ -358,7 +358,14 @@ void KisStudioShortcuts::paintBadge(QPainter &painter, const QRect &rect, const 
     const QFontMetricsF metrics(font);
     const qreal height = metrics.height() + 2.5;
     const qreal width = qMax(height, metrics.horizontalAdvance(text) + 6);
-    KisModernStyle::drawKeyCap(&painter, QRectF(rect.right() - width, rect.bottom() - height, width, height), font, text, palette);
+    const QRectF cap(rect.right() - width, rect.bottom() - height, width, height);
+    if (quiet) {
+        painter.setFont(font);
+        painter.setPen(KisModernStyle::secondaryInk(palette.color(QPalette::WindowText)));
+        painter.drawText(cap, Qt::AlignCenter, text);
+        return;
+    }
+    KisModernStyle::drawKeyCap(&painter, cap, font, text, palette);
 }
 
 QList<QAction *> KisStudioShortcuts::allActions(KisMainWindow *mainWindow)

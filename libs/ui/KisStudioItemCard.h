@@ -30,7 +30,7 @@ QString badgeText(const QKeySequence &sequence);
 QString cornerBadgeText(const QKeySequence &sequence);
 
 /// Paints a small key cap in the bottom right corner of \p rect
-void paintBadge(QPainter &painter, const QRect &rect, const QString &text, const QPalette &palette);
+void paintBadge(QPainter &painter, const QRect &rect, const QString &text, const QPalette &palette, bool quiet = false);
 
 /// Sets and saves \p sequence (empty clears it) as \p action's shortcut; returns the name of the action it was taken from, if any
 QString assign(KisMainWindow *mainWindow, QAction *action, const QKeySequence &sequence);

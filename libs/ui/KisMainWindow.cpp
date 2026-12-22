@@ -174,6 +174,7 @@
 #include "KisStudioFind.h"
 #include "KisStudioHoldKeys.h"
 #include "KisStudioRings.h"
+#include "KisStudioUndoPlace.h"
 #include "KisSettingsRegistry.h"
 #include "KisSettingsUndo.h"
 #include <config-qmdiarea-always-show-subwindow-title.h>
@@ -1660,6 +1661,7 @@ bool KisMainWindow::saveDocument(KisDocument *document, bool saveas, bool isExpo
 void KisMainWindow::undo()
 {
     if (activeView()) {
+        KisStudioUndoPlace::watch(activeView());
         activeView()->document()->undoStack()->undo();
     } else {
         // no image: settings' changes still go back
@@ -1670,6 +1672,7 @@ void KisMainWindow::undo()
 void KisMainWindow::redo()
 {
     if (activeView()) {
+        KisStudioUndoPlace::watch(activeView());
         activeView()->document()->undoStack()->redo();
     } else {
         KisSettingsUndo::redoSettings();

@@ -786,6 +786,13 @@ public:
         update();
     }
 
+    /// Its colors as parts of one swatch: a small difference shows best where two colors touch
+    void setJoined()
+    {
+        m_joined = true;
+        update();
+    }
+
 protected:
     void paintEvent(QPaintEvent *) override
     {
@@ -793,6 +800,16 @@ protected:
         painter.setRenderHint(QPainter::Antialiasing, true);
         QColor border = palette().color(QPalette::WindowText);
         border.setAlphaF(0.18);
+        if (m_joined && shownCount() > 0) {
+            const QPainterPath whole = KisModernStyle::squircle(QRectF(0, 0, chipRect(shownCount() - 1).right(), m_chip).adjusted(0.5, 0.5, -0.5, -0.5), KisModernStyle::cornerRadius);
+            for (int i = 0; i < shownCount(); i++) {
+                QPainterPath part;
+                part.addRect(chipRect(i));
+                painter.fillPath(whole.intersected(part), m_colors[i]);
+            }
+            painter.strokePath(whole, QPen(border, 1));
+            return;
+        }
         painter.setPen(QPen(border, 1));
         for (int i = 0; i < shownCount(); i++) {
             painter.setBrush(m_colors[i]);
@@ -833,9 +850,12 @@ private:
     int m_pressed {-1};
     QPoint m_pressAt;
 
-    QRectF chipRect(int i) const { return QRectF(i * (m_chip + 4), 0, m_chip, m_chip); }
+    int gap() const { return m_joined ? 0 : KisModernStyle::space1; }
+    QRectF chipRect(int i) const { return QRectF(i * (m_chip + gap()), 0, m_chip, m_chip); }
     /// How many chips fit
-    int shownCount() const { return qMin(int(m_colors.size()), (width() + 4) / (m_chip + 4)); }
+    int shownCount() const { return qMin(int(m_colors.size()), (width() + gap()) / (m_chip + gap())); }
+
+    bool m_joined {false};
 
     int m_chip;
     QVector<QColor> m_colors;
@@ -1716,7 +1736,8 @@ KisStudioColorPanel::KisStudioColorPanel()
     auto *row = new QHBoxLayout();
     row->setSpacing(KisModernStyle::space2);
     d->currentRow = new Swatches(22, contents);
-    d->currentRow->setFixedWidth(22 * 2 + 4);
+    d->currentRow->setJoined();
+    d->currentRow->setFixedWidth(22 * 2);
     d->currentRow->setToolTip(i18nc("@info:tooltip", "Current and previous color"));
     row->addWidget(d->currentRow);
     d->recentRow = new Swatches(16, contents);

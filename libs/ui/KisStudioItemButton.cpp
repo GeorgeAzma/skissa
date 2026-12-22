@@ -18,6 +18,7 @@
 #include <QtMath>
 
 #include <KisModernStyle.h>
+#include <KisTouchMode.h>
 #include <klocalizedstring.h>
 
 #include "KisStudioItemCard.h"
@@ -141,7 +142,10 @@ void KisStudioItemButton::paintEvent(QPaintEvent *event)
     if (!showsKey) return;
     QAction *keyed = shortcutAction && !shortcutAction->shortcut().isEmpty() ? shortcutAction.data() : (placeAction ? placeAction() : nullptr);
     if (keyed && !keyed->shortcut().isEmpty()) {
-        KisStudioShortcuts::paintBadge(painter, rect(), KisStudioShortcuts::cornerBadgeText(keyed->shortcut()), palette());
+        // a plain letter at rest, a key while pointed at: a column of caps outweighs the icons they belong to.
+        // On a color or a picture only the cap reads
+        const bool quiet = !underMouse() && !tint.isValid() && !picture && !isChecked() && !KisTouchMode::isActive();
+        KisStudioShortcuts::paintBadge(painter, rect(), KisStudioShortcuts::cornerBadgeText(keyed->shortcut()), palette(), quiet);
     }
 }
 

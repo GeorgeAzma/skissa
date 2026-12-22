@@ -103,6 +103,8 @@ protected:
 private:
     qreal fraction() const;
     qreal fractionOf(qreal value) const;
+    /// Whether its default has a place on the bar to show and to rest at
+    bool hasDefaultMark() const;
     /// Where \p value lies along the bar (0 to 1 within the range, beyond it outside), and the value at a place
     qreal placeOf(qreal value) const;
     qreal valueOfPlace(qreal place) const;

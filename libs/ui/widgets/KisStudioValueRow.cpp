@@ -35,6 +35,8 @@
 namespace {
 
 constexpr int glyphWidth = 18;
+/// How far a drag moves past the default before it goes on, in pixels
+constexpr qreal defaultRest = 5;
 constexpr int glyphHeight = 12;
 
 int eventX(QMouseEvent *event)
@@ -285,6 +287,14 @@ bool KisStudioValueRow::offAtZero() const
     return m_range.size && m_range.minimum == 0 && m_range.maximum > 0;
 }
 
+bool KisStudioValueRow::hasDefaultMark() const
+{
+    if (qIsNaN(m_default) || !m_draggable || m_inactive || m_range.angle) return false;
+    // at an end it is found by dragging all the way
+    const qreal place = placeOf(m_default);
+    return place > 0.01 && place < 0.99;
+}
+
 qreal KisStudioValueRow::placeOf(qreal value) const
 {
     const qreal low = m_range.minimum;
@@ -382,6 +392,20 @@ void KisStudioValueRow::paintEvent(QPaintEvent *)
         const qreal to = fraction();
         painter.fillRect(QRectF(box.left() + box.width() * qMin(from, to), box.top(), box.width() * qAbs(to - from), box.height()), bar);
         painter.restore();
+    }
+    if (hasDefaultMark() && !m_editing && (m_dragging || revealed()) && qAbs(placeOf(m_value) - placeOf(m_default)) > 0.005) {
+        // where a right click puts it back
+        QColor mark = ink;
+        mark.setAlphaF(0.45);
+        painter.setPen(QPen(mark, KisModernStyle::hairline, Qt::SolidLine, Qt::RoundCap));
+        const qreal place = placeOf(m_default);
+        if (m_upright) {
+            const qreal y = box.bottom() - box.height() * place;
+            painter.drawLine(QPointF(box.right() - 5, y), QPointF(box.right() - 2, y));
+        } else {
+            const qreal x = box.left() + box.width() * place;
+            painter.drawLine(QPointF(x, box.bottom() - 5), QPointF(x, box.bottom() - 2));
+        }
     }
     if (m_selected) {
         painter.setPen(QPen(palette().color(QPalette::Highlight), 1.5));
@@ -531,7 +555,15 @@ void KisStudioValueRow::mouseMoveEvent(QMouseEvent *event)
         m_pressValue = qIsNaN(m_dragged) ? m_value : m_dragged;
     }
     // the bar's edge follows the pointer, at the scale the bar is drawn in
-    const qreal moved = (x - m_pressX) / (m_upright ? 160.0 : qMax<qreal>(40, width())) * (fine ? KisValueSteps::fine : 1.0);
+    const qreal length = m_upright ? 160.0 : qMax<qreal>(40, width());
+    qreal travel = x - m_pressX;
+    if (!fine && hasDefaultMark()) {
+        // it rests a moment on its default and goes on from there, so no value beside it is out of reach
+        const qreal toDefault = (placeOf(m_default) - placeOf(m_pressValue)) * length;
+        const qreal past = toDefault > 0 ? travel - toDefault : toDefault - travel;
+        if (qAbs(toDefault) > 1 && past > 0) travel = toDefault + (toDefault > 0 ? 1 : -1) * qMax<qreal>(0, past - defaultRest);
+    }
+    const qreal moved = travel / length * (fine ? KisValueSteps::fine : 1.0);
     const qreal next = valueOfPlace(placeOf(m_pressValue) + moved);
     // the bar follows the pointer at every move, though the value only changes at its steps
     const qreal shown = qBound(m_range.minimum, next, m_range.maximum);

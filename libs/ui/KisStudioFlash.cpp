@@ -12,9 +12,11 @@
 #include <QPainter>
 #include <QPointer>
 #include <QVariantAnimation>
+#include <QAbstractItemView>
 #include <QWidget>
 
 #include <KisModernStyle.h>
+#include <kis_node.h>
 
 namespace
 {
@@ -27,13 +29,13 @@ const char *const lightName = "studioFlashLight";
 class Light : public QWidget
 {
 public:
-    explicit Light(QWidget *target)
+    explicit Light(QWidget *target, const QRect &rect)
         : QWidget(target)
     {
         setObjectName(QLatin1String(lightName));
         setAttribute(Qt::WA_TransparentForMouseEvents);
         setAttribute(Qt::WA_NoSystemBackground);
-        setGeometry(target->rect());
+        setGeometry(rect);
         auto *fade = new QVariantAnimation(this);
         fade->setStartValue(1.0);
         fade->setEndValue(0.0);
@@ -95,18 +97,47 @@ QWidget *shown(QWidget *from, const char *name)
     return nullptr;
 }
 
-bool flash(QWidget *target)
+static bool flash(QWidget *target, const QRect &rect)
 {
-    if (!target || !target->isVisible()) return false;
+    if (!target || !target->isVisible() || rect.isEmpty()) return false;
     // one light at a time: a key held down lights it again from full
     Q_FOREACH (QWidget *old, target->findChildren<QWidget *>(QLatin1String(lightName), Qt::FindDirectChildrenOnly)) old->deleteLater();
-    new Light(target);
+    new Light(target, rect);
     return true;
+}
+
+bool flash(QWidget *target)
+{
+    return target && flash(target, target->rect());
 }
 
 bool flash(QWidget *from, const char *name)
 {
     return flash(shown(from, name));
+}
+
+KisNodeSP blockedBy(KisNodeSP node)
+{
+    KisNodeSP blocking = node;
+    // the root is no row
+    for (KisNodeSP group = node ? node->parent() : nullptr; group && group->parent(); group = group->parent()) {
+        if (!group->visible() || group->userLocked()) blocking = group;
+    }
+    return blocking;
+}
+
+void flashBlocked(QWidget *from, KisNodeSP node)
+{
+    auto *list = qobject_cast<QAbstractItemView *>(shown(from, "listLayers"));
+    if (!list || !node) return;
+    // the list's rows are nested as the layers are
+    const KisNodeSP blocking = blockedBy(node);
+    QModelIndex row = list->currentIndex();
+    for (KisNodeSP at = node; row.isValid() && at && at != blocking; at = at->parent()) row = row.parent();
+    if (!row.isValid()) return;
+    list->scrollTo(row);
+    const QRect place = list->visualRect(row);
+    flash(list->viewport(), QRect(0, place.y(), list->viewport()->width(), place.height()));
 }
 
 } // namespace KisStudioFlash

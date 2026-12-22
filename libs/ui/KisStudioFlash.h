@@ -8,6 +8,8 @@
 
 #include "kritaui_export.h"
 
+#include <kis_types.h>
+
 class QWidget;
 
 /**
@@ -23,6 +25,11 @@ KRITAUI_EXPORT QWidget *shown(QWidget *from, const char *name);
 KRITAUI_EXPORT bool flash(QWidget *target);
 /// Lights the widget named \p name in \p from's window; false when there is none on screen
 KRITAUI_EXPORT bool flash(QWidget *from, const char *name);
+/// Lights the row, in the layer list of \p from's window, of what keeps \p node (the current layer) from being painted
+/// on: itself, or the locked or hidden group it is in
+KRITAUI_EXPORT void flashBlocked(QWidget *from, KisNodeSP node);
+/// \p node itself, or the outermost group around it that is locked or hidden
+KRITAUI_EXPORT KisNodeSP blockedBy(KisNodeSP node);
 }
 
 #endif

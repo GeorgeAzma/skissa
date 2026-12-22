@@ -16,6 +16,8 @@
 namespace {
 
 const char *const fadingOutProperty = "studioFadingOut";
+/// How much of a widget made clear still shows, so it isn't taken for gone
+constexpr qreal trace = 0.12;
 const char *const clickThroughProperty = "studioFadeClickThrough";
 
 /// Lets clicks pass through a child widget while it fades out; windows are left to the system.
@@ -96,14 +98,14 @@ void fade(QWidget *widget, qreal to, int duration, bool hideAtEnd)
     QObject::connect(animation, &QVariantAnimation::valueChanged, widget, [target](const QVariant &value) {
         if (target) setOpacity(target, value.toReal());
     });
-    QObject::connect(animation, &QVariantAnimation::finished, widget, [target, hideAtEnd]() {
+    QObject::connect(animation, &QVariantAnimation::finished, widget, [target, hideAtEnd, to]() {
         if (!target) return;
         if (hideAtEnd) {
             target->hide();
             target->setProperty(fadingOutProperty, false);
             setClickThrough(target, false);
         }
-        settle(target);
+        if (hideAtEnd || to >= 1.0) settle(target);
     });
     animation->start(QAbstractAnimation::DeleteWhenStopped);
 }
@@ -154,6 +156,23 @@ void KisStudioMotion::hideFaded(QWidget *widget)
     widget->setProperty(fadingOutProperty, true);
     setClickThrough(widget, true);
     fade(widget, 0.0, KisModernStyle::exitDuration, true);
+}
+
+void KisStudioMotion::makeClear(QWidget *widget)
+{
+    if (!isShown(widget) || !canFade(widget)) return;
+    fade(widget, trace, KisModernStyle::exitDuration, false);
+}
+
+void KisStudioMotion::makeWhole(QWidget *widget)
+{
+    // one hidden meanwhile is shown whole next time
+    if (!widget || widget->property(fadingOutProperty).toBool()) return;
+    if (!widget->isVisible()) {
+        stopFade(widget);
+        return;
+    }
+    if (currentOpacity(widget) < 1.0) fade(widget, 1.0, KisModernStyle::enterDuration, false);
 }
 
 bool KisStudioMotion::isShown(const QWidget *widget)

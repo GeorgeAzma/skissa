@@ -50,6 +50,7 @@
 #include "KisView.h"
 #include "KisViewManager.h"
 #include "KisStudioSolo.h"
+#include "KisStudioViewGlide.h"
 #include "kis_node_manager.h"
 #include "kis_canvas_resource_provider.h"
 #include "kis_image.h"
@@ -252,6 +253,49 @@ struct KisStudioCanvasHud::Private
             found->trigger();
         }
     }
+
+    /// The whole picture upright, and back to the place it was called from
+    QPointer<QAction> fit;
+    QPointer<KisView> wholeOf;
+    KisStudioViewGlide::Place whole;
+    KisStudioViewGlide::Place before;
+
+    bool seesWhole() const
+    {
+        if (!wholeOf || wholeOf != mainWindow->activeView()) return false;
+        KisStudioViewGlide::Place place = whole;
+        // still fitted when a panel or the window made it another size
+        const KisStudioViewGlide::Place now = KisStudioViewGlide::placeOf(wholeOf);
+        if (now.mode == whole.mode && now.mode != KoZoomMode::ZOOM_CONSTANT) place.zoom = now.zoom;
+        return KisStudioViewGlide::isAt(wholeOf, place);
+    }
+
+    void leftWhole()
+    {
+        if (fit && fit->isChecked() && !seesWhole()) fit->setChecked(false);
+    }
+
+    void toggleWhole()
+    {
+        KisView *view = mainWindow->activeView();
+        if (!view) {
+            fit->setChecked(false);
+            return;
+        }
+        if (seesWhole()) {
+            fit->setChecked(false);
+            KisStudioViewGlide::goTo(view, before);
+            return;
+        }
+        before = KisStudioViewGlide::placeOf(view);
+        KisStudioViewGlide::glide(view, [this]() {
+            trigger("reset_canvas_rotation");
+            trigger("zoom_to_fit");
+        });
+        wholeOf = view;
+        whole = KisStudioViewGlide::placeOf(view);
+        fit->setChecked(true);
+    }
 };
 
 KisStudioCanvasHud::KisStudioCanvasHud(KisMainWindow *mainWindow)
@@ -415,16 +459,16 @@ KisStudioCanvasHud::KisStudioCanvasHud(KisMainWindow *mainWindow)
     connect(kritaCheck, &QAction::triggered, this, [mainWindow]() {
         KisStudioKritaCheck::show(mainWindow->viewManager());
     });
-    // the whole picture, upright, in one key
+    // the whole picture, upright, in one key, and the same key goes back to where the work was
     auto *fit = new QAction(i18nc("@action fit the image in the view and turn it upright", "Fit and straighten"), mainWindow);
     fit->setObjectName(QStringLiteral("studio_fit_view"));
     fit->setShortcutContext(Qt::WindowShortcut);
+    fit->setCheckable(true);
     KisStudioShortcuts::restore(fit);
     mainWindow->actionCollection()->addAction(fit->objectName(), fit);
-    connect(fit, &QAction::triggered, this, [this]() {
-        d->trigger("reset_canvas_rotation");
-        d->trigger("zoom_to_fit");
-    });
+    connect(fit, &QAction::triggered, this, [this]() { d->toggleWhole(); });
+    KisStudioPeek::springBack(fit);
+    d->fit = fit;
     d->valueView = valueView;
     // looks at the picture that go when let go, if held (eventFilter)
     d->peeks = {valueView, squint};
@@ -446,7 +490,9 @@ KisStudioCanvasHud::KisStudioCanvasHud(KisMainWindow *mainWindow)
     d->rotation->setToolButtonStyle(Qt::ToolButtonTextOnly);
     d->rotation->setObjectName(QStringLiteral("studio_hud_rotation"));
     d->rotation->setToolTip(i18nc("@info:tooltip", "Rotation\nClick: straighten\nScroll: turn"));
-    connect(d->rotation, &QToolButton::clicked, this, [this]() { d->trigger("reset_canvas_rotation"); });
+    connect(d->rotation, &QToolButton::clicked, this, [this]() {
+        KisStudioViewGlide::glide(d->mainWindow->activeView(), [this]() { d->trigger("reset_canvas_rotation"); });
+    });
     layout->addWidget(d->rotation);
 
     // no menu: a click goes to 100%, and from there to fit the window; the wheel zooms
@@ -459,7 +505,8 @@ KisStudioCanvasHud::KisStudioCanvasHud(KisMainWindow *mainWindow)
     d->zoom->installEventFilter(this);
     connect(d->zoom, &QToolButton::clicked, this, [this]() {
         // what shows as 100% counts as 100%
-        d->trigger(qRound(d->zoomLevel * 100.0) == 100 ? "zoom_to_fit" : "zoom_to_100pct");
+        const char *there = qRound(d->zoomLevel * 100.0) == 100 ? "zoom_to_fit" : "zoom_to_100pct";
+        KisStudioViewGlide::glide(d->mainWindow->activeView(), [this, there]() { d->trigger(there); });
     });
     layout->addWidget(d->zoom);
 
@@ -562,7 +609,13 @@ void KisStudioCanvasHud::viewChanged()
                                       this, &KisStudioCanvasHud::updateZoom);
         d->viewConnections << connect(controller->proxyObject, &KoCanvasControllerProxyObject::documentRotationChanged,
                                       this, &KisStudioCanvasHud::updateRotation);
+        // moved on from the whole picture: the key shows it anew, from here
+        auto moved = [this]() { d->leftWhole(); };
+        d->viewConnections << connect(controller->proxyObject, &KoCanvasControllerProxyObject::effectiveZoomChanged, this, moved);
+        d->viewConnections << connect(controller->proxyObject, &KoCanvasControllerProxyObject::documentRotationChanged, this, moved);
+        d->viewConnections << connect(controller->proxyObject, &KoCanvasControllerProxyObject::canvasOffsetChanged, this, moved);
     }
+    d->leftWhole();
     if (KisCanvas2 *canvas = view->canvasBase()) {
         // the guides' button comes and goes with them
         if (KisPaintingAssistantsDecorationSP guides = canvas->paintingAssistantsDecoration()) {

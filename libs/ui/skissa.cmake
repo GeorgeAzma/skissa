@@ -121,6 +121,9 @@ set(skissa_ui_SRCS
     KisSelectionGestures.cpp
     KisStudioLayerStyles.cpp
     KisStudioPeek.cpp
+    KisStudioViewGlide.cpp
+    KisStudioUndoPlace.cpp
+    KisStudioGiveWay.cpp
     KisStudioStepName.cpp
     KisStudioTints.cpp
     KisStudioKeyHints.cpp

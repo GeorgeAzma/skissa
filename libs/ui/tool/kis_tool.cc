@@ -57,6 +57,9 @@
 #include <KisView.h>
 #include "kis_action_registry.h"
 #include "kis_tool_utils.h"
+#include "KisMainWindow.h"
+#include "KisStudioFlash.h"
+#include "KisStudioGiveWay.h"
 #include <KisOptimizedBrushOutline.h>
 
 
@@ -401,6 +404,9 @@ KisFilterConfigurationSP  KisTool::currentGenerator()
 }
 
 void KisTool::setMode(ToolMode mode) {
+    if ((mode == PAINT_MODE) != (d->m_mode == PAINT_MODE)) {
+        if (auto *kisCanvas = dynamic_cast<KisCanvas2 *>(canvas())) KisStudioGiveWay::stroke(kisCanvas->canvasWidget(), mode == PAINT_MODE);
+    }
     d->m_mode = mode;
 }
 
@@ -678,6 +684,8 @@ bool KisTool::nodeEditable()
         KisCanvas2 * kiscanvas = static_cast<KisCanvas2*>(canvas());
         QString message = KisToolUtils::nodeEditableMessage(node, blockedNoIndirectPainting);
         kiscanvas->viewManager()->showFloatingMessage(message, KisIconUtils::loadIcon("object-locked"));
+        // the message says why, the row where
+        if (!blockedNoIndirectPainting) KisStudioFlash::flashBlocked(kiscanvas->viewManager()->mainWindow(), node);
     }
     return nodeEditable;
 }
