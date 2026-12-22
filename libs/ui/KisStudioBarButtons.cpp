@@ -15,22 +15,12 @@
 #include "widgets/KisStudioValueRow.h"
 
 #include <QApplication>
-#include <QButtonGroup>
-#include <QCheckBox>
 #include <QContextMenuEvent>
 #include <QDrag>
+#include <QFrame>
 #include <QHBoxLayout>
-#include <QLabel>
-#include <QMenu>
 #include <QMimeData>
-#include <QPainter>
-#include <QSpinBox>
 #include <QTimer>
-#include <QToolButton>
-#include <QVBoxLayout>
-#include <QWidgetAction>
-
-#include <cmath>
 
 #include <KisModernStyle.h>
 #include <KoCanvasController.h>
@@ -43,8 +33,11 @@
 
 #include "KisMainWindow.h"
 #include "KisStudioFind.h"
+#include "KisStudioItemButton.h"
 #include "KisStudioItemCard.h"
-#include "KisStudioSymmetry.h"
+#include "KisStudioItems.h"
+#include "KisStudioTints.h"
+#include "KisStudioToolRail.h"
 #include "kis_icon_utils.h"
 
 namespace
@@ -54,10 +47,9 @@ const QString itemsKey = QStringLiteral("StudioBarItems");
 const QString pillItemsKey = QStringLiteral("StudioViewPillItems");
 /// Clipping to the layers below (KisStudioLayout makes it)
 const QString clipItem = QStringLiteral("action:studio_clip_below");
-const QString symmetryItem = QStringLiteral("bar:symmetry");
+const QString symmetryItem = KisStudioItems::symmetryKey();
 const QString shapesItem = QStringLiteral("action:stroke_shapes");
 const QString brushEditorItem = QStringLiteral("action:show_brush_editor");
-const QString indexMimeType = QStringLiteral("application/x-krita-studio-bar-index");
 
 /// The zoom pill's: a look at the picture flipped, in grays or blurred
 QStringList defaultPillItems()
@@ -92,108 +84,7 @@ bool paints(const QString &tool)
     return paintsWithBrush(tool) || fills.contains(tool);
 }
 
-/// Icon for a symmetry mode: mirror, radial or tile
-QIcon symmetryIcon(int mode, const QColor &ink)
-{
-    QIcon icon;
-    for (int size : {20, 40}) {
-        QPixmap pixmap(size, size);
-        pixmap.fill(Qt::transparent);
-        QPainter painter(&pixmap);
-        painter.setRenderHint(QPainter::Antialiasing, true);
-        const qreal s = size / 20.0;
-        QPen pen(ink, 1.4 * s);
-        pen.setCapStyle(Qt::RoundCap);
-        painter.setPen(pen);
-        const QPointF c(10 * s, 10 * s);
-        switch (mode) {
-        case KisStudioSymmetry::Mirror:
-            painter.drawLine(QPointF(10 * s, 3 * s), QPointF(10 * s, 17 * s));
-            painter.drawArc(QRectF(3 * s, 5 * s, 6 * s, 10 * s), 90 * 16, 180 * 16);
-            painter.drawArc(QRectF(11 * s, 5 * s, 6 * s, 10 * s), 270 * 16, 180 * 16);
-            break;
-        case KisStudioSymmetry::Radial:
-            for (int i = 0; i < 6; i++) {
-                const qreal a = i * M_PI / 3;
-                painter.drawLine(c + QPointF(2.5 * s * std::cos(a), 2.5 * s * std::sin(a)), c + QPointF(7.5 * s * std::cos(a), 7.5 * s * std::sin(a)));
-            }
-            break;
-        default:
-            for (int i = 0; i < 4; i++) {
-                painter.drawPath(KisModernStyle::squircle(QRectF((3.5 + 7 * (i % 2)) * s, (3.5 + 7 * (i / 2)) * s, 6 * s, 6 * s), 1.4 * s));
-            }
-            break;
-        }
-        painter.end();
-        icon.addPixmap(pixmap);
-    }
-    return icon;
-}
-
 const QString brushPrefix = QStringLiteral("brushsetting:");
-
-/// A button on the bar: a click runs it, a drag moves it, a right click or long press shows its card
-class BarButton : public QToolButton
-{
-public:
-    explicit BarButton(QWidget *parent)
-        : QToolButton(parent)
-    {
-        setAutoRaise(true);
-        setFocusPolicy(Qt::NoFocus);
-        setIconSize(QSize(20, 20));
-        setToolButtonStyle(Qt::ToolButtonIconOnly);
-        // its card is the bar's, with Remove, not Find's
-        setProperty("ownContextMenu", true);
-    }
-
-    std::function<void()> onCard;
-    std::function<void()> onDrag;
-
-protected:
-    void mousePressEvent(QMouseEvent *event) override
-    {
-        if (event->button() == Qt::LeftButton) {
-            m_dragged = false;
-            m_pressPos = event->pos();
-        }
-        QToolButton::mousePressEvent(event);
-    }
-
-    void mouseMoveEvent(QMouseEvent *event) override
-    {
-        // pens wobble, so only a clear move counts as a drag
-        if (!m_dragged && (event->buttons() & Qt::LeftButton)
-            && (event->pos() - m_pressPos).manhattanLength() > KisModernStyle::dragDistance(event)) {
-            m_dragged = true;
-            setDown(false);
-            if (onDrag) onDrag();
-            return;
-        }
-        QToolButton::mouseMoveEvent(event);
-    }
-
-    void mouseReleaseEvent(QMouseEvent *event) override
-    {
-        if (m_dragged) {
-            m_dragged = false;
-            setDown(false);
-            event->accept();
-            return;
-        }
-        QToolButton::mouseReleaseEvent(event);
-    }
-
-    void contextMenuEvent(QContextMenuEvent *event) override
-    {
-        event->accept();
-        if (onCard) onCard();
-    }
-
-private:
-    QPoint m_pressPos;
-    bool m_dragged {false};
-};
 
 } // namespace
 
@@ -205,19 +96,26 @@ struct KisStudioBarButtons::Private {
     QList<QWidget *> widgets;
     QList<int> widgetItem;
     QFrame *indicator {nullptr};
-    QPointer<QMenu> symmetryMenu;
     /// See setLeading()
     QPointer<QWidget> leading;
 
     /// Items that couldn't be shown yet, since the actions behind them are made after the bar
     bool missing {false};
-    /// The item being dragged was dropped back on the bar
-    bool droppedHere {false};
 
-    KisKActionCollection *actions() const
+    /// The tool rail, which knows the tools, brushes and colors in every strip; null before it is made
+    KisStudioToolRail *rail() const
     {
-        return mainWindow->actionCollection();
+        return mainWindow->findChild<KisStudioToolRail *>();
     }
+
+    /// Whether \p key can have a button here
+    bool takes(const QString &key) const
+    {
+        KisStudioFind::Item item;
+        return KisStudioToolRail::isTool(key) || key == symmetryItem || key.startsWith(KisStudioItems::gapPrefix()) || resolve(key, &item);
+    }
+
+    int iconSide() const { return place == TopBar ? 20 : 16; }
 
     QString key() const { return place == TopBar ? itemsKey : pillItemsKey; }
     QStringList defaults() const { return place == TopBar ? defaultItems() : defaultPillItems(); }
@@ -304,9 +202,13 @@ KisStudioBarButtons::KisStudioBarButtons(KisMainWindow *mainWindow, QWidget *par
         const QStringList items = KisConfig(true).readEntry<QStringList>(d->key(), d->defaults());
         if (items == d->items) return;
         d->items = items;
-        rebuild();
-        Q_EMIT sigItemsChanged();
+        changed();
     });
+    // a color given to an item, or a new theme's icons
+    connect(KisSettingsRegistry::instance(), &KisSettingsRegistry::valueChanged, this, [this](const QString &id) {
+        if (id == KisStudioTints::settingId()) rebuild();
+    });
+    connect(mainWindow, &KisMainWindow::themeChanged, this, [this]() { QTimer::singleShot(0, this, &KisStudioBarButtons::rebuild); });
     if (KoToolManager *tools = KisStudioTools::manager(mainWindow)) {
         connect(tools, &KoToolManager::changedTool, this, &KisStudioBarButtons::updateForTool);
     }
@@ -334,12 +236,29 @@ void KisStudioBarButtons::setItems(const QStringList &items)
 {
     QStringList unique;
     Q_FOREACH (const QString &item, items) {
-        if (!unique.contains(item)) unique << item;
+        if (item.startsWith(KisStudioItems::gapPrefix()) || !unique.contains(item)) unique << item;
     }
     d->items = unique;
     KisSettingsRegistry::writeItems(d->key(), d->items);
+    changed();
+}
+
+void KisStudioBarButtons::changed()
+{
     rebuild();
+    if (KisStudioToolRail *rail = d->rail()) rail->barsChanged();
     Q_EMIT sigItemsChanged();
+}
+
+void KisStudioBarButtons::showInUse()
+{
+    KisStudioToolRail *rail = d->rail();
+    if (!rail) return;
+    for (int w = 0; w < d->widgets.size(); w++) {
+        const QString key = d->items.value(d->widgetItem[w]);
+        auto *button = dynamic_cast<KisStudioItemButton *>(d->widgets[w]);
+        if (button && (KisStudioToolRail::isTool(key) || key == symmetryItem)) rail->light(button, key);
+    }
 }
 
 void KisStudioBarButtons::setLeading(QWidget *widget)
@@ -369,6 +288,8 @@ void KisStudioBarButtons::rebuild()
     d->widgetItem.clear();
 
     d->missing = false;
+    KisStudioToolRail *rail = d->rail();
+    if (rail) connect(rail, &KisStudioToolRail::toolInUseChanged, this, &KisStudioBarButtons::showInUse, Qt::UniqueConnection);
     const QString prefix = d->place == TopBar ? QStringLiteral("studio_bar_") : QStringLiteral("studio_pill_");
     for (int i = 0; i < d->items.size(); i++) {
         const QString key = d->items[i];
@@ -393,29 +314,35 @@ void KisStudioBarButtons::rebuild()
             d->widgetItem << i;
             continue;
         }
-        auto *button = new BarButton(this);
-        if (d->place == ViewPill) button->setIconSize(QSize(16, 16));
+        if (key.startsWith(KisStudioItems::gapPrefix())) {
+            auto *gap = new KisStudioGap(key.mid(KisStudioItems::gapPrefix().size()), true, d->iconSide() + 8, this);
+            gap->onRename = [this, index](const QString &name) {
+                QStringList items = d->items;
+                if (index < items.size()) items[index] = KisStudioItems::gapPrefix() + name;
+                QTimer::singleShot(0, this, [this, items]() { setItems(items); });
+            };
+            gap->onDrag = [this, index, gap]() { startDrag(index, gap, QPixmap()); };
+            d->layout->addWidget(gap);
+            d->widgets << gap;
+            d->widgetItem << i;
+            continue;
+        }
+        auto *button = new KisStudioItemButton(this);
+        button->setIconSize(QSize(d->iconSide(), d->iconSide()));
+        // the small buttons have no room for a key
+        button->showsKey = false;
         // named by its item, so Find knows the button and its shortcut
         button->setObjectName(prefix + QString(key).replace(QLatin1Char(':'), QLatin1Char('_')));
 
-        if (key == symmetryItem) {
-            // a click toggles it, a long press or right click opens its modes
-            button->setCheckable(true);
-            button->setIcon(KisIconUtils::loadIcon(QStringLiteral("studio_symmetry")));
-            button->setToolTip(i18nc("@info:tooltip", "Symmetry\nRight-click: modes"));
-            button->setChecked(KisStudioSymmetry::isOn(d->actions()));
-            button->setMenu(symmetryMenu());
-            button->setPopupMode(QToolButton::DelayedPopup);
-            button->onCard = [this, button]() { symmetryMenu()->popup(button->mapToGlobal(QPoint(0, button->height()))); };
-            connect(button, &QToolButton::clicked, this, [this, button]() {
-                KisStudioSymmetry::setOn(d->actions(), !KisStudioSymmetry::isOn(d->actions()));
-                button->setChecked(KisStudioSymmetry::isOn(d->actions()));
-            });
-            for (const char *name : {"hmirror_action", "vmirror_action"}) {
-                if (QAction *mirror = d->actions()->action(QLatin1String(name))) {
-                    connect(mirror, &QAction::toggled, button, [this, button]() { button->setChecked(KisStudioSymmetry::isOn(d->actions())); });
-                }
+        if (KisStudioToolRail::isTool(key) || key == symmetryItem) {
+            if (!rail || !rail->dress(button, key, d->iconSide() + 4)) {
+                d->missing = true;
+                delete button;
+                continue;
             }
+            connect(button, &QToolButton::clicked, this, [this, key, button]() {
+                if (KisStudioToolRail *rail = d->rail()) rail->runItem(key, button, Qt::BottomEdge);
+            });
         } else {
             KisStudioFind::Item item;
             if (!d->resolve(key, &item)) {
@@ -447,8 +374,9 @@ void KisStudioBarButtons::rebuild()
                     }
                 });
             }
-            button->onCard = [this, index]() { showCard(index); };
+            button->tint = KisStudioTints::of(key);
         }
+        button->onCard = [this, index](bool) { showCard(index); };
         button->onDrag = [this, index, button]() { startDrag(index, button, button->icon().pixmap(32, 32)); };
         d->layout->addWidget(button);
         d->widgets << button;
@@ -457,12 +385,14 @@ void KisStudioBarButtons::rebuild()
 
     // with nothing on it, a "+" to bring buttons back; the pill is added to by its right click
     if (d->widgets.isEmpty() && d->place == TopBar) {
-        auto *plus = new BarButton(this);
+        auto *plus = new KisStudioItemButton(this);
+        plus->setIconSize(QSize(d->iconSide(), d->iconSide()));
         plus->setIcon(KisIconUtils::loadIcon(QStringLiteral("list-add")));
         connect(plus, &QToolButton::clicked, this, [this, plus]() { showRestoreCard(plus->mapToGlobal(plus->rect().bottomLeft())); });
         d->layout->addWidget(plus);
     }
     if (d->leading) d->layout->insertWidget(0, d->leading);
+    showInUse();
     updateForTool();
     updateGeometry();
 }
@@ -486,6 +416,8 @@ void KisStudioBarButtons::updateForTool()
         const bool brush = brushOnly.contains(key) || key.startsWith(brushPrefix);
         d->widgets[w]->setVisible(brush ? paintsWithBrush(tool) : painting.contains(key) ? paints(tool) : true);
     }
+    // a toolbar shrunk while nothing here applied hides this widget, whose changes then don't reach it
+    if (parentWidget()) QApplication::postEvent(parentWidget(), new QEvent(QEvent::LayoutRequest));
 }
 
 void KisStudioBarButtons::showCard(int index)
@@ -495,6 +427,26 @@ void KisStudioBarButtons::showCard(int index)
         return;
     }
     const QString key = d->items.value(index);
+    auto remove = [this, index](const QString &key) {
+        QStringList items = d->items;
+        if (index < items.size() && items[index] == key) items.removeAt(index);
+        QTimer::singleShot(0, this, [this, items]() { setItems(items); });
+    };
+    KisStudioToolRail *rail = d->rail();
+    if (rail && (KisStudioToolRail::isTool(key) || key == symmetryItem)) {
+        KisStudioToolRail::Place place;
+        place.remove = remove;
+        place.become = [this](const QString &from, const QString &to) {
+            QStringList items = d->items;
+            const int at = items.indexOf(from);
+            if (at < 0) return false;
+            items[at] = to;
+            setItems(items);
+            return true;
+        };
+        rail->showItemCard(key, d->widgets[widgetIndex], place);
+        return;
+    }
     KisStudioFind::Item item;
     d->resolve(key, &item);
     auto *card = new KisStudioItemCard(d->mainWindow, item.icon, item.title, item.action);
@@ -510,11 +462,7 @@ void KisStudioBarButtons::showCard(int index)
                           }
                       }});
     card->addHeaderCommand({KisIconUtils::loadIcon(QStringLiteral("edit-delete")), i18nc("@info:tooltip", "Remove"),
-                      [this, index, key]() {
-                          QStringList items = d->items;
-                          if (index < items.size() && items[index] == key) items.removeAt(index);
-                          QTimer::singleShot(0, this, [this, items]() { setItems(items); });
-                      }});
+                      [remove, key]() { remove(key); }});
     card->popupBeside(d->widgets[widgetIndex]);
 }
 
@@ -527,16 +475,11 @@ void KisStudioBarButtons::showRestoreCard(const QPoint &globalPos, const QList<s
         if (d->items.contains(key)) continue;
         KisStudioItemCard::Choice choice;
         choice.key = key;
-        if (key == symmetryItem) {
-            choice.icon = KisIconUtils::loadIcon(QStringLiteral("krita_tool_multihand"));
-            choice.title = i18nc("@info:tooltip", "Symmetry");
-        } else {
-            KisStudioFind::Item item;
-            if (!d->resolve(key, &item)) continue;
-            choice.icon = item.icon;
-            choice.title = item.title;
-            choice.action = item.action;
-        }
+        KisStudioFind::Item item;
+        if (key == symmetryItem ? !KisStudioItems::find(d->mainWindow, key, &item) : !d->resolve(key, &item)) continue;
+        choice.icon = item.icon;
+        choice.title = item.title;
+        choice.action = item.action;
         choice.pick = [this, key]() { setItems(d->items + QStringList{key}); };
         choices << choice;
     }
@@ -573,6 +516,13 @@ void KisStudioBarButtons::contextMenuEvent(QContextMenuEvent *event)
 KisStudioBarButtons *KisStudioBarButtons::of(KisMainWindow *mainWindow)
 {
     return mainWindow ? mainWindow->findChild<KisStudioBarButtons *>(QStringLiteral("studioBarButtons")) : nullptr;
+}
+
+QStringList KisStudioBarButtons::shown(KisMainWindow *mainWindow)
+{
+    QStringList items;
+    for (KisStudioBarButtons *bar : mainWindow->findChildren<KisStudioBarButtons *>()) items << bar->d->items;
+    return items;
 }
 
 bool KisStudioBarButtons::has(KisMainWindow *mainWindow, const QString &key)
@@ -617,22 +567,36 @@ void KisStudioBarButtons::startDrag(int index, QWidget *source, const QPixmap &p
     auto *drag = new QDrag(qApp);
     auto *mime = new QMimeData();
     mime->setData(KisStudioShortcuts::itemMimeType(), dragged.toUtf8());
-    mime->setData(indexMimeType, QByteArray::number(index));
     drag->setMimeData(mime);
     if (!pixmap.isNull()) {
         drag->setPixmap(pixmap);
     }
     // dropping it off the bar removes it, unless the drag was cancelled with Esc
-    d->droppedHere = false;
-    const Qt::DropAction done = drag->exec(Qt::MoveAction);
+    KisStudioItems::carried() = {this, index, nullptr, false};
+    const Qt::DropAction done = drag->exec(Qt::MoveAction | Qt::CopyAction, Qt::MoveAction);
     drag->deleteLater();
-    if ((done == Qt::IgnoreAction && !KisModernStyle::pointerHeld()) || (done == Qt::MoveAction && !d->droppedHere)) {
+    const bool goes = KisStudioItems::leaves(this, done);
+    KisStudioItems::carried() = {};
+    if (goes) {
         QStringList items = d->items;
         if (index < items.size() && items[index] == dragged) {
             items.removeAt(index);
         }
         QTimer::singleShot(0, this, [this, items]() { setItems(items); });
     }
+}
+
+int KisStudioBarButtons::tintTargetAt(const QPoint &pos) const
+{
+    for (int w = 0; w < d->widgets.size(); w++) {
+        const QRect r = d->widgets[w]->geometry();
+        const QString key = d->items.value(d->widgetItem[w]);
+        if (d->widgets[w]->isVisible() && dynamic_cast<KisStudioItemButton *>(d->widgets[w]) && !key.startsWith(KisStudioItems::colorPrefix())
+            && r.adjusted(r.width() / 4, 0, -r.width() / 4, 0).contains(pos)) {
+            return d->widgetItem[w];
+        }
+    }
+    return -1;
 }
 
 int KisStudioBarButtons::dropIndex(int x) const
@@ -647,21 +611,23 @@ int KisStudioBarButtons::dropIndex(int x) const
 
 void KisStudioBarButtons::dragEnterEvent(QDragEnterEvent *event)
 {
-    if (event->mimeData()->hasFormat(KisStudioShortcuts::itemMimeType())) {
+    if (!KisStudioItems::keyOf(event->mimeData()).isEmpty()) {
         event->acceptProposedAction();
     }
 }
 
 void KisStudioBarButtons::dragMoveEvent(QDragMoveEvent *event)
 {
-    const QString key = QString::fromUtf8(event->mimeData()->data(KisStudioShortcuts::itemMimeType()));
-    KisStudioFind::Item item;
-    // only what can be a button: the bar's own items and what Find can run
-    if (key != symmetryItem && !d->resolve(key, &item)) {
+    if (!d->takes(KisStudioItems::keyOf(event->mimeData()))) {
         event->ignore();
         return;
     }
     event->acceptProposedAction();
+    // a color over a button colors it; between buttons it is pinned
+    if (KisStudioItems::isPaint(event->mimeData()) && tintTargetAt(event->pos()) >= 0) {
+        d->indicator->hide();
+        return;
+    }
     const int index = dropIndex(event->pos().x());
     int x = width() - KisModernStyle::space1;
     for (int w = 0; w < d->widgets.size(); w++) {
@@ -683,177 +649,18 @@ void KisStudioBarButtons::dragLeaveEvent(QDragLeaveEvent *)
 void KisStudioBarButtons::dropEvent(QDropEvent *event)
 {
     d->indicator->hide();
-    const QString key = QString::fromUtf8(event->mimeData()->data(KisStudioShortcuts::itemMimeType()));
-    if (key.isEmpty()) {
+    const QString key = KisStudioItems::keyOf(event->mimeData());
+    if (!d->takes(key)) return;
+    const int target = KisStudioItems::isPaint(event->mimeData()) ? tintTargetAt(event->pos()) : -1;
+    if (target >= 0) {
+        event->setDropAction(Qt::CopyAction);
+        event->accept();
+        const QString item = d->items.value(target);
+        const QColor color(key.mid(KisStudioItems::colorPrefix().size()));
+        QTimer::singleShot(0, this, [item, color]() { KisStudioTints::set(item, color); });
         return;
     }
-    int to = dropIndex(event->pos().x());
-    QStringList items = d->items;
-    int from = items.indexOf(key);
-    if (from >= 0) {
-        items.removeAt(from);
-        if (to > from) to--;
-    }
-    items.insert(qBound(0, to, items.size()), key);
-    // from a bar (this one or the other): moved, so the other one lets go of it
-    event->setDropAction(event->mimeData()->hasFormat(indexMimeType) ? Qt::MoveAction : Qt::CopyAction);
-    d->droppedHere = true;
-    event->accept();
+    const QStringList items = KisStudioItems::dropped(this, d->items, key, dropIndex(event->pos().x()), event);
     // deferred: the dragged widget is still in use by its drag
     QTimer::singleShot(0, this, [this, items]() { setItems(items); });
-}
-
-QMenu *KisStudioBarButtons::symmetryMenu()
-{
-    if (d->symmetryMenu) {
-        return d->symmetryMenu;
-    }
-    // owned by the bar, not a button: rearranging the bar rebuilds the buttons
-    d->symmetryMenu = new QMenu(this);
-    QMenu *menu = d->symmetryMenu;
-    auto *panel = new QWidget(menu);
-    panel->setFixedWidth(230);
-    auto *layout = new QVBoxLayout(panel);
-    layout->setContentsMargins(KisModernStyle::space3, KisModernStyle::space2, KisModernStyle::space3, KisModernStyle::space2);
-    layout->setSpacing(KisModernStyle::space2);
-    KisStudioSymmetry *symmetry = KisStudioSymmetry::instance();
-    KisKActionCollection *actions = d->actions();
-    // the menu's own text color, as it sits on its own glass rather than the bar's
-    const QColor ink = menu->palette().color(QPalette::WindowText);
-
-    auto toggle = [panel](const QIcon &icon, const QString &text) {
-        auto *button = new QToolButton(panel);
-        button->setCheckable(true);
-        button->setAutoRaise(true);
-        button->setIcon(icon);
-        button->setIconSize(QSize(20, 20));
-        button->setText(text);
-        button->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
-        button->setFocusPolicy(Qt::NoFocus);
-        // buttons in a row share its width equally
-        button->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-        return button;
-    };
-    auto row = [](QWidget *parent, const QString &label, QWidget *control) {
-        auto *line = new QWidget(parent);
-        auto *lineLayout = new QHBoxLayout(line);
-        lineLayout->setContentsMargins(0, 0, 0, 0);
-        lineLayout->addWidget(new QLabel(label, line));
-        lineLayout->addStretch(1);
-        control->setFixedWidth(96);
-        lineLayout->addWidget(control);
-        return line;
-    };
-
-    // picking a mode also turns symmetry on
-    auto *modes = new QHBoxLayout();
-    modes->setSpacing(KisModernStyle::hairline);
-    auto *modeGroup = new QButtonGroup(panel);
-    const QStringList modeNames = {i18nc("symmetry mode", "Mirror"), i18nc("symmetry mode", "Radial"), i18nc("symmetry mode", "Tile")};
-    const QStringList modeTips = {
-        i18nc("@info:tooltip symmetry mode", "Each stroke and its reflection"),
-        i18nc("@info:tooltip symmetry mode", "Copies around a center, like a flower"),
-        i18nc("@info:tooltip symmetry mode", "Each stroke repeats across the image, like wallpaper"),
-    };
-    for (int mode = KisStudioSymmetry::Mirror; mode <= KisStudioSymmetry::Tile; mode++) {
-        QToolButton *button = toggle(symmetryIcon(mode, ink), modeNames[mode]);
-        button->setToolTip(modeTips[mode]);
-        modeGroup->addButton(button, mode);
-        modes->addWidget(button);
-    }
-    layout->addLayout(modes);
-
-    // mirror: which axes to use (Krita's mirror axes, moved and rotated on the canvas)
-    auto *mirrorPage = new QWidget(panel);
-    auto *mirrorLayout = new QHBoxLayout(mirrorPage);
-    mirrorLayout->setContentsMargins(0, 0, 0, 0);
-    QAction *acrossAction = actions->action(QStringLiteral("hmirror_action"));
-    QAction *downAction = actions->action(QStringLiteral("vmirror_action"));
-    QToolButton *across = toggle(acrossAction ? acrossAction->icon() : QIcon(), i18nc("mirror axis", "Across"));
-    QToolButton *down = toggle(downAction ? downAction->icon() : QIcon(), i18nc("mirror axis", "Down"));
-    across->setToolTip(i18nc("@info:tooltip mirror axis", "Left ↔ right"));
-    down->setToolTip(i18nc("@info:tooltip mirror axis", "Top ↕ bottom"));
-    mirrorLayout->setSpacing(KisModernStyle::hairline);
-    mirrorLayout->addWidget(across);
-    mirrorLayout->addWidget(down);
-    layout->addWidget(mirrorPage);
-
-    // radial: number of copies, and whether neighbouring copies are mirrored
-    auto *radialPage = new QWidget(panel);
-    auto *radialLayout = new QVBoxLayout(radialPage);
-    radialLayout->setContentsMargins(0, 0, 0, 0);
-    auto *copies = new QSpinBox(radialPage);
-    copies->setRange(2, KisStudioSymmetry::maximumCopies);
-    radialLayout->addWidget(row(radialPage, i18nc("radial symmetry", "Copies"), copies));
-    auto *mirrored = new QCheckBox(i18nc("radial symmetry", "Kaleidoscope"), radialPage);
-    mirrored->setToolTip(i18nc("@info:tooltip radial symmetry", "Every other copy flipped, like a snowflake"));
-    radialLayout->addWidget(mirrored);
-    layout->addWidget(radialPage);
-
-    // tile: spacing between copies
-    auto *tilePage = new QWidget(panel);
-    auto *tileLayout = new QVBoxLayout(tilePage);
-    tileLayout->setContentsMargins(0, 0, 0, 0);
-    auto spacingBox = [tilePage]() {
-        auto *box = new QSpinBox(tilePage);
-        box->setRange(0, 20000);
-        box->setSingleStep(10);
-        box->setSuffix(i18nc("pixels", " px"));
-        box->setSpecialValueText(i18nc("tile spacing of 0", "None"));
-        return box;
-    };
-    QSpinBox *spacingX = spacingBox();
-    QSpinBox *spacingY = spacingBox();
-    spacingX->setToolTip(i18nc("@info:tooltip tile spacing", "Gap between copies side by side"));
-    spacingY->setToolTip(i18nc("@info:tooltip tile spacing", "Gap between copies above and below"));
-    tileLayout->addWidget(row(tilePage, i18nc("tile spacing", "Across"), spacingX));
-    tileLayout->addWidget(row(tilePage, i18nc("tile spacing", "Down"), spacingY));
-    layout->addWidget(tilePage);
-
-    // give the pages one height, since the open menu doesn't resize when they switch
-    const int pageHeight = std::max({mirrorPage->sizeHint().height(), radialPage->sizeHint().height(), tilePage->sizeHint().height()});
-    for (QWidget *page : {mirrorPage, radialPage, tilePage}) {
-        page->setFixedHeight(pageHeight);
-        page->layout()->setAlignment(Qt::AlignTop);
-    }
-
-    auto *action = new QWidgetAction(menu);
-    action->setDefaultWidget(panel);
-    menu->addAction(action);
-
-    // sync the controls with the current settings when the menu opens and on every change
-    auto show = [=]() {
-        const int mode = symmetry->mode();
-        if (QAbstractButton *button = modeGroup->button(mode)) button->setChecked(true);
-        mirrorPage->setVisible(mode == KisStudioSymmetry::Mirror);
-        radialPage->setVisible(mode == KisStudioSymmetry::Radial);
-        tilePage->setVisible(mode == KisStudioSymmetry::Tile);
-        across->setChecked(symmetry->mirrorAcross());
-        down->setChecked(symmetry->mirrorDown());
-        const QSignalBlocker blockCopies(copies), blockMirrored(mirrored), blockX(spacingX), blockY(spacingY);
-        copies->setValue(symmetry->copies());
-        mirrored->setChecked(symmetry->mirrored());
-        spacingX->setValue(symmetry->spacing().width());
-        spacingY->setValue(symmetry->spacing().height());
-    };
-    connect(menu, &QMenu::aboutToShow, panel, show);
-    connect(modeGroup, QOverload<int>::of(&QButtonGroup::buttonClicked), panel, [actions, symmetry, show](int mode) {
-        symmetry->setMode(KisStudioSymmetry::Mode(mode));
-        KisStudioSymmetry::setOn(actions, true);
-        show();
-    });
-    auto axes = [actions, symmetry, across, down]() {
-        symmetry->setMirrorAxes(across->isChecked(), down->isChecked());
-        if (symmetry->mode() == KisStudioSymmetry::Mirror) KisStudioSymmetry::setOn(actions, true);
-        across->setChecked(symmetry->mirrorAcross());
-        down->setChecked(symmetry->mirrorDown());
-    };
-    connect(across, &QToolButton::clicked, panel, axes);
-    connect(down, &QToolButton::clicked, panel, axes);
-    connect(copies, QOverload<int>::of(&QSpinBox::valueChanged), panel, [symmetry](int value) { symmetry->setCopies(value); });
-    connect(mirrored, &QCheckBox::toggled, panel, [symmetry](bool on) { symmetry->setMirrored(on); });
-    auto spacing = [symmetry, spacingX, spacingY]() { symmetry->setSpacing(QSize(spacingX->value(), spacingY->value())); };
-    connect(spacingX, QOverload<int>::of(&QSpinBox::valueChanged), panel, spacing);
-    connect(spacingY, QOverload<int>::of(&QSpinBox::valueChanged), panel, spacing);
-    return menu;
 }

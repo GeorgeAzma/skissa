@@ -14,7 +14,6 @@
 
 class KisMainWindow;
 class KisStudioItemCard;
-class QMenu;
 
 /**
  * The top bar's switches and commands (symmetry, shapes, the brush editor, eraser mode…), arranged like the
@@ -40,6 +39,8 @@ public:
     static KisStudioBarButtons *of(KisMainWindow *mainWindow);
     /// Whether \p key is on the bar of \p mainWindow
     static bool has(KisMainWindow *mainWindow, const QString &key);
+    /// The items of every bar of \p mainWindow
+    static QStringList shown(KisMainWindow *mainWindow);
     /// Puts \p key at the end of the bar, or takes it off
     static void toggle(KisMainWindow *mainWindow, const QString &key);
     /// Drags \p key from \p source, to be dropped on a bar (or the Controls panel); returns what the drop did
@@ -68,8 +69,12 @@ private:
     void startDrag(int index, QWidget *source, const QPixmap &pixmap);
     void showCard(int index);
     int dropIndex(int x) const;
-    /// The menu with the symmetry modes and their settings
-    QMenu *symmetryMenu();
+    /// The button whose middle is at \p pos, as its item's index: a color dropped there colors it; -1 for none
+    int tintTargetAt(const QPoint &pos) const;
+    /// Remakes the buttons and tells whoever shows what is on the bar
+    void changed();
+    /// Lights the tools, brushes and symmetry in use
+    void showInUse();
 
     struct Private;
     const std::unique_ptr<Private> d;

@@ -56,6 +56,8 @@ public:
     void setSelected(bool selected);
     /// Shorter, for dense sheets
     void setCompact(bool compact);
+    /// A square for a standing strip: the name over the value, filled from below and dragged up or down
+    void setUpright(bool upright);
     /// Quiet: a setting that is off (dragging it still changes it)
     void setInactive(bool inactive);
     /// Without a value bar: a row that is clicked, not dragged
@@ -125,6 +127,7 @@ private:
     QString m_penCurve;
     bool m_selected {false};
     bool m_compact {false};
+    bool m_upright {false};
     bool m_inactive {false};
     bool m_draggable {true};
     bool m_clickSets {false};
@@ -157,6 +160,9 @@ private:
     bool m_fine {false};
     int m_pressX {0};
     int m_pressY {0};
+    void paintUpright(QPainter &painter, const QPainterPath &shape, const QColor &ink);
+    /// Where the value is written on a square
+    QRectF uprightValueArea() const;
     qreal m_pressValue {0.0};
     /// While dragged, the value the pointer is at before rounding: the bar follows it, not the value's steps
     qreal m_dragged {qQNaN()};

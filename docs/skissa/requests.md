@@ -4,7 +4,7 @@ Only what is still open, grouped by area; finished items live in git history and
 
 ## Next, by importance (Dec 23)
 The owner: do everything left here in this order, without waiting for builds or for them.
-1. Groups (`groups-plan.md`), a step at a time, each shippable: one item model and one container for rail, bars, pill and the brush list. Decision 6 and pinned colors drawn as a small grid come with it (the rail's drag and drop is rewritten there, so not before).
+1. Groups (`groups-plan.md`), a step at a time, each shippable. Steps 1 to 3 are built (Dec 23: one item button, any item in any strip, a rail pulled wide into a grid, three or more pinned colors as small drops). Left: 4, floating groups (its end says how to build it on what is there), 5, panels as groups, 6, retiring the special cases, with decision 6 (tool bars as item groups). Dragging an item out of a strip with a real pointer is not yet seen: drops were simulated.
 2. Tools by intent (decision 8, `tools-plan.md`): what is left of the five intents, one step at a time.
 3. A fresh UI tour (`KRITA_DEV_TOUR`) and the old UI it finds (`backlog.md`, "Old UI to retire"), with the rounded-corner and antialiasing sweep and Settings text that a picture says better.
 4. Never seen working, check in the app: the timeline (dragging its top edge, a flat rail or the top bar at the bottom), recording a mouse button on the Keys page, a pinned "Record time-lapse" button while recording, an old profile tidied at first load.

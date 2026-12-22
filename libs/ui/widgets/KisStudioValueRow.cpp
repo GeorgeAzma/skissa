@@ -118,6 +118,47 @@ void KisStudioValueRow::setCompact(bool compact)
     update();
 }
 
+void KisStudioValueRow::setUpright(bool upright)
+{
+    m_upright = upright;
+    if (upright && toolTip().isEmpty()) setToolTip(m_name);
+    update();
+}
+
+QRectF KisStudioValueRow::uprightValueArea() const
+{
+    const QRectF box = QRectF(rect()).adjusted(KisModernStyle::hairline, KisModernStyle::hairline, -KisModernStyle::hairline, -KisModernStyle::hairline);
+    return QRectF(box.left(), box.top() + box.height() * 0.4, box.width(), box.height() * 0.6);
+}
+
+void KisStudioValueRow::paintUpright(QPainter &painter, const QPainterPath &shape, const QColor &ink)
+{
+    if (m_draggable && !m_inactive) {
+        QColor bar = ink;
+        bar.setAlphaF(0.1);
+        const qreal from = m_range.minimum < 0 && m_range.maximum > 0 ? -m_range.minimum / (m_range.maximum - m_range.minimum) : 0;
+        const qreal to = fraction();
+        const QRectF box = shape.boundingRect();
+        painter.save();
+        painter.setClipPath(shape);
+        painter.fillRect(QRectF(box.left(), box.bottom() - box.height() * qMax(from, to), box.width(), box.height() * qAbs(to - from)), bar);
+        painter.restore();
+    }
+    // both in full, smaller where they are long
+    auto write = [&painter, this](const QRectF &area, const QString &text, qreal scale, const QColor &color) {
+        QFont font = this->font();
+        font.setPointSizeF(font.pointSizeF() * scale);
+        const qreal wide = QFontMetricsF(font).horizontalAdvance(text);
+        if (wide > area.width()) font.setPointSizeF(font.pointSizeF() * qMax<qreal>(0.72, area.width() / wide));
+        painter.setFont(font);
+        painter.setPen(color);
+        painter.drawText(area, Qt::AlignCenter, QFontMetricsF(font).elidedText(text, Qt::ElideRight, area.width()));
+    };
+    const QRectF value = uprightValueArea();
+    write(QRectF(value.left(), KisModernStyle::hairline, value.width(), value.top()), m_name, 0.72, KisModernStyle::secondaryInk(ink));
+    if (!m_editing) write(value, text(), 1.0, m_inactive ? KisModernStyle::secondaryInk(ink) : ink);
+}
+
 void KisStudioValueRow::setPinnable(bool pinnable, bool pinned)
 {
     m_pinnable = pinnable;
@@ -328,7 +369,7 @@ void KisStudioValueRow::paintEvent(QPaintEvent *)
     }
     painter.fillPath(shape, ground);
 
-    if (m_draggable && !m_inactive && !m_range.angle) {
+    if (m_draggable && !m_inactive && !m_range.angle && !m_upright) {
         QColor bar = ink;
         bar.setAlphaF(0.08);
         painter.save();
@@ -347,6 +388,10 @@ void KisStudioValueRow::paintEvent(QPaintEvent *)
         painter.drawPath(shape);
     }
 
+    if (m_upright) {
+        paintUpright(painter, shape, ink);
+        return;
+    }
     if (showsPin()) {
         const QIcon pin = KisIconUtils::loadIcon(QStringLiteral("studio_pin"));
         pin.paint(&painter, pinRect().toRect(), Qt::AlignCenter, QIcon::Normal, m_pinned ? QIcon::On : QIcon::Off);
@@ -416,7 +461,7 @@ void KisStudioValueRow::mousePressEvent(QMouseEvent *event)
         QWidget::mousePressEvent(event);
         return;
     }
-    if (showsPin() && pinRect().adjusted(-4, -6, 4, 6).contains(event->pos())) {
+    if (!m_upright && showsPin() && pinRect().adjusted(-4, -6, 4, 6).contains(event->pos())) {
         Q_EMIT pinClicked();
         event->accept();
         return;
@@ -433,7 +478,7 @@ void KisStudioValueRow::mousePressEvent(QMouseEvent *event)
         event->accept();
         return;
     }
-    if (m_range.angle && m_draggable && dialRect().adjusted(-4, -4, 4, 4).contains(event->pos())) {
+    if (m_range.angle && m_draggable && !m_upright && dialRect().adjusted(-4, -4, 4, 4).contains(event->pos())) {
         // turned around the dial
         m_dialing = true;
         change(angleAt(event->pos()));
@@ -443,9 +488,10 @@ void KisStudioValueRow::mousePressEvent(QMouseEvent *event)
     }
     m_pressed = true;
     m_dragging = false;
-    m_pressY = eventY(event);
+    // a square is dragged up for more, and pulled out sideways
+    m_pressY = m_upright ? eventX(event) : eventY(event);
     m_fine = event->modifiers() & Qt::ShiftModifier;
-    m_pressX = eventX(event);
+    m_pressX = m_upright ? -eventY(event) : eventX(event);
     m_pressValue = m_value;
     event->accept();
 }
@@ -463,10 +509,10 @@ void KisStudioValueRow::mouseMoveEvent(QMouseEvent *event)
         QWidget::mouseMoveEvent(event);
         return;
     }
-    const int x = eventX(event);
+    const int x = m_upright ? -eventY(event) : eventX(event);
     if (!m_dragging) {
         // pulled out up or down: carried elsewhere, not scrubbed
-        const int dy = eventY(event) - m_pressY;
+        const int dy = (m_upright ? eventX(event) : eventY(event)) - m_pressY;
         if (m_pinnable && qAbs(dy) > 2 * KisModernStyle::dragDistance(event) && qAbs(dy) > 2 * qAbs(x - m_pressX)) {
             m_pressed = false;
             Q_EMIT pulledOut();
@@ -485,7 +531,7 @@ void KisStudioValueRow::mouseMoveEvent(QMouseEvent *event)
         m_pressValue = qIsNaN(m_dragged) ? m_value : m_dragged;
     }
     // the bar's edge follows the pointer, at the scale the bar is drawn in
-    const qreal moved = (x - m_pressX) / qMax<qreal>(40, width()) * (fine ? KisValueSteps::fine : 1.0);
+    const qreal moved = (x - m_pressX) / (m_upright ? 160.0 : qMax<qreal>(40, width())) * (fine ? KisValueSteps::fine : 1.0);
     const qreal next = valueOfPlace(placeOf(m_pressValue) + moved);
     // the bar follows the pointer at every move, though the value only changes at its steps
     const qreal shown = qBound(m_range.minimum, next, m_range.maximum);
@@ -537,7 +583,7 @@ void KisStudioValueRow::mouseReleaseEvent(QMouseEvent *event)
     if (!dragged && rect().contains(event->pos())) {
         const QRectF content = textArea();
         const qreal number = fontMetrics().horizontalAdvance(text()) + KisModernStyle::space2;
-        if (m_clickSets && m_draggable && !m_editing && event->pos().x() < content.right() - number) change(valueAt(event->pos().x()));
+        if (m_clickSets && m_draggable && !m_editing && !m_upright && event->pos().x() < content.right() - number) change(valueAt(event->pos().x()));
         Q_EMIT clicked();
     }
     event->accept();
@@ -554,9 +600,10 @@ void KisStudioValueRow::mouseDoubleClickEvent(QMouseEvent *event)
     const QRectF content = textArea();
     const QString shown = numberText();
     const int width = fontMetrics().horizontalAdvance(text());
-    const QRect at(QPointF(content.right() - width, content.top()).toPoint(), QSize(width, int(content.height())));
+    const QRect at = m_upright ? uprightValueArea().toRect()
+                               : QRect(QPointF(content.right() - width, content.top()).toPoint(), QSize(width, int(content.height())));
     m_editing = true;
-    QLineEdit *editor = KisStudioInlineEdit::open(this, at, shown, Qt::AlignRight, font(), [this](const QString &typed) {
+    QLineEdit *editor = KisStudioInlineEdit::open(this, at, shown, m_upright ? Qt::AlignCenter : Qt::AlignRight, font(), [this](const QString &typed) {
         QString number = typed;
         if (!m_range.suffix.trimmed().isEmpty()) number.remove(m_range.suffix.trimmed());
         bool ok = false;
@@ -595,7 +642,7 @@ bool KisStudioValueRow::event(QEvent *event)
         // the pin and the cross say what they do; the rest of the row has its own tooltip
         auto *help = static_cast<QHelpEvent *>(event);
         QString tip;
-        if (showsPin() && pinRect().adjusted(-4, -6, 4, 6).contains(help->pos())) {
+        if (!m_upright && showsPin() && pinRect().adjusted(-4, -6, 4, 6).contains(help->pos())) {
             tip = m_pinned ? i18nc("@info:tooltip", "Unpin from the top bar") : i18nc("@info:tooltip", "Pin to the top bar");
         } else if (m_removable && removeRect().adjusted(-3, -6, 3, 6).contains(help->pos())) {
             tip = i18nc("@info:tooltip", "Take off the brush");

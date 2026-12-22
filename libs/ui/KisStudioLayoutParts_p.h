@@ -196,6 +196,8 @@ inline const QString panelSideKey = QStringLiteral("StudioLayoutPanelSide");
 inline const QString toolRailSideKey = QStringLiteral("StudioLayoutToolRailSide");
 inline const QString panelsHiddenKey = QStringLiteral("StudioLayoutPanelsTucked");
 inline const QString toolRailHiddenKey = QStringLiteral("StudioLayoutToolRailTucked");
+/// How many tools wide the rail was dragged
+inline const QString toolRailColumnsKey = QStringLiteral("StudioLayoutToolRailColumns");
 /// The tool rail lies flat along the top or bottom edge
 inline const QString toolRailFlatKey = QStringLiteral("StudioLayoutToolRailFlat");
 inline const QString topBarHiddenKey = QStringLiteral("StudioLayoutTopBarTucked");

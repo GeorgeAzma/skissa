@@ -10,12 +10,48 @@
 #include "kritaui_export.h"
 
 class KisMainWindow;
+class QDropEvent;
+class QMimeData;
 class QPainter;
 class QPainterPath;
 
 /// What every place holding items (rail, brush list, rings) does alike with an item's key, as Find writes keys
 namespace KisStudioItems
 {
+/// A gap between groups of items, its name after the prefix ("space:Inks")
+inline QString gapPrefix() { return QStringLiteral("space:"); }
+inline QString colorPrefix() { return QStringLiteral("color:"); }
+/// The symmetry switch, whose card is the menu of its modes
+inline QString symmetryKey() { return QStringLiteral("bar:symmetry"); }
+/// What is picked rather than a place to be in: a color, a pattern, a gradient
+bool isPicked(const QString &key);
+/// Whether \p key has a picture of its own (a brush's stroke, a pattern, a gradient)
+bool hasPicture(const QString &key);
+
+/// A pinned color's icon: a round drop of paint like the color chip's, with a faint edge so white and black show
+QIcon dropIcon(const QColor &color);
+/// A picture as a rounded tile of \p side
+QIcon tileIcon(const QIcon &picture, int side);
+
+/// The key of what \p mime carries: an item, a pattern, or a color; empty for none
+QString keyOf(const QMimeData *mime);
+/// Whether \p mime carries a color as paint, not as an item: over a button it colors the button
+bool isPaint(const QMimeData *mime);
+
+/// The item a strip (the rail, a bar) has let its artist pick up: where from and where it landed
+struct Carried {
+    const QWidget *from {nullptr};
+    int index {-1};
+    const QWidget *landed {nullptr};
+    /// Dropped with Alt or Ctrl held: the strip it came from keeps it too
+    bool copied {false};
+};
+Carried &carried();
+/// The items of \p strip once \p event has dropped \p key before the item at \p to; notes where it landed
+QStringList dropped(const QWidget *strip, const QStringList &items, const QString &key, int to, QDropEvent *event);
+/// Whether \p strip lets go of the item carried from it, its drag having ended with \p done
+bool leaves(const QWidget *strip, Qt::DropAction done);
+
 /// Looks up \p key: anything Find knows, or a color ("color:#rrggbb"); false when it isn't there (yet)
 bool find(KisMainWindow *window, const QString &key, KisStudioFind::Item *item);
 void run(KisMainWindow *window, const QString &key);

@@ -9,11 +9,14 @@
 #include <QIcon>
 #include <QWidget>
 
+#include <functional>
 #include <memory>
 
 class KisMainWindow;
 class KoCanvasController;
 class KoToolFactoryBase;
+class KisStudioItemButton;
+class KisStudioItemCard;
 
 /**
  * The tool rail: tool slots grouped by task, each remembering the variant used
@@ -34,6 +37,12 @@ public:
     /// Its tools in a row, lying along the top or bottom of the canvas, or in a column
     void setFlat(bool flat);
     bool isFlat() const;
+    /// How many tools side by side: one is a strip, more a grid
+    void setColumns(int columns);
+    int columns() const;
+    /// The columns that fit a rail this thick
+    static int columnsFor(int thickness);
+    static constexpr int mostColumns = 6;
 
     /// Appends the item with Find key \p key, unless it is already on the rail
     void addItem(const QString &key);
@@ -61,6 +70,26 @@ public:
     static QString toolName(KoToolFactoryBase *factory);
     /// Whether \p controller belongs to this window's active view; tool signals are global
     static bool isOwnController(KisMainWindow *mainWindow, KoCanvasController *controller);
+
+    /// Whether \p key is a tool, brush, shape, color, pattern or gradient, whose buttons the rail keeps in every strip
+    static bool isTool(const QString &key);
+    /// Gives \p button the look and state of item \p key, a picture of its own at \p pictureSide; false when it isn't there (yet)
+    bool dress(KisStudioItemButton *button, const QString &key, int pictureSide);
+    /// Lights \p button while \p key is in use
+    void light(KisStudioItemButton *button, const QString &key);
+    /// A click on \p button, which holds \p key; what it opens goes to its \p edge
+    void runItem(const QString &key, KisStudioItemButton *button, Qt::Edge edge);
+    /// What an item's card does to the strip it is in
+    struct Place {
+        /// Another item in the place of one; false when that one isn't there anymore
+        std::function<bool(const QString &from, const QString &to)> become;
+        std::function<void(const QString &key)> remove;
+        /// Commands of the strip's own
+        std::function<void(KisStudioItemCard *card)> extra;
+    };
+    void showItemCard(const QString &key, QWidget *anchor, const Place &place);
+    /// The buttons on the bars came or went
+    void barsChanged();
 
 Q_SIGNALS:
     /// Another tool, brush or eraser is in use (see isInUse())
@@ -99,6 +128,10 @@ private:
     /// A gap before the item at \p index
     void insertGap(int index);
     void clearGap();
+    /// Whether widget \p w has a line of the rail to itself
+    bool fillsLine(int w) const;
+    /// Takes its new size at once (Qt shows new buttons only later): the rail being dragged places itself by it
+    void takeSize();
     void showIndicator(int itemIndex, int thickness);
     void startDrag(int index, const QPixmap &pixmap);
     void setItems(const QStringList &items);
@@ -106,7 +139,6 @@ private:
     /// \p touch: opened by a long press, so it offers what a pointer does by holding between items
     void showCard(int index, bool touch = false);
     void showRestoreCard(const QPoint &globalPos);
-    void runItem(int index);
     /// The \p n th button from the top (or left), as a click on it unless it is in use
     void pickButton(int n);
 

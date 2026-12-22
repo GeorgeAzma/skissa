@@ -402,6 +402,10 @@ public:
     std::function<void(bool flat)> flatChanged;
     /// A right click on its grip
     std::function<void()> gripRightClicked;
+    /// Its free edge is pulled so its tools have \p thickness; whether that changed them
+    std::function<bool(int thickness)> widened;
+    /// The edge was let go
+    std::function<void()> widenedTo;
 
     explicit RailOverlay(QWidget *canvasArea)
         : QWidget(canvasArea)
@@ -415,6 +419,7 @@ public:
         m_grip->rightClicked = [this]() { if (gripRightClicked) gripRightClicked(); };
         layout->addWidget(m_grip);
         m_glide = new KisStudioGlide(this);
+        setMouseTracking(true);
         canvasArea->installEventFilter(this);
         setTucked(false);
     }
@@ -510,6 +515,8 @@ protected:
             m_grab = event->pos();
             m_pressPos = globalMousePos(event);
             m_onGrip = m_grip->geometry().contains(event->pos());
+            m_widening = !m_onGrip && onFreeEdge(event->pos());
+            m_startThickness = thicknessInside();
             event->accept();
             return;
         }
@@ -524,7 +531,20 @@ protected:
 
     void mouseMoveEvent(QMouseEvent *event) override
     {
-        if (!m_pressed) return;
+        if (!m_pressed) {
+            showEdge(onFreeEdge(event->pos()));
+            return;
+        }
+        if (m_widening && event->buttons() & Qt::LeftButton) {
+            const QPoint by = globalMousePos(event) - m_pressPos;
+            const int more = m_flat ? (inTopHalf() ? by.y() : -by.y()) : (m_left ? by.x() : -by.x());
+            if (widened && widened(m_startThickness + more)) {
+                layout()->activate();
+                adjustSize();
+                place();
+            }
+            return;
+        }
         if (!(event->buttons() & Qt::LeftButton)) {
             // let go in another window, whose release never comes here: dropped where it is, and no tap
             if (!m_moving) {
@@ -581,6 +601,12 @@ protected:
             return;
         }
         m_pressed = false;
+        if (m_widening) {
+            m_widening = false;
+            if (widenedTo) widenedTo();
+            if (reachChanged) reachChanged();
+            return;
+        }
         if (!m_moving) {
             if (m_onGrip && tapped) tapped();
             return;
@@ -596,6 +622,22 @@ protected:
     {
         QPainter painter(this);
         paintGlass(painter, this, 14, m_moving ? 0.3 : 0.12);
+        if (m_edgeLit || m_widening) {
+            // the edge that can be pulled
+            QColor ink = palette().color(QPalette::WindowText);
+            ink.setAlphaF(0.4);
+            const QRectF box = rect();
+            const QRectF bar = m_flat ? QRectF(box.center().x() - 14, inTopHalf() ? box.bottom() - 2.5 : 0.5, 28, 2)
+                                      : QRectF(m_left ? box.right() - 2.5 : 0.5, box.center().y() - 14, 2, 28);
+            painter.setRenderHint(QPainter::Antialiasing, true);
+            painter.fillPath(KisModernStyle::squircle(bar, 1), ink);
+        }
+    }
+
+    void leaveEvent(QEvent *event) override
+    {
+        QWidget::leaveEvent(event);
+        showEdge(false);
     }
 
     void showEvent(QShowEvent *event) override
@@ -617,6 +659,33 @@ protected:
     }
 
 private:
+    bool inTopHalf() const { return geometry().center().y() < parentWidget()->height() / 2; }
+
+    /// Whether \p pos is on the edge facing the open canvas, which pulls the rail wider
+    bool onFreeEdge(const QPoint &pos) const
+    {
+        constexpr int reach = 7;
+        if (m_tucked || !rect().contains(pos)) return false;
+        if (m_flat) return inTopHalf() ? pos.y() >= height() - reach : pos.y() < reach;
+        return m_left ? pos.x() >= width() - reach : pos.x() < reach;
+    }
+
+    void showEdge(bool lit)
+    {
+        if (lit == m_edgeLit) return;
+        m_edgeLit = lit;
+        if (lit) setCursor(m_flat ? Qt::SizeVerCursor : Qt::SizeHorCursor);
+        else unsetCursor();
+        update();
+    }
+
+    /// How thick the tools in it are, without the margins around them
+    int thicknessInside() const
+    {
+        const int around = (m_flat ? 5 : 4) * KisModernStyle::space1;
+        return (m_flat ? height() : width()) - around;
+    }
+
     /// Where its corner can go, as offset and extent: the whole width (the panels keep off it), clear of the bars
     QRect room() const
     {
@@ -647,6 +716,10 @@ private:
     bool m_onGrip {false};
     QPoint m_grab;
     QPoint m_pressPos;
+    /// Its free edge is under the pointer, or being pulled from the thickness its tools had
+    bool m_edgeLit {false};
+    bool m_widening {false};
+    int m_startThickness {0};
 };
 
 /**

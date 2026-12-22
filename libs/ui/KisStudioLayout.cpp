@@ -126,6 +126,7 @@ void KisStudioLayout::reloadArrangement()
     // the rail first: the groups keep clear of it where it is now, not where it was
     if (auto *rail = static_cast<RailOverlay *>(d->brushRail.data())) {
         rail->setFlat(d->toolRailFlat);
+        if (d->toolRail) d->toolRail->setColumns(KisConfig(true).readEntry<int>(toolRailColumnsKey, 1));
         rail->setTucked(d->toolRailTucked);
         rail->setPlace(d->toolRailLeft, d->toolRailSpot);
     }

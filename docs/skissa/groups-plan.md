@@ -1,6 +1,6 @@
 # Groups: a design
 
-A plan for one system that replaces the rail, top bar, zoom pill and panel strips, and lets the artist build their own panels out of anything. Not built. Each step below ships on its own and leaves the app working; nothing is torn out until its replacement has been used for a while.
+A plan for one system that replaces the rail, top bar, zoom pill and panel strips, and lets the artist build their own panels out of anything. Steps 1 to 3 are built (Dec 23, `systems.md` Strips). Each step below ships on its own and leaves the app working; nothing is torn out until its replacement has been used for a while.
 
 ## What it is for
 
@@ -49,11 +49,19 @@ No box behind a floating group: items float on the canvas with the glass shadow,
 
 ## Steps
 
-1. **One item widget.** Merge the rail's `RailButton` and the bar's `BarButton` into one item button that can draw every small kind (tool, brush, color, pattern, command, switch, value as a compact slider). Rail and bars use it; nothing else changes. *Check:* every rail, bar and pill item looks and acts as before.
-2. **Any item in any strip.** The rail takes values and switches; the top bar and pill take tools, brushes and colors. Drag between them with the lifting ghost.
-3. **Shape-driven layout.** A strip laid out from its size: drag the rail wider and it becomes a grid of tiles (Moko's quick tools).
+1. *(built)* **One item widget.** Merge the rail's `RailButton` and the bar's `BarButton` into one item button that can draw every small kind (tool, brush, color, pattern, command, switch, value as a compact slider). Rail and bars use it; nothing else changes. *Check:* every rail, bar and pill item looks and acts as before.
+2. *(built)* **Any item in any strip.** The rail takes values and switches; the top bar and pill take tools, brushes and colors. Drag between them with the lifting ghost.
+3. *(built for the rail)* **Shape-driven layout.** A strip laid out from its size: drag the rail wider and it becomes a grid of tiles (Moko's quick tools).
 4. **Floating groups.** Drop an item on the canvas to make a group there; grip on hover; snap to edges and other groups; per-tool visibility on the group's card.
 5. **Panels as groups.** A panel is a group holding its big item (layers) plus any small items around it, so "the layers with opacity and the blend mode I use" is one place.
 6. **Retire the special cases.** The rail, bar and pill become ordinary shipped groups; their own code goes.
 
 Each step is a release. Stop after any step if it doesn't feel right.
+
+## Next: step 4, floating groups (how to build it on what is there)
+
+- **What holds the items:** `KisStudioBarButtons` with a third `Place` (Floating) and a group id, its row replaced by `KisStudioStripLayout` (as the rail's), so a floating group is a grid from its width. Everything else (buttons, cards, drops, `carried`) is already the same in every strip. `KisStudioBarButtons::shown` finds it, so tools and brushes in it work.
+- **Kept as** one arranged setting, `StudioGroups`: a JSON list of `{id, items, columns, x, y}` with places as shares of the room (`shareOf`), undone as the other lists are.
+- **Moved and resized** by an overlay like `RailOverlay` (its grip, glide, free edge and `place()`): take what both need into one class rather than copying it. No glass behind it; the grip shows on hover.
+- **Made** by a drop on the canvas of an item carried from a strip (`KisStudioItems::carried().from`). To settle first: today that drop takes the item off its strip, a color fills there, and an effect or brush is applied or picked (`KisStudioItemDrop`). So a new group needs a drop of its own: proposed, Alt held while dropping on the canvas (Alt already means "here too"), and "New group" on an item's card for the pen.
+- **Empty, it is gone.** Its card (right click on the grip): "With brush tools" and Remove.

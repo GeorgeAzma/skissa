@@ -520,6 +520,17 @@ void KisStudioLayout::createBrushRail()
     toolRail->addBottomWidget(contents);
     rail->layout()->addWidget(toolRail);
     rail->flatChanged = [toolRail](bool flat) { toolRail->setFlat(flat); };
+    // its free edge pulled: more tools side by side
+    rail->widened = [toolRail](int thickness) {
+        const int before = toolRail->columns();
+        toolRail->setColumns(KisStudioToolRail::columnsFor(thickness));
+        return toolRail->columns() != before;
+    };
+    rail->widenedTo = [this, toolRail]() {
+        KisSettingsRegistry::writeLater(toolRailColumnsKey, toolRail->columns());
+        commitArrangement();
+    };
+    toolRail->setColumns(KisConfig(true).readEntry<int>(toolRailColumnsKey, 1));
     rail->moved = [this, rail](bool left, const QPointF &spot) {
         d->toolRailSpot = spot;
         writeSpot(toolRailSpotKey, spot);
@@ -532,10 +543,12 @@ void KisStudioLayout::createBrushRail()
     };
     rail->tapped = [this]() { setToolRailTucked(!d->toolRailTucked); };
     // right-click resets: back standing at the top of the left side
-    rail->gripRightClicked = [this, rail]() {
+    rail->gripRightClicked = [this, rail, toolRail]() {
         d->toolRailSpot = QPointF();
         writeSpot(toolRailSpotKey, QPointF());
         rail->setFlat(false);
+        toolRail->setColumns(1);
+        KisSettingsRegistry::writeLater(toolRailColumnsKey, 1);
         if (d->toolRailFlat) {
             d->toolRailFlat = false;
             KisSettingsRegistry::writeLater(toolRailFlatKey, false);
