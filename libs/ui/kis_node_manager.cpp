@@ -1230,8 +1230,9 @@ void KisNodeManager::activateNextNode(bool siblingsOnly)
         }
     }
 
-    // Skip nodes hidden from tree view..
-    while (nextNode && isNodeHidden(nextNode, m_d->nodeDisplayModeAdapter->showGlobalSelectionMask())) {
+    // Skip nodes hidden from tree view, or not in it yet
+    while (nextNode && (isNodeHidden(nextNode, !m_d->nodeDisplayModeAdapter->showGlobalSelectionMask())
+                        || (nextNode->parent() && !m_d->view->document()->shapeForNode(nextNode)))) {
         nextNode = nextNode->nextSibling();
     }
 
@@ -1265,8 +1266,9 @@ void KisNodeManager::activatePreviousNode(bool siblingsOnly)
         }
     }
 
-    // Skip nodes hidden from tree view..
-    while (nextNode && isNodeHidden(nextNode, m_d->nodeDisplayModeAdapter->showGlobalSelectionMask())) {
+    // Skip nodes hidden from tree view, or not in it yet
+    while (nextNode && (isNodeHidden(nextNode, !m_d->nodeDisplayModeAdapter->showGlobalSelectionMask())
+                        || (nextNode->parent() && !m_d->view->document()->shapeForNode(nextNode)))) {
         nextNode = nextNode->prevSibling();
     }
 
