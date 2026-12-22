@@ -1294,7 +1294,7 @@ void LayerBox::fillNewLayerMenu(QMenu *kinds, bool below)
 {
     addMenuEntry(kinds, "add_new_paint_layer", i18nc("@action:inmenu", "Paint Layer"));
     if (below) {
-        QAction *entry = kinds->addAction(i18nc("@action:inmenu", "Paint Layer Below"));
+        QAction *entry = kinds->addAction(KisSentenceCase::of(i18nc("@action:inmenu", "Paint Layer Below")));
         connect(entry, &QAction::triggered, this, &LayerBox::addLayerBelow);
     }
     addMenuEntry(kinds, "add_new_group_layer", i18nc("@action:inmenu", "Group"));
@@ -1672,7 +1672,7 @@ bool LayerBox::handleOpacityDrag(const QPoint &pos, bool fine)
     m_opacityFine = fine;
     const QPoint delta = pos - m_opacityPressPos;
     if (!m_opacityScrubbing) {
-        if (delta.manhattanLength() < m_opacitySlop) {
+        if (delta.manhattanLength() < m_opacitySlop || view->isPeeking()) {
             return false;
         }
         // mostly sideways; anything else is the list's (moving the layer, scrolling)
@@ -1682,6 +1682,7 @@ bool LayerBox::handleOpacityDrag(const QPoint &pos, bool fine)
             view->setMoveWaits(false);
             return false;
         }
+        view->endPeek();
         m_opacityScrubbing = true;
         m_opacityNode = node;
         m_opacityStart = node->opacity() * 100.0 / 255.0;

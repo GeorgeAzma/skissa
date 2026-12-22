@@ -739,6 +739,16 @@ void NodeView::setMoveWaits(bool waits)
     d->moveWaits = waits;
 }
 
+bool NodeView::isPeeking() const
+{
+    return d->soloing;
+}
+
+void NodeView::endPeek()
+{
+    d->endSolo();
+}
+
 void NodeView::startVisibilityDrag(const QModelIndex &index)
 {
     const QModelIndex row = index.sibling(index.row(), DEFAULT_COL);

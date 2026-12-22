@@ -113,6 +113,10 @@ public:
 
     /// While \p waits, a press dragged on moves no rows: the row is still deciding whether the drag is its opacity
     void setMoveWaits(bool waits);
+    /// Whether a held thumbnail shows its layer alone now
+    bool isPeeking() const;
+    /// The press on a thumbnail became something else: it shows nothing alone
+    void endPeek();
 
 protected:
     QItemSelectionModel::SelectionFlags selectionCommand(const QModelIndex &index, const QEvent *event) const override;
