@@ -3,15 +3,14 @@
 Only what is still open, grouped by area; finished items live in git history and the area docs. Tick an item when it is done and say what changed in its area doc; ticked items are cleared out from time to time. The owner has Clip Studio Paint EX until about March 2027: look at its features and UI when useful.
 
 ## Next, in this order (Dec 22)
-1. One thing under the pen (decision 1).
-2. A pen stroke recorder the owner can switch on (kept on this computer only), so the pressure filter (decision 3) can be tuned on their real strokes.
+1. A pen stroke recorder the owner can switch on (kept on this computer only), so the pressure filter (decision 3) can be tuned on their real strokes.
 
 ## Waiting for the owner's feedback
 - Pressure presets, pictures from a browser into References, slow-drag panel snapping and corner resize (Dec 12): the owner will test and report.
 
-## Right-click radial (`KisStudioPenPanel`, `small-systems.md`)
-- A second ring (`KisStudioCanvasRing`) was built and removed: the radial already replaces Krita's palette and took the click. What it had that the radial could take as slot kinds, only if wanted: the size by dragging the middle out or in, recent colors as drops, Straighten view, Layer here (the layer painted under the pen, again for the one below).
-- [ ] It is one of three things opening under the pen (O1): end as the one place, made of the same items as the rail and bars.
+## Rings under the pen (`KisStudioRings`, `small-systems.md`)
+- The right-click radial and Rings are one ring now (Dec 22). The owner to say how it feels: letting go back in the middle closes it, removed items leave their place free, a slightly smaller ring for the keys. Seen with a simulated mouse, not a real pen.
+- What the ring could take as items, only if wanted: the size by dragging the middle out or in, recent colors as drops, Straighten view, Layer here (the layer painted under the pen, again for the one below).
 
 ## Keys (`KisKeysPage.cpp`, `small-systems.md` shortcuts)
 - Keys defaults seen in an apart twin (Dec 22): wheel and Ctrl+wheel zoom, a smooth wheel pans, digits pick the rail, F fits and straightens, Z drags flow, N opacity, S squints. Left: an old profile tidied at its first load (`tidyProfiles`); Alt+click stays with the tool system.
@@ -62,7 +61,7 @@ Still open with the owner: blend modes found and tried by intent (a better way t
 - [ ] **Pinned colors are the palette** (owner likes it): colors pinned beside the color chip take no room when there are none and grow into a palette when there are many; a palette preset is a named set of pinned colors, and choosing one swaps the set (the palette panel's list of palettes picks it). One system instead of a palette panel plus a pinned row.
 
 ## Owner's decisions, Dec 13 (do in this order of value; each only if it stays principled)
-1. **One thing under the pen:** the radial, Rings and the pen popup become one ring of items (the same items as the rail and bars); each ring is bound to a button or key (held: fling and let go; tapped: stays open); a brush's settings are its item's card on right click. The aim: anything the artist does often, reached without moving the brush. Go ahead if it is clearly the most efficient design.
+1. **One thing under the pen:** built (Dec 22, `small-systems.md` Rings).
 2. **What a brush remembers:** built (Dec 22, `brushes.md`).
 3. **Pressure:** two curves, physically meant: the pen curve in Settings (hand and tablet: force to intent, with the presets) and each brush's curve (intent to look). Smooth pressure stops being its own setting: one adaptive filter in time (1€: smooths little changes, lets quick deliberate ones through, started at the first sample so strokes don't start thin) for position, pressure, rotation and tilt, each with its own constants. It must hold at every stroke speed and stay mathematically simple. Approved. It must be perfect: record real pen strokes (pressure and time) and compare the current smoothing with the new filter offline (lag, noise, thin starts and ends, at slow and fast speeds); ship only if clearly better, else leave the brush's feel as it is.
 4. **Modes earn gestures:** Transform corner = scale, Ctrl+corner = perspective, Alt+edge = bend; cage and mesh are gone from ⋯ (Find has them); Liquify is Push. Push: Alt restores (Alt takes away everywhere), Restore shape merges into it, Push sideways goes. Approved.

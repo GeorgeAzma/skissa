@@ -26,7 +26,8 @@ set(skissa_ui_SRCS
     KisStudioBrushPicker.cpp
     KisStudioBrushTweaks.cpp
     KisStudioCanvasHud.cpp
-    KisStudioPenPanel.cpp
+    KisStudioItems.cpp
+    KisStudioRing.cpp
     KisStudioColorPanel.cpp
     KisStudioControls.cpp
     KisStudioEffectOverlay.cpp

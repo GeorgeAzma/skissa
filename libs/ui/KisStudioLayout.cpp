@@ -503,9 +503,7 @@ void KisStudioLayout::enter()
     addPicker(QStringLiteral("studio_brush_picker"), QStringLiteral("paintop_settings_01"), i18nc("@action", "Brushes"), [mainWindow]() {
         (new KisStudioBrushPicker(mainWindow))->popupNear(QCursor::pos());
     });
-    if (!d->penPanel) {
-        d->penPanel = new KisStudioPenPanel(mainWindow);
-    }
+    if (KisStudioRings *rings = mainWindow->studioRings()) rings->setOnCanvas(true);
     // preload the brushes (about a tenth of a second) ahead of the first right press or brush chip scroll
     QTimer::singleShot(3000, this, []() { KisStudioBrushPicker::yourBrushes(); });
     // so the buttons' shortcuts work before Find is first opened
@@ -798,7 +796,7 @@ void KisStudioLayout::leave()
         d->presetChip->setToolTip(d->presetChipToolTip);
         d->presetChip->setVisible(true);
     }
-    delete d->penPanel;
+    if (KisStudioRings *rings = d->mainWindow->studioRings()) rings->setOnCanvas(false);
     if (d->hud) {
         d->hud->setActive(false);
     }

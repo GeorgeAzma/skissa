@@ -27,6 +27,7 @@
 #include "KisPopupCloser.h"
 #include "KisSettingsRegistry.h"
 #include "KisStudioItemCard.h"
+#include "KisStudioItems.h"
 #include "KisStudioTints.h"
 #include "KisStudioToolRail.h"
 
@@ -179,14 +180,6 @@ int KisStudioItemStrip::dropIndex(const QPoint &pos) const
     return qBound(0, row * columns(width()) + column, count);
 }
 
-bool KisStudioItemStrip::isOn(const KisStudioFind::Item &item) const
-{
-    if (item.action && item.action->isCheckable() && item.key.startsWith(QLatin1String("action:"))) return item.action->isChecked();
-    KisMainWindow *window = mainWindow();
-    auto *rail = window ? window->findChild<KisStudioToolRail *>() : nullptr;
-    return rail && rail->isInUse(item.key);
-}
-
 void KisStudioItemStrip::paintEvent(QPaintEvent *)
 {
     QPainter painter(this);
@@ -196,23 +189,10 @@ void KisStudioItemStrip::paintEvent(QPaintEvent *)
     for (int i = 0; i < items.size(); i++) {
         const KisStudioFind::Item &item = items[i];
         const QRect tile = tileRect(i, width());
-        const bool on = isOn(item);
-        const QPainterPath shape = KisModernStyle::squircle(QRectF(tile), KisModernStyle::tileRadius);
-        const QColor tint = KisStudioTints::of(item.key);
         painter.setOpacity(i == m_incomingAt ? 0.5 : 1.0);
-        if (tint.isValid()) {
-            QColor fill = tint;
-            fill.setAlphaF(on ? 0.75 : 0.5);
-            painter.fillPath(shape, fill);
-        }
-        QColor ground = ink;
-        ground.setAlphaF((on ? 0.16 : i == m_hovered ? 0.08 : 0.05) + (i == m_pressed ? 0.07 : 0.0));
-        painter.fillPath(shape, ground);
-        // pictures of their own (a pattern, a gradient) show larger than an icon
-        const bool picture = item.key.startsWith(QLatin1String("pattern:")) || item.key.startsWith(QLatin1String("gradient:"));
-        const int side = picture ? tileSide - 2 * KisModernStyle::hairline : iconSide;
-        const QIcon icon = item.icon.isNull() ? KisIconUtils::loadIcon(QStringLiteral("studio_more")) : item.icon;
-        icon.paint(&painter, QRect(tile.center() - QPoint(side, side) / 2 + QPoint(1, 1), QSize(side, side)));
+        const int state = (KisStudioItems::isOn(mainWindow(), item) ? KisStudioItems::On : 0) | (i == m_hovered ? KisStudioItems::Hovered : 0)
+            | (i == m_pressed ? KisStudioItems::Pressed : 0);
+        KisStudioItems::paint(painter, item, KisModernStyle::squircle(QRectF(tile), KisModernStyle::tileRadius), ink, state);
     }
 }
 

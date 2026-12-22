@@ -94,7 +94,7 @@
 #include "KisStudioBrushMemory.h"
 #include "KisStudioBrushPicker.h"
 #include "KisStudioCanvasHud.h"
-#include "KisStudioPenPanel.h"
+#include "KisStudioRings.h"
 #include "KisStudioColorPanel.h"
 #include "KisStudioEffectOverlay.h"
 #include "KisStudioEffectsPicker.h"

@@ -74,7 +74,6 @@ private:
     QRect tileRect(int index, int width) const;
     int tileAt(const QPoint &pos) const;
     int columns(int width) const;
-    bool isOn(const KisStudioFind::Item &item) const;
     void startDrag(int index);
     void showCard(int index);
     void remove(const QString &key);

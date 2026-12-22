@@ -423,7 +423,7 @@ QVector<Setting> describeAll()
         all << itemList(QStringLiteral("StudioRailItems"), i18nc("setting", "Tools"));
         all << itemList(QStringLiteral("StudioBarItems"), i18nc("setting", "Top bar buttons"));
         all << itemList(QStringLiteral("StudioViewPillItems"), i18nc("setting", "Zoom pill buttons"));
-        all << itemList(QStringLiteral("StudioRadialSlots"), i18nc("setting", "Right-click radial"));
+        all << itemList(QStringLiteral("StudioRadialSlots"), i18nc("setting", "Main ring"));
         all << itemList(QStringLiteral("StudioLayoutPanels"), i18nc("setting", "Panel buttons"));
         {
             // where the panels and bars are, one step for each change (KisStudioLayout::arrangementNow)
@@ -691,6 +691,8 @@ QVector<Setting> describeAll()
             rings.write = [](const QVariant &value) { KisStudioRings::setState(value.toString()); };
             all << rings;
         }
+        // the ring the right button opens; empty: the main one
+        all << text(KisStudioRings::rightClickKey(), QString(), i18nc("setting", "Right-click ring"), R::Fork | R::OwnNotice | R::Arranged);
         // the colors given to tools, brushes and pins to find them at a glance (KisStudioTints), as JSON
         all << text(QStringLiteral("StudioItemTints"), QString(), i18nc("setting", "Item colors"), R::Fork | R::OwnNotice | R::Arranged);
         // the groups the pickers' items were arranged in (KisStudioPicker), as JSON; written here so Ctrl+Z takes them back

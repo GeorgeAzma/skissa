@@ -42,7 +42,7 @@ Verdicts: **keep** · **polish** (small fixes) · **rework** (right idea, wrong 
 | Comic panels (behind Krita's Knife) | 3 | 3 | 3 | 2 | 4 | rename to Panels where the artist looks for it |
 | Measure | 2 | 2 | 2 | 2 | 3 | retire into a live readout on the Line tool and guides |
 | Peeks (held key goes back) | 5 | 5 | 4 | 4 | 5 | keep |
-| Right-click radial | 4 | 4 | 4 | 4 | 4 | keep; watch whether recent slots earn their place |
+| Rings (right click or a key) | 4 | 4 | 4 | 4 | 4 | keep; watch whether recent slots earn their place |
 | Canvas handles for what was just done | 5 | 5 | 4 | 5 | 5 | keep; extend to every command that has a size |
 
 ## Brushes
