@@ -135,11 +135,11 @@ endif()
 # you specify should always be one higher than any version number you see here,
 # no matter what you're doing. Do not re-use versions.
 # Layer > Auto Flats was added on all platforms (Skissa), after Krita's 545.
-set(KRITA5_XMLGUI_VERSION 548)
+set(KRITA5_XMLGUI_VERSION 549)
 
 # After updating the version number properly, put the new hash that the CMake
 # error lists as the "actual hash" here.
-set(krita5_xmlgui_hash_expected "7202769fb65517f32ef9a46c781e9a17")
+set(krita5_xmlgui_hash_expected "29e9448afb1795e04091fcd5c6ffb670")
 
 # You can stop reading now, the stuff that follows doesn't need to be modified.
 # ==============================================================================

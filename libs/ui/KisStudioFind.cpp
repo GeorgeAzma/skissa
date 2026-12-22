@@ -506,6 +506,7 @@ QHash<QString, QStringList> aliasTable()
         {"action:shrinkselection", i18nc("@info find aliases, comma separated", "contract selection, erode")},
         {"action:borderselection", i18nc("@info find aliases, comma separated", "border selection, selection outline")},
         {"action:smoothselection", i18nc("@info find aliases, comma separated", "smooth selection, refine edge")},
+        {"action:snap_selection_to_edges", i18nc("@info find aliases, comma separated", "refine selection, magnetic, fit selection to edges, tighten")},
         {"action:selectionscale", i18nc("@info find aliases, comma separated", "transform selection, scale selection")},
         {"action:selectopaque", i18nc("@info find aliases, comma separated", "select layer pixels, alpha to selection, load selection, layer transparency to selection, select non-transparent")},
         {"action:reselect", i18nc("@info find aliases, comma separated", "restore selection, last selection")},

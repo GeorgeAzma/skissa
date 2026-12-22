@@ -81,6 +81,9 @@
 #include "kis_node_query_path.h"
 #include "kis_tool_shape.h"
 #include "kis_config_notifier.h"
+#include "KisSelectionGestures.h"
+#include "kis_selection_tool_helper.h"
+#include "kis_coordinates_converter.h"
 
 static bool hasVisibleSelection(KisView *view)
 {
@@ -205,6 +208,18 @@ void KisSelectionManager::setup(KisActionManager* actionManager)
 
     m_toggleSelectionOverlayMode  = actionManager->createAction("toggle-selection-overlay-mode");
     connect(m_toggleSelectionOverlayMode, SIGNAL(triggered()), SLOT(slotToggleSelectionDecoration()));
+
+    action = actionManager->createAction("snap_selection_to_edges");
+    connect(action, &KisAction::triggered, this, [this]() {
+        const KisSelectionSP selection = m_view->selection();
+        KisCanvas2 *canvas = m_view->canvasBase();
+        if (!selection || !canvas || !m_view->image() || !m_view->blockUntilOperationsFinished(m_view->image())) return;
+        const qreal zoom = qMax(canvas->coordinatesConverter()->effectiveZoom(), 0.01);
+        const KisPixelSelectionSP snapped =
+            KisSelectionGestures::snapped(selection->projection(), m_view->image()->projection(), KisSelectionGestures::snapBand / zoom);
+        if (!snapped) return;
+        KisSelectionToolHelper(canvas, kundo2_i18n("Snap to edges")).selectPixelSelection(snapped, SELECTION_REPLACE);
+    });
 
     m_strokeSelected = actionManager->createAction("stroke_selection");
     connect(m_strokeSelected, SIGNAL(triggered()), SLOT(slotStrokeSelection()));
@@ -723,7 +738,6 @@ void KisSelectionManager::slotStrokeSelection()
 }
 
 #include "KisImageBarrierLock.h"
-#include "kis_selection_tool_helper.h"
 
 void KisSelectionManager::selectOpaqueOnNode(KisNodeSP node, SelectionAction action)
 {

@@ -23,6 +23,8 @@ namespace KisSelectionGestures
 constexpr int holdMs = 350;
 /// The band, in screen pixels, where the line looks for an edge
 constexpr qreal edgeBand = 12.0;
+/// The same for a whole selection snapped at once, which was drawn rougher
+constexpr qreal snapBand = 24.0;
 
 KRITAUI_EXPORT bool followsEdges();
 KRITAUI_EXPORT void setFollowsEdges(bool on);
@@ -33,6 +35,10 @@ KRITAUI_EXPORT QVector<QPointF> cleanShape(const QVector<QPointF> &points);
 /// \p to moved across the line from \p from to the strongest edge of \p picture within \p band image pixels,
 /// or \p to itself where there is no edge
 KRITAUI_EXPORT QPointF onEdge(KisPaintDeviceSP picture, const QPointF &from, const QPointF &to, qreal band);
+
+/// \p drawn with its whole outline moved to the edges of \p picture that lie within \p band image pixels of it; where
+/// there are none it stays. Null when it has no outline
+KRITAUI_EXPORT KisPixelSelectionSP snapped(KisPixelSelectionSP drawn, KisPaintDeviceSP picture, qreal band);
 }
 
 #endif

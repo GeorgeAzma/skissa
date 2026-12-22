@@ -378,6 +378,18 @@
       <isCheckable>true</isCheckable>
       <statusTip/>
     </Action>
+    <Action name="snap_selection_to_edges">
+      <icon>tool_magnetic_selection</icon>
+      <text>Snap to Edges</text>
+      <whatsThis/>
+      <toolTip>Snap to edges</toolTip>
+      <iconText>Snap to Edges</iconText>
+      <activationFlags>10000000000</activationFlags>
+      <activationConditions>100</activationConditions>
+      <shortcut/>
+      <isCheckable>false</isCheckable>
+      <statusTip/>
+    </Action>
     <Action name="invert_selection">
       <icon>select-invert</icon>
       <text>&amp;Invert Selection</text>
