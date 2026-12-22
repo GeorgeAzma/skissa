@@ -9,6 +9,9 @@
 #include "KoColorDisplayRendererInterface.h"
 #include "tool_transform_args.h"
 
+#include <QElapsedTimer>
+
+#include <KisFrameRate.h>
 #include <QPointF>
 #include <QPainter>
 #include <QPainterPath>
@@ -895,6 +898,9 @@ QTransform KisMeshTransformStrategy::Private::imageToThumb(bool useFlakeOptimiza
 
 void KisMeshTransformStrategy::Private::recalculateTransformations()
 {
+    QElapsedTimer took;
+    took.start();
+
     const QTransform scaleTransform = KisTransformUtils::imageToFlakeTransform(converter);
 
     const QTransform resultThumbTransform = q->thumbToImageTransform() * scaleTransform;
@@ -939,6 +945,9 @@ void KisMeshTransformStrategy::Private::recalculateTransformations()
 
     Q_EMIT q->requestCanvasUpdate();
     Q_EMIT q->requestImageRecalculation();
+
+    // at the screen's rate while a preview is quick to make, leaving the hand half of the time when it is not
+    recalculateSignalCompressor.setDelay(qBound(KisFrameRate::frameMs(), int(2 * took.elapsed()), 40));
 }
 
 #include "moc_kis_mesh_transform_strategy.cpp"

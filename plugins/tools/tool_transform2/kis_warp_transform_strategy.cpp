@@ -6,6 +6,9 @@
 
 #include "kis_warp_transform_strategy.h"
 
+#include <QElapsedTimer>
+
+#include <KisFrameRate.h>
 #include <algorithm>
 
 #include <QPointF>
@@ -577,6 +580,9 @@ inline QPointF KisWarpTransformStrategy::Private::imageToThumb(const QPointF &pt
 
 void KisWarpTransformStrategy::Private::recalculateTransformations()
 {
+    QElapsedTimer took;
+    took.start();
+
     QTransform scaleTransform = KisTransformUtils::imageToFlakeTransform(converter);
 
     QTransform resultThumbTransform = q->thumbToImageTransform() * scaleTransform;
@@ -621,6 +627,9 @@ void KisWarpTransformStrategy::Private::recalculateTransformations()
     handlesTransform = scaleTransform;
     Q_EMIT q->requestCanvasUpdate();
     Q_EMIT q->requestImageRecalculation();
+
+    // at the screen's rate while a preview is quick to make, leaving the hand half of the time when it is not
+    recalculateSignalCompressor.setDelay(qBound(KisFrameRate::frameMs(), int(2 * took.elapsed()), 40));
 }
 
 QImage KisWarpTransformStrategy::calculateTransformedImage(ToolTransformArgs &currentArgs,
