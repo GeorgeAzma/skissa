@@ -7,6 +7,7 @@
 #define KISSTUDIOITEMS_H
 
 #include "KisStudioFind.h"
+#include "kritaui_export.h"
 
 class KisMainWindow;
 class QPainter;
@@ -31,6 +32,9 @@ enum State {
 void paint(QPainter &painter, const KisStudioFind::Item &item, const QPainterPath &shape, const QColor &ink, int state);
 /// A drop of the paint \p color, in the middle of \p shape
 void paintDrop(QPainter &painter, const QPainterPath &shape, const QColor &color, const QColor &ink);
+
+/// The colors pinned to the tool rail become \p colors (a dozen of them at most, taken evenly), where the first pinned one was
+KRITAUI_EXPORT void pinColors(const QVector<QColor> &colors);
 }
 
 #endif // KISSTUDIOITEMS_H

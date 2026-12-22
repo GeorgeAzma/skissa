@@ -50,6 +50,7 @@
 #include <KisResourceModel.h>
 #include <KisStorageModel.h>
 #include <KisStudioItemCard.h>
+#include <KisStudioItems.h>
 
 #include <KoColorSpaceRegistry.h>
 #include <kis_image.h>
@@ -733,6 +734,21 @@ private:
     QRgb m_current {0};
 };
 
+/// The palette's colors, row by row
+QVector<QColor> colorsOf(KoColorSetSP set)
+{
+    QList<KisSwatchGroup::SwatchInfo> infos;
+    Q_FOREACH (const QString &group, set->swatchGroupNames()) {
+        if (KisSwatchGroupSP swatches = set->getGroup(group)) infos += swatches->infoList();
+    }
+    std::stable_sort(infos.begin(), infos.end(), [](const KisSwatchGroup::SwatchInfo &a, const KisSwatchGroup::SwatchInfo &b) {
+        return a.row != b.row ? a.row < b.row : a.column < b.column;
+    });
+    QVector<QColor> colors;
+    Q_FOREACH (const KisSwatchGroup::SwatchInfo &info, infos) colors << info.swatch.color().toQColor();
+    return colors;
+}
+
 /// The palettes, each shown by its own colors under its name: picked by a click, its card on a right click
 class PaletteList : public QWidget
 {
@@ -931,14 +947,7 @@ private:
             if (!set) continue;
             Entry entry;
             entry.set = set;
-            QList<KisSwatchGroup::SwatchInfo> infos;
-            Q_FOREACH (const QString &group, set->swatchGroupNames()) {
-                if (KisSwatchGroupSP swatches = set->getGroup(group)) infos += swatches->infoList();
-            }
-            std::stable_sort(infos.begin(), infos.end(), [](const KisSwatchGroup::SwatchInfo &a, const KisSwatchGroup::SwatchInfo &b) {
-                return a.row != b.row ? a.row < b.row : a.column < b.column;
-            });
-            Q_FOREACH (const KisSwatchGroup::SwatchInfo &info, infos) entry.colors << info.swatch.color().toQColor();
+            entry.colors = colorsOf(set);
             m_all << entry;
         }
         // a field to narrow them only when there are more than show at once
@@ -1417,6 +1426,14 @@ void PaletteDockerDock::showPaletteCard(KoColorSetSP palette, QWidget *anchor)
                               m_paletteEditor->startEditing();
                               m_paletteEditor->endEditing(dialog.exec() == QDialog::Accepted);
                               updateHeader();
+                          }});
+    }
+    const QVector<QColor> colors = colorsOf(palette);
+    if (!colors.isEmpty()) {
+        card->addCommand({KisIconUtils::loadIcon(QStringLiteral("studio_pin")), i18nc("@info:tooltip a palette's colors on the tool rail", "Pin these colors"),
+                          [this, colors]() {
+                              m_paletteButton->hidePopupWidget();
+                              KisStudioItems::pinColors(colors);
                           }});
     }
     card->addCommand({KisIconUtils::loadIcon(locked ? QStringLiteral("locked") : QStringLiteral("unlocked")),

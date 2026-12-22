@@ -75,6 +75,7 @@
 #include <QSharedPointer>
 #include <KoColorSpaceRegistry.h>
 #include "KisSettingsRegistry.h"
+#include "KisStudioItems.h"
 #include "kis_config.h"
 #include "kis_icon_utils.h"
 #include "kis_paintop_preset.h"
@@ -1124,6 +1125,24 @@ void KisStudioToolRail::removeItem(const QString &key)
     QStringList items = d->items;
     items.removeAll(key);
     setItems(items);
+}
+
+void KisStudioItems::pinColors(const QVector<QColor> &colors)
+{
+    constexpr int most = 12;
+    QStringList items;
+    int place = -1;
+    for (const QString &item : KisConfig(true).readEntry<QStringList>(itemsKey, defaultItems())) {
+        if (!item.startsWith(colorPrefix)) items << item;
+        else if (place < 0) place = items.size();
+    }
+    if (place < 0) place = items.size();
+    const int count = qMin(int(colors.size()), most);
+    for (int i = 0; i < count; i++) {
+        const QString item = colorPrefix + colors[i * colors.size() / count].name();
+        if (!items.contains(item)) items.insert(place++, item);
+    }
+    KisSettingsRegistry::writeItems(itemsKey, items);
 }
 
 void KisStudioToolRail::setItems(const QStringList &items)
