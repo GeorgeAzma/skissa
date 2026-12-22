@@ -6,7 +6,6 @@
  *  SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-#include <KisStrokeLog.h>
 #include <kis_raster_keyframe_channel.h>
 #include "kis_kra_save_visitor.h"
 #include "kis_kra_tags.h"
@@ -134,7 +133,6 @@ bool KisKraSaveVisitor::visit(KisPaintLayer *layer)
         m_errorMessages << i18n("Failed to save the metadata for layer %1.", layer->name());
         return false;
     }
-    saveStrokeLog(layer);
     return visitAllInverse(layer);
 }
 
@@ -251,7 +249,6 @@ bool KisKraSaveVisitor::visit(KisTransparencyMask *mask)
         m_errorMessages << i18n("Failed to save the selection for transparency mask %1.", mask->name());
         return false;
     }
-    saveStrokeLog(mask);
     return true;
 }
 
@@ -433,18 +430,6 @@ bool KisKraSaveVisitor::saveIccProfile(KisNode *node, const KoColorProfile *prof
         }
     }
     return true;
-}
-
-void KisKraSaveVisitor::saveStrokeLog(KisNode *node)
-{
-    if (!node->paintDevice() || node->strokeLog().isEmpty()) {
-        return;
-    }
-    const QByteArray data = node->strokeLog().save();
-    if (!data.isEmpty() && m_store->open(getLocation(node, DOT_STROKES))) {
-        m_store->write(data);
-        m_store->close();
-    }
 }
 
 bool KisKraSaveVisitor::saveSelection(KisNode* node)

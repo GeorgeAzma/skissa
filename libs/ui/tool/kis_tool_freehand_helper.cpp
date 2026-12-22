@@ -458,7 +458,6 @@ void KisToolFreehandHelper::initPaintImpl(qreal startAngle,
                                    FreehandStrokeStrategy::SupportsContinuedInterstrokeData |
                                    FreehandStrokeStrategy::SupportsTimedMergeId);
 
-    stroke->setLogsBrush(true);
 
     m_d->strokeId = m_d->strokesFacade->startStroke(stroke);
 

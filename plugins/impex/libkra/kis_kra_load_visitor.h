@@ -70,8 +70,6 @@ private:
     const KoColorProfile* loadProfile(const QString& location, const QString &colorModelId, const QString &colorDepthId);
     void fixOldFilterConfigurations(KisFilterConfigurationSP kfc);
     bool loadMetaData(KisNode* node);
-    /// The brushes and colors it was painted with (see KisStrokeLog)
-    void loadStrokeLog(KisNode *node);
     void initSelectionForMask(KisMask *mask);
     bool loadSelection(const QString& location, KisSelectionSP dstSelection);
     QString getLocation(KisNode* node, const QString& suffix = QString());

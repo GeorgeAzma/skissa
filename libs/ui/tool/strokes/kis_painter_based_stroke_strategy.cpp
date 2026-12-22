@@ -26,7 +26,6 @@
 #include "kis_paintop_registry.h"
 #include "kis_paintop_preset.h"
 #include "kis_paintop_settings.h"
-#include <KisStrokeLog.h>
 #include <KoCompositeOpRegistry.h>
 
 #include <commands_new/kis_saved_commands.h>
@@ -421,20 +420,6 @@ void KisPainterBasedStrokeStrategy::finishStrokeCallback()
         wrapper->addCommand(m_autokeyCommand.release());
     }
 
-    // the brush and color it painted with: done and undone with the paint
-    KisPaintOpPresetSP preset = m_logsBrush ? m_resources->currentPaintOpPreset() : KisPaintOpPresetSP();
-    if (preset) {
-        KisStrokeLog::Stroke stroke;
-        stroke.brush = preset->name();
-        stroke.brushSize = preset->settings() ? float(preset->settings()->paintOpSize()) : 0.0f;
-        stroke.color = m_resources->currentFgColor().toQColor().rgba();
-        stroke.erasing = m_resources->compositeOpId() == COMPOSITE_ERASE;
-        if (KUndo2Command *record = KisStrokeLog::addCommand(node, {stroke})) {
-            KisCommandUtils::CompositeCommand *wrapper = new KisCommandUtils::CompositeCommand(parentCommand.data());
-            wrapper->addCommand(record);
-        }
-    }
-
     if (indirect && indirect->hasTemporaryTarget()) {
         KUndo2MagicString transactionText = m_transaction->text();
         m_transaction->end();
@@ -484,10 +469,6 @@ void KisPainterBasedStrokeStrategy::finishStrokeCallback()
 
 }
 
-void KisPainterBasedStrokeStrategy::setLogsBrush(bool on)
-{
-    m_logsBrush = on;
-}
 
 void KisPainterBasedStrokeStrategy::cancelStrokeCallback()
 {

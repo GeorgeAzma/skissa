@@ -45,13 +45,6 @@ public:
     void suspendStrokeCallback() override;
     void resumeStrokeCallback() override;
 
-    /**
-     * The brush and color it paints with go in the node's KisStrokeLog when
-     * it is done, undone with it. Set before the stroke starts; the level of
-     * detail preview does not.
-     */
-    void setLogsBrush(bool on);
-
 protected:
     KisNodeSP targetNode() const;
     KisPaintDeviceSP targetDevice() const;
@@ -136,7 +129,6 @@ private:
 
     std::unique_ptr<KUndo2Command> m_autokeyCommand;
 
-    bool m_logsBrush {false};
 
     bool m_useMergeID {false};
 
