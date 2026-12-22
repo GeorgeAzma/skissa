@@ -2,8 +2,11 @@
 
 Only what is still open, grouped by area; finished items live in git history and the area docs. Tick an item when it is done and say what changed in its area doc; ticked items are cleared out from time to time. The owner has Clip Studio Paint EX until about March 2027: look at its features and UI when useful.
 
-## Next
-The pressure filter (decision 3) waits for recordings of the owner's real pen strokes: a small recorder they can switch on would get them.
+## Next, in this order (Dec 22)
+1. Short checks left from Dec 22, in the twin: a stroke painted with a brush's own Stay inside the lines; Back to the saved brush after its smoothing changed; the bent Transform box turned from outside.
+2. Fill as an engine (`tools-plan.md` step 4): tap, loop and line, its output color, pattern or selection, one Stay inside the lines. First see whether step 3 (one selection bar) is fully done, and look for the bugs the owner feels in Fill on rough line art with big gaps.
+3. One thing under the pen (decision 1).
+4. A pen stroke recorder the owner can switch on (kept on this computer only), so the pressure filter (decision 3) can be tuned on their real strokes.
 
 ## Waiting for the owner's feedback
 - Pressure presets, pictures from a browser into References, slow-drag panel snapping and corner resize (Dec 12): the owner will test and report.
