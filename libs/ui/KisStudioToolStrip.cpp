@@ -839,7 +839,7 @@ QToolButton *KisStudioToolStrip::mirror(QAbstractButton *source, const QIcon &ic
 
 void KisStudioToolStrip::addTransformModes(QWidget *options)
 {
-    // named by what they do: move, bend, push; Krita's other modes behind ⋯
+    // named by what they do: move, bend, push; Krita's other modes are found by name
     addGap();
     const QList<QPair<const char *, QString>> shown = {
         {"freeTransformButton", i18nc("@info:tooltip transform mode", "Move")},
@@ -908,6 +908,10 @@ void KisStudioToolStrip::addTransformModes(QWidget *options)
         connect(action, &QAction::triggered, source, [target]() {
             if (target) target->click();
         });
+        // Move's and Bend's handles do what these did: listed only while one is the mode (a mask made with it, Find)
+        auto listed = [action, target]() { action->setVisible(target && target->isChecked()); };
+        connect(menu, &QMenu::aboutToShow, action, listed);
+        listed();
     }
     more->setMenu(menu);
     // the transform's other commands go behind it too
