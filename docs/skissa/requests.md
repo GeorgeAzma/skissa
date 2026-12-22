@@ -2,8 +2,17 @@
 
 Only what is still open, grouped by area; finished items live in git history and the area docs. Tick an item when it is done and say what changed in its area doc; ticked items are cleared out from time to time. The owner has Clip Studio Paint EX until about March 2027: look at its features and UI when useful.
 
-## Next (Dec 22)
-1. The pressure filter (decision 3), tuned offline on the owner's strokes: waits for them to switch on Settings > Pen > Record pen strokes, draw for some days (slow and fast, light and heavy) and say so. The file is `pen-strokes.csv` in the profile folder (`small-systems.md`, Pen recording).
+## Next, by importance (Dec 23)
+The owner: do everything left here in this order, without waiting for builds or for them.
+1. Groups (`groups-plan.md`), a step at a time, each shippable: one item model and one container for rail, bars, pill and the brush list. Decision 6 and pinned colors drawn as a small grid come with it (the rail's drag and drop is rewritten there, so not before).
+2. Tools by intent (decision 8, `tools-plan.md`): what is left of the five intents, one step at a time.
+3. A fresh UI tour (`KRITA_DEV_TOUR`) and the old UI it finds (`backlog.md`, "Old UI to retire"), with the rounded-corner and antialiasing sweep and Settings text that a picture says better.
+4. Never seen working, check in the app: the timeline (dragging its top edge, a flat rail or the top bar at the bottom), recording a mouse button on the Keys page, a pinned "Record time-lapse" button while recording, an old profile tidied at first load.
+5. Canvas speed: panels repainting whole in canvas frames while the overview's view box moves.
+
+Waits for the owner:
+- The pressure filter (decision 3), tuned offline on the owner's strokes: waits for them to switch on Settings > Pen > Record pen strokes, draw for some days (slow and fast, light and heavy) and say so. The file is `pen-strokes.csv` in the profile folder (`small-systems.md`, Pen recording).
+- .sut import: their Real G-Pen export (decision 9). MIDI: whether they have a device (decision 5).
 
 ## Waiting for the owner's feedback
 - Pressure presets, pictures from a browser into References, slow-drag panel snapping and corner resize (Dec 12): the owner will test and report.
@@ -27,7 +36,6 @@ Owner's words, in short: unify every tool that can be unified without losing fun
 - Brush presets stop being the only kind of item: the list becomes more like a shortcut list or a UI group/widget holding brushes, selection, fill and others, rendering brushes' icons or strokes nicely. Tags then matter mostly for brushes: work out how tags fit with no regressions.
 - Earlier proposal (owner had not confirmed): the gesture says what, the engine says the result. Tap = the area under the pen (`KisColorDrop`'s area, line art across layers, auto gap); a loop = everything enclosed, gaps closed (Krita's Enclose and Fill; CSP's 隙間無く囲って塗る, https://tips.clip-studio.com/en-us/articles/6283); a scrub = where the pen went. Shift adds, Alt takes away. Straight edges by holding still mid-lasso; rectangle/ellipse as a loop's shape snap; "Select last stroke"; painting the selection with any brush. See also `groups-plan.md` (one item model) and "Tools, fewer and by intent" below.
 - [ ] Engine items in the brush list are built (Dec 22, `brushes.md`). Seen by simulated drags only: the owner to try dragging from the rail and Find, and dragging one out to remove it. Decision 6 (tool bars as item groups) waits for `groups-plan.md`.
-- [ ] Handles to reshape a selection (grow/soft handles exist: `KisStudioSelectionHandles`).
 - [ ] Push inside a selection: strokes in a row are still one undo step (Krita's merging). Without a selection each stroke keeps its source pixels (`stepsAlone` in `inplace_transform_stroke_strategy.cpp`); with one, the paint around the hole and the selection's first shape would have to be kept and put back too, and undone with each step.
 - [ ] Panel corrections for a drop's guesses (owner to pick): which layer it painted (seen / active / new), what stops it (lines / colors); reading only line layers when lines are split over groups; recolor keeping painted shading.
 - Closing gaps by hand should need nothing special (switch to a brush and back); build nothing for it unless that turns out hard.
@@ -40,7 +48,7 @@ Owner's words, in short: unify every tool that can be unified without losing fun
 - Skipped for now: editable vector strokes (a stroke layer kept as data: vector eraser, width by brushing, re-brushing).
 
 ## Canvas speed (wanted, principled)
-- [ ] Transform's preview turns full quality once it rests (Krita's LoD strokes run full size only at the end): the whole image is in LoD for the stroke (`InplaceTransformStrokeStrategy`, `forceLodMode || slow` in `kis_tool_transform.cc`), so a sharp rest needs the LoD0 jobs run mid-stroke and the canvas switched back; a big engine change, not started.
+- [ ] Transform's preview turns full quality once it rests (Krita's LoD strokes run full size only at the end): the whole image is in LoD for the stroke (`InplaceTransformStrokeStrategy`, `forceLodMode || slow` in `kis_tool_transform.cc`), so a sharp rest needs the LoD0 jobs run mid-stroke and the canvas switched back; a big engine change, not started. Worth little: up to 12 MP moved at once the preview is already full quality while dragging (`slowTransformPixels`).
 - [ ] Everything at the display's full refresh rate: find what caps frames (compressors, timers, the canvas update path). Already at the screen's rate: the canvas compressor (`detectFpsLimit`), freehand updates, the animation driver, the pacer; fixed 16–30 ms ticks moved to `KisFrameRate::frameMs()` (5b4d9454be). Measured (Dec 13, 240 Hz screen, 480 Hz scripted pen, `fps.py`/`vblank.py` in the shared notes' session scratchpad): a stroke drew 158 canvas frames a second, a pan 113, the pan exactly every other refresh. Cause found: `KisCanvas2::slotDoCanvasUpdate` skips an update while the last frame's GPU fence (`isBusy`) is unsignaled and retries on the 4 ms compressor, missing the next refresh. Committed: with the pacer, skip the fence check (`KisUpdatePacer::paces()`) and let the upload compressor (`frameRenderStartCompressor`) tick at half a refresh. Measured on a quiet machine (Dec 14, mouse pan at 480 Hz scripted): the canvas drew 147 frames a second for 148 input moves, so the pan is now limited by the moves arriving (scripts: `devtools\fps.py`, `vblank.py`). Tried and worse: passing canvas updates straight past `canvasUpdateCompressor` (pan fell to ~110: more canvas frames landed in a frame with the overview's repaint, and Qt then repaints every panel over the canvas). What is still left: those whole-panel repaints in canvas frames during a pan (rail and brush grid, up to 20–70 ms) whenever another widget (the overview's view box) is dirty in the canvas's frame; the stroke's missing frames (~30% of refreshes get no new dabs).
 
 ## Timeline (`KisStudioTimeline`)
@@ -62,7 +70,7 @@ Still open with the owner: blend modes found and tried by intent (a better way t
 2. **What a brush remembers:** built (Dec 22, `brushes.md`).
 3. **Pressure:** two curves, physically meant: the pen curve in Settings (hand and tablet: force to intent, with the presets) and each brush's curve (intent to look). Smooth pressure stops being its own setting: one adaptive filter in time (1€: smooths little changes, lets quick deliberate ones through, started at the first sample so strokes don't start thin) for position, pressure, rotation and tilt, each with its own constants. It must hold at every stroke speed and stay mathematically simple. Approved. It must be perfect: record real pen strokes (pressure and time) and compare the current smoothing with the new filter offline (lag, noise, thin starts and ends, at slow and fast speeds); ship only if clearly better, else leave the brush's feel as it is.
 4. **Modes earn gestures:** Transform corner = scale, Ctrl+corner = perspective, Alt+edge = bend; cage and mesh are gone from ⋯ (Find has them); Liquify is Push. Push: Alt restores (Alt takes away everywhere), Restore shape merges into it, Push sideways goes. Approved.
-5. **Any command on any input:** nearly every shortcut assignable to anything: keys, mouse buttons, pen buttons, even MIDI. Find the few that can't be and make them so.
+5. **Any command on any input:** nearly every shortcut assignable to anything: keys, mouse buttons, pen buttons, even MIDI. Find the few that can't be and make them so. Checked (Dec 23): any command takes keys and a mouse's two side buttons, with modifiers; held rows take every button, the pen's too. Left: a mouse's further buttons, and MIDI (no device here to try it with; ask the owner whether they have one).
 6. **Tool bars as groups of items** (ends `KisStudioToolStrip::tuck`): only with no downsides or regressions.
 7. **A color drop's guesses** (which layer, what stops it, recolor keeping shading): only principled rules, no arbitrary guesses; else keep fill simple to understand. A session found every candidate rule guesses the artist's meaning: keep the drop as it is unless a principled rule turns up.
 8. **Tools by intent** (the five above): approved, in steps with the one tool system.
@@ -73,7 +81,6 @@ Still open with the owner: blend modes found and tried by intent (a better way t
 13. **Shape stays after layer styles:** fixed: a command that waits on the image finishes an effect previewed on the canvas first, outside the wait (`blockUntilOperationsFinishedImpl`); seen: Shape, then layer styles, opens the popup.
 
 ## Layers and look (owner's answers, Dec 13; careful with tokens)
-- [ ] Transform's sharp preview at rest is wanted (Canvas speed above), done carefully with tokens.
 - [ ] Icons and widgets instead of text in Settings where a picture says it better; shortcuts for common effects (comes with decision 5); a careful rounded-corner and antialiasing sweep once the big changes land. Dropped: blend modes as icons, CSP-style clipping, OKLab Multiply, a darker inner gray (the owner asks for UI redesigns when wanted).
 
 ## Phone (later, owner's call; 1 and 6 suggested)
