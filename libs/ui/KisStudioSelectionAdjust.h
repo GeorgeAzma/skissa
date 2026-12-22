@@ -14,6 +14,9 @@
 #include <atomic>
 #include <memory>
 
+#include <QPointF>
+#include <QSizeF>
+
 class KisProcessingApplicator;
 
 /**
@@ -30,6 +33,8 @@ public:
     void begin();
     /// \p grow px (below 0: shrink), then \p soft px of feather; applied soon, so a fast drag doesn't queue every step
     void set(int grow, int soft);
+    /// The selection sized by \p scale from \p anchor (image pixels), which stays where it is; applied soon, as set() is
+    void resize(const QSizeF &scale, const QPointF &anchor);
     /// Applies what was set last and ends the step
     void end();
     bool isActive() const { return m_applicator; }
@@ -53,6 +58,8 @@ private:
     KisProcessingApplicator *m_applicator {nullptr};
     int m_grow {0};
     int m_soft {0};
+    QSizeF m_scale {1, 1};
+    QPointF m_anchor;
     bool m_pending {false};
     /// The amounts the selection was last made with, so letting go doesn't make it again
     int m_madeGrow {0};

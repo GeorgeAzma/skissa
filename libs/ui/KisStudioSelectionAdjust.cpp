@@ -18,6 +18,8 @@
 #include <kis_selection_filters.h>
 #include <kis_stroke_job_strategy.h>
 #include <kis_transaction.h>
+#include <kis_filter_strategy.h>
+#include <kis_transform_worker.h>
 #include <KoColorSpace.h>
 
 #include <QtConcurrent>
@@ -176,11 +178,14 @@ private:
 
 /// One value of the drag: the selection as it was, grown or shrunk, then softened
 struct Preview : public KUndo2Command {
-    Preview(KisSelectionSP selection, std::shared_ptr<Live> live, int grow, int soft, std::shared_ptr<std::atomic<bool>> busy)
+    Preview(KisSelectionSP selection, std::shared_ptr<Live> live, int grow, int soft, const QSizeF &scale, const QPointF &anchor,
+            std::shared_ptr<std::atomic<bool>> busy)
         : m_selection(selection)
         , m_live(live)
         , m_grow(grow)
         , m_soft(soft)
+        , m_scale(scale)
+        , m_anchor(anchor)
         , m_busy(busy)
     {
     }
@@ -199,6 +204,12 @@ struct Preview : public KUndo2Command {
             rect = filter.changeRect(rect, pixels->defaultBounds());
             filter.process(pixels, rect);
         };
+        if (m_scale != QSizeF(1, 1)) {
+            KisTransformWorker worker(pixels, m_scale.width(), m_scale.height(), 0, 0, 0, m_anchor.x() * (1 - m_scale.width()),
+                                      m_anchor.y() * (1 - m_scale.height()), nullptr, KisFilterStrategyRegistry::instance()->value("Bilinear"));
+            worker.run();
+            rect = pixels->selectedExactRect();
+        }
         if (m_grow > 0) run(KisGrowSelectionFilter(m_grow, m_grow));
         else if (m_grow < 0) run(KisShrinkSelectionFilter(-m_grow, -m_grow, false));
         if (m_soft > 0) run(SoftEdge(m_soft));
@@ -224,6 +235,8 @@ struct Preview : public KUndo2Command {
     std::shared_ptr<Live> m_live;
     int m_grow;
     int m_soft;
+    QSizeF m_scale;
+    QPointF m_anchor;
     std::shared_ptr<std::atomic<bool>> m_busy;
     bool m_done {false};
 };
@@ -282,11 +295,12 @@ void KisStudioSelectionAdjust::begin()
     m_live = std::make_shared<KisStudioSelectionAdjust::Live>();
     m_grow = 0;
     m_soft = 0;
+    m_scale = QSizeF(1, 1);
     m_madeGrow = 0;
     m_madeSoft = 0;
     m_busy = std::make_shared<std::atomic<bool>>(false);
     m_applicator = new KisProcessingApplicator(view->image(), KisNodeSP(), KisProcessingApplicator::NONE, KisImageSignalVector(),
-                                               kundo2_i18n("Grow or soften selection"));
+                                               kundo2_i18n("Adjust selection"));
     // closing the image, saving or undoing mid-drag waits for the strokes there are: this one ends (or is
     // dropped) then, or the wait would never end
     m_interrupted = false;
@@ -298,6 +312,7 @@ void KisStudioSelectionAdjust::begin()
         m_interrupted = true;
         m_grow = 0;
         m_soft = 0;
+        m_scale = QSizeF(1, 1);
         end();
     });
 }
@@ -309,6 +324,15 @@ void KisStudioSelectionAdjust::set(int grow, int soft)
     m_soft = soft;
     m_pending = grow != m_madeGrow || soft != m_madeSoft;
     if (m_pending && !m_timer.isActive()) m_timer.start();
+}
+
+void KisStudioSelectionAdjust::resize(const QSizeF &scale, const QPointF &anchor)
+{
+    if (!m_applicator || scale == m_scale) return;
+    m_scale = scale;
+    m_anchor = anchor;
+    m_pending = true;
+    if (!m_timer.isActive()) m_timer.start();
 }
 
 void KisStudioSelectionAdjust::apply()
@@ -324,7 +348,7 @@ void KisStudioSelectionAdjust::apply()
     m_madeGrow = m_grow;
     m_madeSoft = m_soft;
     *m_busy = true;
-    m_applicator->applyCommand(new Preview(m_selection, m_live, m_grow, m_soft, m_busy), KisStrokeJobData::SEQUENTIAL, KisStrokeJobData::NORMAL);
+    m_applicator->applyCommand(new Preview(m_selection, m_live, m_grow, m_soft, m_scale, m_anchor, m_busy), KisStrokeJobData::SEQUENTIAL, KisStrokeJobData::NORMAL);
 }
 
 void KisStudioSelectionAdjust::end()
@@ -334,7 +358,7 @@ void KisStudioSelectionAdjust::end()
     disconnect(m_cancelRequest);
     if (!m_applicator) return;
     // dragged back to nothing: as it was, and no step
-    if (m_grow == 0 && m_soft == 0) {
+    if (m_grow == 0 && m_soft == 0 && m_scale == QSizeF(1, 1)) {
         m_applicator->cancel();
     } else {
         // the value let go at, even while the one before it is still being made
