@@ -355,79 +355,77 @@ QString KisStudioLayout::widthKeyOf(int group) const
     return group == 0 ? columnWidthKey : group == 1 ? farWidthKey : groupKey(group, "Width");
 }
 
-bool KisStudioLayout::joinAt(KisStudioPanelColumn *column, const QRect &placed, bool dropped)
+bool KisStudioLayout::joinAt(KisStudioPanelColumn *column, bool dropped)
 {
     QWidget *area = column->parentWidget();
-    // within a snap of another group's side (or, for a single lane, its top or bottom), along enough of it
-    const int snap = 16;
+    // over another group, the pointer says which side; beside one, its own side does, within a snap and along enough of it
+    const QRect held = column->heldBox();
+    const QPoint pointer = column->pointer();
+    const int snap = snapReach(area);
     const int alongAtLeast = 40;
+    const bool single = column->stacks().size() == 1;
     KisStudioPanelColumn *to = nullptr;
     Qt::Edge edge = Qt::RightEdge;
     int lane = 0;
     QRect indicator;
     int nearest = snap + 1;
     Q_FOREACH (KisStudioPanelColumn *other, d->columns()) {
-        if (!column->snapping()) break;
         // the panel buttons with none of their panels open
         const bool bare = other == d->panelColumn && !other->panelsShown() && !d->panelsTucked && !arePanelsHidden();
         if (other == column || other->isHidden() || (!bare && (!other->panelsShown() || other->panels().isEmpty()))) continue;
         const QRect them = other->targetGeometry();
-        if (bare) {
-            // what is dropped under them becomes their panels
-            const int across = qMin(placed.right(), them.right()) - qMax(placed.left(), them.left());
-            const int distance = placed.top() - them.bottom() - 1;
-            if (qAbs(distance) < nearest && across >= alongAtLeast) {
-                nearest = qAbs(distance);
-                to = other;
-                edge = Qt::BottomEdge;
-                lane = 0;
-                indicator = QRect(them.left() + 4, them.bottom() - 1, them.width() - 8, 3);
-            }
-            continue;
+        const bool over = them.contains(pointer);
+        if (!over && !column->snapping()) continue;
+        if (over) {
+            to = nullptr;
+            nearest = std::numeric_limits<int>::max();
         }
-        const int upright = qMin(placed.bottom(), them.bottom()) - qMax(placed.top(), them.top());
-        const int across = qMin(placed.right(), them.right()) - qMax(placed.left(), them.left());
         auto consider = [&](Qt::Edge side, int distance, int along, int toLane, const QRect &bar) {
-            if (qAbs(distance) >= nearest || along < alongAtLeast) return;
+            if (qAbs(distance) >= nearest || (!over && along < alongAtLeast)) return;
             nearest = qAbs(distance);
             to = other;
             edge = side;
             lane = toLane;
             indicator = bar;
         };
-        consider(Qt::RightEdge, placed.left() - them.right() - 1, upright, 0, QRect(them.right() - 1, them.top() + 6, 3, them.height() - 12));
-        consider(Qt::LeftEdge, them.left() - placed.right() - 1, upright, 0, QRect(them.left() - 1, them.top() + 6, 3, them.height() - 12));
-        if (column->stacks().size() == 1) {
+        const int upright = qMin(held.bottom(), them.bottom()) - qMax(held.top(), them.top());
+        const int across = qMin(held.right(), them.right()) - qMax(held.left(), them.left());
+        if (bare) {
+            // what is dropped under them becomes their panels
+            consider(Qt::BottomEdge, over ? 0 : held.top() - them.bottom() - 1, across, 0, QRect(them.left() + 4, them.bottom() - 1, them.width() - 8, 3));
+        } else {
+            consider(Qt::RightEdge, over ? them.right() - pointer.x() : held.left() - them.right() - 1, upright, 0,
+                     QRect(them.right() - 1, them.top() + 6, 3, them.height() - 12));
+            consider(Qt::LeftEdge, over ? pointer.x() - them.left() : them.left() - held.right() - 1, upright, 0,
+                     QRect(them.left() - 1, them.top() + 6, 3, them.height() - 12));
+        }
+        if (!bare && single) {
             // into the lane it is over
-            int over = 0;
+            const int x = over ? pointer.x() : held.center().x();
+            int into = 0;
             for (int i = 0; i < other->stacks().size(); i++) {
                 const QRect laneAt = other->laneRect(i).translated(them.topLeft() - other->geometry().topLeft());
-                if (placed.center().x() >= laneAt.left()) over = i;
+                if (x >= laneAt.left()) into = i;
             }
-            const QRect laneAt = other->laneRect(over).translated(them.topLeft() - other->geometry().topLeft());
-            consider(Qt::BottomEdge, placed.top() - them.bottom() - 1, across, over, QRect(laneAt.left() + 4, them.bottom() - 1, laneAt.width() - 8, 3));
-            consider(Qt::TopEdge, them.top() - placed.bottom() - 1, across, over, QRect(laneAt.left() + 4, them.top() - 1, laneAt.width() - 8, 3));
+            const QRect laneAt = other->laneRect(into).translated(them.topLeft() - other->geometry().topLeft());
+            consider(Qt::BottomEdge, over ? them.bottom() - pointer.y() : held.top() - them.bottom() - 1, across, into,
+                     QRect(laneAt.left() + 4, them.bottom() - 1, laneAt.width() - 8, 3));
+            consider(Qt::TopEdge, over ? pointer.y() - them.top() : them.top() - held.bottom() - 1, across, into,
+                     QRect(laneAt.left() + 4, them.top() - 1, laneAt.width() - 8, 3));
         }
+        if (over) break;
     }
+    const QRect landing = column->landingBox();
     if (!dropped) {
-        // shown where it would join, as a dragged panel's place is
-        if (to) {
-            if (!d->panelIndicator) {
-                d->panelIndicator = new QFrame(d->mainWindow);
-                d->panelIndicator->setAutoFillBackground(true);
-                d->panelIndicator->setBackgroundRole(QPalette::Highlight);
-            }
-            d->panelIndicator->setGeometry(QRect(area->mapTo(d->mainWindow, indicator.topLeft()), indicator.size()));
-            d->panelIndicator->show();
-            d->panelIndicator->raise();
-        } else {
-            d->hidePanelDrop();
-        }
+        // shown where it would join, as a dragged panel's place is, or where it would go to make way
+        const QRect mark = to ? indicator : landing != held ? landing : QRect();
+        if (mark.isNull()) d->hidePanelDrop();
+        else d->markDrop(QRect(area->mapTo(d->mainWindow, mark.topLeft()), mark.size()));
         return to;
     }
     d->hidePanelDrop();
     if (!to) return false;
-    joinGroups(column, to, edge, lane, placed);
+    joinGroups(column, to, edge, lane, landing);
     return true;
 }
 
@@ -568,9 +566,9 @@ void KisStudioLayout::writeGroupPlace(int group, const QRect &rect, QWidget *are
     const int margin = KisStudioPanelColumn::margin;
     const bool left = rect.center().x() < area->width() / 2;
     const int across = left ? rect.x() - margin : area->width() - margin - rect.right() - 1;
-    // the room a group's place is a share of: the whole height (see KisStudioPanelColumn::spanY)
+    // the room a group's place is a share of: the whole height down to the timeline (see KisStudioPanelColumn::spanY)
     const int top = margin;
-    const int bottom = area->height() - margin;
+    const int bottom = area->height() - margin - area->property("studioTimelineReach").toInt();
     const int roomX = area->width() - 2 * margin - rect.width();
     const int roomY = bottom - top - rect.height();
     KisSettingsRegistry::writeLater(groupKey(group, "Side"), left ? QStringLiteral("left") : QStringLiteral("right"));
@@ -650,31 +648,15 @@ KisStudioPanelColumn *KisStudioLayout::groupColumn(int group)
     return column;
 }
 
-int KisStudioLayout::newPanelGroup(const QPoint &windowPos)
+int KisStudioLayout::newPanelGroup(const QRect &place)
 {
     const int group = freeGroup();
     QMdiArea *mdi = mdiArea();
     QWidget *area = mdi ? mdi->parentWidget() : nullptr;
     if (!area) return group;
-    // where it was dropped, as the shares a column keeps (see shareOf()): its top middle under the pointer
-    const QPoint at = area->mapFrom(d->mainWindow, windowPos);
-    const bool left = at.x() < area->width() / 2;
-    const int width = d->panelColumn ? d->panelColumn->columnWidth() : 270;
-    const int margin = KisStudioPanelColumn::margin;
-    const int x = at.x() - width / 2;
-    const int across = left ? x - margin : area->width() - margin - width - x;
-    // the room a group's place is a share of: the whole height (see KisStudioPanelColumn::spanY)
-    const int top = margin;
-    const int bottom = area->height() - margin;
-    // its height is not known yet: a guess, so the share puts its top about where it was dropped
-    const int guess = qMin(320, bottom - top);
-    KisConfig cfg(false);
-    cfg.writeEntry(groupKey(group, "Side"), left ? QStringLiteral("left") : QStringLiteral("right"));
-    d->laneWidths.insert(group, {width});
+    d->laneWidths.insert(group, {place.width()});
     saveWidths(group);
-    const QSize grown = roomGrowth(area);
-    writeSpot(groupKey(group, "Spot"), QPointF(shareOf(across, area->width() - 2 * margin - width, grown.width()),
-                                               shareOf(at.y() - 12 - top, bottom - top - guess, grown.height())), guess);
+    writeGroupPlace(group, place, area);
     return group;
 }
 
@@ -712,7 +694,7 @@ KisStudioPanelColumn *KisStudioLayout::createColumn(int group, bool left)
             }
         };
     };
-    column->joining = [this](KisStudioPanelColumn *dragged, const QRect &placed, bool dropped) { return joinAt(dragged, placed, dropped); };
+    column->joining = [this](KisStudioPanelColumn *dragged, bool dropped) { return joinAt(dragged, dropped); };
     column->separated = [this, self](int lane) {
         if (self) separateLanes(self, lane);
     };
@@ -1136,7 +1118,7 @@ bool KisStudioLayout::dropPanel(const QString &id, const QPoint &globalPos, bool
 
     d->pinned.insert(id);
     d->hiddenPinned.remove(id);
-    const int group = drop.fresh ? newPanelGroup(drop.at) : drop.group;
+    const int group = drop.fresh ? newPanelGroup(drop.place) : drop.group;
     if (group > 0) d->groups.insert(id, group);
     else d->groups.remove(id);
     const int lane = drop.fresh ? 0 : drop.lane;

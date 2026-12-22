@@ -113,7 +113,7 @@ private:
     QString widthKeyOf(int group) const;
     /// \p column dragged to \p placed (canvas area coordinates) and perhaps \p dropped there: whether it joins a
     /// group there, shown while dragged and done once dropped
-    bool joinAt(KisStudioPanelColumn *column, const QRect &placed, bool dropped);
+    bool joinAt(KisStudioPanelColumn *column, bool dropped);
     /// Puts \p from's panels beside \p to (\p edge: which of its sides), or into \p lane at its top or bottom
     void joinGroups(KisStudioPanelColumn *from, KisStudioPanelColumn *to, Qt::Edge edge, int lane, const QRect &placed);
     /// The lanes of \p column from \p lane on, as a group of their own
@@ -134,7 +134,7 @@ private:
     /// then floating groups
     KisStudioPanelColumn *groupColumn(int group);
     /// A new floating group, dropped at \p windowPos: its number, with its place written
-    int newPanelGroup(const QPoint &windowPos);
+    int newPanelGroup(const QRect &place);
     KisStudioPanelColumn *createColumn(int group, bool left);
     void setPanelsSide(bool left);
     void setToolRailSide(bool left);

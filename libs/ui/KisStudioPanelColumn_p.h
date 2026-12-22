@@ -38,9 +38,12 @@ public:
     std::function<void()> tapped;
     /// Each lane's stack as it is made, to set up
     std::function<void(PanelStack *stack)> stackMade;
-    /// Dragged by its strip to \p placed (as if open) and, if \p dropped, let go there: whether it would join
-    /// another group there, which it then does
-    std::function<bool(KisStudioPanelColumn *column, const QRect &placed, bool dropped)> joining;
+    /// Dragged by its strip and, if \p dropped, let go there: whether it would join another group there, which it then does
+    std::function<bool(KisStudioPanelColumn *column, bool dropped)> joining;
+    /// While dragged: its box in the hand (as if open), where it would go let go there, and the pointer, over the canvas area
+    QRect heldBox() const { return m_held; }
+    QRect landingBox() const { return m_placed; }
+    QPoint pointer() const { return m_pointer; }
     /// Whether the drag snaps: a slow approach places it exactly where it is let go
     bool snapping() const { return !m_slow; }
     /// The line before \p lane was clicked: the lanes from it on go apart
@@ -116,6 +119,20 @@ public:
         m_chosen.start();
         place();
         if (moved) moved(m_left, m_spot);
+    }
+
+    /// Where a new group dropped at \p box would go: caught by the edges and the middle, clear of the other groups but \p leaving
+    QRect freshPlace(const QRect &box, const KisStudioPanelColumn *leaving) const
+    {
+        const QWidget *area = parentWidget();
+        const QPair<int, int> span = spanY();
+        const bool left = box.center().x() < area->width() / 2;
+        const QPointF spot = spotOf(box, left, true);
+        const QSize grown = roomGrowth(area);
+        const int across = offsetOf(spot.x(), area->width() - 2 * margin - box.width(), grown.width());
+        const int down = offsetOf(spot.y(), span.second - span.first - box.height(), grown.height());
+        const QRect wanted(QPoint(left ? margin + across : area->width() - margin - box.width() - across, span.first + down), box.size());
+        return clearOfOthers(wanted, span, std::numeric_limits<quint64>::max(), leaving);
     }
 
     void setStrip(QWidget *strip)
@@ -217,9 +234,10 @@ public:
         if (m_spot.y() >= 1) y = span.second - placed.height();
         y = qMax(span.first, qMin(y, span.second - placed.height()));
         const QRect wanted(QPoint(m_left ? margin + across : area->width() - margin - placed.width() - across, y), placed);
-        // while dragged, it makes way for all the others, as it will once dropped: it shows where it will stay
-        const QRect at = clearOfOthers(wanted, span, m_moving ? std::numeric_limits<quint64>::max() : m_settled);
-        m_placed = at;
+        // while dragged it stays in the hand, over the others; once dropped it makes way for them all
+        m_held = wanted;
+        m_placed = clearOfOthers(wanted, span, m_moving ? std::numeric_limits<quint64>::max() : m_settled, this);
+        const QRect at = m_moving ? wanted : m_placed;
         // the group placed last made way by choice: where it went is its place, so the next start agrees; made
         // to make way later (the window smaller), it goes back once there is room
         bool madeWay = false;
@@ -379,14 +397,15 @@ protected:
         followSpeed(global);
         // caught by the edges and the middle as it goes, so it shows where it will stay
         const QWidget *area = parentWidget();
-        const QPoint at = area->mapFromGlobal(global) - m_grab;
+        m_pointer = area->mapFromGlobal(global);
+        const QPoint at = m_pointer - m_grab;
         const QSize placed = placedSize(size());
         const QRect rect(QPoint(m_left ? at.x() : at.x() + width() - placed.width(), at.y()), placed);
         setSide(rect.center().x() < area->width() / 2);
         m_spot = spotOf(rect, m_left, !m_slow);
         m_refHeight = rect.height();
         place();
-        if (joining) joining(this, m_placed, false);
+        if (joining) joining(this, false);
     }
 
     void mouseReleaseEvent(QMouseEvent *event) override
@@ -406,7 +425,7 @@ protected:
         // the group moved last makes way for the others
         m_settled = ++settledCount();
         m_chosen.start();
-        if (joining && joining(this, m_placed, true)) return;
+        if (joining && joining(this, true)) return;
         place();
         if (moved) moved(m_left, m_spot);
     }
@@ -631,8 +650,8 @@ private:
         return columns;
     }
 
-    /// \p wanted moved the least it takes off the tool rail and the groups that settled before \p settled (those it overlaps)
-    QRect clearOfOthers(QRect wanted, const QPair<int, int> &span, quint64 settled) const
+    /// \p wanted moved the least it takes off the tool rail and the groups but \p moving that settled before \p settled (those it overlaps)
+    QRect clearOfOthers(QRect wanted, const QPair<int, int> &span, quint64 settled, const KisStudioPanelColumn *moving) const
     {
         QVector<QRect> obstacles;
         const QRect rail = parentWidget()->property(railRectProperty).toRect();
@@ -642,7 +661,7 @@ private:
         const int fixed = obstacles.size() + bars.size();
         obstacles << bars;
         for (KisStudioPanelColumn *other : columnsBeside()) {
-            if (other == this || other->isHidden() || other->m_settled > settled) continue;
+            if (other == moving || other->isHidden() || other->m_settled > settled) continue;
             obstacles << other->targetGeometry();
         }
         auto clear = [&](const QRect &at, int count) {
@@ -711,8 +730,11 @@ private:
     int m_refHeight {0};
     QSize m_openSize;
     bool m_shownPanels {true};
-    /// Where it was last placed, as if open
+    /// Where it was last placed, as if open; while dragged, where it would go let go there
     QRect m_placed;
+    /// Where its place puts it before it makes way for anything
+    QRect m_held;
+    QPoint m_pointer; ///< while dragged, over the canvas area
     /// Its size while dragged (see place())
     QSize m_movingSize;
     /// Where it is going (see glideTo()), from what and in which window size

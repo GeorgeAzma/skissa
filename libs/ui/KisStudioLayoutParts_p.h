@@ -171,7 +171,7 @@ inline const QString pinnedKey = QStringLiteral("StudioLayoutPinnedPanels");
 /// Legacy key: the pinned panels on the left of the canvas, read when no panel side is saved
 inline const QString leftKey = QStringLiteral("StudioLayoutLeftPanels");
 /// A panel dropped this close to the canvas edge is pinned there
-inline const int edgeDropZone = 140;
+inline const int stripDropZone = 140;
 /// Heights set by the handles between pinned panels, as "id=height" entries; the others fit their contents
 inline const QString heightsKey = QStringLiteral("StudioLayoutPanelSizes");
 inline const QString foldedKey = QStringLiteral("StudioLayoutFoldedPanels");
@@ -413,15 +413,14 @@ private:
 /// Where a dragged panel would land: in the column, or onto the canvas if \c column is false
 struct PanelDrop {
     bool column {false};
-    bool left {false};
     /// The group it goes into: 0 the column with the panel buttons, 1 the one across the canvas, then floating ones
     int group {0};
-    /// Into a new floating group, there (main window coordinates)
+    /// Into a new floating group at \c place (canvas area coordinates)
     bool fresh {false};
+    QRect place;
     /// The lane it goes into, left to right; a new one there if \c newLane
     int lane {0};
     bool newLane {false};
-    QPoint at;
     QString before;      ///< the panel it goes above; empty for the bottom
     QRect indicator;     ///< in main window coordinates
     QObject *tabs {nullptr}; ///< a panel's own tabs it joins (the references'), which take it at the drop's point
@@ -701,10 +700,56 @@ inline QSize roomGrowth(const QWidget *widget)
     return window->screen()->availableGeometry().size() - window->size();
 }
 
+/// How close to an edge or another group something dragged is caught: about 3 mm on the screen, whatever its density
+inline int snapReach(const QWidget *widget = nullptr)
+{
+    const QWidget *window = widget ? widget->window() : QApplication::activeWindow();
+    const QScreen *screen = window && window->screen() ? window->screen() : QGuiApplication::primaryScreen();
+    // some screens report a wrong size
+    return qBound(8, qRound((screen ? screen->physicalDotsPerInch() : 96) * 3 / 25.4), 24);
+}
+
+/// Shows where something dragged would land: a bar between things, or the box it would take
+class DropMark : public QWidget
+{
+public:
+    explicit DropMark(QWidget *parent)
+        : QWidget(parent)
+    {
+        setAttribute(Qt::WA_TransparentForMouseEvents);
+        hide();
+    }
+
+    void showAt(const QRect &rect)
+    {
+        setGeometry(rect);
+        show();
+        raise();
+    }
+
+protected:
+    void paintEvent(QPaintEvent *) override
+    {
+        QPainter painter(this);
+        if (qMin(width(), height()) <= KisModernStyle::space1) {
+            painter.fillRect(rect(), palette().highlight());
+            return;
+        }
+        painter.setRenderHint(QPainter::Antialiasing);
+        QColor ink = palette().color(QPalette::WindowText);
+        ink.setAlphaF(0.6);
+        painter.setPen(QPen(ink, KisModernStyle::hairline));
+        ink.setAlphaF(0.12);
+        painter.setBrush(ink);
+        painter.drawPath(KisModernStyle::squircle(QRectF(rect()).adjusted(1, 1, -1, -1), KisModernStyle::panelRadius));
+    }
+};
+
 /// The share of the room at \p offset, measured from the nearer edge in a room \p grown larger (see roomGrowth())
 inline qreal shareAt(int offset, int room, int grown = 0)
 {
     if (room <= 0) return 0;
+    if (qAbs(2 * offset - room) <= 1) return 0.5;
     const int whole = room + grown;
     if (grown == 0 || whole <= 0) return qBound(0.0, qreal(offset) / room, 1.0);
     if (2 * offset < room) return qBound(0.0, qreal(offset) / whole, 0.499);
@@ -719,10 +764,10 @@ inline qreal shareAt(int offset, int room, int grown = 0)
  */
 inline qreal shareOf(int offset, int room, int grown = 0)
 {
-    const int snap = 20;
+    const int snap = snapReach();
     if (room <= 0 || offset < snap) return 0;
     if (offset > room - snap) return 1;
-    if (qAbs(offset - room / 2) < snap / 2) return 0.5;
+    if (qAbs(offset - room / 2) < snap) return 0.5;
     return shareAt(offset, room, grown);
 }
 

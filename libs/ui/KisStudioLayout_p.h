@@ -66,7 +66,7 @@ struct KisStudioLayout::Private
     } railDrag;
     QPointer<QFrame> dropIndicator;
     /// Shows where a dragged panel would land beside the canvas
-    QPointer<QFrame> panelIndicator;
+    QPointer<DropMark> panelIndicator;
 
     /// Looked up once: canvas-only mode asks at every pointer move
     QPointer<QAction> canvasOnlyAction;
@@ -213,35 +213,41 @@ struct KisStudioLayout::Private
             drop.indicator = QRect(mainWindow->mapFromGlobal(slot.topLeft()), slot.size());
             return drop;
         }
-        // the column with the panel buttons first, then the one across the canvas, then the floating groups
+        // the group under the pointer, else the nearest one within a snap; the groups never overlap
+        const int reach = snapReach(mainWindow);
+        int target = -1;
+        QRect area;
+        int nearest = reach + 1;
         QList<int> order = {0, 1};
         for (auto it = groupColumns.constBegin(); it != groupColumns.constEnd(); ++it) {
             if (it.key() >= 2 && it.value()) order << it.key();
         }
         for (int group : order) {
+            const KisStudioPanelColumn *own = group == 0 ? panelColumn.data() : groupColumns.value(group).data();
+            if (!own || !own->isVisible()) continue;
+            const bool empty = column(moving, group).isEmpty();
+            // the panel buttons alone take what is dropped under them; another group left empty goes with its panel
+            if (empty && group != 0) continue;
+            QRect pill = own->targetGeometry();
+            pill.moveTopLeft(own->parentWidget()->mapTo(mainWindow, pill.topLeft()));
+            const QRect takes = empty ? pill.adjusted(0, 0, 0, stripDropZone) : pill;
+            const int dx = qMax(0, qMax(takes.left() - pos.x(), pos.x() - takes.right()));
+            const int dy = qMax(0, qMax(takes.top() - pos.y(), pos.y() - takes.bottom()));
+            const int distance = qMax(dx, dy);
+            if (distance >= nearest) continue;
+            nearest = distance;
+            target = group;
+            area = pill.adjusted(1, 1, -1, -1);
+        }
+        if (target >= 0) {
+            const int group = target;
             const QList<QDockWidget *> docks = column(moving, group);
             const KisStudioPanelColumn *own = group == 0 ? panelColumn.data() : groupColumns.value(group).data();
-            const bool left = group == 0 ? panelsLeft : group == 1 ? !panelsLeft : own && own->isLeft();
-            QRect area;
-            Q_FOREACH (QDockWidget *dock, docks) {
-                area |= placeOf(dock);
-            }
-            // a group with other panels: all of its pill, the dragged panel's place too
-            if (!area.isEmpty() && own && own->isVisible()) {
-                const QRect pill = own->targetGeometry();
-                area |= QRect(own->parentWidget()->mapTo(mainWindow, pill.topLeft()), pill.size()).adjusted(1, 1, -1, -1);
-            }
-            // over a group, or near the canvas edge where the two edge columns have no panels
-            const bool overColumn = !area.isEmpty() && area.adjusted(-8, -24, 8, 24).contains(pos);
-            const bool nearEdge = area.isEmpty() && group <= 1 && canvas.contains(pos)
-                                  && (left ? pos.x() < canvas.left() + edgeDropZone : pos.x() > canvas.right() - edgeDropZone);
-            if (!overColumn && !nearEdge) continue;
-
             drop.column = true;
-            drop.left = left;
             drop.group = group;
-            if (area.isEmpty()) {
-                drop.indicator = QRect(left ? canvas.left() + 2 : canvas.right() - 4, canvas.top() + 6, 3, canvas.height() - 12);
+            if (docks.isEmpty()) {
+                const int bottom = rail ? rail->mapTo(mainWindow, QPoint(0, rail->height())).y() : area.bottom();
+                drop.indicator = QRect(area.left() + 4, bottom - 1, area.width() - 8, 3);
                 return drop;
             }
             // the lanes it has, in window coordinates; near the group's left or right edge, a new lane there
@@ -249,7 +255,7 @@ struct KisStudioLayout::Private
             for (int i = 0; own && i < own->stacks().size(); i++) {
                 lanes << QRect(own->parentWidget()->mapTo(mainWindow, own->laneRect(i).topLeft()), own->laneRect(i).size());
             }
-            const int side = 20;
+            const int side = reach;
             if (pos.x() < area.left() + side || pos.x() > area.right() - side) {
                 drop.newLane = true;
                 drop.lane = pos.x() < area.left() + side ? 0 : lanes.size();
@@ -281,30 +287,35 @@ struct KisStudioLayout::Private
         }
         // anywhere else on the canvas: a floating group of its own, there
         if (canvas.contains(pos)) {
+            // its top middle under the pointer, as tall as it is now
+            const QWidget *over = panelColumn ? panelColumn->parentWidget() : canvasArea;
+            const QDockWidget *dock = mainWindow->dockWidget(moving);
             const int width = panelColumn ? panelColumn->columnWidth() : 270;
+            const int height = qBound(120, dock && dock->isVisible() ? dock->height() : 320, qMax(120, canvas.height() / 2));
+            const QRect box(over->mapFrom(mainWindow, pos) - QPoint(width / 2, 12), QSize(width, height));
+            const KisStudioPanelColumn *leaving = nullptr;
+            const int from = pinned.contains(moving) ? groupOf(moving) : -1;
+            if (from > 0 && column(moving, from).isEmpty()) leaving = groupColumns.value(from).data();
             drop.column = true;
             drop.fresh = true;
-            drop.at = pos;
-            drop.indicator = QRect(pos.x() - width / 2, pos.y() - 1, width, 3);
+            drop.place = panelColumn ? panelColumn->freshPlace(box, leaving) : box;
+            drop.indicator = QRect(over->mapTo(mainWindow, drop.place.topLeft()), drop.place.size());
         }
         return drop;
     }
 
     void showPanelDrop(const QPoint &globalPos, const QString &moving)
     {
-        if (!panelIndicator) {
-            panelIndicator = new QFrame(mainWindow);
-            panelIndicator->setAutoFillBackground(true);
-            panelIndicator->setBackgroundRole(QPalette::Highlight);
-        }
         const PanelDrop drop = panelDropAt(globalPos, moving);
-        if (!drop.column) {
-            panelIndicator->hide();
-            return;
-        }
-        panelIndicator->setGeometry(drop.indicator);
-        panelIndicator->show();
-        panelIndicator->raise();
+        if (drop.column) markDrop(drop.indicator);
+        else hidePanelDrop();
+    }
+
+    /// Marks \p rect (main window coordinates) as where what is dragged would land
+    void markDrop(const QRect &rect)
+    {
+        if (!panelIndicator) panelIndicator = new DropMark(mainWindow);
+        panelIndicator->showAt(rect);
     }
 
     void hidePanelDrop()
