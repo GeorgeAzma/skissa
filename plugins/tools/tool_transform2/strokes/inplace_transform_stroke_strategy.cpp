@@ -60,6 +60,8 @@
 #include "krita_utils.h"
 #include <KisFrameRate.h>
 #include "KisLiquifyInPlace.h"
+#include <kis_liquify_transform_worker.h>
+#include <algorithm>
 
 
 struct InplaceTransformStrokeStrategy::Private
@@ -84,6 +86,16 @@ struct InplaceTransformStrokeStrategy::Private
     ToolTransformArgs currentTransformArgs;
 
     const KisSavedMacroCommand *overriddenCommand = 0;
+    /// Push and Bend on plain layers: each stroke is a step of its own in the history, though it carries on the last one
+    bool stepsAlone = false;
+    bool carriesOn = false;
+
+    /// Whether the stroke leaves the picture as the step it carries on made it
+    bool addsNothing() const {
+        const KisLiquifyTransformWorker *now = (pendingUpdateArgs ? *pendingUpdateArgs : currentTransformArgs).liquifyWorker();
+        const KisLiquifyTransformWorker *before = initialTransformArgs.liquifyWorker();
+        return !now || !before || *now == *before;
+    }
 
     QList<KisSelectionSP> deactivatedSelections;
     QList<KisSelectionMaskSP> deactivatedOverlaySelectionMasks;
@@ -296,7 +308,8 @@ void InplaceTransformStrokeStrategy::postProcessToplevelCommand(KUndo2Command *c
                                                   m_d->rootNodes,
                                                   m_d->processedNodes,
                                                   m_d->currentTime,
-                                                  m_d->overriddenCommand);
+                                                  m_d->overriddenCommand,
+                                                  m_d->stepsAlone ? m_d->devicesCacheHash : KisTransformUtils::TransformSources());
 
     KisStrokeStrategyUndoCommandBased::postProcessToplevelCommand(command);
 }
@@ -422,6 +435,12 @@ void InplaceTransformStrokeStrategy::initStrokeCallback()
     // to reuse an existing transformation from the undo queue. However, when
     // externalSource is not set, tryFetchArgsFromCommandAndUndo may still
     // recover a previous stroke that referenced an external source.
+    m_d->stepsAlone = m_d->mode == ToolTransformArgs::LIQUIFY && !m_d->selection && !m_d->externalSource &&
+        std::all_of(m_d->processedNodes.cbegin(), m_d->processedNodes.cend(), [](KisNodeSP node) {
+            return node->inherits("KisPaintLayer") && node->paintDevice();
+        });
+    KisTransformUtils::TransformSources sources;
+
     if (!m_d->forceReset && !m_d->externalSource) {
         if (KisTransformUtils::tryFetchArgsFromCommandAndUndo(&m_d->initialTransformArgs,
                                                               m_d->mode,
@@ -430,8 +449,11 @@ void InplaceTransformStrokeStrategy::initStrokeCallback()
                                                               m_d->undoFacade,
                                                               m_d->currentTime,
                                                               &lastCommandUndoJobs,
-                                                              &m_d->overriddenCommand)) {
+                                                              &m_d->overriddenCommand,
+                                                              m_d->stepsAlone ? &sources : nullptr)) {
             argsAreInitialized = true;
+            m_d->carriesOn = !sources.isEmpty();
+            m_d->devicesCacheHash = sources;
         } else if (KisTransformUtils::tryInitArgsFromNode(m_d->rootNodes, &m_d->initialTransformArgs)) {
             argsAreInitialized = true;
         }
@@ -448,6 +470,9 @@ void InplaceTransformStrokeStrategy::initStrokeCallback()
         executeAndAddCommand(new KisUpdateCommandEx(m_d->updateDataForUndo, m_d->updatesFacade, KisUpdateCommandEx::INITIALIZING, m_d->commandUpdatesBlockerCookie), Clear, KisStrokeJobData::BARRIER);
         executeAndAddCommand(new KisDisableDirtyRequestsCommand(m_d->updatesFacade, KisDisableDirtyRequestsCommand::INITIALIZING), Clear, KisStrokeJobData::BARRIER);
     });
+
+    // as below, for a stroke finished before the tool answers
+    if (m_d->carriesOn) m_d->pendingUpdateArgs = m_d->initialTransformArgs;
 
     extraInitJobs << lastCommandUndoJobs;
 
@@ -1102,9 +1127,10 @@ void InplaceTransformStrokeStrategy::finishAction(QVector<KisStrokeJobData *> &m
      * * Transform masks may switch mode and become identity, that
      *   shouldn't be cancelled.
      */
-    if (m_d->currentTransformArgs.isUnchanging() &&
-        m_d->transformMaskCacheHash.isEmpty() &&
-        !m_d->overriddenCommand) {
+    if (m_d->carriesOn ? m_d->addsNothing()
+                       : (m_d->currentTransformArgs.isUnchanging() &&
+                          m_d->transformMaskCacheHash.isEmpty() &&
+                          !m_d->overriddenCommand)) {
 
         cancelAction(mutatedJobs);
         return;
@@ -1189,7 +1215,7 @@ void InplaceTransformStrokeStrategy::cancelAction(QVector<KisStrokeJobData *> &m
 
     const bool isChangingTransformMask = !m_d->transformMaskCacheHash.isEmpty();
 
-    if (m_d->initialTransformArgs.isIdentity()) {
+    if (m_d->initialTransformArgs.isIdentity() || m_d->carriesOn) {
         KritaUtils::addJobSequential(mutatedJobs, [this]() {
             Q_FOREACH (KisTransformMask *mask, m_d->transformMaskCacheHash.keys()) {
                 mask->overrideStaticCacheDevice(0);

@@ -15,6 +15,7 @@
 #include <math.h>
 #include <limits>
 
+#include <QTimer>
 #include <QPainter>
 #include <QPen>
 #include <QObject>
@@ -909,6 +910,10 @@ void KisToolTransform::activate(const QSet<KoShape*> &shapes)
 
 void KisToolTransform::deactivate()
 {
+    // the pen's first touch after the mouse activates the tool again at once, as the pen's: it stays in its mode
+    nextActivationTransformMode = transformMode();
+    QTimer::singleShot(0, this, [this]() { nextActivationTransformMode = FreeTransformMode; });
+
     endStroke();
     m_canvas->updateCanvas();
     m_actionConnections.clear();

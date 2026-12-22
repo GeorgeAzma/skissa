@@ -735,6 +735,7 @@ void KisToolTransformConfigWidget::updateConfig(const ToolTransformArgs &config)
 
     } else if (config.mode() == ToolTransformArgs::CAGE) {
 
+        cageButton->setChecked(true);
         // default UI options
         resetUIOptions();
 
@@ -803,6 +804,7 @@ void KisToolTransformConfigWidget::updateConfig(const ToolTransformArgs &config)
         updateLiquifyControls();
     } else if (config.mode() == ToolTransformArgs::MESH) {
         stackedWidget->setCurrentIndex(4);
+        meshButton->setChecked(true);
         intNumColumns->setValue(config.meshTransform()->size().width() - 1);
         intNumRows->setValue(config.meshTransform()->size().height() - 1);
         chkShowControlPoints->setChecked(config.meshShowHandles());

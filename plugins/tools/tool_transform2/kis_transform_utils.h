@@ -8,6 +8,7 @@
 #define __KIS_TRANSFORM_UTILS_H
 
 #include <QtGlobal>
+#include <QHash>
 
 #include "kis_coordinates_converter.h"
 
@@ -18,6 +19,7 @@
 
 // for kisSquareDistance only
 #include "kis_global.h"
+#include "kis_paint_device.h"
 
 #include "tool_transform_args.h"
 
@@ -176,11 +178,16 @@ public:
                                         KisPaintDeviceSP dst,
                                         KisProcessingVisitor::ProgressHelper *helper);
 
+    /// The pixels a transform started from, by the device they were taken from
+    using TransformSources = QHash<KisPaintDevice*, KisPaintDeviceSP>;
+
+    /// With `sources`, a later transform of the same kind carries on from them, as a step of its own
     static void postProcessToplevelCommand(KUndo2Command *command,
                                            const ToolTransformArgs &args,
                                            KisNodeList rootNodes,
                                            KisNodeList processedNodes, int currentTime,
-                                           const KisSavedMacroCommand *overriddenCommand);
+                                           const KisSavedMacroCommand *overriddenCommand,
+                                           const TransformSources &sources = TransformSources());
 
     static bool fetchArgsFromCommand(const KUndo2Command *command,
                                      ToolTransformArgs *args,
@@ -192,7 +199,7 @@ public:
     static int fetchCurrentImageTime(KisNodeList rootNodes);
     static QList<KisNodeSP> fetchNodesList(ToolTransformArgs::TransformMode mode, KisNodeList rootNodes, bool isExternalSourcePresent, KisSelectionSP selection);
     static bool tryInitArgsFromNode(KisNodeList rootNodes, ToolTransformArgs *args);
-    static bool tryFetchArgsFromCommandAndUndo(ToolTransformArgs *outArgs, ToolTransformArgs::TransformMode mode, KisNodeList currentNodes, KisNodeList selectedNodes, KisStrokeUndoFacade *undoFacade, int currentTime, QVector<KisStrokeJobData *> *undoJobs, const KisSavedMacroCommand **overriddenCommand);
+    static bool tryFetchArgsFromCommandAndUndo(ToolTransformArgs *outArgs, ToolTransformArgs::TransformMode mode, KisNodeList currentNodes, KisNodeList selectedNodes, KisStrokeUndoFacade *undoFacade, int currentTime, QVector<KisStrokeJobData *> *undoJobs, const KisSavedMacroCommand **overriddenCommand, TransformSources *sources = nullptr);
 
 };
 

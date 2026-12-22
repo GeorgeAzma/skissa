@@ -1198,6 +1198,13 @@ void KisStudioLayout::tidyCommand(QAction *action)
             });
         }
     }
+    // its other modes too, by what they are
+    static const QHash<QString, QString> modes = {{QStringLiteral("KisToolTransformFree"), i18nc("@action transform mode", "Free transform")},
+                                                  {QStringLiteral("KisToolTransformPerspective"), i18nc("@action transform mode", "Perspective")},
+                                                  {QStringLiteral("KisToolTransformWarp"), i18nc("@action transform mode", "Warp")},
+                                                  {QStringLiteral("KisToolTransformCage"), i18nc("@action transform mode", "Cage")},
+                                                  {QStringLiteral("KisToolTransformMesh"), i18nc("@action transform mode", "Mesh")}};
+    if (modes.contains(action->objectName())) text = modes.value(action->objectName());
     if (action->objectName() == QLatin1String("trim_to_image")) {
         text = i18nc("@action cut every layer's paint outside the canvas", "Crop layers to the canvas");
     }

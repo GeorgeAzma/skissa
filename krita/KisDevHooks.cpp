@@ -410,8 +410,8 @@ private:
         case 11: button = Qt::MiddleButton; type = QEvent::MouseButtonRelease; buttons &= ~button; break;
         case 5:
         case 6:
-            // with the modifiers held through "KritaDevKey"
-            QWindowSystemInterface::handleWheelEvent(window, local, nativeGlobal, QPoint(), QPoint(0, action == 5 ? 120 : -120),
+            // with the modifiers held through "KritaDevKey"; a value above the action's byte is a smooth wheel's delta
+            QWindowSystemInterface::handleWheelEvent(window, local, nativeGlobal, QPoint(), QPoint(0, (action == 5 ? 1 : -1) * (pressure > 0 ? qRound(pressure * 1000) : 120)),
                                                      QGuiApplication::keyboardModifiers());
             return;
         case 7:

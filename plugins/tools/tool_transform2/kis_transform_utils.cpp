@@ -607,19 +607,21 @@ struct TransformExtraData : public KUndo2CommandExtraData
     KisNodeList rootNodes;
     KisNodeList transformedNodes;
     int transformedTime = -1;
+    KisTransformUtils::TransformSources sources;
 
     KUndo2CommandExtraData* clone() const override {
         return new TransformExtraData(*this);
     }
 };
 
-void KisTransformUtils::postProcessToplevelCommand(KUndo2Command *command, const ToolTransformArgs &args, KisNodeList rootNodes, KisNodeList processedNodes, int currentTime, const KisSavedMacroCommand *overriddenCommand)
+void KisTransformUtils::postProcessToplevelCommand(KUndo2Command *command, const ToolTransformArgs &args, KisNodeList rootNodes, KisNodeList processedNodes, int currentTime, const KisSavedMacroCommand *overriddenCommand, const TransformSources &sources)
 {
     TransformExtraData *data = new TransformExtraData();
     data->savedTransformArgs = args;
     data->rootNodes = rootNodes;
     data->transformedNodes = processedNodes;
     data->transformedTime = currentTime;
+    data->sources = sources;
 
     command->setExtraData(data);
 
@@ -751,7 +753,8 @@ bool KisTransformUtils::tryFetchArgsFromCommandAndUndo(ToolTransformArgs *outArg
                                                        KisStrokeUndoFacade *undoFacade,
                                                        int currentTime,
                                                        QVector<KisStrokeJobData *> *undoJobs,
-                                                       const KisSavedMacroCommand **overriddenCommand)
+                                                       const KisSavedMacroCommand **overriddenCommand,
+                                                       TransformSources *sources)
 {
     bool result = false;
 
@@ -769,6 +772,16 @@ bool KisTransformUtils::tryFetchArgsFromCommandAndUndo(ToolTransformArgs *outArg
         oldTime == currentTime) {
 
         if (KritaUtils::compareListsUnordered(oldTransformedNodes, selectedNodes)) {
+            const TransformSources &kept = static_cast<const TransformExtraData*>(lastCommand->extraData())->sources;
+            if (!kept.isEmpty()) {
+                // undoing it would only go back to the step before it, not to what it started from
+                if (!sources) return false;
+                args.saveContinuedState();
+                *outArgs = args;
+                *sources = kept;
+                return true;
+            }
+
             args.saveContinuedState();
 
             *outArgs = args;
