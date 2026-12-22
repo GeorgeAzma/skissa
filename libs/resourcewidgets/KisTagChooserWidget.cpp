@@ -206,15 +206,20 @@ KisTagChooserWidget::~KisTagChooserWidget()
 void KisTagChooserWidget::setHidesAllRows(bool hides)
 {
     auto refresh = [this, hides]() {
-        // hidden only while there is a tag of the user's listed to show instead
+        // hidden only while there is a tag of the user's listed to show instead: one folded away isn't
         bool userTags = false;
         for (int row = 0; row < d->model->rowCount() && !userTags; row++) {
-            userTags = d->model->data(d->model->index(row, 0), Qt::UserRole + KisAllTagsModel::Id).toInt() >= 0;
+            const QModelIndex index = d->model->index(row, 0);
+            userTags = d->model->data(index, Qt::UserRole + KisAllTagsModel::Id).toInt() >= 0
+                && !d->rows->isFolded(d->model->data(index, Qt::UserRole + KisAllTagsModel::Url).toString());
         }
         d->model->setHidesFakeRows(hides && userTags, hides);
-        if (d->comboBox->currentIndex() < 0 && d->comboBox->count() > 1) setCurrentIndex(0);
+        // on no list: a tag gone, or only "New tag…" left while the lists came back
+        const int current = d->comboBox->currentIndex();
+        if (d->comboBox->count() > 1 && (current < 0 || (current == d->rows->newTagRow() && current > 0))) setCurrentIndex(0);
     };
     refresh();
+    connect(KisResourceOrder::instance(), &KisResourceOrder::changed, this, refresh, Qt::QueuedConnection);
     for (QAbstractItemModel *model : {static_cast<QAbstractItemModel *>(d->model), d->model->sourceModel()}) {
         if (!model) continue;
         connect(model, &QAbstractItemModel::rowsInserted, this, refresh, Qt::QueuedConnection);

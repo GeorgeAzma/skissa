@@ -55,7 +55,8 @@ const QString hiddenKey = QStringLiteral("skissa:hidden");
 
 /**
  * Once per profile: each kind of brush (Blend, Ink…) becomes an ordinary tag of the brushes it holds, most useful first,
- * folded away; from then on it is the artist's to edit. A tag of that name already there is left alone.
+ * folded away; from then on it is the artist's to edit. A tag of that name in use is left alone; one of Krita's put away
+ * with its others comes back with these brushes added to its own.
  */
 void makeKindTags()
 {
@@ -79,8 +80,11 @@ void makeKindTags()
     QStringList folded = KisResourceOrder::foldedTags(type);
     Q_FOREACH (const auto &kind, KisBrushKinds::kinds()) {
         const QStringList names = KisBrushKinds::byUsefulness(KisBrushKinds::brushes(kind.first));
-        if (names.isEmpty() || tags.tagForUrl(kind.second)) continue;
-        const KisTagSP tag = tags.addTag(kind.second, false, {});
+        if (names.isEmpty()) continue;
+        KisTagSP tag = tags.tagForUrl(kind.second);
+        if (tag && tag->active()) continue;
+        if (tag) tags.setTagActive(tag);
+        else tag = tags.addTag(kind.second, false, {});
         if (!tag) continue;
         QVector<int> ids;
         QStringList files;
