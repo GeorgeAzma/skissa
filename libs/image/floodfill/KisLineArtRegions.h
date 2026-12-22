@@ -36,7 +36,8 @@ public:
     static constexpr qint64 largest = 32 * 1024 * 1024;
 
     /**
-     * The regions of the lines in \p lines within \p bounds, the last few pictures kept by their content, so
+     * The regions of the lines in \p lines within \p bounds (ink that is thin or near black: a flat color laid among
+     * the lines is no wall), the last few pictures kept by their content, so
      * a picture that hasn't changed isn't segmented again. Null for an empty or too large area or when
      * memory runs out.
      */

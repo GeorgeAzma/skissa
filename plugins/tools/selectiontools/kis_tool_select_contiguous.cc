@@ -176,7 +176,7 @@ void KisToolSelectContiguous::selectAt(const QPoint &pos, SelectionAction action
     int closeGap = m_closeGap;
     // Auto, as the fill's: on line art the area the lines enclose, as a fill finds it; elsewhere gaps as wide as the lines here are closed
     const bool byRegions = closeGap == 0 && contiguousSelectionMode == FloodFill
-        && KisColorDrop::linesAt(currentImage(), pos);
+        && KisColorDrop::linesAt(currentImage(), pos, currentNode());
     if (closeGap == 0 && !byRegions) closeGap = KisColorDrop::autoGap(currentImage()->projection(), pos, rc);
     bool useSelectionAsBoundary = m_useSelectionAsBoundary;
     bool antiAlias = antiAliasSelection();

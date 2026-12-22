@@ -1625,9 +1625,16 @@ KisPixelSelectionSP KisColorDrop::followLines(KisPaintDeviceSP picture, const QR
     }
 }
 
-bool KisColorDrop::linesAt(KisImageSP image, const QPoint &point)
+bool KisColorDrop::linesAt(KisImageSP image, const QPoint &point, KisNodeSP active)
 {
-    return image && image->bounds().contains(point) && lookAt(image->projection(), point).lines();
+    if (!image || !image->bounds().contains(point)) return false;
+    if (active) {
+        for (const KisNodeSP &node : {active, active->prevSibling(), active->nextSibling()}) {
+            if (isColorsLayer(node)) return true;
+        }
+        if (lookAt(active->paintDevice(), point).lines()) return true;
+    }
+    return lookAt(image->projection(), point).lines();
 }
 
 const QString KisColorDrop::colorsMark = QStringLiteral("skissacolors");

@@ -3,10 +3,8 @@
 Only what is still open, grouped by area; finished items live in git history and the area docs. Tick an item when it is done and say what changed in its area doc; ticked items are cleared out from time to time. The owner has Clip Studio Paint EX until about March 2027: look at its features and UI when useful.
 
 ## Next, in this order (Dec 22)
-1. Short checks left from Dec 22, in the twin: a stroke painted with a brush's own Stay inside the lines; Back to the saved brush after its smoothing changed; the bent Transform box turned from outside.
-2. Fill as an engine (`tools-plan.md` step 4): tap, loop and line, its output color, pattern or selection, one Stay inside the lines. First see whether step 3 (one selection bar) is fully done, and look for the bugs the owner feels in Fill on rough line art with big gaps.
-3. One thing under the pen (decision 1).
-4. A pen stroke recorder the owner can switch on (kept on this computer only), so the pressure filter (decision 3) can be tuned on their real strokes.
+1. One thing under the pen (decision 1).
+2. A pen stroke recorder the owner can switch on (kept on this computer only), so the pressure filter (decision 3) can be tuned on their real strokes.
 
 ## Waiting for the owner's feedback
 - Pressure presets, pictures from a browser into References, slow-drag panel snapping and corner resize (Dec 12): the owner will test and report.
@@ -25,7 +23,9 @@ Only what is still open, grouped by area; finished items live in git history and
 Owner's words, in short: unify every tool that can be unified without losing function or ease. Brushes, selection, fill (and Push, eraser) become one system of "engines", each exposing its own parameters: shown on the top bar now, later perhaps as a widget/UI group. Designed from first principles as if Skissa had it from the start: minimal UI, same working patterns everywhere, nothing new to learn unless necessary; as intuitive and fast as the effects system (in principle).
 - Selections feel badly bugged, not working as they should: find and fix first. A selection stroke is drawn with minimal latency and the exact same smoothing as brushes.
 - Select everything inside line art (same system as fill).
-- Fill doesn't feel right: rough sketchy line art with big gaps feels limited; look for bugs and inconveniences.
+- Fill on rough line art with big gaps: two bugs found and fixed (Dec 22, `fills.md`): a loop filled nothing where the lines had openings, and coloring one area opened the areas beside it. The owner to say whether it still feels limited.
+- [ ] A loop over an area already filled near black recolors only wedges of it (ink that dark is a wall, and each of its pixels goes to the nearest free area). The way out: find the regions in the picture without its Colors layers.
+- [ ] A fill of the paper beside a lock of hair drawn stroke by stroke takes the slivers inside the hair (`KisLineArtFillTest::testRegions`, "hair-beside"; `m_enclosed` in `KisLineArtRegions.cpp`, made for hatching inside a shape).
 - Brush or eraser coloring along the line art without crossing it (or under it: decide from the artist's view; "Stay inside the lines" exists since `8cef671ff8`, check it is that). Selections get the same option, the same system, fast and intuitive; Krita's own along-the-edge selection need not be reused.
 - Brush presets stop being the only kind of item: the list becomes more like a shortcut list or a UI group/widget holding brushes, selection, fill and others, rendering brushes' icons or strokes nicely. Tags then matter mostly for brushes: work out how tags fit with no regressions.
 - Earlier proposal (owner had not confirmed): the gesture says what, the engine says the result. Tap = the area under the pen (`KisColorDrop`'s area, line art across layers, auto gap); a loop = everything enclosed, gaps closed (Krita's Enclose and Fill; CSP's 隙間無く囲って塗る, https://tips.clip-studio.com/en-us/articles/6283); a scrub = where the pen went. Shift adds, Alt takes away. Straight edges by holding still mid-lasso; rectangle/ellipse as a loop's shape snap; "Select last stroke"; painting the selection with any brush. See also `groups-plan.md` (one item model) and "Tools, fewer and by intent" below.

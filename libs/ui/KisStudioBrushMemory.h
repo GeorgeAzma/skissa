@@ -25,8 +25,11 @@ namespace KisStudioBrushMemory
 KRITAUI_EXPORT QString insideLinesKey();
 /// Whether strokes of \p preset stay inside the lines: its own choice, else the setting's
 KRITAUI_EXPORT bool insideLines(KisPaintOpPresetSP preset);
-/// Keeps the window's Stay inside the lines command showing the brush in use, and giving it what is chosen; with a tool
-/// that doesn't paint it is the setting's (which drawn selections follow)
+/// The setting of the Fill tool's own Stay inside the lines: whether its loops take the line art's areas or what was drawn
+KRITAUI_EXPORT QString fillInsideLinesKey();
+KRITAUI_EXPORT bool fillInsideLines();
+/// Keeps the window's Stay inside the lines command showing the brush in use, and giving it what is chosen; the Fill tool
+/// has its own, and with any other tool that doesn't paint it is the setting's (which drawn selections follow)
 void watch(KisMainWindow *mainWindow);
 
 /// Whether \p preset has anything a reset takes back

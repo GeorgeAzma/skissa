@@ -22,6 +22,7 @@
 #include <kis_signal_compressor.h>
 #include <kis_signal_auto_connection.h>
 #include <kis_resources_snapshot.h>
+#include <KisSelectionTags.h>
 #include <commands_new/KisMergeLabeledLayersCommand.h>
 #include <KoCompositeOpRegistry.h>
 #include <KisRedoLast.h>
@@ -54,7 +55,9 @@ public:
     {
         FillType_FillWithForegroundColor,
         FillType_FillWithBackgroundColor,
-        FillType_FillWithPattern
+        FillType_FillWithPattern,
+        /// Skissa: the area becomes the selection
+        FillType_Selection
     };
 
     enum ContiguousFillMode
@@ -102,6 +105,15 @@ protected Q_SLOTS:
     void slotUpdateFill();
 
 private:
+    /// Fills \p seedPoints' mask (m_fillMask, made by jobs before this one)
+    void addMaskOperation(const QVector<QPoint> &seedPoints, QSharedPointer<KisProcessingVisitor::ProgressHelper> progressHelper);
+    /// Fills the loop \p drawn (image pixels) on \p from: the line art's areas it means, or just what was drawn
+    void fillLoop(const QVector<QPointF> &drawn, KisNodeWSP from);
+    /// Selects what a fill there would fill: \p drawn is a tap, an open line or a loop
+    void selectDrawn(const QVector<QPointF> &drawn, bool loop, FillMode mode, SelectionAction action);
+    /// Grow and Soft on a mask, as a fill's own
+    static void adjustMask(KisPixelSelectionSP mask, int grow, int feather);
+
     static constexpr int minimumDragDistance{4};
     static constexpr int minimumDragDistanceSquared{minimumDragDistance * minimumDragDistance};
 
@@ -152,6 +164,8 @@ private:
     KisRedoLast m_redoLast;
     /// The layer the fill made now starts from, when not the current one
     KisNodeSP m_fillFrom;
+    /// What this press does to the selection, while fills are made as one
+    SelectionAction m_selectAction {SELECTION_REPLACE};
     bool m_isFilling {false};
     bool m_isDragging {false};
     QPoint m_fillStartWidgetPosition;
@@ -174,6 +188,7 @@ private:
     KoGroupButton *m_buttonFillWithFG {nullptr};
     KoGroupButton *m_buttonFillWithBG {nullptr};
     KoGroupButton *m_buttonFillWithPattern {nullptr};
+    KoGroupButton *m_buttonFillWithSelection {nullptr};
     KisDoubleSliderSpinBox *m_sliderPatternScale {nullptr};
     KisAngleSelector *m_angleSelectorPatternRotation {nullptr};
     QCheckBox *m_checkBoxCustomBlendingOptions {nullptr};

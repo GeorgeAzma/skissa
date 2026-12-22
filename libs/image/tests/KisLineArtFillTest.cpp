@@ -38,6 +38,7 @@ private Q_SLOTS:
     void testThinShape();
     void testWideGap();
     void testRegions();
+    void testRegionsAmongFlats();
     void testImage();
 };
 
@@ -290,6 +291,52 @@ void KisLineArtFillTest::testWideGap()
     const Result r = judge("ring-wide", lines, fill(lines, QPoint(200, 200), 80), shrunk(circle, 4), shapeOf(circle, 4));
     QVERIFY2(r.missed < 50, qPrintable(QString("missed %1").arg(r.missed)));
     QVERIFY2(r.spilled < 50, qPrintable(QString("spilled %1").arg(r.spilled)));
+}
+
+void KisLineArtFillTest::testRegionsAmongFlats()
+{
+    // two open rings side by side: coloring one leaves the regions of the picture as they were
+    QImage lines(side, side, QImage::Format_ARGB32_Premultiplied);
+    lines.fill(Qt::white);
+    auto rings = [&lines]() {
+        QPainter p(&lines);
+        p.setRenderHint(QPainter::Antialiasing);
+        p.setPen(QPen(Qt::black, 5));
+        p.drawArc(QRect(20, 120, 160, 160), 30 * 16, 330 * 16);
+        p.drawArc(QRect(220, 120, 160, 160), 200 * 16, 330 * 16);
+    };
+    rings();
+    auto regionsOf = [](const QImage &image) {
+        KisPaintDeviceSP device = new KisPaintDevice(KoColorSpaceRegistry::instance()->rgb8());
+        device->convertFromQImage(image, nullptr);
+        return KisLineArtRegions::of(device, image.rect());
+    };
+    const auto before = regionsOf(lines);
+    QVERIFY(before);
+    const QImage area = before->selectionAt(QPoint(100, 200), true)->convertToQImage(nullptr, 0, 0, side, side);
+    for (const QColor &flat : {QColor(150, 240, 110), QColor(200, 120, 100), QColor(90, 90, 200)}) {
+        {
+            QPainter p(&lines);
+            p.setPen(Qt::NoPen);
+            p.setBrush(flat);
+            p.drawEllipse(QRect(20, 120, 160, 160));
+            // a light stroke across the flat parts nothing
+            p.setRenderHint(QPainter::Antialiasing);
+            p.setPen(QPen(Qt::white, 9));
+            p.drawLine(20, 233, 180, 236);
+        }
+        rings();
+        const auto after = regionsOf(lines);
+        QVERIFY(after);
+        QVERIFY(!after->isInk(QPoint(100, 200)));
+        const QImage again = after->selectionAt(QPoint(100, 200), true)->convertToQImage(nullptr, 0, 0, side, side);
+        int differ = 0;
+        for (int y = 0; y < side; y++) {
+            for (int x = 0; x < side; x++) differ += qGray(area.pixel(x, y)) != qGray(again.pixel(x, y));
+        }
+        QVERIFY2(differ < 200, qPrintable(QString::number(differ)));
+        QVERIFY(after->regionAt(QPoint(300, 200)) != after->regionAt(QPoint(200, 20)));
+    }
 }
 
 void KisLineArtFillTest::testRegions()

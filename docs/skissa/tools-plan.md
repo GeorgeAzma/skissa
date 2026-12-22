@@ -30,5 +30,5 @@ The brush panel's list holds brushes, and above them a row of engine items (Sele
 
 1. Done: lasso and Push smoothed as brushes are; selections follow the line art with the shared switch; Area select at Auto takes the fill's area.
 2. Done: the list's engine items (above), kept per tag.
-3. One selection bar (requests.md): modes, Grow, Soft, Follow edges, Stay inside the lines, Deselect, Invert and the threshold on one bar for every selection gesture, so the selection tools become one Select engine whose gesture is the shape (stroke = lasso, loop held still = rectangle or ellipse snap, tap = area).
-4. Fill as an engine with the same three gestures (it has them: click, loop, line) and its output a choice of color, pattern or selection, so "select inside the lines" and "fill inside the lines" are one tool with one switch.
+3. Done: one selection bar: modes, Grow, Soft, Follow edges, Stay inside the lines, Deselect, Invert and the threshold on one bar for every selection gesture, so the selection tools become one Select engine whose gesture is the shape (stroke = lasso, loop held still = rectangle or ellipse snap, tap = area).
+4. Done (`fills.md`, "One Fill tool"): Fill as an engine with the same three gestures (click, loop, line) and its output a choice of color, pattern or selection, so "select inside the lines" and "fill inside the lines" are one tool with one switch.

@@ -57,6 +57,8 @@ private:
     void addSelectionCommands();
     /// The text's font, written in itself, opening the fonts
     void addFontChip();
+    /// The Stay inside the lines switch, shared with brushes
+    void addInsideLines();
     /// The pattern a fill paints with, shown while \p fillsWithPattern is on; a click picks another
     void addPatternChip(class QAbstractButton *fillsWithPattern);
     void addGradientStrip();

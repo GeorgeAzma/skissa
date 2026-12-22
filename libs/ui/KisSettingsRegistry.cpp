@@ -679,6 +679,7 @@ QVector<Setting> describeAll()
         all << toggle(QStringLiteral("useEraserBrushOpacity"), false, i18nc("setting", "Eraser keeps its own opacity"));
         all << toggle(QStringLiteral("StrokeShapeSnap"), false, i18nc("setting", "Hold to make a shape"), R::Fork | R::OwnNotice);
         all << toggle(QStringLiteral("StrokeInsideLines"), false, i18nc("setting", "Stay inside the lines"), R::Fork | R::OwnNotice);
+        all << toggle(KisStudioBrushMemory::fillInsideLinesKey(), true, i18nc("setting", "Fills stay inside the lines"), R::Fork | R::OwnNotice);
         all << toggle(QStringLiteral("StudioViewPill"), true, i18nc("setting", "Zoom pill"), R::Fork | R::OwnNotice);
         all << toggle(QStringLiteral("StudioColorIntensity"), true, i18nc("setting", "Brighter than white"), R::Fork | R::OwnNotice);
         all << toggle(QStringLiteral("StudioTooltips"), true, i18nc("setting", "Tooltips"), R::Fork | R::OwnNotice);

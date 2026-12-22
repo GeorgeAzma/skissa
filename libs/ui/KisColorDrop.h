@@ -67,8 +67,9 @@ public:
      * has no areas (empty or too large).
      */
     static KisPixelSelectionSP followLines(KisPaintDeviceSP picture, const QRect &bounds, KisPixelSelectionSP drawn);
-    /// Whether the picture at \p point is line art, as a drop decides (most of its ink there thin)
-    static bool linesAt(KisImageSP image, const QPoint &point);
+    /// Whether the picture at \p point is line art, as a drop decides: most of its ink there thin, or that of \p active
+    /// (flats hide the lines' share of the picture), or \p active or the layer beside it holds its flats
+    static bool linesAt(KisImageSP image, const QPoint &point, KisNodeSP active);
     /// The widest gap a fill closes
     static constexpr int maxGap = 64;
     /// Whether \p node is a layer of colors made by fills, which read the whole picture rather than themselves

@@ -673,6 +673,76 @@ KisPaintDeviceSP KisLineArtRegions::flats(const KoColorSpace *colorSpace) const
     return device;
 }
 
+namespace
+{
+/// Ink this wide both ways is no line, but color laid under or between the lines, unless it is as dark as
+/// lines are (a spotted black closes an area as a line does)
+constexpr int flatWidth = 24;
+constexpr int darkInk = 192;
+/// A step of ink from a pixel to the next smaller than this is still the same color, not a line's edge
+constexpr int sameInk = 8;
+
+/**
+ * The walls of a picture of ink: its ink, less the flat colors laid among the lines. A mid-tone flat has as much ink
+ * as a pale line, so coloring one area walled it off and opened the areas beside it.
+ */
+std::vector<quint8> wallsOf(const std::vector<quint8> &ink, int width, int height)
+{
+    std::vector<quint8> wall(ink.size());
+    // the largest square of ink ending at each pixel, a row at a time
+    std::vector<int> above(size_t(width) + 1, 0);
+    std::vector<int> flats;
+    for (int y = 0; y < height; y++) {
+        int diagonal = 0, left = 0;
+        for (int x = 0; x < width; x++) {
+            const int p = y * width + x;
+            const bool inked = ink[size_t(p)] >= KisLineArtFill::lineInk;
+            wall[size_t(p)] = inked;
+            const int up = above[size_t(x)];
+            const int square = inked ? std::min({up, left, diagonal}) + 1 : 0;
+            above[size_t(x)] = square;
+            diagonal = up;
+            left = square;
+            if (square < flatWidth) continue;
+            const int middle = p - (flatWidth / 2) * width - flatWidth / 2;
+            if (ink[size_t(middle)] < darkInk && wall[size_t(middle)]) {
+                wall[size_t(middle)] = 0;
+                flats.push_back(middle);
+            }
+        }
+    }
+    // each flat out to where its color ends, into its corners and narrow parts
+    std::vector<int> fringe;
+    while (!flats.empty()) {
+        const int p = flats.back();
+        flats.pop_back();
+        const int x = p % width;
+        const int level = ink[size_t(p)];
+        for (const int q : {x > 0 ? p - 1 : -1, x < width - 1 ? p + 1 : -1, p - width, p + width}) {
+            if (q < 0 || q >= int(ink.size()) || !wall[size_t(q)] || ink[size_t(q)] >= darkInk) continue;
+            if (ink[size_t(q)] <= level - sameInk) fringe.push_back(q);
+            if (std::abs(ink[size_t(q)] - level) >= sameInk) continue;
+            wall[size_t(q)] = 0;
+            flats.push_back(q);
+        }
+    }
+    // the soft edge where it gives way to a lighter color: no line, which is darker than what it lies on
+    for (int depth = 0; depth < 2; depth++) {
+        std::vector<int> next;
+        for (const int p : fringe) {
+            if (!wall[size_t(p)]) continue;
+            wall[size_t(p)] = 0;
+            const int x = p % width;
+            for (const int q : {x > 0 ? p - 1 : -1, x < width - 1 ? p + 1 : -1, p - width, p + width}) {
+                if (q >= 0 && q < int(ink.size()) && wall[size_t(q)] && ink[size_t(q)] < ink[size_t(p)]) next.push_back(q);
+            }
+        }
+        fringe.swap(next);
+    }
+    return wall;
+}
+}
+
 QSharedPointer<const KisLineArtRegions> KisLineArtRegions::of(KisPaintDeviceSP lines, const QRect &bounds)
 {
     if (!lines || bounds.isEmpty() || qint64(bounds.width()) * bounds.height() > largest) return {};
@@ -681,13 +751,14 @@ QSharedPointer<const KisLineArtRegions> KisLineArtRegions::of(KisPaintDeviceSP l
     try {
         const QImage image = lines->convertToQImage(nullptr, bounds.x(), bounds.y(), bounds.width(), bounds.height());
         if (image.isNull()) return {};
-        std::vector<quint8> wall(size_t(bounds.width()) * bounds.height());
+        std::vector<quint8> ink(size_t(bounds.width()) * bounds.height());
         for (int y = 0; y < bounds.height(); y++) {
             const QRgb *row = reinterpret_cast<const QRgb *>(image.constScanLine(y));
             for (int x = 0; x < bounds.width(); x++) {
-                wall[size_t(y) * bounds.width() + x] = KisLineArtFill::inkOf(row[x]) >= KisLineArtFill::lineInk;
+                ink[size_t(y) * bounds.width() + x] = quint8(KisLineArtFill::inkOf(row[x]));
             }
         }
+        const std::vector<quint8> wall = wallsOf(ink, bounds.width(), bounds.height());
         {
             QMutexLocker locker(&mutex);
             for (int i = 0; i < cache.size(); i++) {

@@ -70,6 +70,13 @@
 
 #include "kis_icon_utils.h"
 #include "KisColorDrop.h"
+#include "KisSettingsRegistry.h"
+#include "KisStudioBrushMemory.h"
+#include <kis_coordinates_converter.h>
+#include <kis_default_bounds.h>
+#include <kis_processing_applicator.h>
+#include <kis_selection_tool_helper.h>
+#include <tool/KisStrokeSmoother.h>
 #include <floodfill/KisLineArtRegions.h>
 #include "KisViewManager.h"
 
@@ -85,6 +92,10 @@ KisToolFill::KisToolFill(KoCanvasBase * canvas)
 {
     setObjectName("tool_fill");
     connect(&m_compressorFillUpdate, SIGNAL(timeout()), SLOT(slotUpdateFill()));
+    // a loop just filled is filled again as the switch turns
+    connect(KisSettingsRegistry::instance(), &KisSettingsRegistry::valueChanged, this, [this](const QString &id) {
+        if (id == KisStudioBrushMemory::fillInsideLinesKey()) m_redoLast.settingChanged();
+    });
 
     KisCanvas2 *kritaCanvas = dynamic_cast<KisCanvas2*>(canvas);
 
@@ -140,9 +151,10 @@ void KisToolFill::deactivate()
 
 void KisToolFill::beginPrimaryAction(KoPointerEvent *event)
 {
+    const bool selects = m_fillType == FillType_Selection;
     // cannot use fill tool on non-painting layers.
     // this logic triggers with multiple layer types like vector layer, clone layer, file layer, group layer
-    if (currentNode().isNull() || currentNode()->inherits("KisShapeLayer") || nodePaintAbility()!=NodePaintAbility::PAINT ) {
+    if (!selects && (currentNode().isNull() || currentNode()->inherits("KisShapeLayer") || nodePaintAbility()!=NodePaintAbility::PAINT)) {
         KisCanvas2 * kiscanvas = static_cast<KisCanvas2*>(canvas());
         kiscanvas->viewManager()->
                 showFloatingMessage(
@@ -152,7 +164,7 @@ void KisToolFill::beginPrimaryAction(KoPointerEvent *event)
         return;
     }
 
-    if (!nodeEditable()) {
+    if (selects ? !selectionEditable() : !nodeEditable()) {
         event->ignore();
         return;
     }
@@ -166,6 +178,19 @@ void KisToolFill::beginPrimaryAction(KoPointerEvent *event)
         return;
     }
     
+    if (selects) {
+        // Shift adds and Alt takes away, as with the selection tools
+        const bool shift = event->modifiers() & Qt::ShiftModifier;
+        const bool alt = event->modifiers() & Qt::AltModifier;
+        m_selectAction = shift && alt ? SELECTION_INTERSECT : shift ? SELECTION_ADD : alt ? SELECTION_SUBTRACT : SELECTION_REPLACE;
+        // the current selection is no area of its own here
+        m_effectiveFillMode = m_fillMode == FillMode_FillSimilarRegions ? m_fillMode : FillMode_FillContiguousRegion;
+        m_seedPoints = {lastImagePosition};
+        m_drawn = {convertToPixelCoord(event)};
+        m_isFilling = true;
+        return;
+    }
+
     // Switch the fill mode if shift or alt modifiers are pressed
     if (event->modifiers() == Qt::ShiftModifier) {
         if (m_fillMode == FillMode_FillSimilarRegions) {
@@ -216,7 +241,7 @@ void KisToolFill::continuePrimaryAction(KoPointerEvent *event)
         m_isDragging = true;
         // a drag draws: the click's fill is taken back, and what the drag asks for is filled when it ends
         m_redoLast.forget();
-        image()->cancelStroke(m_fillStrokeId);
+        if (m_fillStrokeId) image()->cancelStroke(m_fillStrokeId);
         m_fillStrokeId = nullptr;
     }
 
@@ -230,6 +255,8 @@ void KisToolFill::endPrimaryAction(KoPointerEvent *event)
     if (m_isFilling && m_isDragging) {
         finishDrag(event->pos());
         canvas()->updateCanvas(canvas()->canvasWidget()->rect());
+    } else if (m_isFilling && m_fillType == FillType_Selection) {
+        selectDrawn(m_drawn, false, m_effectiveFillMode, m_selectAction);
     } else if (m_isFilling) {
         m_compressorFillUpdate.stop();
         endFilling();
@@ -243,8 +270,15 @@ void KisToolFill::endPrimaryAction(KoPointerEvent *event)
 
 void KisToolFill::finishDrag(const QPoint &end)
 {
-    // ended about where it started: a loop, filled inside as Enclose and Fill does
-    const bool loop = m_drawn.size() >= 3 && (end - m_fillStartWidgetPosition).manhattanLength() <= 40;
+    // ended about where it started, for how long it is: a loop, filled inside
+    qreal length = 0;
+    for (int i = 1; i < m_drawn.size(); i++) length += QLineF(pixelToView(m_drawn[i - 1]), pixelToView(m_drawn[i])).length();
+    const bool loop = m_drawn.size() >= 3 && (end - m_fillStartWidgetPosition).manhattanLength() <= qMax<qreal>(40, length / 8);
+    if (m_fillType == FillType_Selection) {
+        const QVector<QPointF> crossed = m_continuousFillMode == ContinuousFillMode_DoNotUse ? QVector<QPointF>{m_drawn.first()} : m_drawn;
+        selectDrawn(loop ? m_drawn : crossed, loop, FillMode_FillContiguousRegion, m_selectAction);
+        return;
+    }
     if (!loop) {
         // an open line fills each area it crossed (Krita's drag fill), or, with that off, the one it started on
         const QVector<QPoint> crossed = m_continuousFillMode == ContinuousFillMode_DoNotUse ? QVector<QPoint>{m_seedPoints.first()} : m_seedPoints;
@@ -255,36 +289,195 @@ void KisToolFill::finishDrag(const QPoint &end)
         return;
     }
 
-    KisPixelSelectionSP inside = new KisPixelSelection();
-    {
-        KisPainter painter(inside);
-        painter.setPaintColor(KoColor(Qt::white, inside->colorSpace()));
-        painter.setAntiAliasPolygonFill(false);
-        painter.setFillStyle(KisPainter::FillStyleForegroundColor);
-        painter.setStrokeStyle(KisPainter::StrokeStyleNone);
-        painter.paintPolygon(m_drawn);
+    fillLoop(m_drawn, currentNode());
+}
+
+void KisToolFill::adjustMask(KisPixelSelectionSP mask, int grow, int feather)
+{
+    if (grow > 0) {
+        KisGrowSelectionFilter(grow, grow).process(mask, mask->selectedRect().adjusted(-grow, -grow, grow, grow));
+    } else if (grow < 0) {
+        KisShrinkSelectionFilter(-grow, -grow, false).process(mask, mask->selectedRect());
     }
-    const QRect area = inside->selectedExactRect();
+    if (feather > 0) {
+        KisFeatherSelectionFilter(feather).process(mask, mask->selectedRect().adjusted(-feather, -feather, feather, feather));
+    }
+}
+
+namespace
+{
+/// The shape a loop draws, steadied as the brush's strokes are
+QPainterPath loopShape(const QVector<QPointF> &drawn, KoCanvasBase *canvas)
+{
+    KisCanvas2 *kisCanvas = dynamic_cast<KisCanvas2 *>(canvas);
+    const qreal zoom = kisCanvas ? kisCanvas->coordinatesConverter()->effectiveZoom() : 1.0;
+    QPainterPath shape;
+    shape.addPolygon(KisStrokeSmoother(KisStrokeSmoother::brushOptions(canvas), zoom).settle(drawn));
+    shape.closeSubpath();
+    shape.setFillRule(Qt::WindingFill);
+    return shape;
+}
+
+void paintShape(KisPixelSelectionSP mask, const QPainterPath &shape, bool antiAlias)
+{
+    KisPainter painter(mask);
+    painter.setPaintColor(KoColor(Qt::white, mask->colorSpace()));
+    painter.setAntiAliasPolygonFill(antiAlias);
+    painter.setFillStyle(KisPainter::FillStyleForegroundColor);
+    painter.setStrokeStyle(KisPainter::StrokeStyleNone);
+    painter.paintPainterPath(shape);
+}
+}
+
+void KisToolFill::fillLoop(const QVector<QPointF> &drawn, KisNodeWSP from)
+{
+    if (!image() || !isActive() || !from) {
+        setMode(KisTool::HOVER_MODE);
+        return;
+    }
+    // made again: the fill was just taken back, as a stroke of its own (see fillAgain)
+    if (!image()->isIdle()) {
+        QTimer::singleShot(KisFrameRate::frameMs(), this, [this, drawn, from]() { fillLoop(drawn, from); });
+        return;
+    }
+    const QPainterPath shape = loopShape(drawn, canvas());
+    const QRect area = shape.boundingRect().toAlignedRect() & image()->bounds();
     if (area.isEmpty()) {
         setMode(KisTool::HOVER_MODE);
         return;
     }
+    m_redoLast.made(static_cast<KisCanvas2 *>(canvas()), kundo2_i18n("Flood Fill"), [this, drawn, from]() { fillLoop(drawn, from); });
     const QPoint middle = area.center();
-    m_seedPoints = {middle};
+    m_effectiveFillMode = FillMode_FillContiguousRegion;
+    m_fillFrom = from;
     beginFilling(middle);
-    KisEncloseAndFillProcessingVisitor *visitor =
-        new KisEncloseAndFillProcessingVisitor(m_referencePaintDevice, inside, m_resourcesSnapshot->activeSelection(), m_resourcesSnapshot,
-                                               KisEncloseAndFillPainter::SelectAllRegions, KoColor(), false, false, false,
-                                               m_threshold, m_opacitySpread, m_effectiveCloseGap, m_antiAlias, m_sizemod,
-                                               m_stopGrowingAtDarkestPixel, m_feather, m_useSelectionAsBoundary,
-                                               m_fillType == FillType_FillWithPattern, false, m_fillType == FillType_FillWithBackgroundColor,
-                                               m_useCustomBlendingOptions, m_customOpacity / 100.0, m_customCompositeOp, m_dirtyRect);
-    visitor->setLineArt(m_underLines, m_speckSize);
+    m_fillFrom = nullptr;
+    if (!m_fillStrokeId) return;
+
+    // a set gap, a painting's areas and a picture too large for the lines' areas are found by Enclose and Fill
+    const bool inside = KisStudioBrushMemory::fillInsideLines();
+    const bool painting = !m_byRegions && KisColorDrop::isPaintingAt(from, middle);
+    const bool small = qint64(image()->width()) * image()->height() <= KisLineArtRegions::largest;
+    if (inside && (m_closeGap > 0 || painting || !small)) {
+        KisPixelSelectionSP enclosing = new KisPixelSelection();
+        paintShape(enclosing, shape, false);
+        KisEncloseAndFillProcessingVisitor *visitor =
+            new KisEncloseAndFillProcessingVisitor(m_referencePaintDevice, enclosing, m_resourcesSnapshot->activeSelection(), m_resourcesSnapshot,
+                                                   KisEncloseAndFillPainter::SelectAllRegions, KoColor(), false, false, false,
+                                                   m_threshold, m_opacitySpread, m_effectiveCloseGap, m_antiAlias, m_sizemod,
+                                                   m_stopGrowingAtDarkestPixel, m_feather, m_useSelectionAsBoundary,
+                                                   m_fillType == FillType_FillWithPattern, false, m_fillType == FillType_FillWithBackgroundColor,
+                                                   m_useCustomBlendingOptions, m_customOpacity / 100.0, m_customCompositeOp, m_dirtyRect);
+        visitor->setLineArt(m_underLines, m_speckSize);
+        image()->addJob(m_fillStrokeId,
+                        new KisStrokeStrategyUndoCommandBased::Data(KUndo2CommandSP(new KisProcessingCommand(KisProcessingVisitorSP(visitor), m_fillNode)),
+                                                                    false, KisStrokeJobData::SEQUENTIAL, KisStrokeJobData::EXCLUSIVE));
+        addUpdateOperation();
+        endFilling();
+        return;
+    }
+
+    KisSelectionSP mask = m_fillMask;
+    KisSelectionSP selection = m_resourcesSnapshot->activeSelection();
+    const bool antiAlias = m_antiAlias && m_feather == 0;
+    const int grow = m_sizemod;
+    const int feather = m_feather;
+    const QRect bounds = image()->bounds();
     image()->addJob(m_fillStrokeId,
-                    new KisStrokeStrategyUndoCommandBased::Data(KUndo2CommandSP(new KisProcessingCommand(KisProcessingVisitorSP(visitor), m_fillNode)),
-                                                                false, KisStrokeJobData::SEQUENTIAL, KisStrokeJobData::EXCLUSIVE));
+                    new KisStrokeStrategyUndoCommandBased::Data(
+                        KUndo2CommandSP(new KisCommandUtils::LambdaCommand(
+                            [mask, selection, shape, inside, antiAlias, grow, feather, bounds, picture = m_referencePaintDevice]() mutable -> KUndo2Command * {
+                                KisPixelSelectionSP pixels = mask->pixelSelection();
+                                paintShape(pixels, shape, antiAlias);
+                                if (inside) {
+                                    if (KisPixelSelectionSP lined = KisColorDrop::followLines(picture, bounds, pixels)) {
+                                        pixels->clear();
+                                        pixels->applySelection(lined, SELECTION_ADD);
+                                    }
+                                }
+                                adjustMask(pixels, grow, feather);
+                                if (selection) pixels->applySelection(selection->projection(), SELECTION_INTERSECT);
+                                pixels->invalidateOutlineCache();
+                                mask->updateProjection();
+                                return nullptr;
+                            })),
+                        false, KisStrokeJobData::SEQUENTIAL, KisStrokeJobData::EXCLUSIVE));
+    addMaskOperation({middle}, QSharedPointer<KisProcessingVisitor::ProgressHelper>(new KisProcessingVisitor::ProgressHelper(m_fillNode)));
     addUpdateOperation();
     endFilling();
+}
+
+void KisToolFill::selectDrawn(const QVector<QPointF> &drawn, bool loop, FillMode mode, SelectionAction action)
+{
+    KisCanvas2 *kisCanvas = dynamic_cast<KisCanvas2 *>(canvas());
+    if (!kisCanvas || !kisCanvas->imageView() || !image() || !currentNode() || drawn.isEmpty() || !isActive()) return;
+
+    const KUndo2MagicString name = kundo2_i18n("Select Area");
+    m_redoLast.made(kisCanvas, name, [this, drawn, loop, mode, action]() { selectDrawn(drawn, loop, mode, action); });
+
+    QVector<QPoint> seeds;
+    for (const QPointF &point : drawn) seeds << point.toPoint();
+    if (seeds.size() > 1) seeds = KritaUtils::rasterizePolylineDDA(seeds);
+    else seeds = {QPoint(qFloor(drawn.first().x()), qFloor(drawn.first().y()))};
+
+    const QRect bounds = image()->bounds();
+    KisPaintDeviceSP picture = m_reference == Reference_CurrentLayer && currentNode()->paintDevice()
+            && !currentNode()->paintDevice()->exactBounds().isEmpty() && !KisColorDrop::isColorsLayer(currentNode())
+        ? currentNode()->paintDevice()
+        : image()->projection();
+    const QPainterPath shape = loop ? loopShape(drawn, canvas()) : QPainterPath();
+    const QPoint middle = shape.boundingRect().center().toPoint();
+    const bool inside = KisStudioBrushMemory::fillInsideLines()
+        && (!loop || KisColorDrop::linesAt(image(), middle, currentNode()) || !KisColorDrop::isPaintingAt(currentNode(), middle));
+    const bool byRegions = m_closeGap == 0 && qint64(bounds.width()) * bounds.height() <= KisLineArtRegions::largest;
+    const bool onLines = byRegions && KisColorDrop::linesAt(image(), seeds.first(), currentNode());
+    const int gap = m_closeGap == 0 && !loop && !onLines ? KisColorDrop::autoGap(image()->projection(), seeds.first(), bounds) : m_closeGap;
+    const bool antiAlias = m_antiAlias && m_feather == 0;
+
+    KisProcessingApplicator applicator(image(), currentNode(), KisProcessingApplicator::NONE, KisImageSignalVector(), name);
+    KisPixelSelectionSP area = new KisPixelSelection(new KisSelectionDefaultBounds(picture));
+    applicator.applyCommand(
+        new KisCommandUtils::LambdaCommand([area, seeds, shape, loop, mode, picture, bounds, inside, byRegions, onLines, gap, antiAlias,
+                                            threshold = m_threshold, spread = m_opacitySpread, grow = m_sizemod, feather = m_feather,
+                                            image = KisImageWSP(image())]() mutable -> KUndo2Command * {
+            KisImageSP strong = image;
+            if (!strong) return nullptr;
+            if (loop) {
+                paintShape(area, shape, antiAlias);
+                if (inside && byRegions) KisSelectionToolHelper::followLines(strong, area);
+            } else {
+                for (const QPoint &seed : seeds) {
+                    if (!bounds.contains(seed) || area->pixel(seed).opacityU8() > 0) continue;
+                    if (mode != FillMode_FillSimilarRegions && onLines) {
+                        if (KisSelectionSP lined = KisColorDrop::insideLines(strong, nullptr, seed, nullptr)) {
+                            area->applySelection(lined->pixelSelection(), SELECTION_ADD);
+                            continue;
+                        }
+                    }
+                    KisFillPainter painter(picture);
+                    painter.setWidth(bounds.width());
+                    painter.setHeight(bounds.height());
+                    painter.setFillThreshold(threshold);
+                    painter.setOpacitySpread(spread);
+                    painter.setAntiAlias(antiAlias);
+                    painter.setCloseGap(gap);
+                    painter.setUseCompositing(true);
+                    KisPixelSelectionSP part = new KisPixelSelection(new KisSelectionDefaultBounds(picture));
+                    if (mode == FillMode_FillSimilarRegions) {
+                        painter.createSimilarColorsSelection(part, picture->pixel(seed), picture, bounds, nullptr);
+                    } else {
+                        painter.createFloodSelection(part, seed.x(), seed.y(), picture, nullptr);
+                    }
+                    area->applySelection(part, SELECTION_ADD);
+                }
+            }
+            adjustMask(area, grow, feather);
+            area->invalidateOutlineCache();
+            return nullptr;
+        }),
+        KisStrokeJobData::BARRIER);
+    KisSelectionToolHelper(kisCanvas, name).selectPixelSelection(applicator, area, action);
+    applicator.end();
 }
 
 void KisToolFill::paint(QPainter &painter, const KoViewConverter &converter)
@@ -353,9 +546,11 @@ void KisToolFill::beginFilling(const QPoint &seedPoint)
         const KisColorDrop::FillTarget target = KisColorDrop::fillTarget(image(), from, seedPoint, selection);
         KisColorDrop::addFillLayer(image(), m_fillStrokeId, target);
         if (target.filled()) m_fillNode = target.filled();
-        // Auto: the area the lines enclose, as a drop finds it; a picture too large for that closes gaps as wide as the lines here
+        // Auto: on line art the area the lines enclose, as a drop finds it; elsewhere, and in a picture too large for
+        // that, gaps as wide as the lines here are closed
         if (m_closeGap == 0) {
-            m_byRegions = qint64(image()->width()) * image()->height() <= KisLineArtRegions::largest;
+            m_byRegions = qint64(image()->width()) * image()->height() <= KisLineArtRegions::largest
+                && KisColorDrop::linesAt(image(), seedPoint, from);
             if (!m_byRegions) m_effectiveCloseGap = KisColorDrop::autoGap(currentImage()->projection(), seedPoint, image()->bounds());
         }
     }
@@ -564,34 +759,38 @@ void KisToolFill::addFillingOperation(const QVector<QPoint> &seedPoints)
             }
         }
 
-        {
-            FillProcessingVisitor *visitor =  new FillProcessingVisitor(nullptr,
-                                                                        fillMask,
-                                                                        m_resourcesSnapshot);
-
-            visitor->setSeedPoints(seedPoints);
-            visitor->setSelectionOnly(true);
-            visitor->setUseBgColor(m_fillType == FillType_FillWithBackgroundColor);
-            visitor->setUsePattern(m_fillType == FillType_FillWithPattern);
-            visitor->setUseCustomBlendingOptions(m_useCustomBlendingOptions);
-            if (m_useCustomBlendingOptions) {
-                visitor->setCustomOpacity(customOpacity);
-                visitor->setCustomCompositeOp(m_customCompositeOp);
-            }
-            visitor->setOutDirtyRect(m_dirtyRect);
-            visitor->setProgressHelper(progressHelper);
-
-            image()->addJob(
-                m_fillStrokeId,
-                new KisStrokeStrategyUndoCommandBased::Data(
-                    KUndo2CommandSP(new KisProcessingCommand(visitor, m_fillNode)),
-                    false,
-                    KisStrokeJobData::SEQUENTIAL,
-                    KisStrokeJobData::EXCLUSIVE
-                )
-            );
-        }
+        addMaskOperation(seedPoints, progressHelper);
     }
+}
+
+void KisToolFill::addMaskOperation(const QVector<QPoint> &seedPoints, QSharedPointer<KisProcessingVisitor::ProgressHelper> progressHelper)
+{
+    const qreal customOpacity = m_customOpacity / 100.0;
+    FillProcessingVisitor *visitor =  new FillProcessingVisitor(nullptr,
+                                                                m_fillMask,
+                                                                m_resourcesSnapshot);
+
+    visitor->setSeedPoints(seedPoints);
+    visitor->setSelectionOnly(true);
+    visitor->setUseBgColor(m_fillType == FillType_FillWithBackgroundColor);
+    visitor->setUsePattern(m_fillType == FillType_FillWithPattern);
+    visitor->setUseCustomBlendingOptions(m_useCustomBlendingOptions);
+    if (m_useCustomBlendingOptions) {
+        visitor->setCustomOpacity(customOpacity);
+        visitor->setCustomCompositeOp(m_customCompositeOp);
+    }
+    visitor->setOutDirtyRect(m_dirtyRect);
+    visitor->setProgressHelper(progressHelper);
+
+    image()->addJob(
+        m_fillStrokeId,
+        new KisStrokeStrategyUndoCommandBased::Data(
+            KUndo2CommandSP(new KisProcessingCommand(visitor, m_fillNode)),
+            false,
+            KisStrokeJobData::SEQUENTIAL,
+            KisStrokeJobData::EXCLUSIVE
+        )
+    );
 }
 
 void KisToolFill::addUpdateOperation()
@@ -680,6 +879,7 @@ QWidget* KisToolFill::createOptionWidget()
         KisIconUtils::loadIcon("object-order-raise-calligra"));
     m_buttonFillWithPattern =
         optionButtonStripFillWith->addButton(KisIconUtils::loadIcon("pattern"));
+    m_buttonFillWithSelection = optionButtonStripFillWith->addButton(KisIconUtils::loadIcon("studio_select"));
     m_buttonFillWithFG->setChecked(true);
     m_sliderPatternScale = new KisDoubleSliderSpinBox;
     m_sliderPatternScale->setRange(0, 10000, 2);
@@ -791,6 +991,7 @@ QWidget* KisToolFill::createOptionWidget()
     m_buttonFillWithFG->setToolTip(i18n("Foreground color"));
     m_buttonFillWithBG->setToolTip(i18n("Background color"));
     m_buttonFillWithPattern->setToolTip(i18n("Pattern"));
+    m_buttonFillWithSelection->setToolTip(i18nc("@info:tooltip fill tool: the area becomes the selection", "As a selection"));
     m_sliderPatternScale->setToolTip(i18nc("@info:tooltip", "Pattern size"));
     m_angleSelectorPatternRotation->setToolTip(i18nc("@info:tooltip", "Pattern angle"));
     m_checkBoxCustomBlendingOptions->setToolTip(i18nc("@info:tooltip", "Use the fill's own opacity and blend mode"));
@@ -913,6 +1114,8 @@ QWidget* KisToolFill::createOptionWidget()
     sectionRegionExtent->setPrimaryWidgetVisible(m_fillMode == FillMode_FillContiguousRegion);
     if (m_fillType == FillType_FillWithBackgroundColor) {
         m_buttonFillWithBG->setChecked(true);
+    } else if (m_fillType == FillType_Selection) {
+        m_buttonFillWithSelection->setChecked(true);
     } else if (m_fillType == FillType_FillWithPattern) {
         m_buttonFillWithPattern->setChecked(true);
         sectionFillWith->setWidgetVisible("sliderPatternScale", true);
@@ -1042,6 +1245,8 @@ void KisToolFill::loadConfiguration()
             m_fillType = FillType_FillWithBackgroundColor;
         } else if (fillTypeStr == "pattern") {
             m_fillType = FillType_FillWithPattern;
+        } else if (fillTypeStr == "selection") {
+            m_fillType = FillType_Selection;
         } else {
             if (m_configGroup.readEntry<bool>("usePattern", false)) {
                 m_fillType = FillType_FillWithPattern;
@@ -1204,13 +1409,13 @@ void KisToolFill::slot_optionButtonStripFillWith_buttonToggled(
     m_fillType = button == m_buttonFillWithFG ? FillType_FillWithForegroundColor
                                               : (button == m_buttonFillWithBG
                                                  ? FillType_FillWithBackgroundColor
-                                                 : FillType_FillWithPattern);
+                                                 : (button == m_buttonFillWithSelection ? FillType_Selection : FillType_FillWithPattern));
 
     m_configGroup.writeEntry(
         "fillWith",
         button == m_buttonFillWithFG
         ? "foregroundColor"
-        : (button == m_buttonFillWithBG ? "backgroundColor" : "pattern")
+        : (button == m_buttonFillWithBG ? "backgroundColor" : (button == m_buttonFillWithSelection ? "selection" : "pattern"))
     );
     m_redoLast.settingChanged();
 }

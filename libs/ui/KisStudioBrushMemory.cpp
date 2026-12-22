@@ -64,11 +64,26 @@ KisPaintOpPresetSP brushInUse(KisMainWindow *mainWindow)
     KisCanvasResourceProvider *resources = view ? view->canvasResourceProvider() : nullptr;
     return resources ? resources->currentPreset() : nullptr;
 }
+
+bool fillToolActive(KisMainWindow *mainWindow)
+{
+    return KisStudioTools::activeToolId(mainWindow) == QLatin1String("KritaFill/KisToolFill");
+}
 } // namespace
 
 QString KisStudioBrushMemory::insideLinesKey()
 {
     return QStringLiteral("StudioBrushInsideLines");
+}
+
+QString KisStudioBrushMemory::fillInsideLinesKey()
+{
+    return QStringLiteral("FillInsideLines");
+}
+
+bool KisStudioBrushMemory::fillInsideLines()
+{
+    return KisSettingsRegistry::instance()->value(fillInsideLinesKey()).toBool();
 }
 
 bool KisStudioBrushMemory::insideLines(KisPaintOpPresetSP preset)
@@ -92,17 +107,23 @@ void KisStudioBrushMemory::watch(KisMainWindow *mainWindow)
     auto show = [window, inside, showing]() {
         if (!window) return;
         *showing = true;
-        inside->setChecked(KisStudioBrushPicker::paintToolActive() ? insideLines(brushInUse(window)) : setting());
+        inside->setChecked(fillToolActive(window)                       ? fillInsideLines()
+                           : KisStudioBrushPicker::paintToolActive() ? insideLines(brushInUse(window))
+                                                                     : setting());
         *showing = false;
     };
     QObject::connect(inside, &QAction::toggled, inside, [window, showing](bool on) {
         if (*showing || !window) return;
+        if (fillToolActive(window)) {
+            KisSettingsRegistry::instance()->setValue(fillInsideLinesKey(), on);
+            return;
+        }
         const KisPaintOpPresetSP brush = KisStudioBrushPicker::paintToolActive() ? brushInUse(window) : nullptr;
         if (brush) keepInsideLines(brush, on);
         else KisSettingsRegistry::instance()->setValue(settingKey, on);
     });
     QObject::connect(KisSettingsRegistry::instance(), &KisSettingsRegistry::valueChanged, inside, [show](const QString &id) {
-        if (id == settingKey || id == insideLinesKey()) show();
+        if (id == settingKey || id == insideLinesKey() || id == fillInsideLinesKey()) show();
     });
     if (KisCanvasResourceProvider *resources = view->canvasResourceProvider()) {
         QObject::connect(resources, &KisCanvasResourceProvider::sigPaintOpPresetChanged, inside, show);
