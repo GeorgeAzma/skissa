@@ -3,11 +3,9 @@
 Only what is still open, grouped by area; finished items live in git history and the area docs. Tick an item when it is done and say what changed in its area doc; ticked items are cleared out from time to time. The owner has Clip Studio Paint EX until about March 2027: look at its features and UI when useful.
 
 ## Next, in this order (Dec 22; the owner asked for the most important, simplest first)
-1. Check what is built but unseen: the Keys defaults (Keys below), Alt restoring in Push, the retired Transform modes still found by Find, a long lasso's latency on a big image. Fix what is wrong.
-2. One snap reach on the canvas handles too (decision 10).
-3. Engine items in the brush list (One list of items, below; `tools-plan.md` step 2).
-4. Transform: Alt+edge bends (decision 4).
-5. What a brush remembers (decision 2).
+1. Engine items in the brush list (One list of items, below; `tools-plan.md` step 2).
+2. Transform: Alt+edge bends (decision 4).
+3. What a brush remembers (decision 2).
 The pressure filter (decision 3) waits for recordings of the owner's real pen strokes: a small recorder they can switch on would get them.
 
 ## Waiting for the owner's feedback
@@ -18,7 +16,7 @@ The pressure filter (decision 3) waits for recordings of the owner's real pen st
 - [ ] It is one of three things opening under the pen (O1): end as the one place, made of the same items as the rail and bars.
 
 ## Keys (`KisKeysPage.cpp`, `small-systems.md` shortcuts)
-- [ ] Keys defaults built (commit "Keys and the mouse as the view hand"), NOT yet seen in the app: no digits on Zoom/Rotate (rail wins; F fits and straightens), flow drag S -> Z (S stays squint), Ctrl+wheel zooms, smooth (non-120) wheel deltas pan (Wacom Pan/Scroll, touchpads). Old profiles tidied once at load (`tidyProfiles`, kritarc `[StudioInput] tidied`). Check each in an apart twin; Alt+click stays with the tool system.
+- Keys defaults seen in an apart twin (Dec 22): wheel and Ctrl+wheel zoom, a smooth wheel pans, digits pick the rail, F fits and straightens, Z drags flow, N opacity, S squints. Left: an old profile tidied at its first load (`tidyProfiles`); Alt+click stays with the tool system.
 
 ## Panels (`layout.md`)
 - Dragging reworked (Dec 22): a group stays in the hand, a box or bar shows where it lands, one 3 mm snap. The owner to say how it feels.
@@ -31,10 +29,9 @@ Owner's words, in short: unify every tool that can be unified without losing fun
 - Brush or eraser coloring along the line art without crossing it (or under it: decide from the artist's view; "Stay inside the lines" exists since `8cef671ff8`, check it is that). Selections get the same option, the same system, fast and intuitive; Krita's own along-the-edge selection need not be reused.
 - Brush presets stop being the only kind of item: the list becomes more like a shortcut list or a UI group/widget holding brushes, selection, fill and others, rendering brushes' icons or strokes nicely. Tags then matter mostly for brushes: work out how tags fit with no regressions.
 - Earlier proposal (owner had not confirmed): the gesture says what, the engine says the result. Tap = the area under the pen (`KisColorDrop`'s area, line art across layers, auto gap); a loop = everything enclosed, gaps closed (Krita's Enclose and Fill; CSP's 隙間無く囲って塗る, https://tips.clip-studio.com/en-us/articles/6283); a scrub = where the pen went. Shift adds, Alt takes away. Straight edges by holding still mid-lasso; rectangle/ellipse as a loop's shape snap; "Select last stroke"; painting the selection with any brush. See also `groups-plan.md` (one item model) and "Tools, fewer and by intent" below.
-- [ ] Alt restores with Push (`KisLiquifyTransformStrategy::beginPrimaryAction`): check with a real keyboard.
-- [ ] Still to check: latency of a long lasso on a big image.
 - [ ] One list of items (`tools-plan.md`, step 2): engine items in the brush list, kept per tag in `StudioTagItems`. Not started. Suggested shape, so the resource model stays upstream's: a row of item tiles at the top of the list for the shown tag (a strip inside `KisResourceItemListView`'s viewport, laid like `KisStudioChips`), filled by drops of `KisStudioShortcuts::itemMimeType()` keys in `KisBrushListArranger`'s drop handler (it already takes `brush:` keys), dragged out to remove; click runs the item, right click its card (`KisStudioItemCard`). Decision 6 (tool bars as item groups) waits for this and `groups-plan.md`.
 - [ ] Handles to reshape a selection (grow/soft handles exist: `KisStudioSelectionHandles`); "Snap to edges" on any selection (Follow edges' step finder over a whole outline).
+- [ ] Push inside a selection: strokes in a row are still one undo step (Krita's merging; the selection is pushed along too, so its first shape would have to be kept as the pixels are).
 - [ ] Panel corrections for a drop's guesses (owner to pick): which layer it painted (seen / active / new), what stops it (lines / colors); reading only line layers when lines are split over groups; recolor keeping painted shading.
 - Closing gaps by hand should need nothing special (switch to a brush and back); build nothing for it unless that turns out hard.
 
@@ -73,7 +70,7 @@ Still open with the owner: blend modes found and tried by intent (a better way t
 7. **A color drop's guesses** (which layer, what stops it, recolor keeping shading): only principled rules, no arbitrary guesses; else keep fill simple to understand. A session found every candidate rule guesses the artist's meaning: keep the drop as it is unless a principled rule turns up.
 8. **Tools by intent** (the five above): approved, in steps with the one tool system.
 9. **.sut import, tips only:** approved. Chain and frill brushes: later. One picker for tips and patterns: no. Needs a sample: the owner exports Real G-Pen from CSP (its sub tool, right click, Export sub tool) into `C:\code\krita-deps`; CSP's installed tip materials are encrypted, so they are not read.
-10. **One snap reach** (3 mm on the screen, `snapReach`): done for panels, the tool rail and the top bar; left: handles on the canvas (`KisStudioCanvasHandles`' 14 px), and "aiming" as one measured slow speed for both.
+10. **One snap reach** (3 mm on the screen, `snapReach` in `KisStudioReach.h`): done for panels, the tool rail, the top bar and the canvas handles (from a handle's rim). Left: "aiming" as one measured slow speed for both.
 11. **Overview rotation:** done (262bc75b94).
 12. **The mouse is the view hand:** seen working in an apart twin (`0464648c7f`): left drag pans, right drag turns and zooms with no radial, a right tap undoes, the pen paints, panel clicks work; wheel and Ctrl+wheel zoom, digits 1 and 5 no longer zoom or turn. It turns on at the first pen press for someone who never set it. Not checked: recording a mouse button on the Keys page (including the left one to a held tool such as the lasso), a held tool on the mouse's left button doing that tool's work, a pen press while the mouse pans, Z held for flow, a smooth wheel panning (devinput sends only whole notches). Needs a real Wacom: whether the pen's side button arrives as a pen press (opens the radial) and not as a mouse press.
 13. **Shape stays after layer styles:** fixed: a command that waits on the image finishes an effect previewed on the canvas first, outside the wait (`blockUntilOperationsFinishedImpl`); seen: Shape, then layer styles, opens the popup.

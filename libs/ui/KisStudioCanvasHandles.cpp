@@ -15,6 +15,7 @@
 #include <kundo2stack.h>
 
 #include "KisDocument.h"
+#include "KisStudioReach.h"
 #include "KisView.h"
 #include "canvas/kis_canvas2.h"
 #include "canvas/kis_canvas_decoration.h"
@@ -23,10 +24,13 @@
 namespace
 {
 const QString decorationId = QStringLiteral("studioCanvasHandles");
-/// How near a press must be to take a handle, in screen pixels: hands aim roughly
-constexpr qreal reach = 14;
 constexpr qreal radius = 7;
 constexpr qreal smallRadius = 5;
+
+qreal radiusOf(const KisStudioCanvasHandles::Handle &handle)
+{
+    return handle.fill.isValid() ? radius : smallRadius;
+}
 
 QPointer<KisStudioCanvasHandles> &current()
 {
@@ -55,7 +59,7 @@ protected:
         if (handles->drawUnder) handles->drawUnder(gc, toWidget);
         for (const KisStudioCanvasHandles::Handle &handle : handles->handles()) {
             const QPointF at = toWidget.map(handle.at);
-            const qreal r = handle.fill.isValid() ? radius : smallRadius;
+            const qreal r = radiusOf(handle);
             // a dark ring under a light one: seen on any picture
             gc.setPen(QPen(QColor(0, 0, 0, 120), 3.5));
             gc.setBrush(Qt::NoBrush);
@@ -171,10 +175,11 @@ int KisStudioCanvasHandles::handleAt(const QPointF &widgetPos) const
     if (!d->canvas) return -1;
     const QTransform toWidget = d->canvas->coordinatesConverter()->imageToWidgetTransform();
     int best = -1;
-    qreal nearest = reach;
+    // from a handle's rim, not its middle
+    qreal nearest = snapReach(d->canvas->canvasWidget());
     // the last ones are drawn on top: they win a tie
     for (int i = 0; i < m_handles.size(); i++) {
-        const qreal distance = QLineF(toWidget.map(m_handles[i].at), widgetPos).length();
+        const qreal distance = QLineF(toWidget.map(m_handles[i].at), widgetPos).length() - radiusOf(m_handles[i]);
         if (distance <= nearest) {
             nearest = distance;
             best = i;

@@ -6,6 +6,7 @@
 #ifndef KISSTUDIOLAYOUTPARTS_P_H
 #define KISSTUDIOLAYOUTPARTS_P_H
 
+#include "KisStudioReach.h"
 #include "KisStudioLayout.h"
 #include "KisStudioGlide.h"
 #include "KisStudioTools.h"
@@ -698,15 +699,6 @@ inline QSize roomGrowth(const QWidget *widget)
     const QWidget *window = widget ? widget->window() : nullptr;
     if (!window || !window->screen()) return QSize();
     return window->screen()->availableGeometry().size() - window->size();
-}
-
-/// How close to an edge or another group something dragged is caught: about 3 mm on the screen, whatever its density
-inline int snapReach(const QWidget *widget = nullptr)
-{
-    const QWidget *window = widget ? widget->window() : QApplication::activeWindow();
-    const QScreen *screen = window && window->screen() ? window->screen() : QGuiApplication::primaryScreen();
-    // some screens report a wrong size
-    return qBound(8, qRound((screen ? screen->physicalDotsPerInch() : 96) * 3 / 25.4), 24);
 }
 
 /// Shows where something dragged would land: a bar between things, or the box it would take
