@@ -2,6 +2,14 @@
 
 Only what is still open, grouped by area; finished items live in git history and the area docs. Tick an item when it is done and say what changed in its area doc; ticked items are cleared out from time to time. The owner has Clip Studio Paint EX until about March 2027: look at its features and UI when useful.
 
+## Next, in this order (Dec 22; the owner asked for the most important, simplest first)
+1. Check what is built but unseen: the Keys defaults (Keys below), Alt restoring in Push, the retired Transform modes still found by Find, a long lasso's latency on a big image. Fix what is wrong.
+2. One snap reach on the canvas handles too (decision 10).
+3. Engine items in the brush list (One list of items, below; `tools-plan.md` step 2).
+4. Transform: Alt+edge bends (decision 4).
+5. What a brush remembers (decision 2).
+The pressure filter (decision 3) waits for recordings of the owner's real pen strokes: a small recorder they can switch on would get them.
+
 ## Waiting for the owner's feedback
 - Pressure presets, pictures from a browser into References, slow-drag panel snapping and corner resize (Dec 12): the owner will test and report.
 
