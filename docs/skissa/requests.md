@@ -2,8 +2,7 @@
 
 Only what is still open, grouped by area; finished items live in git history and the area docs. Tick an item when it is done and say what changed in its area doc; ticked items are cleared out from time to time. The owner has Clip Studio Paint EX until about March 2027: look at its features and UI when useful.
 
-## Next, in this order (Dec 22; the owner asked for the most important, simplest first)
-1. What a brush remembers (decision 2).
+## Next
 The pressure filter (decision 3) waits for recordings of the owner's real pen strokes: a small recorder they can switch on would get them.
 
 ## Waiting for the owner's feedback
@@ -34,6 +33,7 @@ Owner's words, in short: unify every tool that can be unified without losing fun
 - Closing gaps by hand should need nothing special (switch to a brush and back); build nothing for it unless that turns out hard.
 
 ## Brushes
+- [ ] `KisStrokeLog` (the brushes and colors each layer was painted with, saved in the .kra) is no longer read by anything since layers stopped remembering brushes: take it out, or use it for something. It is in `kis_node.h`, so a long rebuild.
 - Later (owner): chain and frill brushes, a paint op bending the tip image along the smoothed path, width by pressure, no gaps at curves; only if it works as CSP's does, with a minimal UI.
 - [ ] CSP brush (.sut) import, tips only (approved): SQLite holding tip PNGs, brought in as Krita brush tips. The owner likes CSP's Real G-Pen: its tip is a good first test. Waits for the owner to export Real G-Pen from CSP (the installed tip file is encrypted).
 - [ ] Check that pushed areas stay sharp. (Push in the brush list is the one list of items above; no special row.)
@@ -60,7 +60,7 @@ Still open with the owner: blend modes found and tried by intent (a better way t
 
 ## Owner's decisions, Dec 13 (do in this order of value; each only if it stays principled)
 1. **One thing under the pen:** the radial, Rings and the pen popup become one ring of items (the same items as the rail and bars); each ring is bound to a button or key (held: fling and let go; tapped: stays open); a brush's settings are its item's card on right click. The aim: anything the artist does often, reached without moving the brush. Go ahead if it is clearly the most efficient design.
-2. **What a brush remembers:** tip, size, opacity, smoothing, pressure curve, Stay inside the lines; nothing else holds brush state (no brush per layer, no Push size of its own, no eraser memory: the eraser is a switch on the current brush with one eraser size). Changes stay until reset (right click on the item). Approved.
+2. **What a brush remembers:** built (Dec 22, `brushes.md`).
 3. **Pressure:** two curves, physically meant: the pen curve in Settings (hand and tablet: force to intent, with the presets) and each brush's curve (intent to look). Smooth pressure stops being its own setting: one adaptive filter in time (1€: smooths little changes, lets quick deliberate ones through, started at the first sample so strokes don't start thin) for position, pressure, rotation and tilt, each with its own constants. It must hold at every stroke speed and stay mathematically simple. Approved. It must be perfect: record real pen strokes (pressure and time) and compare the current smoothing with the new filter offline (lag, noise, thin starts and ends, at slow and fast speeds); ship only if clearly better, else leave the brush's feel as it is.
 4. **Modes earn gestures:** Transform corner = scale, Ctrl+corner = perspective, Alt+edge = bend; cage and mesh are gone from ⋯ (Find has them); Liquify is Push. Push: Alt restores (Alt takes away everywhere), Restore shape merges into it, Push sideways goes. Approved.
 5. **Any command on any input:** nearly every shortcut assignable to anything: keys, mouse buttons, pen buttons, even MIDI. Find the few that can't be and make them so.

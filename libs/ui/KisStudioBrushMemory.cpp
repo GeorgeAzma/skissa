@@ -4,67 +4,141 @@
  *  SPDX-License-Identifier: GPL-2.0-or-later
  */
 #include "KisStudioBrushMemory.h"
-#include "KisStudioFlash.h"
 
-#include <klocalizedstring.h>
+#include <QAction>
+#include <QPointer>
+
+#include <KConfigGroup>
+#include <KSharedConfig>
+
+#include <KoCanvasController.h>
+#include <KoToolManager.h>
+#include <kactioncollection.h>
+#include <brushengine/kis_paintop_preset.h>
 
 #include "KisMainWindow.h"
+#include "KisResourceServerProvider.h"
 #include "KisSettingsRegistry.h"
-#include "KisStrokeLog.h"
 #include "KisStudioBrushPicker.h"
+#include "KisStudioSmoothing.h"
+#include "KisStudioTools.h"
 #include "KisViewManager.h"
 #include "kis_canvas_resource_provider.h"
-#include "kis_config.h"
-#include "kis_floating_message.h"
-#include "kis_icon_utils.h"
-#include "kis_node.h"
-#include "kis_node_manager.h"
-#include "kis_paintop_preset.h"
 
-KisStudioBrushMemory::KisStudioBrushMemory(KisMainWindow *mainWindow)
-    : QObject(mainWindow)
-    , m_mainWindow(mainWindow)
+namespace
 {
-    if (KisViewManager *view = mainWindow->viewManager()) {
-        connect(view->nodeManager(), &KisNodeManager::sigUserActivatedNode, this, &KisStudioBrushMemory::layerChosen);
-    }
+const QString settingKey = QStringLiteral("StrokeInsideLines");
+
+QStringList kept()
+{
+    return KSharedConfig::openConfig()->group(QString()).readEntry(KisStudioBrushMemory::insideLinesKey(), QStringList());
 }
 
-bool KisStudioBrushMemory::layersRememberBrushes()
+/// The entry of \p preset's file, up to its value
+QString prefixOf(const KisPaintOpPresetSP &preset)
 {
-    return KisConfig(true).readEntry<bool>(QStringLiteral("StudioLayersRememberBrushes"), false);
+    return (preset->filename().isEmpty() ? preset->name() : preset->filename()) + QLatin1Char('\t');
 }
 
-void KisStudioBrushMemory::setLayersRememberBrushes(bool on)
+bool setting()
 {
-    KisSettingsRegistry::instance()->setValue(QStringLiteral("StudioLayersRememberBrushes"), on);
+    return KisSettingsRegistry::instance()->value(settingKey).toBool();
 }
 
-void KisStudioBrushMemory::layerChosen(KisNodeSP node)
+/// Gives \p preset a choice of its own, or takes it away when it is the setting's
+void keepInsideLines(const KisPaintOpPresetSP &preset, bool on)
 {
-    KisViewManager *view = m_mainWindow->viewManager();
-    if (!node || !view || !layersRememberBrushes() || !KisStudioBrushPicker::paintToolActive()) {
-        return;
+    const QString prefix = prefixOf(preset);
+    const QStringList before = kept();
+    QStringList entries;
+    Q_FOREACH (const QString &entry, before) {
+        if (!entry.startsWith(prefix)) entries << entry;
     }
-    KisStrokeLog::Stroke stroke;
-    KisCanvasResourceProvider *resources = view->canvasResourceProvider();
-    // the layer remembers what painted it; an eraser in hand stays the eraser
-    if (!resources || resources->eraserMode() || !node->strokeLog().lastBrush(&stroke) || !resources->currentPreset()) {
-        return;
-    }
-    if (resources->currentPreset()->name() == stroke.brush) {
-        return;
-    }
-    KisStudioBrushPicker::use(view, stroke.brush);
-    // Krita keeps an eraser switch in the brush; it painted, so it paints
-    if (resources->eraserMode()) resources->setEraserMode(false);
-    if (resources->currentPreset() && resources->currentPreset()->name() == stroke.brush) {
-        resources->setSize(stroke.brushSize);
-        // the brush chip lights; with the bars away, a message says it
-        if (!KisStudioFlash::flash(view->mainWindow(), "studioToolChip")) {
-            view->showFloatingMessage(i18nc("@info a brush taken from the layer just chosen, %1 its name", "%1 · this layer's brush",
-                                            KisStudioBrushPicker::title(stroke.brush)),
-                                      KisIconUtils::loadIcon(QStringLiteral("paintop_settings_01")), 1600, KisFloatingMessage::Low);
+    if (on != setting()) entries << prefix + QLatin1Char(on ? '1' : '0');
+    if (entries != before) KisSettingsRegistry::writeList(KisStudioBrushMemory::insideLinesKey(), entries);
+}
+
+KisPaintOpPresetSP brushInUse(KisMainWindow *mainWindow)
+{
+    KisViewManager *view = mainWindow ? mainWindow->viewManager() : nullptr;
+    KisCanvasResourceProvider *resources = view ? view->canvasResourceProvider() : nullptr;
+    return resources ? resources->currentPreset() : nullptr;
+}
+} // namespace
+
+QString KisStudioBrushMemory::insideLinesKey()
+{
+    return QStringLiteral("StudioBrushInsideLines");
+}
+
+bool KisStudioBrushMemory::insideLines(KisPaintOpPresetSP preset)
+{
+    if (preset) {
+        const QString prefix = prefixOf(preset);
+        Q_FOREACH (const QString &entry, kept()) {
+            if (entry.startsWith(prefix)) return entry.mid(prefix.size()) == QLatin1String("1");
         }
     }
+    return setting();
+}
+
+void KisStudioBrushMemory::watch(KisMainWindow *mainWindow)
+{
+    KisViewManager *view = mainWindow ? mainWindow->viewManager() : nullptr;
+    QAction *inside = mainWindow ? mainWindow->actionCollection()->action(QStringLiteral("stroke_inside_lines")) : nullptr;
+    if (!view || !inside) return;
+    const QPointer<KisMainWindow> window = mainWindow;
+    auto showing = QSharedPointer<bool>::create(false);
+    auto show = [window, inside, showing]() {
+        if (!window) return;
+        *showing = true;
+        inside->setChecked(KisStudioBrushPicker::paintToolActive() ? insideLines(brushInUse(window)) : setting());
+        *showing = false;
+    };
+    QObject::connect(inside, &QAction::toggled, inside, [window, showing](bool on) {
+        if (*showing || !window) return;
+        const KisPaintOpPresetSP brush = KisStudioBrushPicker::paintToolActive() ? brushInUse(window) : nullptr;
+        if (brush) keepInsideLines(brush, on);
+        else KisSettingsRegistry::instance()->setValue(settingKey, on);
+    });
+    QObject::connect(KisSettingsRegistry::instance(), &KisSettingsRegistry::valueChanged, inside, [show](const QString &id) {
+        if (id == settingKey || id == insideLinesKey()) show();
+    });
+    if (KisCanvasResourceProvider *resources = view->canvasResourceProvider()) {
+        QObject::connect(resources, &KisCanvasResourceProvider::sigPaintOpPresetChanged, inside, show);
+    }
+    if (KoToolManager *tools = KisStudioTools::manager(mainWindow)) {
+        QObject::connect(tools, &KoToolManager::changedTool, inside, show);
+    }
+    // Krita's reload takes back the whole brush
+    if (QAction *reload = mainWindow->actionCollection()->action(QStringLiteral("reload_preset_action"))) {
+        QObject::connect(reload, &QAction::triggered, inside, [window]() {
+            const KisPaintOpPresetSP brush = brushInUse(window);
+            if (!brush) return;
+            keepInsideLines(brush, setting());
+            KisStudioSmoothing::forget(brush);
+        });
+    }
+    show();
+}
+
+bool KisStudioBrushMemory::isChanged(KisPaintOpPresetSP preset)
+{
+    return preset && (preset->isDirty() || insideLines(preset) != setting() || KisStudioSmoothing::hasOwn(preset));
+}
+
+void KisStudioBrushMemory::reset(KisMainWindow *mainWindow, KisPaintOpPresetSP preset)
+{
+    if (!preset) return;
+    if (mainWindow && preset == brushInUse(mainWindow)) {
+        if (QAction *reload = mainWindow->actionCollection()->action(QStringLiteral("reload_preset_action"))) {
+            reload->trigger();
+            return;
+        }
+    }
+    keepInsideLines(preset, setting());
+    KisStudioSmoothing::forget(preset);
+    // one not saved yet has nothing to go back to
+    KisPaintOpPresetResourceServer *server = KisResourceServerProvider::instance()->paintOpPresetServer();
+    if (server && preset->isDirty() && preset->resourceId() > -1) server->reloadResource(preset);
 }

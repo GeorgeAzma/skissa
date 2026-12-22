@@ -42,7 +42,7 @@
 #include "kis_canvas_resource_provider.h"
 #include <KisOptimizedBrushOutline.h>
 #include "KisColorDrop.h"
-#include "KisSettingsRegistry.h"
+#include "KisStudioBrushMemory.h"
 
 #include <math.h>
 
@@ -412,7 +412,7 @@ void KisToolFreehandHelper::initPaintImpl(qreal startAngle,
         m_d->resources->setCurrentNode(overrideNode);
     }
     // Stay inside the lines: the stroke keeps to the area of the line art it starts in
-    if (KisSettingsRegistry::instance()->value(QStringLiteral("StrokeInsideLines")).toBool()) {
+    if (KisStudioBrushMemory::insideLines(m_d->resources->currentPaintOpPreset())) {
         if (KisSelectionSP inside = KisColorDrop::insideLines(KisImageSP(image), m_d->resources->currentNode(), pi.pos().toPoint(),
                                                               m_d->resources->activeSelection())) {
             m_d->resources->setSelectionOverride(inside);

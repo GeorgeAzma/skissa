@@ -49,6 +49,8 @@
 #include "KisStudioTools.h"
 #include "widgets/KisStudioChips.h"
 #include "widgets/KisStudioItemStrip.h"
+#include "KisPart.h"
+#include "KisStudioBrushMemory.h"
 
 namespace
 {
@@ -908,6 +910,12 @@ bool KisBrushListArranger::eventFilter(QObject *watched, QEvent *event)
             const QKeySequence own = KisStudioBrushKeys::keyOf(name);
             QAction *keyRow = brushMenu.addAction(own.isEmpty() ? i18nc("@action:inmenu give a brush its own key", "Key…")
                                                                 : i18nc("@action:inmenu a brush's own key", "Key: %1", own.toString(QKeySequence::NativeText)));
+            if (KisPaintOpPresetSP brush = resource.dynamicCast<KisPaintOpPreset>(); KisStudioBrushMemory::isChanged(brush)) {
+                QAction *resetRow = brushMenu.addAction(i18nc("@action drop the brush's unsaved changes", "Back to the saved brush"));
+                connect(resetRow, &QAction::triggered, this, [brush]() {
+                    KisStudioBrushMemory::reset(KisPart::instance()->currentMainwindow(), brush);
+                });
+            }
             const QPoint at = menu->globalPos();
             QPointer<QWidget> owner(view);
             connect(keyRow, &QAction::triggered, this, [name, at, owner]() {

@@ -798,14 +798,8 @@ void KisViewManager::createActions()
         }
     });
 
+    // each brush has its own (KisStudioBrushMemory)
     tAction = actionManager()->createAction("stroke_inside_lines");
-    tAction->setChecked(KisSettingsRegistry::instance()->value(QStringLiteral("StrokeInsideLines")).toBool());
-    connect(tAction, &QAction::toggled, this, [](bool on) { KisSettingsRegistry::instance()->setValue(QStringLiteral("StrokeInsideLines"), on); });
-    connect(KisSettingsRegistry::instance(), &KisSettingsRegistry::valueChanged, tAction, [tAction](const QString &id) {
-        if (id == QLatin1String("StrokeInsideLines")) {
-            tAction->setChecked(KisSettingsRegistry::instance()->value(id).toBool());
-        }
-    });
 
     //Workaround, by default has the same shortcut as mirrorCanvas
     KisAction *a = dynamic_cast<KisAction*>(actionCollection()->action("format_italic"));

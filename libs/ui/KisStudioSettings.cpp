@@ -2040,9 +2040,8 @@ QVector<CardDef> makeCards()
             b.number(QStringLiteral("undoStackLimit"), steps);
         });
     add(QStringLiteral("tools"), QStringLiteral("layers"), i18nc("settings card", "Layers"),
-        {QStringLiteral("StudioLayersRememberBrushes"), QStringLiteral("ConvertToImageColorSpaceOnImport"), KisLayerColorNames::key()},
+        {QStringLiteral("ConvertToImageColorSpaceOnImport"), KisLayerColorNames::key()},
         QStringLiteral("brush import color space color by name label rule word"), [](Builder &b) {
-            b.toggle(QStringLiteral("StudioLayersRememberBrushes"));
             b.toggle(QStringLiteral("ConvertToImageColorSpaceOnImport"));
             // a word in a layer's name gives it a color: each color's words beside it
             b.part(i18nc("settings: a layer's color label from words in its name", "Color by name"));

@@ -359,6 +359,7 @@ public:
         connect(KisStudioSmoothing::instance(), &KisStudioSmoothing::sigChangedIn, this, [this](KisMainWindow *window) {
             if (window == m_mainWindow) save();
         });
+        connect(KisStudioSmoothing::instance(), &KisStudioSmoothing::sigForgotten, this, [this]() { follow(); });
         QTimer::singleShot(0, this, [this]() { follow(); });
     }
 
@@ -470,6 +471,25 @@ KisStudioSmoothing *KisStudioSmoothing::instance()
 namespace {
 /// changed() is running: the tool's options reading the change back say nothing new
 int changing = 0;
+}
+
+bool KisStudioSmoothing::hasOwn(KisPaintOpPresetSP preset)
+{
+    if (!preset) return false;
+    const KConfigGroup kept = memory();
+    QString own = kept.readEntry(preset->filename().isEmpty() ? preset->name() : preset->filename(), QString());
+    if (own.isEmpty()) own = kept.readEntry(preset->name(), QString());
+    return !own.isEmpty() && own != kept.readEntry(sharedKey, QString());
+}
+
+void KisStudioSmoothing::forget(KisPaintOpPresetSP preset)
+{
+    if (!preset) return;
+    KConfigGroup kept = memory();
+    if (!preset->filename().isEmpty()) kept.deleteEntry(preset->filename());
+    kept.deleteEntry(preset->name());
+    KisSettingsRegistry::instance()->scheduleSync();
+    Q_EMIT instance()->sigForgotten();
 }
 
 void KisStudioSmoothing::watch(KisMainWindow *mainWindow)

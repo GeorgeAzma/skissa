@@ -55,6 +55,7 @@
 #include "KisStudioBrushPicker.h"
 #include "KisStudioFind.h"
 #include "KisStudioGlass.h"
+#include "KisStudioBrushMemory.h"
 #include "KisStudioItemCard.h"
 #include "KisStudioMotion.h"
 #include "KisTouchMode.h"
@@ -1635,6 +1636,13 @@ void KisStudioToolRail::showCard(int index, bool touch)
         if (d->mainWindow->studioFind()) d->mainWindow->studioFind()->item(key, &item);
         card = new KisStudioItemCard(d->mainWindow, key.startsWith(brushPrefix) ? pinnedIcon(item.icon, 28) : item.icon, item.title,
                                      d->shortcutActionFor(key));
+        // a brush changed since it was saved goes back
+        KisPaintOpPresetResourceServer *server = KisResourceServerProvider::instance()->paintOpPresetServer();
+        const KisPaintOpPresetSP brush = key.startsWith(brushPrefix) && server ? server->resource(QString(), QString(), key.mid(brushPrefix.size())) : nullptr;
+        if (KisStudioBrushMemory::isChanged(brush)) {
+            card->addHeaderCommand({KisIconUtils::loadIcon(QStringLiteral("studio_reload")), i18nc("@action drop the brush's unsaved changes", "Back to the saved brush"),
+                                    [window = d->mainWindow, brush]() { KisStudioBrushMemory::reset(window, brush); }});
+        }
     }
 
     // a color of its own, to know it at a glance (a color dropped on it does the same); + picks any other

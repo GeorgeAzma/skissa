@@ -43,6 +43,10 @@ public:
     static void setType(KisMainWindow *mainWindow, KisSmoothingOptions::SmoothingType type);
     /// After the options were changed directly: the tool's own options and everything showing it follow
     static void changed(KisMainWindow *mainWindow);
+    /// Whether \p preset was given a smoothing of its own
+    static bool hasOwn(KisPaintOpPresetSP preset);
+    /// \p preset takes the smoothing brushes share again
+    static void forget(KisPaintOpPresetSP preset);
     /// Krita's own default smoothing (the kind and the distances)
     static void reset(KisMainWindow *mainWindow);
     /// Whether the brush in use paints whole pixels (pixel art), where pixel perfect lines are offered
@@ -55,6 +59,8 @@ Q_SIGNALS:
     void sigChanged();
     /// Changed through changed(), in \p mainWindow
     void sigChangedIn(KisMainWindow *mainWindow);
+    /// A brush lost its own smoothing
+    void sigForgotten();
     /// Changed in the tool's own options
     void sigToolChanged();
     /// The tool's whole options asked for, from the Stroke tab

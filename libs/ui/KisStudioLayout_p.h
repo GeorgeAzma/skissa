@@ -124,7 +124,6 @@ struct KisStudioLayout::Private
     /// The brush bar's preset button: a click opens the brush picker, the wheel steps through your brushes
     QPointer<QWidget> presetChip;
     QString presetChipToolTip;
-    QPointer<KisStudioBrushMemory> brushMemory;
     QPointer<KisStudioPenPanel> penPanel;
     QPointer<QToolButton> documentButton;
     QPointer<QAction> documentButtonAction;

@@ -972,6 +972,9 @@ void KisStudioToolStrip::addPushModes(QWidget *options, QMenu *menu)
     QPointer<QAbstractButton> amountPressure = options->findChild<QAbstractButton *>(QStringLiteral("liquifyAmountPressureBox"));
     if (!push || !size || !reverse) return;
 
+    // while the size is Krita's to change, and not the brush's
+    auto taking = QSharedPointer<bool>::create(true);
+
     // as a brush: pressure sets how hard it pushes, the size stays as set
     auto likeABrush = [sizePressure, amountPressure]() {
         if (sizePressure && sizePressure->isChecked()) sizePressure->setChecked(false);
@@ -1006,13 +1009,15 @@ void KisStudioToolStrip::addPushModes(QWidget *options, QMenu *menu)
         own << button;
         buttons << qMakePair(QPointer<QToolButton>(button), mode);
         const bool reversed = mode.reversed;
-        connect(button, &QToolButton::clicked, this, [source, reverse, size, reversed, likeABrush]() {
+        connect(button, &QToolButton::clicked, this, [source, reverse, size, reversed, likeABrush, taking]() {
             if (!source || !reverse || !size) return;
             // one size for every mode, as one brush has
             const qreal kept = size->value();
+            *taking = true;
             if (!source->isChecked()) source->click();
             if (reverse->isChecked() != reversed) reverse->setChecked(reversed);
             if (!qFuzzyCompare(size->value(), kept)) size->setValue(kept);
+            *taking = false;
             likeABrush();
         });
     }
@@ -1043,6 +1048,35 @@ void KisStudioToolStrip::addPushModes(QWidget *options, QMenu *menu)
     });
     m_layout->addWidget(scrubber);
     own << scrubber;
+
+    // the size is the brush's: Push takes it as it is and gives back what it is changed to
+    auto takeSize = [window, size, push, taking]() {
+        KisViewManager *view = window ? window->viewManager() : nullptr;
+        if (view && size && push && push->isChecked()) {
+            *taking = true;
+            size->setValue(view->canvasResourceProvider()->size());
+        }
+        *taking = false;
+    };
+    connect(size, &KisDoubleSliderSpinBox::valueChanged, scrubber, [window, push, taking](qreal value) {
+        KisViewManager *view = window ? window->viewManager() : nullptr;
+        if (*taking || !view || !push || !push->isChecked()) return;
+        *taking = true;
+        view->canvasResourceProvider()->setSize(value);
+        *taking = false;
+    });
+    // Krita's own size for the mode comes first: the brush's once that is in
+    connect(push, &QAbstractButton::toggled, scrubber, [scrubber, taking, takeSize]() {
+        *taking = true;
+        QTimer::singleShot(0, scrubber, takeSize);
+    });
+    QTimer::singleShot(0, scrubber, takeSize);
+    if (KisViewManager *view = window ? window->viewManager() : nullptr) {
+        connect(view->canvasResourceProvider()->resourceManager(), &KoCanvasResourceProvider::canvasResourceChanged, scrubber,
+                [taking, takeSize](int key, const QVariant &) {
+                    if (key == KoCanvasResource::Size && !*taking) takeSize();
+                });
+    }
 
     // the bar has them all: the options keep the finer ones (amount, spacing, build-up)
     if (QWidget *frame = options->findChild<QWidget *>(QStringLiteral("liquifyOptionsLayout"))) {

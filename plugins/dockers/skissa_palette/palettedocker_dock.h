@@ -94,8 +94,6 @@ private /* member variables */:
     QVector<KoColor> m_recent;
     /// What the row shows: the active layer's colors, or the recent ones
     QVector<KoColor> m_shownRecent;
-    QMetaObject::Connection m_logConnection;
-    QTimer m_recentUpdate;
     /// Not written to the config after every stroke
     QTimer m_recentSave;
     KisPopupButton *m_paletteButton {nullptr};

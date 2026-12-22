@@ -52,8 +52,6 @@
 #include <KisStudioItemCard.h>
 
 #include <KoColorSpaceRegistry.h>
-#include <KisStrokeLog.h>
-#include <KisStudioBrushMemory.h>
 #include <kis_image.h>
 #include <kis_node.h>
 #include <KisPaletteModel.h>
@@ -620,11 +618,9 @@ public:
         setToolTip(i18nc("@info:tooltip", "Recent colors"));
     }
 
-    void setColors(const QVector<QColor> &colors, bool ofLayer = false)
+    void setColors(const QVector<QColor> &colors)
     {
         m_colors = colors;
-        setToolTip(ofLayer ? i18nc("@info:tooltip", "Colors on this layer")
-                           : i18nc("@info:tooltip", "Recent colors"));
         fit();
     }
 
@@ -1026,9 +1022,6 @@ PaletteDockerDock::PaletteDockerDock( )
     header->addWidget(m_redo);
     layout->addLayout(header);
 
-    m_recentUpdate.setSingleShot(true);
-    m_recentUpdate.setInterval(0);
-    connect(&m_recentUpdate, &QTimer::timeout, this, &PaletteDockerDock::updateRecentStrip);
     m_recentStrip->picked = [this](int index) { pickRecent(index); };
     m_recentStrip->cardRequested = [this](int index, QWidget *anchor) { showRecentCard(index, anchor); };
 
@@ -1207,11 +1200,6 @@ void PaletteDockerDock::setCanvas(KoCanvasBase *canvas)
         m_grid->setCurrentColor(m_resourceProvider->fgColor().toQColor());
     }
 
-    // a stroke ended (or was undone): the layer's colors may have changed; once for many at a time
-    disconnect(m_logConnection);
-    m_logConnection = connect(KisStrokeLog::notifier(), &KisStrokeLogNotifier::changed, this, [this]() {
-        if (!m_recentUpdate.isActive()) m_recentUpdate.start();
-    });
     updateRecentStrip();
 
     if (!m_currentColorSet) {
@@ -1495,17 +1483,6 @@ void PaletteDockerDock::saveRecent()
 void PaletteDockerDock::updateRecentStrip()
 {
     m_shownRecent.clear();
-    // the colors painted on the active layer, when it has some and layers remember theirs
-    if (m_view && m_view->image() && m_view->activeNode() && KisStudioBrushMemory::layersRememberBrushes()) {
-        const QVector<QColor> onLayer = m_view->activeNode()->strokeLog().colors(recentKept);
-        if (!onLayer.isEmpty()) {
-            Q_FOREACH (const QColor &color, onLayer) {
-                m_shownRecent << KoColor(color, KoColorSpaceRegistry::instance()->rgb8());
-            }
-            m_recentStrip->setColors(onLayer, true);
-            return;
-        }
-    }
     QVector<QColor> colors;
     Q_FOREACH (const KoColor &color, m_recent) colors << color.toQColor();
     m_shownRecent = m_recent;

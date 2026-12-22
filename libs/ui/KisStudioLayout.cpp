@@ -496,15 +496,13 @@ void KisStudioLayout::enter()
     KisSkissaUpdater::addActions(mainWindow);
     // brush tweaks not saved yet come back after a restart
     KisStudioBrushTweaks::watch(mainWindow);
+    KisStudioBrushMemory::watch(mainWindow);
     addPicker(QStringLiteral("studio_home"), QStringLiteral("krita-branding"), i18nc("@action your artworks: the start page", "Home"), [this]() {
         showHome(!d->mainWindow->isWelcomeScreenShown());
     });
     addPicker(QStringLiteral("studio_brush_picker"), QStringLiteral("paintop_settings_01"), i18nc("@action", "Brushes"), [mainWindow]() {
         (new KisStudioBrushPicker(mainWindow))->popupNear(QCursor::pos());
     });
-    if (!d->brushMemory) {
-        d->brushMemory = new KisStudioBrushMemory(mainWindow);
-    }
     if (!d->penPanel) {
         d->penPanel = new KisStudioPenPanel(mainWindow);
     }
@@ -800,7 +798,6 @@ void KisStudioLayout::leave()
         d->presetChip->setToolTip(d->presetChipToolTip);
         d->presetChip->setVisible(true);
     }
-    delete d->brushMemory;
     delete d->penPanel;
     if (d->hud) {
         d->hud->setActive(false);

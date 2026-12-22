@@ -4,6 +4,8 @@
  *  SPDX-License-Identifier: GPL-2.0-or-later
  */
 #include "KisSettingsRegistry.h"
+
+#include "KisStudioBrushMemory.h"
 #include "KisStudioRings.h"
 #include "KisSettingsUndo.h"
 #include "KisSuperellipse.h"
@@ -311,7 +313,6 @@ QHash<QString, QString> explanations()
         {QStringLiteral("memoryHardLimitPercent"), i18nc("@info:tooltip", "Past this, Skissa swaps to disk and slows down")},
         {QStringLiteral("StudioEffectsEditable"), i18nc("@info:tooltip", "An effect you apply stays on the layer as a mask you can change or remove later")},
         {QStringLiteral("frameRenderingClones"), i18nc("@info:tooltip", "More renders animation faster and takes more memory")},
-        {QStringLiteral("StudioLayersRememberBrushes"), i18nc("@info:tooltip", "Picking a layer picks the brush you last painted on it with")},
         {QStringLiteral("colorSamplerPreviewCircleExtraCirclesEnabled"), i18nc("@info:tooltip", "The ring shows the color you had beside the one you sample")},
         {QStringLiteral("autoPinLayers"), i18nc("@info:tooltip", "New layers show in the timeline right away")},
         {QStringLiteral("adaptivePlaybackRange"), i18nc("@info:tooltip", "The playback range grows to take in new keyframes")},
@@ -440,6 +441,7 @@ QVector<Setting> describeAll()
         all << itemList(KisResourceOrder::tagsKey, i18nc("setting", "Tag order"));
         all << itemList(KisResourceOrder::resourcesKey, i18nc("setting", "Order in tags"));
         all << itemList(KisResourceOrder::itemsKey, i18nc("setting", "Tools in tags"));
+        all << itemList(KisStudioBrushMemory::insideLinesKey(), i18nc("setting", "Stay inside the lines"));
         all << itemList(KisResourceOrder::allNameKey, i18nc("setting", "Name of the tag of all"));
         all << itemList(QStringLiteral("StudioRecipes"), i18nc("setting", "Recipes"));
 
@@ -749,7 +751,6 @@ QVector<Setting> describeAll()
                 }
             }
         }
-        all << toggle(QStringLiteral("StudioLayersRememberBrushes"), false, i18nc("setting", "Layers remember their brush"), R::Fork | R::OwnNotice);
         // a layer's color label by a word in its name: "label=words;label=words", label as Krita's index
         // brushes' own keys, as JSON: preset name → key
         all << text(QStringLiteral("StudioBrushKeys"), QStringLiteral("{}"), i18nc("setting", "Brush keys"), R::Fork);
