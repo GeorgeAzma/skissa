@@ -22,6 +22,8 @@
 #include "kis_paint_device.h"
 
 #include "tool_transform_args.h"
+#include <kis_paint_device.h>
+#include <kis_pixel_selection.h>
 
 class ToolTransformArgs;
 class KisTransformWorker;
@@ -178,8 +180,16 @@ public:
                                         KisPaintDeviceSP dst,
                                         KisProcessingVisitor::ProgressHelper *helper);
 
-    /// The pixels a transform started from, by the device they were taken from
-    using TransformSources = QHash<KisPaintDevice*, KisPaintDeviceSP>;
+    /// What a transform started from
+    struct TransformSources {
+        /// The pixels, by the device they were taken from
+        QHash<KisPaintDevice*, KisPaintDeviceSP> pixels;
+        /// With a selection: each device without the pixels taken, and the selection as it was
+        QHash<KisPaintDevice*, KisPaintDeviceSP> around;
+        KisPixelSelectionSP selection;
+
+        bool isEmpty() const { return pixels.isEmpty(); }
+    };
 
     /// With `sources`, a later transform of the same kind carries on from them, as a step of its own
     static void postProcessToplevelCommand(KUndo2Command *command,

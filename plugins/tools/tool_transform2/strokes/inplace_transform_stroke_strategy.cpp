@@ -112,6 +112,9 @@ struct InplaceTransformStrokeStrategy::Private
 
     QMutex devicesCacheMutex;
     QHash<KisPaintDevice*, KisPaintDeviceSP> devicesCacheHash;
+    /// For steps of their own inside a selection (see KisTransformUtils::TransformSources)
+    QHash<KisPaintDevice*, KisPaintDeviceSP> aroundHash;
+    KisPixelSelectionSP firstSelection;
     QHash<KisTransformMask*, KisPaintDeviceSP> transformMaskCacheHash;
 
     QMutex dirtyRectsMutex;
@@ -309,7 +312,8 @@ void InplaceTransformStrokeStrategy::postProcessToplevelCommand(KUndo2Command *c
                                                   m_d->processedNodes,
                                                   m_d->currentTime,
                                                   m_d->overriddenCommand,
-                                                  m_d->stepsAlone ? m_d->devicesCacheHash : KisTransformUtils::TransformSources());
+                                                  m_d->stepsAlone ? KisTransformUtils::TransformSources {m_d->devicesCacheHash, m_d->aroundHash, m_d->firstSelection}
+                                                                  : KisTransformUtils::TransformSources());
 
     KisStrokeStrategyUndoCommandBased::postProcessToplevelCommand(command);
 }
@@ -435,7 +439,7 @@ void InplaceTransformStrokeStrategy::initStrokeCallback()
     // to reuse an existing transformation from the undo queue. However, when
     // externalSource is not set, tryFetchArgsFromCommandAndUndo may still
     // recover a previous stroke that referenced an external source.
-    m_d->stepsAlone = m_d->mode == ToolTransformArgs::LIQUIFY && !m_d->selection && !m_d->externalSource &&
+    m_d->stepsAlone = m_d->mode == ToolTransformArgs::LIQUIFY && !(m_d->selection && m_d->selection->hasShapeSelection()) && !m_d->externalSource &&
         std::all_of(m_d->processedNodes.cbegin(), m_d->processedNodes.cend(), [](KisNodeSP node) {
             return node->inherits("KisPaintLayer") && node->paintDevice();
         });
@@ -453,7 +457,9 @@ void InplaceTransformStrokeStrategy::initStrokeCallback()
                                                               m_d->stepsAlone ? &sources : nullptr)) {
             argsAreInitialized = true;
             m_d->carriesOn = !sources.isEmpty();
-            m_d->devicesCacheHash = sources;
+            m_d->devicesCacheHash = sources.pixels;
+            m_d->aroundHash = sources.around;
+            m_d->firstSelection = sources.selection;
         } else if (KisTransformUtils::tryInitArgsFromNode(m_d->rootNodes, &m_d->initialTransformArgs)) {
             argsAreInitialized = true;
         }
@@ -470,6 +476,24 @@ void InplaceTransformStrokeStrategy::initStrokeCallback()
         executeAndAddCommand(new KisUpdateCommandEx(m_d->updateDataForUndo, m_d->updatesFacade, KisUpdateCommandEx::INITIALIZING, m_d->commandUpdatesBlockerCookie), Clear, KisStrokeJobData::BARRIER);
         executeAndAddCommand(new KisDisableDirtyRequestsCommand(m_d->updatesFacade, KisDisableDirtyRequestsCommand::INITIALIZING), Clear, KisStrokeJobData::BARRIER);
     });
+
+    if (m_d->stepsAlone && m_d->selection) {
+        KritaUtils::addJobBarrier(extraInitJobs, [this]() {
+            KisPixelSelectionSP pixels = m_d->selection->pixelSelection();
+            if (!m_d->carriesOn || !m_d->firstSelection) {
+                m_d->firstSelection = new KisPixelSelection(*pixels);
+                return;
+            }
+            // the selection moves along with the paint: it starts where the paint did
+            KisTransaction transaction(pixels);
+            pixels->clear();
+            const QRect rect = m_d->firstSelection->selectedRect();
+            KisPainter::copyAreaOptimized(rect.topLeft(), m_d->firstSelection, pixels, rect);
+            pixels->invalidateOutlineCache();
+            runAndSaveCommand(KUndo2CommandSP(transaction.endAndTake()), KisStrokeJobData::BARRIER, KisStrokeJobData::NORMAL);
+            m_d->selection->updateProjection();
+        });
+    }
 
     // as below, for a stroke finished before the tool answers
     if (m_d->carriesOn) m_d->pendingUpdateArgs = m_d->initialTransformArgs;
@@ -995,8 +1019,23 @@ void InplaceTransformStrokeStrategy::createCacheAndClearNode(KisNodeSP node)
         if (m_d->initialTransformArgs.externalSource()) return;
 
         KisTransaction transaction(device);
-        if (m_d->selection) {
+        KisPaintDeviceSP around;
+        if (m_d->carriesOn && m_d->selection) {
+            QMutexLocker l(&m_d->devicesCacheMutex);
+            around = m_d->aroundHash.value(device.data());
+        }
+        if (around) {
+            const QRect oldExtent = device->extent();
+            const QRect rect = around->extent();
+            device->clear();
+            KisPainter::copyAreaOptimized(rect.topLeft(), around, device, rect);
+            device->setDirty(oldExtent | rect);
+        } else if (m_d->selection) {
             device->clearSelection(m_d->selection);
+            if (m_d->stepsAlone) {
+                QMutexLocker l(&m_d->devicesCacheMutex);
+                m_d->aroundHash.insert(device.data(), new KisPaintDevice(*device));
+            }
         } else {
             QRect oldExtent = device->extent();
             device->clear();
