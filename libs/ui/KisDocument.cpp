@@ -1426,7 +1426,8 @@ KritaUtils::BackgroudSavingStartResult KisDocument::initiateSavingInBackground(c
 
     {
         KisNodeSP newRoot = clonedDocument->image()->root();
-        KIS_SAFE_ASSERT_RECOVER(!KisLayerUtils::hasDelayedNodeWithUpdates(newRoot)) {
+        // a vector layer whose copy still has to draw itself
+        if (KisLayerUtils::hasDelayedNodeWithUpdates(newRoot)) {
             KisLayerUtils::forceAllDelayedNodesUpdate(newRoot);
             waitForImage(clonedDocument->image());
         }

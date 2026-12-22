@@ -199,8 +199,14 @@ void KisShapeLayerCanvas::setImage(KisImageWSP image)
     m_projection->setDefaultBounds(new KisDefaultBounds(image));
     if (image && m_hasUpdateOnSetImage) {
         m_hasUpdateOnSetImage = false;
-        const QRectF documentRect = viewConverter()->viewToDocument(m_cachedImageRect);
-        updateCanvas(documentRect);
+        {
+            QMutexLocker locker(&m_dirtyRegionMutex);
+            m_dirtyRegion += kisGrowRect(m_cachedImageRect, 2);
+        }
+        m_hasUpdateInCompressor = true;
+        // later, not from here: an image being cloned gets its layers in its constructor, before anything owns it,
+        // and a strong pointer taken to it now would delete it when let go
+        QMetaObject::invokeMethod(this, &KisShapeLayerCanvas::slotStartAsyncRepaint, Qt::QueuedConnection);
     }
 }
 
