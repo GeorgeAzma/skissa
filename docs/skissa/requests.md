@@ -12,7 +12,6 @@ The owner: do everything left here in this order, without waiting for builds or 
 
 Waits for the owner:
 - The pressure filter (decision 3), tuned offline on the owner's strokes: waits for them to switch on Settings > Pen > Record pen strokes, draw for some days (slow and fast, light and heavy) and say so. The file is `pen-strokes.csv` in the profile folder (`small-systems.md`, Pen recording).
-- .sut import: their Real G-Pen export (decision 9). MIDI: whether they have a device (decision 5).
 
 ## Waiting for the owner's feedback
 - Pressure presets, pictures from a browser into References, slow-drag panel snapping and corner resize (Dec 12): the owner will test and report.
@@ -41,7 +40,6 @@ Owner's words, in short: unify every tool that can be unified without losing fun
 
 ## Brushes
 - Later (owner): chain and frill brushes, a paint op bending the tip image along the smoothed path, width by pressure, no gaps at curves; only if it works as CSP's does, with a minimal UI.
-- [ ] CSP brush (.sut) import, tips only (approved): SQLite holding tip PNGs, brought in as Krita brush tips. The owner likes CSP's Real G-Pen: its tip is a good first test. Waits for the owner to export Real G-Pen from CSP (the installed tip file is encrypted).
 - [ ] Check that pushed areas stay sharp. (Push in the brush list is the one list of items above; no special row.)
 - Owner's answers (Dec 13): masks and textures more intuitive (Krita-compatible) after the one tool system; one brush editor, settings as on-canvas widgets; smooth pressure and jumpy pen rotation are decision 3. Dropped: G-Pen comparison, opacity stacking (fine as is), textured MyPaint tips (if ever, rework the brush system on principle instead), replaying strokes with other brushes.
 - Skipped for now: editable vector strokes (a stroke layer kept as data: vector eraser, width by brushing, re-brushing).
@@ -69,11 +67,11 @@ Still open with the owner: blend modes found and tried by intent (a better way t
 2. **What a brush remembers:** built (Dec 22, `brushes.md`).
 3. **Pressure:** two curves, physically meant: the pen curve in Settings (hand and tablet: force to intent, with the presets) and each brush's curve (intent to look). Smooth pressure stops being its own setting: one adaptive filter in time (1€: smooths little changes, lets quick deliberate ones through, started at the first sample so strokes don't start thin) for position, pressure, rotation and tilt, each with its own constants. It must hold at every stroke speed and stay mathematically simple. Approved. It must be perfect: record real pen strokes (pressure and time) and compare the current smoothing with the new filter offline (lag, noise, thin starts and ends, at slow and fast speeds); ship only if clearly better, else leave the brush's feel as it is.
 4. **Modes earn gestures:** Transform corner = scale, Ctrl+corner = perspective, Alt+edge = bend; cage and mesh are gone from ⋯ (Find has them); Liquify is Push. Push: Alt restores (Alt takes away everywhere), Restore shape merges into it, Push sideways goes. Approved.
-5. **Any command on any input:** nearly every shortcut assignable to anything: keys, mouse buttons, pen buttons, even MIDI. Find the few that can't be and make them so. Checked (Dec 23): any command takes keys and a mouse's two side buttons, with modifiers; held rows take every button, the pen's too. Left: a mouse's further buttons, and MIDI (no device here to try it with; ask the owner whether they have one).
+5. **Any command on any input:** nearly every shortcut assignable to anything: keys, mouse buttons, pen buttons, even MIDI. Find the few that can't be and make them so. Checked (Dec 23): any command takes keys and a mouse's two side buttons, with modifiers; held rows take every button, the pen's too. Left: a mouse's further buttons, and MIDI (the owner has a controller but cares little: last, if ever).
 6. **Tool bars as groups of items** (ends `KisStudioToolStrip::tuck`): only with no downsides or regressions.
 7. **A color drop's guesses** (which layer, what stops it, recolor keeping shading): only principled rules, no arbitrary guesses; else keep fill simple to understand. A session found every candidate rule guesses the artist's meaning: keep the drop as it is unless a principled rule turns up.
 8. **Tools by intent** (the five above): approved, in steps with the one tool system.
-9. **.sut import, tips only:** approved. Chain and frill brushes: later. One picker for tips and patterns: no. Needs a sample: the owner exports Real G-Pen from CSP (its sub tool, right click, Export sub tool) into `C:\code\krita-deps`; CSP's installed tip materials are encrypted, so they are not read.
+9. **.sut import:** dropped by the owner (Dec 23). Chain and frill brushes: later. One picker for tips and patterns: no.
 10. **One snap reach** (3 mm on the screen, `snapReach` in `KisStudioReach.h`): done for panels, the tool rail, the top bar and the canvas handles (from a handle's rim). Left: "aiming" as one measured slow speed for both.
 11. **Overview rotation:** done (262bc75b94).
 12. **The mouse is the view hand:** seen working in an apart twin (`0464648c7f`): left drag pans, right drag turns and zooms with no radial, a right tap undoes, the pen paints, panel clicks work; wheel and Ctrl+wheel zoom, digits 1 and 5 no longer zoom or turn. It turns on at the first pen press for someone who never set it. Not checked: recording a mouse button on the Keys page (including the left one to a held tool such as the lasso), a held tool on the mouse's left button doing that tool's work, a pen press while the mouse pans, Z held for flow, a smooth wheel panning (devinput sends only whole notches). Needs a real Wacom: whether the pen's side button arrives as a pen press (opens the radial) and not as a mouse press.
