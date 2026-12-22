@@ -79,3 +79,6 @@ Append newest last. Skim before debugging something odd: most entries are traps 
 - Switching images gives a docker `setCanvas(B)` with no `unsetCanvas()` before it: what `setCanvas` adds (menu rows, connections) must be taken out there first, or it grows at every switch.
 - A lambda that returns `a + b` of strings returns Qt's string builder, which points into temporaries already gone. Give it `-> QString`.
 - `git add -u` takes in what another session saved a second ago: stage by path, always.
+- One layer shown alone is Krita's own isolation, several are `KisStudioSolo`: test both. A copy of the image keeps the isolation, so its merged picture is that layer only until `stopIsolatedMode`.
+- An event filter that takes a drag hides its moves and its release from the widget below: end whatever the press started there (a hold timer) as the drag begins.
+- One apart twin at a time: with another session's open, a second doesn't start. Never go on without the id `twin.ps1` gives; an empty `KRITA_DEV_PID` drove the other session's window.
