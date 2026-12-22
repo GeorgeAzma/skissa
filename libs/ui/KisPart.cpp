@@ -134,10 +134,44 @@ KisPart* KisPart::instance()
 }
 
 namespace {
+/**
+ * Holds back the deletion of closed windows while the wait below runs events. The wait may come from a view's
+ * destructor, and its window, deleted from inside it, would delete the view a second time.
+ */
+class ClosedWindowsKept : public QObject
+{
+public:
+    ClosedWindowsKept()
+    {
+        Q_FOREACH (QWidget *widget, QApplication::topLevelWidgets()) {
+            if (qobject_cast<KisMainWindow *>(widget)) widget->installEventFilter(this);
+        }
+    }
+
+    ~ClosedWindowsKept() override
+    {
+        for (const QPointer<QObject> &window : qAsConst(m_closed)) {
+            if (window) window->deleteLater();
+        }
+    }
+
+protected:
+    bool eventFilter(QObject *watched, QEvent *event) override
+    {
+        if (event->type() != QEvent::DeferredDelete) return false;
+        m_closed << watched;
+        return true;
+    }
+
+private:
+    QVector<QPointer<QObject>> m_closed;
+};
+
 void busyWaitWithFeedback(KisImageSP image)
 {
     const int busyWaitDelay = 1000;
     if (KisPart::instance()->currentMainwindow()) {
+        ClosedWindowsKept kept;
         KisDelayedSaveDialog dialog(image, KisDelayedSaveDialog::ForcedDialog, busyWaitDelay, KisPart::instance()->currentMainwindow());
         dialog.blockIfImageIsBusy();
     }
