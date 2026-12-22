@@ -40,6 +40,7 @@
 #include "filter/kis_filter_registry.h"
 #include "kis_config.h"
 #include "kis_filter_manager.h"
+#include "KisModernStyle.h"
 #include "kis_icon_utils.h"
 #include "kis_image.h"
 #include "kis_node.h"
@@ -67,6 +68,8 @@ const QString recentKey = QStringLiteral("StudioRecentEffects");
 constexpr int recentKept = 8;
 /// The picture size of a default tile (see KisStudioPicker)
 const QSize thumbnailSize(112, 64);
+
+const QString patchId = QStringLiteral("patch");
 
 QStringList defaultEffects()
 {
@@ -97,6 +100,7 @@ QString groupOf(const QString &id)
     static const QHash<QString, QString> byId = {
         {QStringLiteral("skissa_smooth"), QStringLiteral("sharpen")},
         {QStringLiteral("skissa_detail"), QStringLiteral("sharpen")},
+        {patchId, QStringLiteral("sharpen")},
         {QStringLiteral("blur"), QStringLiteral("soften")},
         {QStringLiteral("gaussian blur"), QStringLiteral("soften")},
         {QStringLiteral("lens blur"), QStringLiteral("soften")},
@@ -250,6 +254,12 @@ KisStudioPicker::Source effectsSource(KisMainWindow *mainWindow, std::shared_ptr
             ids << id;
         }
     }
+    // painting over a spot to have it filled from around it: a brush, found where one looks to repair a picture
+    KisStudioFind::Item patch;
+    if (find && find->item(QStringLiteral("effect:") + patchId, &patch)) {
+        infos->insert(patchId, {i18nc("an effect: paint over a spot to fill it from around it", "Patch"), patch.aliases});
+        ids << patchId;
+    }
     std::sort(ids.begin(), ids.end(), [infos](const QString &a, const QString &b) {
         return infos->value(a).title.localeAwareCompare(infos->value(b).title) < 0;
     });
@@ -275,7 +285,22 @@ KisStudioPicker::Source effectsSource(KisMainWindow *mainWindow, std::shared_ptr
     };
     source.name = [infos](const QString &id) { return infos->value(id).title; };
     source.aliases = [infos](const QString &id) { return infos->value(id).aliases; };
-    source.paintPreview = [thumbnails](QPainter &painter, const QRect &rect, const QString &id) {
+    const QIcon patchIcon = patch.icon;
+    source.paintPreview = [thumbnails, patchIcon](QPainter &painter, const QRect &rect, const QString &id) {
+        if (id == patchId) {
+            painter.drawImage(rect, thumbnails->base);
+            const int side = qMin(rect.width(), rect.height()) / 2;
+            QRect spot(0, 0, side, side);
+            spot.moveCenter(rect.center());
+            painter.save();
+            painter.setRenderHint(QPainter::Antialiasing, true);
+            painter.setPen(Qt::NoPen);
+            painter.setBrush(QColor(0, 0, 0, 130));
+            painter.drawPath(KisModernStyle::squircle(QRectF(spot).adjusted(-4, -4, 4, 4), KisModernStyle::tileRadius));
+            painter.restore();
+            patchIcon.paint(&painter, spot);
+            return;
+        }
         const QImage picture = thumbnails->shown.value(id);
         if (!picture.isNull()) {
             painter.drawImage(rect, picture);

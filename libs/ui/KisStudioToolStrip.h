@@ -16,6 +16,7 @@ class QComboBox;
 class QToolButton;
 class QSpinBox;
 class QMenu;
+class KisOptionButtonStrip;
 class KisStudioSelectionAdjust;
 
 /**
@@ -59,6 +60,8 @@ private:
     void addFontChip();
     /// The Stay inside the lines switch, shared with brushes
     void addInsideLines();
+    /// What a fill fills with, the same on the Fill tool's bar (\p fills, its own buttons) and the gradient's (null)
+    void addFillWith(KisOptionButtonStrip *fills);
     /// The pattern a fill paints with, shown while \p fillsWithPattern is on; a click picks another
     void addPatternChip(class QAbstractButton *fillsWithPattern);
     void addGradientStrip();

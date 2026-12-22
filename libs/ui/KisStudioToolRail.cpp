@@ -91,6 +91,21 @@ const QString brushToolId = QStringLiteral("KritaShape/KisToolBrush");
 /// Not a variant of its own; the multibrush toggle in the top bar switches to it
 const QString multiBrushToolId = QStringLiteral("KritaShape/KisToolMultiBrush");
 
+const QString fillToolId = QStringLiteral("KritaFill/KisToolFill");
+const QString gradientToolId = QStringLiteral("KritaFill/KisToolGradient");
+const QString areaToolId = QStringLiteral("KisToolSelectContiguous");
+const QString sameColorToolId = QStringLiteral("KisToolSelectSimilar");
+
+/// The tool \p toolId is shown as: a gradient is what Fill fills with, and the same color everywhere is Area's reach, each
+/// a switch on the bar, not a tool to pick
+QString shownAs(const QString &toolId)
+{
+    if (toolId == multiBrushToolId) return brushToolId;
+    if (toolId == gradientToolId) return fillToolId;
+    if (toolId == sameColorToolId) return areaToolId;
+    return toolId;
+}
+
 bool isBrushTool(const QString &toolId)
 {
     return toolId == brushToolId || toolId == multiBrushToolId;
@@ -145,7 +160,7 @@ QVector<ToolSlot> toolSlots()
 {
     return {
         {QStringLiteral("paint"), i18nc("@info:tooltip tool slot", "Paint"), QStringLiteral("studio_paint"), BrushMode::Paint,
-         {brushToolId, QStringLiteral("KritaShape/KisToolDyna"), multiBrushToolId, QStringLiteral("KritaShape/KisToolSmartPatch")}},
+         {brushToolId, multiBrushToolId}},
         {QStringLiteral("blend"), i18nc("@info:tooltip tool slot", "Blend"), QStringLiteral("studio_blend"), BrushMode::Blend,
          {brushToolId}},
         {QStringLiteral("erase"), i18nc("@info:tooltip tool slot", "Erase"), QStringLiteral("studio_erase"), BrushMode::Erase,
@@ -153,12 +168,12 @@ QVector<ToolSlot> toolSlots()
         {QStringLiteral("select"), i18nc("@info:tooltip tool slot", "Select"), QStringLiteral("studio_select"), BrushMode::None,
          {QStringLiteral("KisToolSelectRectangular"), QStringLiteral("KisToolSelectElliptical"), QStringLiteral("KisToolSelectOutline"),
           // a lasso's clicked corners move, and its lines take new ones where dragged: no curve tool
-          QStringLiteral("KisToolSelectContiguous"), QStringLiteral("KisToolSelectSimilar")}},
+          areaToolId, sameColorToolId}},
         {QStringLiteral("move"), i18nc("@info:tooltip tool slot", "Transform"), QStringLiteral("studio_move"), BrushMode::None,
          {QStringLiteral("KritaTransform/KisToolMove"), QStringLiteral("KisToolTransform"), QStringLiteral("KisToolCrop"),
           QStringLiteral("InteractionTool")}},
         {QStringLiteral("fill"), i18nc("@info:tooltip tool slot", "Fill"), QStringLiteral("studio_fill"), BrushMode::None,
-         {QStringLiteral("KritaFill/KisToolFill"), QStringLiteral("KritaFill/KisToolGradient"),
+         {fillToolId, gradientToolId,
           QStringLiteral("KritaShape/KisToolLazyBrush")}},
         {QStringLiteral("shape"), i18nc("@info:tooltip tool slot", "Shape"), QStringLiteral("studio_shape"), BrushMode::None,
          // Line draws straight and bends (Krita's line, polyline and polygon are Line and Shape's Sides); Bezier is the
@@ -334,7 +349,7 @@ struct KisStudioToolRail::Private
     {
         QStringList visible;
         Q_FOREACH (const QString &tool, slots.value(slotId).tools) {
-            if (!hidden.contains(tool) && tool != multiBrushToolId) visible << tool;
+            if (!hidden.contains(tool) && shownAs(tool) == tool) visible << tool;
         }
         if (visible.isEmpty() && !slots.value(slotId).tools.isEmpty()) {
             visible << slots.value(slotId).tools.first();
@@ -1205,7 +1220,7 @@ bool KisStudioToolRail::dress(KisStudioItemButton *button, const QString &key, i
             // scrolling steps through the variants
             button->onWheel = [this, slotId](int steps) {
                 const QStringList visible = d->visibleVariants(slotId);
-                const int at = qMax(0, visible.indexOf(d->currentTool.value(slotId)));
+                const int at = qMax(0, visible.indexOf(shownAs(d->currentTool.value(slotId))));
                 const int next = ((at + steps) % visible.size() + visible.size()) % visible.size();
                 activateTool(slotId, visible[next]);
             };
@@ -1426,7 +1441,7 @@ void KisStudioToolRail::showItemCard(const QString &key, QWidget *anchor, const 
                 choice.icon = KisIconUtils::loadIcon(factory->iconName());
                 choice.title = toolName(factory);
                 choice.action = d->toolAction(toolId);
-                choice.current = toolId == d->currentTool.value(slotId);
+                choice.current = toolId == shownAs(d->currentTool.value(slotId));
                 choice.pick = [this, slotId, toolId]() { activateTool(slotId, toolId); };
                 choice.hide = [this, toolId]() {
                     d->hidden.insert(toolId);
@@ -1442,7 +1457,7 @@ void KisStudioToolRail::showItemCard(const QString &key, QWidget *anchor, const 
         }
         QStringList hiddenHere;
         Q_FOREACH (const QString &toolId, slot.tools) {
-            if (d->hidden.contains(toolId)) hiddenHere << toolId;
+            if (d->hidden.contains(toolId) && shownAs(toolId) == toolId) hiddenHere << toolId;
         }
         if (!hiddenHere.isEmpty()) {
             card->addCommand({KisIconUtils::loadIcon(QStringLiteral("visible")),

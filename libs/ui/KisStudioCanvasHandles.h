@@ -17,6 +17,7 @@
 #include "kritaui_export.h"
 
 class KisCanvas2;
+class QLineF;
 class QPainter;
 
 /**
@@ -40,6 +41,9 @@ public:
     static KisStudioCanvasHandles *start(KisCanvas2 *canvas);
     /// Ends the set shown, if any
     static void endAll();
+    /// Says how long \p line (image pixels) is and how steep, beside \p at in \p painter's coordinates, upright however
+    /// the view is turned; \p endless lines have only their angle
+    static void drawMeasure(QPainter &painter, const QPointF &at, const QLineF &line, bool endless = false);
 
     void setHandles(const QVector<Handle> &handles);
     QVector<Handle> handles() const { return m_handles; }

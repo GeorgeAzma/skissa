@@ -5,7 +5,7 @@ Only what is still open, grouped by area; finished items live in git history and
 ## Next, by importance (Dec 23)
 The owner: do everything left here in this order, without waiting for builds or for them.
 1. Groups (`groups-plan.md`): steps 1 to 5 are built (Dec 23). Step 6, retiring the rail, bar and pill as special cases, with decision 6 (tool bars as item groups), waits until the owner has used groups for a while. Dragging an item with a real pointer is not yet seen: drops were simulated.
-2. Tools by intent (decision 8, `tools-plan.md`): what is left of the five intents, one step at a time.
+2. Tools by intent (decision 8, `tools-plan.md` step 5): done (Dec 23). The owner to say whether Crop should stay a tool of its own (it does for now, why is in the plan).
 3. A fresh UI tour (`KRITA_DEV_TOUR`) and the old UI it finds (`backlog.md`, "Old UI to retire"), with the rounded-corner and antialiasing sweep and Settings text that a picture says better.
 4. Never seen working, check in the app: the timeline (dragging its top edge, a flat rail or the top bar at the bottom), recording a mouse button on the Keys page, a pinned "Record time-lapse" button while recording, an old profile tidied at first load.
 5. Canvas speed: panels repainting whole in canvas frames while the overview's view box moves.
@@ -51,14 +51,8 @@ Owner's words, in short: unify every tool that can be unified without losing fun
 ## Timeline (`KisStudioTimeline`)
 - [ ] Glass strip built (11f1075281) and seen with an animated image: panels and the zoom pill sit above it. Not yet checked: dragging its top edge, a flat tool rail at the bottom edge, the top bar dropped at the bottom.
 
-## Tools, fewer and by intent (opinion for later; owner to pick)
-Five intents, one tool each; the rest become settings, gestures or results:
-1. Draw: one Brush. Eraser stays a mode of any brush. Hold the pen still at a stroke's end to straighten it, with a shape snap (ellipse, rectangle), so Line and most of Shapes go. Dyna, Multibrush, Calligraphy become brush settings (smoothing kind; symmetry a view switch). Curve stays ("draw, then bend").
-2. Areas: the one system above; Gradient is a fill whose drag sets its direction.
-3. Reshape: Move with handles on the picture (corners for perspective, an edge pulled to bend, a double click for a grid) plus Push; perspective, warp, cage, mesh, Liquify as modes go; crop is Move on the canvas's edges.
-4. Text: as it is.
-5. Look: sampling is a hold on any tool; zoom, pan, turn are gestures; Measure a guide that shows its length; assistants and guides one Guides with snapping.
-Rail: Brush, Select/Fill, Move, Push, Text, plus what the artist pins. Smart patch becomes an effect brush. Removed tools stay reachable through Find.
+## Tools, fewer and by intent
+The five intents (draw, areas, reshape, text, look) are built: `tools-plan.md` step 5. The rail's own list stays as the artist has it.
 Still open with the owner: blend modes found and tried by intent (a better way than a list, for quick experimenting: design first). Held: shader effects so well made a few lines recreate any Skissa effect (design first, with the owner).
 - [ ] **Pinned colors are the palette** (owner likes it): colors pinned beside the color chip take no room when there are none and grow into a palette when there are many; a palette preset is a named set of pinned colors, and choosing one swaps the set (the palette panel's list of palettes picks it). One system instead of a palette panel plus a pinned row. Built: a palette's card pins its colors in place of the ones pinned. Left, if the owner likes it: many pinned colors drawn as a small grid instead of one long row, and a pinned set saved as a palette.
 
@@ -70,7 +64,7 @@ Still open with the owner: blend modes found and tried by intent (a better way t
 5. **Any command on any input:** nearly every shortcut assignable to anything: keys, mouse buttons, pen buttons, even MIDI. Find the few that can't be and make them so. Checked (Dec 23): any command takes keys and a mouse's two side buttons, with modifiers; held rows take every button, the pen's too. Left: a mouse's further buttons, and MIDI (the owner has a controller but cares little: last, if ever).
 6. **Tool bars as groups of items** (ends `KisStudioToolStrip::tuck`): only with no downsides or regressions.
 7. **A color drop's guesses** (which layer, what stops it, recolor keeping shading): only principled rules, no arbitrary guesses; else keep fill simple to understand. A session found every candidate rule guesses the artist's meaning: keep the drop as it is unless a principled rule turns up.
-8. **Tools by intent** (the five above): approved, in steps with the one tool system.
+8. **Tools by intent:** built (Dec 23, `tools-plan.md`).
 9. **.sut import:** dropped by the owner (Dec 23). Chain and frill brushes: later. One picker for tips and patterns: no.
 10. **One snap reach** (3 mm on the screen, `snapReach` in `KisStudioReach.h`): done for panels, the tool rail, the top bar and the canvas handles (from a handle's rim). Left: "aiming" as one measured slow speed for both.
 11. **Overview rotation:** done (262bc75b94).

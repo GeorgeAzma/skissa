@@ -48,9 +48,13 @@
 #include "kis_command_utils.h"
 #include "kis_processing_applicator.h"
 #include "kis_processing_visitor.h"
+#include "KisColorDrop.h"
 #include "KisRedoLast.h"
+#include "KisSettingsRegistry.h"
+#include "KisStudioBrushMemory.h"
 #include "KisStudioCanvasHandles.h"
 #include <KoCanvasResourcesIds.h>
+#include <commands/kis_image_layer_add_command.h>
 
 
 KisToolGradient::KisToolGradient(KoCanvasBase * canvas)
@@ -71,6 +75,10 @@ KisToolGradient::KisToolGradient(KoCanvasBase * canvas)
     KisCanvas2 *kritaCanvas = dynamic_cast<KisCanvas2*>(canvas);
 
     connect(kritaCanvas->viewManager()->canvasResourceProvider(), SIGNAL(sigEffectiveCompositeOpChanged()), SLOT(resetCursorStyle()));
+    // turned right after a gradient, the switch paints that one again
+    connect(KisSettingsRegistry::instance(), &KisSettingsRegistry::valueChanged, this, [this](const QString &id) {
+        if (id == KisStudioBrushMemory::fillInsideLinesKey()) changedWhileShown();
+    });
     m_redo = new KisRedoLast(this);
 }
 
@@ -170,6 +178,9 @@ void KisToolGradient::endPrimaryAction(KoPointerEvent *event)
         return;
     }
 
+    m_from = currentNode();
+    m_area.reset(new Area);
+    m_area->seed = QPoint(qFloor(m_startPos.x()), qFloor(m_startPos.y()));
     paintGradientStep();
     showHandles();
 
@@ -179,10 +190,24 @@ void KisToolGradient::endPrimaryAction(KoPointerEvent *event)
 void KisToolGradient::paintGradientStep()
 {
     KisImageSP image = this->image();
-    if (!image || !currentNode()) return;
+    const KisNodeSP from = m_from && m_from->graphListener() ? m_from : currentNode();
+    if (!image || !from) return;
 
-    KisResourcesSnapshotSP resources =
-        new KisResourcesSnapshot(image, currentNode(), this->canvas()->resourceManager());
+    // on line art, a fill whose drag gives its direction: the area it began in, on the layer a fill there would take
+    KisCanvas2 *kisCanvas = dynamic_cast<KisCanvas2 *>(canvas());
+    KisSelectionSP selection = kisCanvas ? kisCanvas->viewManager()->selection() : nullptr;
+    QSharedPointer<Area> area;
+    KisColorDrop::FillTarget target;
+    if (m_area && KisStudioBrushMemory::fillInsideLines() && image->bounds().contains(m_area->seed)
+        && KisColorDrop::linesAt(image, m_area->seed, from)) {
+        area = m_area;
+        target = KisColorDrop::fillTarget(image, from, area->seed, selection);
+    }
+    const KisNodeSP node = target.filled() ? target.filled() : from;
+
+    KisResourcesSnapshotSP resources = new KisResourcesSnapshot(image, node, this->canvas()->resourceManager());
+    // a new layer is empty: with Preserve Alpha the gradient would show nowhere
+    if (target.newLayer) resources->setGlobalAlphaLock(false);
     m_shownGradient = resources->currentGradient();
 
     if (resources->currentNode()->paintDevice()) {
@@ -192,10 +217,14 @@ void KisToolGradient::paintGradientStep()
                                            KisProcessingApplicator::NONE,
                                            KisImageSignalVector(),
                                            actionName);
+        if (target.newLayer) {
+            applicator.applyCommand(new KisImageLayerAddCommand(image, target.newLayer, target.parent, target.above), KisStrokeJobData::SEQUENTIAL,
+                                    KisStrokeJobData::EXCLUSIVE);
+        }
 
         applicator.applyCommand(
             new KisCommandUtils::LambdaCommand(
-                [resources, startPos = m_startPos, endPos = m_endPos,
+                [resources, area, selection, weakImage = KisImageWSP(image), startPos = m_startPos, endPos = m_endPos,
                  shape = m_shape, repeat = m_repeat, reverse = m_reverse,
                  antiAliasThreshold = m_antiAliasThreshold, dither = m_dither,
                  ditherSteps = m_ditherSteps] () mutable {
@@ -205,7 +234,18 @@ void KisToolGradient::paintGradientStep()
                     KisProcessingVisitor::ProgressHelper helper(node);
                     const QRect bounds = device->defaultBounds()->bounds();
 
-                    KisGradientPainter painter(device, resources->activeSelection());
+                    KisSelectionSP within = resources->activeSelection();
+                    if (area) {
+                        // the ends dragged later turn the gradient, never move it to another area
+                        if (!area->sought) {
+                            KisImageSP strong = weakImage;
+                            area->selection = strong ? KisColorDrop::insideLines(strong, nullptr, area->seed, selection) : nullptr;
+                            area->sought = true;
+                        }
+                        if (area->selection) within = area->selection;
+                    }
+
+                    KisGradientPainter painter(device, within);
                     resources->setupPainter(&painter);
                     painter.setProgress(helper.updater());
 

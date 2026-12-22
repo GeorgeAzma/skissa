@@ -67,7 +67,9 @@ KisPaintOpPresetSP brushInUse(KisMainWindow *mainWindow)
 
 bool fillToolActive(KisMainWindow *mainWindow)
 {
-    return KisStudioTools::activeToolId(mainWindow) == QLatin1String("KritaFill/KisToolFill");
+    // a gradient is a fill too
+    const QString tool = KisStudioTools::activeToolId(mainWindow);
+    return tool == QLatin1String("KritaFill/KisToolFill") || tool == QLatin1String("KritaFill/KisToolGradient");
 }
 } // namespace
 

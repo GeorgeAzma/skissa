@@ -20,6 +20,7 @@
 #include <kis_algebra_2d.h>
 #include "kis_debug.h"
 #include "KisDocument.h"
+#include "KisStudioCanvasHandles.h"
 #include "kis_canvas2.h"
 #include "kis_canvas_resource_provider.h"
 #include "kis_icon_utils.h"
@@ -464,6 +465,17 @@ void KisPaintingAssistantsDecoration::drawDecoration(QPainter& gc, const QRectF&
     // beside every guide crowded the picture
     if (isEditingAssistants() && selectedAssistant()) {
         drawEditorWidget(selectedAssistant(), gc, converter, canvas->displayRendererInterface());
+        // a line measures what it lies on
+        const QString id = selectedAssistant()->id();
+        const QList<KisPaintingAssistantHandleSP> ends = selectedAssistant()->handles();
+        if (ends.size() >= 2 && (id == QLatin1String("ruler") || id == QLatin1String("infinite ruler") || id == QLatin1String("parallel ruler"))) {
+            gc.save();
+            gc.resetTransform();
+            KisStudioCanvasHandles::drawMeasure(gc, converter->documentToWidgetTransform().map(QPointF(*ends[1])),
+                                                QLineF(converter->documentToImage(QPointF(*ends[0])), converter->documentToImage(QPointF(*ends[1]))),
+                                                id != QLatin1String("ruler"));
+            gc.restore();
+        }
     }
 }
 

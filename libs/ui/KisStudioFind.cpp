@@ -109,6 +109,12 @@
 #include <KisModernStyle.h>
 
 namespace {
+/// The key an effect that is a brush of its own (Patch) runs as; any other \p key as it is
+QString toolOfEffect(const QString &key)
+{
+    return key == QLatin1String("effect:patch") ? QStringLiteral("tool:KritaShape/KisToolSmartPatch") : key;
+}
+
 
 /// An effect found while a layer without pixels of its own (a group, a vector layer) is active: it goes on that layer
 /// as an effect mask, its settings open; false when there is no such layer
@@ -1794,8 +1800,9 @@ void KisStudioFind::moveSelection(int delta)
     d->list->setCurrentIndex(d->model->index(row, 0));
 }
 
-bool KisStudioFind::item(const QString &key, Item *item)
+bool KisStudioFind::item(const QString &wanted, Item *item)
 {
+    const QString key = toolOfEffect(wanted);
     if (d->isStale()) {
         rebuildIndex();
     }
@@ -1826,8 +1833,9 @@ qreal KisStudioFind::usesOf(const QString &key)
     return 0;
 }
 
-bool KisStudioFind::run(const QString &key)
+bool KisStudioFind::run(const QString &wanted)
 {
+    const QString key = toolOfEffect(wanted);
     if (d->isStale()) {
         rebuildIndex();
     }

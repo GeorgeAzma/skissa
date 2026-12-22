@@ -952,7 +952,9 @@ void KisStudioLayout::updateToolChip()
         {QStringLiteral("KisToolSelectPolygonal"), i18nc("the polygonal selection tool, short", "Polygon")},
         {QStringLiteral("KisToolSelectOutline"), i18nc("the freehand selection tool, short", "Lasso")},
         {QStringLiteral("KisToolSelectContiguous"), i18nc("the contiguous selection tool, short: selects the area clicked, as a fill would fill it", "Area")},
-        {QStringLiteral("KisToolSelectSimilar"), i18nc("the similar color selection tool, short", "Same color")},
+        // one tool to the artist, so its bar stays where it is as its switch is turned
+        {QStringLiteral("KisToolSelectSimilar"), i18nc("the contiguous selection tool, short: selects the area clicked, as a fill would fill it", "Area")},
+        {QStringLiteral("KritaFill/KisToolGradient"), i18nc("the fill tool, short", "Fill")},
         {QStringLiteral("KisToolSelectPath"), i18nc("the bezier curve selection tool, short", "Curve")},
         {QStringLiteral("KisToolSelectMagnetic"), i18nc("the magnetic selection tool, short", "Magnetic")},
     };

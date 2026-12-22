@@ -87,6 +87,11 @@
 
 namespace {
 
+const QString fillToolId = QStringLiteral("KritaFill/KisToolFill");
+const QString gradientToolId = QStringLiteral("KritaFill/KisToolGradient");
+const QString areaToolId = QStringLiteral("KisToolSelectContiguous");
+const QString sameColorToolId = QStringLiteral("KisToolSelectSimilar");
+
 /// A picture drawn on a 20 px grid, \p draw given the painter and the scale
 QIcon drawnIcon(const std::function<void(QPainter &, qreal)> &draw)
 {
@@ -1581,6 +1586,16 @@ void KisStudioToolStrip::setOptionWidgets(const QList<QPointer<QWidget>> &widget
             }
             // drawn selections follow the line art, as strokes keep inside it: one switch for both
             const QString tool = KisStudioTools::activeToolId();
+            // the area clicked, or that color everywhere: Krita's two tools are one with a switch
+            if (tool == areaToolId || tool == sameColorToolId) {
+                const bool everywhere = tool == sameColorToolId;
+                QToolButton *reach = addButton(KisIconUtils::loadIcon(everywhere ? QStringLiteral("studio_everywhere_on") : QStringLiteral("studio_everywhere")),
+                                               i18nc("@info:tooltip the area selection takes that color anywhere in the picture", "Everywhere"));
+                reach->setChecked(everywhere);
+                connect(reach, &QToolButton::clicked, this, [everywhere, window = QPointer<KisMainWindow>(windowOf(this))]() {
+                    if (window) KisStudioTools::switchTo(everywhere ? areaToolId : sameColorToolId, window);
+                });
+            }
             if (tool == QLatin1String("KisToolSelectOutline") || tool == QLatin1String("KisToolSelectRectangular")
                 || tool == QLatin1String("KisToolSelectElliptical")) {
                 addInsideLines();
@@ -1772,6 +1787,10 @@ void KisStudioToolStrip::setOptionWidgets(const QList<QPointer<QWidget>> &widget
 
         // gradient shape and direction
         if (QComboBox *shape = widget->findChild<QComboBox *>(QStringLiteral("shape_combo"))) {
+            // a gradient is one of the things Fill fills with
+            addGap();
+            addFillWith(nullptr);
+            addInsideLines();
             addGap();
             QVector<QIcon> icons;
             for (int s = 0; s < 5; s++) icons << gradientShapeIcon(s, ink, paper);
@@ -1788,12 +1807,14 @@ void KisStudioToolStrip::setOptionWidgets(const QList<QPointer<QWidget>> &widget
 
         if (withId<QWidget>(widget, QStringLiteral("sectionEnclosingMethod"))) addEncloseAndFill(widget);
 
-        // fill: what gets filled, and with what
-        for (const QString &section : {QStringLiteral("sectionWhatToFill"), QStringLiteral("sectionFillWith")}) {
+        // fill: with what, in the same place as on the gradient's bar, and what gets filled
+        for (const QString &section : {QStringLiteral("sectionFillWith"), QStringLiteral("sectionWhatToFill")}) {
             if (KisOptionButtonStrip *strip = stripInSection(widget, section)) {
                 addGap();
-                Q_FOREACH (KoGroupButton *button, strip->buttons()) {
-                    mirror(button);
+                if (section == QLatin1String("sectionFillWith") && KisStudioTools::activeToolId() == fillToolId) {
+                    addFillWith(strip);
+                } else {
+                    Q_FOREACH (KoGroupButton *button, strip->buttons()) mirror(button);
                 }
                 // foreground, background, pattern: the pattern itself beside its button while it fills with one
                 if (section == QLatin1String("sectionFillWith") && strip->buttons().size() >= 3) addPatternChip(strip->buttons()[2]);
@@ -1801,7 +1822,7 @@ void KisStudioToolStrip::setOptionWidgets(const QList<QPointer<QWidget>> &widget
             }
         }
         // a fill's loop takes the line art's areas, or what was drawn
-        if (KisStudioTools::activeToolId() == QLatin1String("KritaFill/KisToolFill")
+        if (KisStudioTools::activeToolId() == fillToolId
             && stripInSection(widget, QStringLiteral("sectionWhatToFill"))) {
             addGap();
             addInsideLines();
@@ -1836,6 +1857,46 @@ void KisStudioToolStrip::setOptionWidgets(const QList<QPointer<QWidget>> &widget
 
     m_hasOptions = m_layout->count() > 0;
     updateGeometry();
+}
+
+void KisStudioToolStrip::addFillWith(KisOptionButtonStrip *fills)
+{
+    // picked on the gradient's bar: the Fill tool takes it as its bar is built
+    static int wanted = -1;
+    const QPointer<KisMainWindow> window = windowOf(this);
+    if (fills && wanted >= 0 && wanted < fills->buttons().size()) fills->buttons()[wanted]->click();
+    wanted = -1;
+
+    struct Source {
+        const char *icon;
+        QString name;
+    };
+    const QVector<Source> sources = {
+        {"object-order-lower-calligra", i18nc("@info:tooltip a fill's color", "Foreground color")},
+        {"object-order-raise-calligra", i18nc("@info:tooltip a fill's color", "Background color")},
+        {"pattern", i18nc("@info:tooltip what a fill fills with", "Pattern")},
+        {"studio_select", i18nc("@info:tooltip fill tool: the area becomes the selection", "As a selection")},
+    };
+    for (int i = 0; i < sources.size(); i++) {
+        if (i == 3) {
+            QToolButton *gradient = addButton(KisIconUtils::loadIcon(QStringLiteral("studio_gradient")), i18nc("@info:tooltip what a fill fills with", "Gradient"));
+            gradient->setChecked(!fills);
+            connect(gradient, &QToolButton::clicked, this, [gradient, window, here = !fills]() {
+                gradient->setChecked(here);
+                if (!here && window) KisStudioTools::switchTo(gradientToolId, window);
+            });
+        }
+        if (fills) {
+            if (i < fills->buttons().size()) mirror(fills->buttons()[i]);
+            continue;
+        }
+        QToolButton *button = addButton(KisIconUtils::loadIcon(QLatin1String(sources[i].icon)), sources[i].name);
+        button->setCheckable(false);
+        connect(button, &QToolButton::clicked, this, [i, window]() {
+            wanted = i;
+            if (window) KisStudioTools::switchTo(fillToolId, window);
+        });
+    }
 }
 
 void KisStudioToolStrip::addInsideLines()

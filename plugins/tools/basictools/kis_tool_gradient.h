@@ -29,6 +29,7 @@
 
 
 #include <QPointer>
+#include <QSharedPointer>
 #include <KoAbstractGradient.h>
 
 class QLabel;
@@ -97,6 +98,14 @@ private:
     KisRedoLast *m_redo {nullptr};
     QPointer<KisStudioCanvasHandles> m_handles;
     KoAbstractGradientSP m_shownGradient;
+    /// The layer the gradient was drawn from, and the area of the line art it began in (found by the first paint of it)
+    struct Area {
+        QPoint seed;
+        bool sought {false};
+        KisSelectionSP selection;
+    };
+    KisNodeSP m_from;
+    QSharedPointer<Area> m_area;
 
     QPointF m_startPos;
     QPointF m_endPos;

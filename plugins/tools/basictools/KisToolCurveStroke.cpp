@@ -24,6 +24,7 @@
 #include <kis_painting_information_builder.h>
 #include <kis_smoothing_options.h>
 #include <kis_tool_freehand_helper.h>
+#include <KisStudioCanvasHandles.h>
 
 namespace
 {
@@ -350,7 +351,11 @@ void KisToolCurveStroke::updateDecorations()
     if (dirty.isEmpty()) return;
     KisPaintOpPresetSP preset = canvas()->resourceManager()->resource(KoCanvasResource::CurrentPaintOpPreset).value<KisPaintOpPresetSP>();
     const qreal margin = (preset ? preset->settings()->paintOpSize() : 10) + 4;
-    updateCanvasPixelRect(dirty.adjusted(-margin, -margin, margin, margin));
+    // the length is written beside the end, in screen pixels
+    const QRectF unit = pixelToView(QRectF(0, 0, 1, 1));
+    const qreal label = m_grip == Drawing || !m_open ? 220 / qMax<qreal>(0.001, unit.width()) : 0;
+    const qreal around = qMax(margin, label);
+    updateCanvasPixelRect(dirty.adjusted(-around, -around, around, around));
 }
 
 void KisToolCurveStroke::paint(QPainter &gc, const KoViewConverter &converter)
@@ -380,6 +385,10 @@ void KisToolCurveStroke::paint(QPainter &gc, const KoViewConverter &converter)
             gc.drawPolygon(shapeInView());
         }
         gc.restore();
+    }
+    // how long and how steep, while it is straight
+    if (m_open && mode() == KisTool::PAINT_MODE && m_grip == Drawing) {
+        KisStudioCanvasHandles::drawMeasure(gc, pixelToView(m_end), QLineF(m_start, m_end));
     }
     KisToolShape::paint(gc, converter);
 }

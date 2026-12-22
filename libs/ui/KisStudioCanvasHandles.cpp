@@ -12,9 +12,13 @@
 #include <QTabletEvent>
 #include <QTimer>
 
+#include <QLineF>
+#include <QtMath>
+#include <klocalizedstring.h>
 #include <kundo2stack.h>
 
 #include "KisDocument.h"
+#include "KisModernStyle.h"
 #include "KisStudioReach.h"
 #include "KisView.h"
 #include "canvas/kis_canvas2.h"
@@ -259,4 +263,28 @@ bool KisStudioCanvasHandles::eventFilter(QObject *watched, QEvent *event)
     default:
         return false;
     }
+}
+
+void KisStudioCanvasHandles::drawMeasure(QPainter &painter, const QPointF &at, const QLineF &line, bool endless)
+{
+    if (line.length() < 1) return;
+    // a line's slant, whichever end it was drawn from: level is 0, a rise to the right positive
+    qreal angle = line.angle();
+    while (angle > 90) angle -= 180;
+    const QString slant = i18nc("a line's angle, in degrees", "%1\u00b0", QString::number(qRound(angle * 10) / 10.0));
+    const QString text = endless ? slant : i18nc("a line's length in pixels and its angle", "%1 px  %2", qRound(line.length()), slant);
+
+    painter.save();
+    const QPointF place = painter.transform().map(at) + QPointF(KisModernStyle::space4, KisModernStyle::space4);
+    painter.resetTransform();
+    painter.setRenderHint(QPainter::Antialiasing, true);
+    painter.setFont(QApplication::font());
+    const QSizeF size = painter.fontMetrics().size(Qt::TextSingleLine, text);
+    const QRectF pill(place, size + QSizeF(2 * KisModernStyle::space2, 2 * KisModernStyle::hairline));
+    painter.setPen(Qt::NoPen);
+    painter.setBrush(QColor(0, 0, 0, 170));
+    painter.drawPath(KisModernStyle::squircle(pill, KisModernStyle::cornerRadius));
+    painter.setPen(Qt::white);
+    painter.drawText(pill, Qt::AlignCenter, text);
+    painter.restore();
 }
