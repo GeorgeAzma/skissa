@@ -7,6 +7,7 @@
 #include "kis_tool_freehand_helper.h"
 
 #include "KisPenLatency.h"
+#include "KisPenRecorder.h"
 #include "kis_image_animation_interface.h"
 
 #include "KisLastStrokeReplay.h"
@@ -364,6 +365,7 @@ void KisToolFreehandHelper::initPaint(KoPointerEvent *event,
         m_d->infoBuilder->startStroke(event, elapsedStrokeTime(), m_d->resourceManager);
     KisPenLatency::strokeStarted();
     KisPenLatency::arrived(pi.currentTime(), pi.pos(), event->time());
+    KisPenRecorder::begin(event, pi.pos(), currentZoom());
     m_d->lastInput = pi;
     qreal startAngle = KisAlgebra2D::directionBetweenPoints(prevPoint, pixelCoords, 0.0);
 
@@ -613,6 +615,7 @@ void KisToolFreehandHelper::paintEvent(KoPointerEvent *event)
                                              elapsedStrokeTime());
     KisUpdateTimeMonitor::instance()->reportMouseMove(info.pos());
     KisPenLatency::arrived(info.currentTime(), info.pos(), event->time());
+    KisPenRecorder::add(event, info.pos());
     m_d->lastInput = info;
     if (m_d->recording) m_d->recordInput(info);
 
@@ -843,6 +846,7 @@ void KisToolFreehandHelper::paint(KisPaintInformation &info)
 
 void KisToolFreehandHelper::endPaint()
 {
+    KisPenRecorder::end();
     if (!m_d->hasPaintAtLeastOnce) {
         paintAt(m_d->previousPaintInformation);
     } else if (m_d->smoothingOptions->smoothingType() != KisSmoothingOptions::NO_SMOOTHING) {
@@ -1123,6 +1127,7 @@ void KisToolFreehandHelper::replayFromInput()
 void KisToolFreehandHelper::cancelPaint()
 {
     if (!m_d->strokeId) return;
+    KisPenRecorder::end();
 
     m_d->strokeTimeoutTimer.stop();
 

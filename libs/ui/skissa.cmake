@@ -77,6 +77,7 @@ set(skissa_ui_SRCS
     KisStudioWindowFrame.cpp
     KisCanvasSizeCatch.cpp
     KisPenLatency.cpp
+    KisPenRecorder.cpp
     KisEffectPanels.cpp
     KisStudioCanvasSize.cpp
     KisStudioFlash.cpp

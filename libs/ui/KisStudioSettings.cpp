@@ -18,11 +18,13 @@
 #include <QComboBox>
 #include <QDialog>
 #include <QDialogButtonBox>
+#include <QDesktopServices>
 #include <QDir>
 #include <QDrag>
 #include <QElapsedTimer>
 #include <QFile>
 #include <QFileInfo>
+#include <QUrl>
 #include <QFontComboBox>
 #include <QGridLayout>
 #include <QHBoxLayout>
@@ -37,8 +39,10 @@
 #include <QMimeData>
 #include <QPainter>
 #include <QPointer>
+#include <QProcess>
 #include <memory>
 #include <QPushButton>
+#include <QSharedPointer>
 #include <QScreen>
 #include <QScrollArea>
 #include <QScrollBar>
@@ -65,6 +69,7 @@
 #include <KoResourcePaths.h>
 
 #include "KisMainWindow.h"
+#include "KisPenRecorder.h"
 #include <kactioncollection.h>
 #include "KisPart.h"
 #include "KisStudioFind.h"
@@ -2021,6 +2026,27 @@ QVector<CardDef> makeCards()
     add(QStringLiteral("pen"), QStringLiteral("mouse"), i18nc("settings card", "Mouse"), {QStringLiteral("PenOnlyPaints")},
         QStringLiteral("mouse left hand right hand pan turn rotate zoom undo view hand buttons"), [](Builder &b) {
             b.toggle(QStringLiteral("PenOnlyPaints"));
+        });
+
+    add(QStringLiteral("pen"), QStringLiteral("recording"), i18nc("settings card", "Recording"), {KisPenRecorder::settingId()},
+        QStringLiteral("record pen strokes pressure tilt log file data smoothing"), [](Builder &b) {
+            b.toggle(KisPenRecorder::settingId());
+            auto buttons = QSharedPointer<QPointer<QWidget>>::create();
+            QWidget *row = b.buttons({{i18nc("@action:button the file of recorded pen strokes, in its folder", "Show file"), []() {
+                                           const QString path = QFileInfo::exists(KisPenRecorder::filePath()) ? KisPenRecorder::filePath()
+                                                                                                             : KisPenRecorder::filePath() + QStringLiteral(".old");
+#ifdef Q_OS_WIN
+                                           QProcess::startDetached(QStringLiteral("explorer.exe"), {QStringLiteral("/select,"), QDir::toNativeSeparators(path)});
+#else
+                                           QDesktopServices::openUrl(QUrl::fromLocalFile(QFileInfo(path).path()));
+#endif
+                                       }},
+                                      {i18nc("@action:button the recorded pen strokes", "Delete recording"), [buttons]() {
+                                           KisPenRecorder::removeRecording();
+                                           if (*buttons) (*buttons)->hide();
+                                       }}});
+            *buttons = row;
+            b.showWhen(row, []() { return KisPenRecorder::hasRecording(); });
         });
 
     // ---- Tools
