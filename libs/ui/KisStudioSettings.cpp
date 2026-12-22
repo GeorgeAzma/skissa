@@ -655,13 +655,31 @@ QIcon choicePicture(const QString &id, int value, const QColor &ink, qreal ratio
 {
     const bool pointer = id == QLatin1String("newCursorStyle") || id == QLatin1String("eraserCursorStyle");
     const bool outline = id == QLatin1String("newOutlineStyle") || id == QLatin1String("eraserOutlineStyle");
-    if (!pointer && !outline) return QIcon();
+    const bool sampler = id == QLatin1String("colorSamplerPreviewStyle");
+    if (!pointer && !outline && !sampler) return QIcon();
     const QSize size(20, 20);
     QPixmap picture(size * ratio);
     picture.setDevicePixelRatio(ratio);
     picture.fill(Qt::transparent);
     QPainter painter(&picture);
     painter.setRenderHint(QPainter::Antialiasing, true);
+    if (sampler) {
+        // the place sampled, and where its color shows: around it, or beside it on one side
+        QColor sampled = ink;
+        sampled.setAlphaF(0.5);
+        const QPointF at = value == 2 ? QPointF(15, 10) : value == 3 ? QPointF(5, 10) : value == 4 ? QPointF(10, 16) : QPointF(10, 10);
+        if (value == 1) {
+            painter.setPen(QPen(sampled, 3.5));
+            painter.drawEllipse(at, 7, 7);
+        } else if (value > 1) {
+            const QPointF middle = value == 2 ? QPointF(6, 10) : value == 3 ? QPointF(14, 10) : QPointF(10, 6.5);
+            painter.fillPath(KisModernStyle::squircle(QRectF(middle - QPointF(4.5, 4.5), QSizeF(9, 9)), KisModernStyle::hairline), sampled);
+        }
+        painter.setPen(QPen(ink, 1.5, Qt::SolidLine, Qt::RoundCap));
+        painter.drawLine(at - QPointF(2.5, 0), at + QPointF(2.5, 0));
+        painter.drawLine(at - QPointF(0, 2.5), at + QPointF(0, 2.5));
+        return QIcon(picture);
+    }
     paintChoice(painter, outline, value, ink);
     return QIcon(picture);
 }
@@ -1922,35 +1940,34 @@ QVector<CardDef> makeCards()
                 image.setAlphaF(0.06);
                 painter.fillRect(box, image);
                 const QRectF area = box.adjusted(box.width() * 0.2, 9, -box.width() * 0.2, -9);
+                const QPainterPath edge = KisModernStyle::squircle(area, KisModernStyle::tileRadius);
                 const qreal opacity = R::instance()->value(QStringLiteral("selectionOutlineOpacity")).toDouble();
                 if (R::instance()->value(QStringLiteral("StudioSelectionSoft")).toBool()) {
                     // as on the canvas: a still white edge with a shadow fading outside it
                     QPainterPath outside;
                     outside.setFillRule(Qt::OddEvenFill);
                     outside.addRect(box);
-                    QPainterPath inside;
-                    inside.addRoundedRect(area, 6, 6);
-                    outside.addPath(inside);
+                    outside.addPath(edge);
                     painter.save();
                     painter.setClipPath(outside, Qt::IntersectClip);
                     painter.setOpacity(opacity);
                     const qreal widths[] = {20, 13, 8, 4.5};
                     for (const qreal width : widths) {
                         painter.setPen(QPen(QColor(0, 0, 0, 22), width, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
-                        painter.drawRoundedRect(area, 6, 6);
+                        painter.drawPath(edge);
                     }
                     painter.restore();
                     painter.setPen(QPen(QColor(255, 255, 255, qRound(235 * opacity)), 1.25));
-                    painter.drawRoundedRect(area, 6, 6);
+                    painter.drawPath(edge);
                     return;
                 }
                 QPen white(QColor(255, 255, 255, qRound(255 * opacity)), 1);
                 QPen black(QColor(0, 0, 0, qRound(255 * opacity)), 1, Qt::CustomDashLine);
                 black.setDashPattern({4, 4});
                 painter.setPen(white);
-                painter.drawRoundedRect(area, 6, 6);
+                painter.drawPath(edge);
                 painter.setPen(black);
-                painter.drawRoundedRect(area, 6, 6);
+                painter.drawPath(edge);
             }));
             b.color(QStringLiteral("selectionOverlayMaskColor"), true, i18nc("selection", "Mask color"));
             b.toggle(QStringLiteral("selectionActionBar"), i18nc("selection", "Actions bar"));
