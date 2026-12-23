@@ -2,6 +2,47 @@
 
 Only what is still open, grouped by area; finished items live in git history and the area docs. Tick an item when it is done and say what changed in its area doc; ticked items are cleared out from time to time. The owner has Clip Studio Paint EX until about March 2027: look at its features and UI when useful.
 
+## Owner's list, Dec 23 evening (work top to bottom; the owner's words kept)
+
+Brushes panel (their picture: tags fill five rows, one row of brushes left):
+- [ ] Tags are rarely used and are in the way: hide them most of the time. See tons of brushes at once, search and add stay small, adding a brush to a tag stays fast.
+- [ ] Ctrl+wheel resizes the tiles so that they always fill the width: no empty strip on the right.
+- [ ] Ctrl+wheel resizing for other grids too, the palette first: its default swatches are way too big.
+
+Stacking:
+- [ ] The zoom group (and maybe others) draws over UI it should be under, such as the effects menu. Stacking of everything must be right always. "Not a big fan of the zoom pill."
+
+Color panel:
+- [ ] The color selector takes the largest size possible: no empty space at its sides.
+- [ ] "Brighter than white": icon and text joined into one native-looking control, less room, perhaps a better name.
+- [ ] Should current/previous color change when a color is only picked, not painted with? (Decide from the artist's side.)
+
+Overview:
+- [ ] Zooming in on it and right click to reset feel awkward, repeated right clicks above all.
+
+Dragging, groups, panels:
+- [ ] Every drag fluid, responsive, visual and clear (ghosts, physics if useful): exactly the user's intent, never snapping where the pointer isn't aiming, never teleporting, never ignoring them.
+- [ ] Changing the heights of panels in a group against each other is weird, the bottom panel above all.
+- [ ] Docking as in Clip Studio is missed: fixed to the side, easily adjusted, nothing weird.
+- [ ] Groups are still very buggy: drag them around for real and fix what shows (tests cheap in tokens).
+
+Speed (as fast as physically possible, independent of canvas size):
+- [ ] Every effect.
+- [ ] Tools that slow down on big canvases.
+
+Effects:
+- [ ] Smart patch is "very stupid": remove it, or make it really good, fast and intuitive.
+- [ ] Some effects feel too complex because of presets and such: simpler at a glance, if it costs neither speed nor ease; else leave them.
+
+Selection, Push, line art:
+- [ ] Contiguous, lasso and similar color don't feel like separate tools: one intuitive, fast tool. Question whether the selection system is the best one.
+- [ ] The lasso very powerful: along edges when wanted.
+- [ ] Reacting to line art in brushes as well, done in a good way.
+- [ ] Push as a brush with another engine and its own parameters (check that it is), perhaps the lasso too.
+
+Docs:
+- [ ] Update what is outdated.
+
 ## Next, by importance (Dec 23)
 1. Groups (`groups-plan.md`): steps 1 to 5 are built. The zoom pill is a group since Dec 23 (step 6's first part). Left of step 6: the rail and the top bar, with tool bars as item groups; the owner finds them slightly unprincipled too. To watch: a button dragged with a real mouse or pen (tests start the drag from a real press but carry it by messages).
 

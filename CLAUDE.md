@@ -58,6 +58,7 @@ These come from the owner's feedback over many sessions. They decide most questi
 12. **One undo.** Ctrl+Z also undoes settings changes (and rail and bar changes), interleaved with document steps by time.
 13. **Made for people, not for convention.** A choice needs a reason in how people see, move, remember and change their minds, or in the physics being imitated; "other apps do it" isn't one, and neither is a rule kept for its own sake. Hands aim roughly, people decide as they go, recognize faster than they recall and learn by repeating: so input may be approximate, anything can be changed after it is done, nothing is asked that the program can answer, and one continuous control beats a set of modes.
 14. **Stay Krita underneath.** Files and presets the fork writes must open in upstream Krita and the other way round. Never change a preset just by loading it. Keep upstream code paths intact so merges stay easy.
+15. **The interface obeys the hand.** It does exactly what the user is doing, at once and visibly: never against them, never ignoring them, never on its own. Nothing snaps where the pointer isn't aiming, nothing teleports, nothing else moves unless it must. What is dragged stays under the pointer and shows where it will land.
 
 ## Look and feel
 
