@@ -48,6 +48,7 @@
 #define POINT_AREA       1E-4
 #define CURVE_AREA       1E-4
 
+#include <KisModernStyle.h>
 #include "kis_curve_widget_p.h"
 
 KisCurveWidget::KisCurveWidget(QWidget *parent, Qt::WindowFlags f)
@@ -60,7 +61,6 @@ KisCurveWidget::KisCurveWidget(QWidget *parent, Qt::WindowFlags f)
 
     setMouseTracking(true);
     setAutoFillBackground(false);
-    setAttribute(Qt::WA_OpaquePaintEvent);
     setMinimumSize(150, 50);
     setMaximumSize(250, 250);
 
@@ -280,7 +280,13 @@ void KisCurveWidget::paintEvent(QPaintEvent *)
     // FIXME: let's user tell the last word (in config)
     //p.setRenderHint(QPainter::Antialiasing);
      QPalette appPalette = QApplication::palette();
-     p.fillRect(rect(), appPalette.color(QPalette::Base)); // clear out previous paint call results
+     // a soft field, as the other controls are; what is behind it shows through
+     QPainterPath field = KisModernStyle::squircle(QRectF(rect()), KisModernStyle::tileRadius);
+     QColor soft = appPalette.color(QPalette::Text);
+     soft.setAlphaF(0.05);
+     p.setRenderHint(QPainter::Antialiasing);
+     p.fillPath(field, soft);
+     p.setRenderHint(QPainter::Antialiasing, false);
 
      // make the entire widget grayed out if it is disabled
      if (!this->isEnabled()) {
@@ -290,6 +296,8 @@ void KisCurveWidget::paintEvent(QPaintEvent *)
 
 
     //  draw background
+    p.save();
+    p.setClipPath(field);
     if (!d->m_pix.isNull()) {
         if (d->m_pixmapDirty || !d->m_pixmapCache) {
             delete d->m_pixmapCache;
@@ -304,6 +312,7 @@ void KisCurveWidget::paintEvent(QPaintEvent *)
     }
 
     d->drawGrid(p, wWidth, wHeight);
+    p.restore();
 
     KisConfig cfg(true);
     if (cfg.antialiasCurves()) {
@@ -343,7 +352,7 @@ void KisCurveWidget::paintEvent(QPaintEvent *)
     fillColor.setAlphaF(0.2);
 
     fillCurvePath.addPolygon(fillPoly);
-    p.fillPath(fillCurvePath, fillColor);
+    p.fillPath(fillCurvePath.intersected(field), fillColor);
 
 
 
@@ -375,12 +384,6 @@ void KisCurveWidget::paintEvent(QPaintEvent *)
             }
         }
     }
-
-    // add border around widget to help contain everything
-    QPainterPath widgetBoundsPath;
-    widgetBoundsPath.addRect(rect());
-    p.strokePath(widgetBoundsPath, appPalette.color(QPalette::Text));
-
 
     p.setOpacity(1.0); // reset to 1.0 in case we were drawing a disabled widget before
 }

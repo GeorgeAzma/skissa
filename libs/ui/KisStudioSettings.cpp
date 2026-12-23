@@ -2692,11 +2692,8 @@ protected:
     {
         QPainter painter(this);
         painter.setRenderHint(QPainter::Antialiasing, true);
-        QColor fill = ink(this, 0.045);
-        painter.setPen(Qt::NoPen);
-        painter.setBrush(fill);
+        // no box around it: its title and the room between cards tell them apart
         const QRectF r = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
-        painter.drawPath(KisModernStyle::squircle(r, KisModernStyle::cardRadius));
         if (m_flash > 0) {
             QColor link = palette().color(QPalette::Link);
             link.setAlphaF(0.9 * m_flash);

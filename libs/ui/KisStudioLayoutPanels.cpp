@@ -602,6 +602,8 @@ KisStudioPanelColumn *KisStudioLayout::panelColumn()
         };
     }
     if (d->rail) d->panelColumn->setStrip(d->rail);
+    // the panel buttons' grip moves the panels under them too
+    if (auto *grip = dynamic_cast<DragGrip *>(d->stripGrip.data())) grip->setSurface(d->panelColumn);
     return d->panelColumn;
 }
 

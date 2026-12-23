@@ -196,12 +196,12 @@ protected:
             const QColor ink = palette().color(QPalette::Text);
             const QRectF area = QRectF(rect()).adjusted(1, 1, -1, -1);
             const bool lit = m_dropping || m_fetching > 0 || underMouse();
-            painter.setPen(QPen(withAlpha(ink, lit ? 0.35 : 0.18), 1.5, Qt::DashLine, Qt::RoundCap));
-            painter.setBrush(withAlpha(ink, m_dropping ? 0.10 : lit ? 0.06 : 0.03));
+            painter.setPen(Qt::NoPen);
+            painter.setBrush(withAlpha(ink, m_dropping ? 0.12 : lit ? 0.06 : 0));
             painter.drawPath(KisModernStyle::squircle(area, KisModernStyle::cardRadius));
             const QPointF c = area.center();
             const qreal arm = qMin<qreal>(14, qMin(area.width(), area.height()) / 6);
-            painter.setPen(QPen(withAlpha(ink, lit ? 0.8 : 0.5), 2, Qt::SolidLine, Qt::RoundCap));
+            painter.setPen(QPen(withAlpha(ink, lit ? 0.8 : 0.35), 2, Qt::SolidLine, Qt::RoundCap));
             painter.drawLine(c - QPointF(arm, 0), c + QPointF(arm, 0));
             painter.drawLine(c - QPointF(0, arm), c + QPointF(0, arm));
             return;

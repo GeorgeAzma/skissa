@@ -296,8 +296,47 @@ inline QString railIconName(const QString &id)
     return icons.value(id);
 }
 
+/**
+ * A mark to drag something by. It shows while what it moves is pointed at (always in touch mode), so nothing
+ * but the contents is seen at rest; its place stays.
+ */
+class MoveMark : public QWidget
+{
+public:
+    explicit MoveMark(QWidget *parent)
+        : QWidget(parent)
+    {
+        setSurface(parent);
+    }
+
+    /// What it moves, if that is more than its parent
+    void setSurface(QWidget *surface)
+    {
+        if (surface == m_surface) return;
+        if (m_surface) m_surface->removeEventFilter(this);
+        m_surface = surface;
+        if (surface) surface->installEventFilter(this);
+        update();
+    }
+
+protected:
+    bool isShown() const
+    {
+        return KisTouchMode::isActive() || underMouse() || (m_surface && m_surface->underMouse());
+    }
+
+    bool eventFilter(QObject *watched, QEvent *event) override
+    {
+        if (watched == m_surface && (event->type() == QEvent::Enter || event->type() == QEvent::Leave)) update();
+        return QWidget::eventFilter(watched, event);
+    }
+
+private:
+    QPointer<QWidget> m_surface;
+};
+
 /// A panel's title bar: drag to move the panel, click to fold it, right-click to close it
-class PanelGrip : public QWidget
+class PanelGrip : public MoveMark
 {
 public:
     std::function<void(const QPoint &globalPos)> dragged;
@@ -305,7 +344,7 @@ public:
     std::function<void()> closeRequested;
     std::function<void()> clicked;
 
-    explicit PanelGrip(QWidget *parent) : QWidget(parent)
+    explicit PanelGrip(QWidget *parent) : MoveMark(parent)
     {
         setAttribute(Qt::WA_Hover);
         setCursor(Qt::OpenHandCursor);
@@ -365,7 +404,8 @@ protected:
                              QFontMetrics(font).elidedText(m_title, Qt::ElideRight, width() - 20));
             return;
         }
-        ink.setAlphaF(m_dragging ? 0.6 : underMouse() ? 0.4 : 0.14);
+        if (!m_dragging && !isShown()) return;
+        ink.setAlphaF(m_dragging ? 0.6 : underMouse() ? 0.4 : 0.2);
         painter.setPen(Qt::NoPen);
         painter.setBrush(ink);
         const QRectF pill(width() / 2.0 - 14, height() / 2.0 - 1.5, 28, 3);
@@ -830,14 +870,14 @@ inline void paintGlass(QPainter &painter, QWidget *widget, qreal radius, qreal r
 }
 
 /// Six dots to drag a pill or rail by; mouse events go to the parent
-class DragGrip : public QWidget
+class DragGrip : public MoveMark
 {
 public:
     /// A right click on it; without one the parent gets it
     std::function<void()> rightClicked;
 
     explicit DragGrip(QWidget *parent)
-        : QWidget(parent)
+        : MoveMark(parent)
     {
         setCursor(Qt::OpenHandCursor);
         setFixedHeight(14);
@@ -847,6 +887,7 @@ public:
 protected:
     void paintEvent(QPaintEvent *) override
     {
+        if (!isShown()) return;
         QPainter painter(this);
         painter.setRenderHint(QPainter::Antialiasing, true);
         QColor ink = palette().color(QPalette::WindowText);

@@ -4,9 +4,10 @@ What a sweep of the whole UI found, and the rules it is judged by. Read this bef
 
 ## Rules every surface is checked against
 
-- **Hover:** what is secondary to the thing under the pointer appears while it is pointed at (a row's eye and blend button, a theme's ×, the references' tabs); what is primary never moves or hides. With touch mode on, everything hover would show is shown.
+- **Hover:** what is secondary to the thing under the pointer appears while it is pointed at (a row's eye and blend button, a theme's ×, the references' tabs); what is primary never moves or hides. With touch mode on, everything hover would show is shown. Grips follow it too (`MoveMark`: a rail, bar, panel or group shows its grip while pointed at).
 - **One click:** anything done often is one click (or one drag) from where the artist already is. A menu that opens a menu, a card whose only entry opens a dialog, and a "pick, then confirm" are bugs unless the step can't be taken back.
 - **Stacking:** popups, cards, tooltips and the drag ghost are top-level windows; nothing drawn by a panel overlaps another panel's content. A label never prints over another (the "Hidden" chip did). A tooltip never covers what it describes.
+- **No box in a box:** a value row, a field or a curve is a soft fill on the panel's glass; what holds them (a settings card, a page) has a title and room around it, no fill or outline of its own.
 - **Color means the artist's choice:** item colors (`KisStudioTints`) are the artist's sorting; the app's own colors stay ink, accent and the blend previews. A tinted tile is a wash under a transparent icon, a stripe along the bottom of a picture.
 
 ## Found in the tours (November and December 2026)

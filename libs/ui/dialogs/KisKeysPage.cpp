@@ -941,8 +941,9 @@ struct KisKeysPage::Private
         rest.sort(Qt::CaseInsensitive);
         Q_FOREACH (const QString &name, rest) ordered << groups.value(name);
         Q_FOREACH (QTreeWidgetItem *group, ordered) {
-            group->sortChildren(0, Qt::AscendingOrder);
             tree->addTopLevelItem(group);
+            // only once it is in the tree: Qt doesn't sort an item without one
+            group->sortChildren(0, Qt::AscendingOrder);
             group->setFirstColumnSpanned(true);
             group->setExpanded(true);
         }
