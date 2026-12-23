@@ -597,10 +597,13 @@ private:
         const QRect now = m_placed;
         const int most = qMax(0, upward ? now.top() - span.first : span.second - now.bottom() - 1);
         const QVector<QRect> bars = barRects();
+        const QVector<QRect> boxes = KisStudioGroups::boxRects(parentWidget());
         const auto beside = columnsBeside();
         auto isClear = [&](int extra) {
             const QRect grown = upward ? now.adjusted(0, -extra, 0, 0) : now.adjusted(0, 0, 0, extra);
-            if (parentWidget()->property(railRectProperty).toRect().intersects(grown)) return false;
+            for (const QRect &box : boxes) {
+                if (box.intersects(grown)) return false;
+            }
             for (const QRect &bar : bars) {
                 if (bar.intersects(grown)) return false;
             }
@@ -685,14 +688,12 @@ private:
         return columns;
     }
 
-    /// \p wanted moved the least it takes off the tool rail and the groups but \p moving that settled before \p settled (those it overlaps)
+    /// \p wanted moved the least it takes off the groups in a box and the panel groups but \p moving that settled before \p settled (those it overlaps)
     QRect clearOfOthers(QRect wanted, const QPair<int, int> &span, quint64 settled, const KisStudioPanelColumn *moving) const
     {
-        QVector<QRect> obstacles;
-        const QRect rail = parentWidget()->property(railRectProperty).toRect();
-        if (!rail.isEmpty()) obstacles << rail;
+        QVector<QRect> obstacles = KisStudioGroups::boxRects(parentWidget());
         const QVector<QRect> bars = barRects();
-        // the bars never move for a group, so they count first, with the rail
+        // the bars never move for a group, so they count first, with the groups in a box
         const int fixed = obstacles.size() + bars.size();
         obstacles << bars;
         for (KisStudioPanelColumn *other : columnsBeside()) {
@@ -716,7 +717,7 @@ private:
         }
         const int minX = margin;
         const int maxX = parentWidget()->width() - margin - wanted.width();
-        // the rail and the bars first: when nothing is clear of all, at least off them
+        // the boxes and the bars first: when nothing is clear of all, at least off them
         for (int count : {int(obstacles.size()), fixed}) {
             QRect best;
             for (int x : qAsConst(xs)) {

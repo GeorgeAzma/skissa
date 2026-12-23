@@ -1544,14 +1544,14 @@ void KisStudioFind::registerButtons()
         if (stretched && known.contains(stretched->associatedAction())) continue;
         // a button that runs one of the window's actions is found as that action
         if (!button->property("runsAction").toString().isEmpty()) continue;
-        // skip parts of compound widgets, Find itself, and the tool rail (its items are indexed already)
+        // skip parts of compound widgets, Find itself, and the groups (their items are indexed already)
         bool skip = false;
         QDockWidget *dock = nullptr;
         QStringList path;
         for (QWidget *w = button->parentWidget(); w && w != mainWindow; w = w->parentWidget()) {
             if (qobject_cast<QAbstractSpinBox *>(w) || qobject_cast<QComboBox *>(w) || qobject_cast<QLineEdit *>(w)
                 || qobject_cast<QTabBar *>(w) || qobject_cast<QScrollBar *>(w) || qobject_cast<QMenu *>(w)
-                || w == this || qobject_cast<KisStudioToolRail *>(w) || w->inherits("KisStudioPicker")) {
+                || w == this || w->objectName() == QLatin1String("studioGroupButtons") || w->inherits("KisStudioPicker")) {
                 skip = true;
                 break;
             }

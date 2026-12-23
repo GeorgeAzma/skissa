@@ -451,9 +451,9 @@ bool KisStudioLayout::handleRailDrag(QObject *watched, QEvent *event)
     }
 }
 
-void KisStudioLayout::createBrushRail()
+void KisStudioLayout::createToolRail()
 {
-    if (d->brushRail) {
+    if (d->toolRail) {
         return;
     }
 
@@ -463,8 +463,7 @@ void KisStudioLayout::createBrushRail()
         return;
     }
 
-    auto *rail = new RailOverlay(mainWindow->centralWidget());
-    auto *toolRail = new KisStudioToolRail(mainWindow, rail);
+    auto *toolRail = new KisStudioToolRail(mainWindow, mainWindow);
     d->toolRail = toolRail;
     if (KisStudioFind *find = mainWindow->studioFind()) {
         QPointer<KisStudioToolRail> target = toolRail;
@@ -476,103 +475,6 @@ void KisStudioLayout::createBrushRail()
                        });
     }
 
-    auto *contents = new QWidget(rail);
-    auto *layout = new QVBoxLayout(contents);
-    layout->setContentsMargins(0, KisModernStyle::hairline, 0, 0);
-    layout->setSpacing(0);
-
-    KisCanvasResourceProvider *resources = viewManager->canvasResourceProvider();
-    auto *chip = new ColorChip(contents);
-    auto refresh = [chip, resources]() {
-        chip->setColors(resources->fgColor().toQColor(), resources->bgColor().toQColor());
-    };
-    refresh();
-    connect(resources, &KisCanvasResourceProvider::sigFGColorChanged, chip, refresh);
-    connect(resources, &KisCanvasResourceProvider::sigBGColorChanged, chip, refresh);
-    // the colors are only known once there is a canvas
-    connect(mainWindow, &KisMainWindow::activeViewChanged, chip, refresh);
-    chip->swapColors = [resources]() {
-        const KoColor foreground = resources->fgColor();
-        resources->setFGColor(resources->bgColor());
-        resources->setBGColor(foreground);
-    };
-    chip->pickColor = [chip, resources](bool background) {
-        // the picker of that one color, beside the chip; the field is the chip's, gone when its picker closes
-        auto *field = new KisStudioColorField(chip);
-        field->setGeometry(chip->rect());
-        field->hide();
-        field->setColor((background ? resources->bgColor() : resources->fgColor()).toQColor());
-        QObject::connect(field, &KisStudioColorField::colorChanged, chip, [resources, background](const QColor &color) {
-            const KoColor picked(color, resources->fgColor().colorSpace());
-            if (background) resources->setBGColor(picked);
-            else resources->setFGColor(picked);
-        });
-        field->openPicker();
-        if (auto *popup = field->findChild<KisStudioPopup *>()) QObject::connect(popup, &QObject::destroyed, field, &QObject::deleteLater);
-    };
-    chip->openColors = [this]() {
-        if (QDockWidget *colors = d->mainWindow->dockWidget(KisStudioColorPanel::id())) {
-            showPanel(colors);
-        }
-    };
-    layout->addWidget(chip, 0, Qt::AlignHCenter);
-
-    toolRail->addBottomWidget(contents);
-    rail->layout()->addWidget(toolRail);
-    rail->flatChanged = [toolRail](bool flat) { toolRail->setFlat(flat); };
-    // its free edge pulled: more tools side by side
-    rail->widened = [toolRail](int thickness) {
-        const int before = toolRail->columns();
-        toolRail->setColumns(toolRail->columnsFor(thickness));
-        return toolRail->columns() != before;
-    };
-    rail->fit = [toolRail](int room, const std::function<int()> &height) { toolRail->fitTo(room, height); };
-    rail->widenedTo = [this, toolRail]() {
-        KisSettingsRegistry::writeLater(toolRailColumnsKey, toolRail->columns());
-        KisSettingsRegistry::writeLater(toolRailToolSizeKey, toolRail->toolSide());
-        commitArrangement();
-    };
-    rail->toolSide = [toolRail]() { return toolRail->toolSide(); };
-    rail->sized = [toolRail](int side) { toolRail->setToolSide(side); };
-    toolRail->setToolSide(KisConfig(true).readEntry<int>(toolRailToolSizeKey, KisStudioToolRail::side));
-    toolRail->setColumns(KisConfig(true).readEntry<int>(toolRailColumnsKey, 1));
-    rail->moved = [this, rail](bool left, const QPointF &spot) {
-        d->toolRailSpot = spot;
-        writeSpot(toolRailSpotKey, spot);
-        if (rail->isFlat() != d->toolRailFlat) {
-            d->toolRailFlat = rail->isFlat();
-            KisSettingsRegistry::writeLater(toolRailFlatKey, d->toolRailFlat);
-        }
-        setToolRailSide(left);
-        commitArrangement();
-    };
-    rail->tapped = [this]() { setToolRailTucked(!d->toolRailTucked); };
-    // right-click resets: back standing at the top of the left side
-    rail->gripRightClicked = [this, rail, toolRail]() {
-        d->toolRailSpot = QPointF();
-        writeSpot(toolRailSpotKey, QPointF());
-        rail->setFlat(false);
-        toolRail->setColumns(1);
-        KisSettingsRegistry::writeLater(toolRailColumnsKey, 1);
-        toolRail->setToolSide(KisStudioToolRail::side);
-        KisSettingsRegistry::writeLater(toolRailToolSizeKey, KisStudioToolRail::side);
-        if (d->toolRailFlat) {
-            d->toolRailFlat = false;
-            KisSettingsRegistry::writeLater(toolRailFlatKey, false);
-        }
-        rail->setPlace(true, QPointF());
-        setToolRailSide(true);
-        commitArrangement();
-    };
-    // the panels on its side go beside it
-    rail->reachChanged = [this]() {
-        Q_FOREACH (KisStudioPanelColumn *column, d->columns()) column->place();
-        updateCanvasInsets();
-    };
-    rail->setFlat(d->toolRailFlat);
-    rail->setPlace(d->toolRailLeft, d->toolRailSpot);
-    rail->setTucked(d->toolRailTucked);
-    d->brushRail = rail;
 }
 
 void KisStudioLayout::createTopBar()
@@ -808,13 +710,15 @@ void KisStudioLayout::placeWindowHandle()
     if (!handle || !pill) return;
     const int height = pill->height();
     QRect place(TopPill::margin, TopPill::margin, height, height);
-    // cap a tool rail in the top left corner, matching its width
-    QWidget *rail = d->brushRail;
+    // cap a box standing in the top left corner, matching its width
     QWidget *area = handle->parentWidget();
-    if (rail && rail->isVisible() && rail->parentWidget() == area && rail->x() <= area->property(leftPillProperty).toInt() + 16
-        && rail->y() < place.bottom() + 24) {
-        place.setLeft(rail->x());
-        place.setWidth(rail->width());
+    for (const QRect &box : KisStudioGroups::boxRects(area)) {
+        if (box.x() > area->property(leftPillProperty).toInt() + 16 || box.y() >= place.bottom() + 24) continue;
+        // one lying along the top is no column to cap
+        if (box.width() > box.height() && box.height() > height) continue;
+        place.setLeft(box.x());
+        place.setWidth(box.width());
+        break;
     }
     if (handle->geometry() != place) handle->setGeometry(place);
     keepAbove(handle);
@@ -1142,8 +1046,7 @@ void KisStudioLayout::peek(const QPoint &global)
     if (d->peeking.isEmpty() && area->rect().adjusted(reach, reach, -reach, -reach).contains(at)) {
         return;
     }
-    // what each edge brings back: the bars at the top, the tool rail and the panels at their sides
-    const bool toolsLeft = d->brushRail && d->brushRail->x() < area->width() / 2;
+    // what each edge brings back: the bars at the top, the groups in a box and the panels at their sides
     struct Edge {
         QWidget *widget;
         bool near;
@@ -1152,12 +1055,17 @@ void KisStudioLayout::peek(const QPoint &global)
         // first, so the top bar is placed beside it: the menu and the window's buttons, the way out of the mode
         {d->windowPill.data(), at.y() < reach},
         {d->topPill.data(), d->topPill && !d->topPill->isAtTop() ? at.y() >= area->height() - reach : at.y() < reach},
-        {d->brushRail.data(), toolsLeft ? at.x() < reach : at.x() >= area->width() - reach},
         {d->panelColumn.data(), d->panelColumn && d->panelColumn->isLeft() ? at.x() < reach : at.x() >= area->width() - reach},
     };
     Q_FOREACH (KisStudioPanelColumn *other, d->columns()) {
         if (other == d->panelColumn) continue;
         edges.append({other, other->panelsShown() && (other->isLeft() ? at.x() < reach : at.x() >= area->width() - reach)});
+    }
+    const QList<QWidget *> boxes = d->floatingGroups ? d->floatingGroups->boxes() : QList<QWidget *>();
+    for (QWidget *box : boxes) {
+        const Qt::Edge side = KisStudioGroups::edgeOf(box);
+        edges.append({box, side == Qt::LeftEdge ? at.x() < reach : side == Qt::RightEdge ? at.x() >= area->width() - reach
+                          : side == Qt::TopEdge ? at.y() < reach : at.y() >= area->height() - reach});
     }
     for (const Edge &edge : edges) {
         QWidget *widget = edge.widget;

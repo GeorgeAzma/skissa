@@ -149,11 +149,13 @@ void KisStudioLayout::positionFlyout()
         if (pill.intersects(global)) global.moveRight(pill.left() - 1 - margin);
     }
     if (d->flyoutAnchor) {
-        // below what opened it, as tall as its contents, beside the tool rail rather than over it
+        // below what opened it, as tall as its contents, beside a group in a box rather than over it
         int left = qMax(area.left() + margin, d->flyoutAnchor->mapToGlobal(QPoint(0, 0)).x());
-        if (QWidget *rail = d->brushRail; rail && rail->isVisible()) {
-            const QRect at(rail->mapToGlobal(QPoint()), rail->size());
-            if (at.left() < left + width && at.right() >= left) {
+        const QWidget *canvas = d->mainWindow->centralWidget();
+        for (const QRect &box : KisStudioGroups::boxRects(canvas)) {
+            const QRect at(canvas->mapToGlobal(box.topLeft()), box.size());
+            // one lying along an edge is over or under it, not beside
+            if (at.width() <= at.height() && at.left() < left + width && at.right() >= left) {
                 left = at.center().x() < area.center().x() ? at.right() + 1 + margin : at.left() - margin - width;
             }
         }
@@ -687,14 +689,6 @@ void KisStudioLayout::setPanelsTucked(bool tucked)
     updateColumns();
 }
 
-void KisStudioLayout::setToolRailTucked(bool tucked)
-{
-    commitArrangement();
-    d->toolRailTucked = tucked;
-    KisSettingsRegistry::writeLater(toolRailHiddenKey, tucked);
-    if (auto *rail = static_cast<RailOverlay *>(d->brushRail.data())) rail->setTucked(tucked);
-}
-
 void KisStudioLayout::setTopBarTucked(bool tucked)
 {
     commitArrangement();
@@ -711,14 +705,6 @@ void KisStudioLayout::setPanelsSide(bool left)
     KisSettingsRegistry::writeLater(panelSideKey, left ? QStringLiteral("left") : QStringLiteral("right"));
     d->arrangement.clear();
     arrangePinned();
-}
-
-void KisStudioLayout::setToolRailSide(bool left)
-{
-    commitArrangement();
-    d->toolRailLeft = left;
-    KisSettingsRegistry::writeLater(toolRailSideKey, left ? QStringLiteral("left") : QStringLiteral("right"));
-    if (auto *rail = static_cast<RailOverlay *>(d->brushRail.data())) rail->setPlace(left, d->toolRailSpot);
 }
 
 void KisStudioLayout::parkPanel(QDockWidget *dock)
@@ -787,14 +773,15 @@ void KisStudioLayout::showStartPage(bool show)
 void KisStudioLayout::placeWelcomePage()
 {
     QWidget *welcome = d->startPage ? static_cast<QWidget *>(d->startPage) : d->mainWindow->findChild<KisWelcomePageWidget *>();
-    QWidget *rail = d->brushRail;
-    if (!welcome || !rail) return;
+    if (!welcome) return;
     QMargins room;
-    if (rail->isVisible()) {
-        const QRect at(rail->mapTo(d->mainWindow, QPoint()), rail->size());
+    const QWidget *canvas = d->mainWindow->centralWidget();
+    for (const QRect &box : KisStudioGroups::boxRects(canvas)) {
+        const QRect at(canvas->mapTo(d->mainWindow, box.topLeft()), box.size());
         const QRect page(welcome->mapTo(d->mainWindow, QPoint()), welcome->size());
-        if (at.center().x() < page.center().x()) room.setLeft(qMax(0, at.right() + 13 - page.left()));
-        else room.setRight(qMax(0, page.right() + 13 - at.left()));
+        if (at.width() > at.height()) continue;
+        if (at.center().x() < page.center().x()) room.setLeft(qMax(room.left(), at.right() + 13 - page.left()));
+        else room.setRight(qMax(room.right(), page.right() + 13 - at.left()));
     }
     if (welcome->contentsMargins() != room) welcome->setContentsMargins(room);
 }

@@ -22,7 +22,7 @@ namespace
 
 bool isOverCanvas(const QWidget *widget)
 {
-    static const QStringList names = {QStringLiteral("studioToolRail"), QStringLiteral("studioPanels"), QStringLiteral("studioFarPanels"),
+    static const QStringList names = {QStringLiteral("studioPanels"), QStringLiteral("studioFarPanels"),
                                       QStringLiteral("studioTopPill"), QStringLiteral("studioWindowPill"), QStringLiteral("studioWindowHandle"),
                                       QStringLiteral("studioCanvasHud"), QStringLiteral("studioUndoArrow")};
     const QString name = widget->objectName();

@@ -6,8 +6,12 @@
 #ifndef KISSTUDIOTOOLRAIL_H
 #define KISSTUDIOTOOLRAIL_H
 
+#include <QAction>
 #include <QIcon>
-#include <QWidget>
+#include <QObject>
+#include <QPointer>
+#include <QStringList>
+#include <QVector>
 
 #include <functional>
 #include <memory>
@@ -19,35 +23,17 @@ class KisStudioItemButton;
 class KisStudioItemCard;
 
 /**
- * The tool rail: tool slots grouped by task, each remembering the variant used
- * last, plus anything from Find dragged onto it or added with its "+". Click
- * between two buttons to add a gap and click a gap to name it. Drag a button
- * along the rail to move it, or off it to remove it. A long press or right
- * click shows the button's card (shortcut, variants).
+ * Knows the tools, for every group and bar that shows them: tool slots, each remembering the variant used last,
+ * pinned brushes and colors. It gives their buttons their look and lights those in use, runs them and shows their
+ * cards; what a group holds and where it stands is KisStudioGroups's.
  */
-class KisStudioToolRail : public QWidget
+class KisStudioToolRail : public QObject
 {
     Q_OBJECT
 public:
-    explicit KisStudioToolRail(KisMainWindow *mainWindow, QWidget *parent = nullptr);
+    explicit KisStudioToolRail(KisMainWindow *mainWindow, QObject *parent = nullptr);
     ~KisStudioToolRail() override;
 
-    /// Adds a widget below the tools, e.g. the color chip
-    void addBottomWidget(QWidget *widget);
-    /// Its tools in a row, lying along the top or bottom of the canvas, or in a column
-    void setFlat(bool flat);
-    bool isFlat() const;
-    /// How many tools side by side: one is a strip, more a grid
-    void setColumns(int columns);
-    int columns() const;
-    /// Folds the tools into more columns than set while the rail, \p height tall as it is, has only \p room for its height
-    void fitTo(int room, const std::function<int()> &height);
-    /// The columns that fit a rail this thick
-    int columnsFor(int thickness) const;
-    /// How large its tools are
-    int toolSide() const;
-    void setToolSide(int side);
-    static constexpr int mostColumns = 6;
     /// A tool's button, square: its usual side, and how small and large one can be made
     static constexpr int side = 40;
     static constexpr int leastSide = 24;
@@ -57,7 +43,18 @@ public:
     /// A color of a palette: a small drop, two in the width of a tool \p side wide
     static void makeSmallDrop(KisStudioItemButton *button, int side = KisStudioToolRail::side);
 
-    /// Appends the item with Find key \p key, unless it is already on the rail
+    /// What the tools group holds at first
+    static QStringList defaultItems();
+    /// What the tool rail held, before it was a group
+    static QStringList itemsBeforeGroups();
+    /// The number keys, for the first nine buttons of the tools group
+    QVector<QPointer<QAction>> numberKeys() const;
+    /// The tools hidden from their slot's card come back
+    void showEveryVariant();
+
+    /// What adding \p key puts in a group: a tool of a slot in no strip comes as that slot, with the tool picked in it
+    QString itemOf(const QString &key);
+    /// Appends the item with Find key \p key to the tools group, unless it is already there
     void addItem(const QString &key);
     bool hasItem(const QString &key) const;
     void removeItem(const QString &key);
@@ -70,28 +67,21 @@ public:
     };
     /// The tool slots this build has, for Find
     QVector<SlotEntry> slotEntries() const;
-    /// Picks the slot's tool, putting the slot back on the rail if it was taken off
+    /// Picks the slot's tool, putting the slot back among the tools if it was taken off
     void pickSlot(const QString &slotId);
-    /// Whether \p key ("slot:…", "tool:…") is the tool in use, on the rail or not
+    /// Whether \p key ("slot:…", "tool:…") is the tool in use, in a strip or not
     bool isInUse(const QString &key) const;
-    /// Rebuilds the buttons, e.g. once the commands they represent exist
+    /// Looks at the tools again, whose buttons are made again
     void refresh();
-    /// Whether an item had no command yet when the buttons were last built
-    bool hasMissingItems() const;
 
     /// "Rectangular Selection Tool" -> "Rectangular Selection"
     static QString toolName(KoToolFactoryBase *factory);
     /// Whether \p controller belongs to this window's active view; tool signals are global
     static bool isOwnController(KisMainWindow *mainWindow, KoCanvasController *controller);
 
-    /// Whether \p key is a tool, brush, shape, color, pattern or gradient, whose buttons the rail keeps in every strip
+    /// Whether \p key is a tool, brush, shape, color, pattern or gradient, whose buttons are dressed here in every strip
     static bool isTool(const QString &key);
 
-    /// Marks where something held at \p pos would go
-    void showDropMark(const QPoint &pos);
-    void hideDropMark();
-    /// Takes in \p items (a group's) at \p pos
-    void takeIn(const QStringList &items, const QPoint &pos);
     /// Gives \p button the look and state of item \p key, a picture of its own at \p pictureSide; false when it isn't there (yet)
     bool dress(KisStudioItemButton *button, const QString &key, int pictureSide);
     /// Lights \p button while \p key is in use
@@ -113,54 +103,12 @@ public:
 Q_SIGNALS:
     /// Another tool, brush or eraser is in use (see isInUse())
     void toolInUseChanged();
-
-protected:
-    bool eventFilter(QObject *watched, QEvent *event) override;
-    void changeEvent(QEvent *event) override;
-    void dragEnterEvent(QDragEnterEvent *event) override;
-    void dragMoveEvent(QDragMoveEvent *event) override;
-    void dragLeaveEvent(QDragLeaveEvent *event) override;
-    void dropEvent(QDropEvent *event) override;
-    void contextMenuEvent(QContextMenuEvent *event) override;
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
-    void enterEvent(QEnterEvent *event) override;
-#else
-    void enterEvent(QEvent *event) override;
-#endif
-    void leaveEvent(QEvent *event) override;
-    void mouseMoveEvent(QMouseEvent *event) override;
-    void mousePressEvent(QMouseEvent *event) override;
-    void resizeEvent(QResizeEvent *event) override;
-    void showEvent(QShowEvent *event) override;
-    void hideEvent(QHideEvent *event) override;
+    /// The buttons are to be made again: a slot's tools were hidden or shown
+    void looksChanged();
 
 private:
-    void rebuild();
-    /// Shows the tools in \p columns
-    void fold(int columns);
     /// Opens a color picker beside \p anchor that gives item \p key its color
     void pickTint(const QString &key, QWidget *anchor, const QColor &now);
-    /// The item whose button's middle is at \p pos, a color dropped there colors it; -1 for none
-    int tintTargetAt(const QPoint &pos) const;
-    /// A rebuild for a new theme is on its way
-    bool m_rebuildingForTheme {false};
-    void updatePlus();
-    int gapAt(const QPoint &pos) const;
-    /// A gap before the item at \p index
-    void insertGap(int index);
-    void clearGap();
-    /// Takes its new size at once (Qt shows new buttons only later): the rail being dragged places itself by it
-    void takeSize();
-    void showIndicator(int itemIndex, int thickness);
-    void startDrag(int index, const QPixmap &pixmap);
-    void setItems(const QStringList &items);
-    int dropIndex(const QPoint &pos) const;
-    /// \p touch: opened by a long press, so it offers what a pointer does by holding between items
-    void showCard(int index, bool touch = false);
-    void showRestoreCard(const QPoint &globalPos);
-    /// The \p n th button from the top (or left), as a click on it unless it is in use
-    void pickButton(int n);
-
     void activateSlot(const QString &slotId);
     void activateTool(const QString &slotId, const QString &toolId);
     void updateActiveSlot();

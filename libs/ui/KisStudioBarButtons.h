@@ -45,6 +45,14 @@ public:
     /// As many tools side by side as fit in \p width; returns how tall that comes out
     int fitWidth(int width);
     int columns() const;
+    /// Its lines run along a group that lies flat, not across one that stands
+    void setFlat(bool flat);
+    /// The number keys pick its buttons in order: it is the tools group
+    void setNumbered(bool numbered);
+    /// The \p n th button, as a click on it unless it is in use
+    void pick(int n);
+    /// Makes the buttons again when some had no command yet; whether it did
+    bool showMissing();
 
     /// Whether \p tool paints with the brush
     static bool paintsWithBrush(const QString &tool);
@@ -95,9 +103,15 @@ public:
 
 Q_SIGNALS:
     void sigItemsChanged();
+    /// Its buttons were made again, maybe of another size
+    void remade();
 
 protected:
+    bool eventFilter(QObject *watched, QEvent *event) override;
     void contextMenuEvent(QContextMenuEvent *event) override;
+    void mouseMoveEvent(QMouseEvent *event) override;
+    void mousePressEvent(QMouseEvent *event) override;
+    void leaveEvent(QEvent *event) override;
     void showEvent(QShowEvent *event) override;
     void dragEnterEvent(QDragEnterEvent *event) override;
     void dragMoveEvent(QDragMoveEvent *event) override;
@@ -106,10 +120,16 @@ protected:
 
 private:
     void rebuild();
-    void startDrag(int index, QWidget *source);
+    /// \p paint: what it is over the picture, if it colors that
+    void startDrag(int index, QWidget *source, const QColor &paint = QColor());
     /// The item at \p index is in the hand: its place stands empty
     void lift(int index);
-    void showCard(int index);
+    /// \p touch: opened by a long press, so it offers what a pointer does by holding between items
+    void showCard(int index, bool touch = false);
+    /// The item after the space between two lines at \p pos, where a press held adds a gap; -1 for none
+    int gapAt(const QPoint &pos) const;
+    void insertGap(int index);
+    void clearGap();
     /// The button whose middle is at \p pos, as its item's index: a color dropped there colors it; -1 for none
     int tintTargetAt(const QPoint &pos) const;
     /// Remakes the buttons and tells whoever shows what is on the bar

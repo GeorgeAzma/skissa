@@ -24,9 +24,11 @@ namespace KisStudioItems
 /// A gap between groups of items, its name after the prefix ("space:Inks")
 inline QString gapPrefix() { return QStringLiteral("space:"); }
 inline QString colorPrefix() { return QStringLiteral("color:"); }
-/// The symmetry switch, whose card is the menu of its modes
 /// The view's zoom and turn, shown as numbers (KisStudioZoomButton)
 inline QString zoomKey() { return QStringLiteral("action:studio_zoom"); }
+/// The current colors: carried, they are the paint under the pointer, and they move only onto a strip
+inline QString colorsKey() { return QStringLiteral("bar:colors"); }
+/// The symmetry switch, whose card is the menu of its modes
 inline QString symmetryKey() { return QStringLiteral("bar:symmetry"); }
 /// What is picked rather than a place to be in: a color, a pattern, a gradient
 bool isPicked(const QString &key);

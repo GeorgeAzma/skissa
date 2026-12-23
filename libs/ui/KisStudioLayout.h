@@ -142,10 +142,8 @@ private:
     int newPanelGroup(const QRect &place);
     KisStudioPanelColumn *createColumn(int group, bool left);
     void setPanelsSide(bool left);
-    void setToolRailSide(bool left);
-    /// Tucked away by tapping their grip: the pinned panels (but not their strip), the tool rail's tools, the top bar
+    /// Tucked away by tapping their grip: the pinned panels (but not their strip), the top bar
     void setPanelsTucked(bool tucked);
-    void setToolRailTucked(bool tucked);
     void setTopBarTucked(bool tucked);
     /// Returns \p dock to the window's dock areas, hidden
     void parkPanel(QDockWidget *dock);
@@ -181,7 +179,7 @@ private:
     QIcon railIcon(QDockWidget *dock) const;
     void showRailContextMenu(const QPoint &pos);
     bool handleRailDrag(QObject *watched, QEvent *event);
-    void createBrushRail();
+    void createToolRail();
     void createTopBar();
     /// Shows only the toolbar entries that matter to the active tool
     void updateContextBar();

@@ -206,18 +206,9 @@ inline QString groupKey(int group, const char *what)
 }
 /// "left" or "right"
 inline const QString panelSideKey = QStringLiteral("StudioLayoutPanelSide");
-inline const QString toolRailSideKey = QStringLiteral("StudioLayoutToolRailSide");
 inline const QString panelsHiddenKey = QStringLiteral("StudioLayoutPanelsTucked");
-inline const QString toolRailHiddenKey = QStringLiteral("StudioLayoutToolRailTucked");
-/// How many tools wide the rail was dragged
-inline const QString toolRailColumnsKey = QStringLiteral("StudioLayoutToolRailColumns");
-/// How large its tools are
-inline const QString toolRailToolSizeKey = QStringLiteral("StudioLayoutToolRailToolSize");
-/// The tool rail lies flat along the top or bottom edge
-inline const QString toolRailFlatKey = QStringLiteral("StudioLayoutToolRailFlat");
 inline const QString topBarHiddenKey = QStringLiteral("StudioLayoutTopBarTucked");
 /// Where each pill was dragged to: "across,down", as shares of the room it has (see shareOf()); across is from its own side
-inline const QString toolRailSpotKey = QStringLiteral("StudioLayoutToolRailSpot");
 inline const QString panelSpotKey = QStringLiteral("StudioLayoutPanelSpot");
 inline const QString farSpotKey = QStringLiteral("StudioLayoutFarPanelSpot");
 inline const QString topBarSpotKey = QStringLiteral("StudioLayoutTopBarSpot");
@@ -652,96 +643,6 @@ inline void paintCornerMark(QPainter &painter, const QRectF &box, qreal round, b
     painter.drawArc(circle, (below ? (right ? 270 : 180) : (right ? 0 : 90)) * 16, 90 * 16);
 }
 
-/// The foreground color over the background color: a click opens the color panel, a click on the background swaps them
-class ColorChip : public QWidget
-{
-public:
-    std::function<void()> openColors;
-    std::function<void()> swapColors;
-    /// A right click: the picker of the color under it (the back one or the front one)
-    std::function<void(bool background)> pickColor;
-
-    explicit ColorChip(QWidget *parent) : QWidget(parent)
-    {
-        setFixedSize(40, 40);
-        setCursor(Qt::PointingHandCursor);
-        setToolTip(i18nc("@info:tooltip the color chip on the tool rail", "Colors\nDrag onto the image: fill\nClick the back one: swap\nRight-click: change it"));
-    }
-
-    void setColors(const QColor &foreground, const QColor &background)
-    {
-        m_foreground = foreground;
-        m_background = background;
-        update();
-    }
-
-protected:
-    void paintEvent(QPaintEvent *) override
-    {
-        QPainter painter(this);
-        painter.setRenderHint(QPainter::Antialiasing, true);
-        QColor border = palette().color(QPalette::WindowText);
-        border.setAlphaF(0.35);
-        painter.setPen(QPen(border, 1));
-        painter.setBrush(m_background);
-        painter.drawEllipse(backgroundRect());
-        // a ring in the window color separates the two even when they are similar
-        painter.setPen(QPen(palette().color(QPalette::Window), 3));
-        painter.setBrush(m_foreground);
-        painter.drawEllipse(foregroundRect());
-        painter.setPen(QPen(border, 1));
-        painter.setBrush(Qt::NoBrush);
-        painter.drawEllipse(foregroundRect().adjusted(-1.5, -1.5, 1.5, 1.5));
-    }
-
-    // a click acts on release, so the press can also start dragging a color onto the canvas
-    void mousePressEvent(QMouseEvent *event) override
-    {
-        m_pressed = event->button() == Qt::LeftButton;
-        m_pressAt = event->pos();
-    }
-
-    void mouseMoveEvent(QMouseEvent *event) override
-    {
-        if (!m_pressed || (event->pos() - m_pressAt).manhattanLength() < KisModernStyle::dragDistance(event)) return;
-        m_pressed = false;
-        KisColorDrop::startDrag(this, onBackground(m_pressAt) ? m_background : m_foreground);
-    }
-
-    void mouseReleaseEvent(QMouseEvent *event) override
-    {
-        if (!m_pressed || event->button() != Qt::LeftButton) return;
-        m_pressed = false;
-        if (onBackground(event->pos())) {
-            if (swapColors) swapColors();
-        } else if (openColors) {
-            openColors();
-        }
-    }
-
-    void contextMenuEvent(QContextMenuEvent *event) override
-    {
-        event->accept();
-        if (pickColor) pickColor(onBackground(event->pos()));
-    }
-
-private:
-    QRectF foregroundRect() const { return QRectF(3, 3, 26, 26); }
-    QRectF backgroundRect() const { return QRectF(17, 17, 20, 20); }
-    /// The circle a point is nearer, measured in each one's radii: the back one's crescent is all its own
-    bool onBackground(const QPoint &pos) const
-    {
-        auto reach = [pos](const QRectF &circle) { return QLineF(circle.center(), pos).length() / (circle.width() / 2); };
-        return reach(backgroundRect()) < reach(foregroundRect());
-    }
-
-    bool m_pressed {false};
-    QPoint m_pressAt;
-
-    QColor m_foreground {Qt::black};
-    QColor m_background {Qt::white};
-};
-
 /// Canvas area properties: how far the pinned panels and top pills cover its edges
 const char *const leftInsetProperty = "studioCanvasLeftInset";
 const char *const rightInsetProperty = "studioCanvasRightInset";
@@ -869,8 +770,6 @@ const char *const leftPillProperty = "studioPanelPillLeft";
 const char *const rightPillProperty = "studioPanelPillRight";
 /// Where the window's handle in the top left corner ends, or 0 while it is hidden
 const char *const handleBottomProperty = "studioWindowHandleBottom";
-/// Where the tool rail is over the canvas area, or empty while it is hidden: the panels keep off it
-const char *const railRectProperty = "studioToolRailRect";
 
 /// Paints \p widget as glass with a rim of opacity \p rim
 inline void paintGlass(QPainter &painter, QWidget *widget, qreal radius, qreal rim)

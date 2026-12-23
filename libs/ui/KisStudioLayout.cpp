@@ -125,16 +125,6 @@ void KisStudioLayout::reloadArrangement()
             parkPanel(dock);
         }
     }
-    // the rail first: the groups keep clear of it where it is now, not where it was
-    if (auto *rail = static_cast<RailOverlay *>(d->brushRail.data())) {
-        rail->setFlat(d->toolRailFlat);
-        if (d->toolRail) {
-            d->toolRail->setColumns(KisConfig(true).readEntry<int>(toolRailColumnsKey, 1));
-            d->toolRail->setToolSide(KisConfig(true).readEntry<int>(toolRailToolSizeKey, KisStudioToolRail::side));
-        }
-        rail->setTucked(d->toolRailTucked);
-        rail->setPlace(d->toolRailLeft, d->toolRailSpot);
-    }
     // the groups take their places, sides and widths again
     d->laneWidths.clear();
     if (d->panelColumn) {
@@ -264,17 +254,21 @@ void KisStudioLayout::keepAbove(QWidget *overlay, Level level)
 
 QRect KisStudioLayout::clearOfOthers(const QWidget *overlay, const QRect &wanted, const QRect &room)
 {
-    static const QStringList pills = {QStringLiteral("studioToolRail"), QStringLiteral("studioPanels"), QStringLiteral("studioFarPanels"),
+    static const QStringList pills = {QStringLiteral("studioPanels"), QStringLiteral("studioFarPanels"),
                                       QStringLiteral("studioTopPill"), QStringLiteral("studioWindowPill"), QStringLiteral("studioWindowHandle")};
     QVector<QRect> taken;
-    // a group has its place among the groups, the older ones first; anything else keeps off them all
+    // a group has its place among the groups, those in a box and then the older ones first; anything else keeps off them
+    // all. The panels keep off a box, not a box off them
     const QVariant own = overlay->property(KisStudioGroups::orderProperty);
+    const bool inBox = own.isValid() && overlay->property(KisStudioGroups::boxProperty).toBool();
     for (QObject *child : overlay->parentWidget()->children()) {
         auto *widget = qobject_cast<QWidget *>(child);
         if (!widget || widget == overlay || widget->isHidden() || widget->property(KisStudioGroups::heldProperty).toBool()) continue;
         const QString name = widget->objectName();
         const QVariant order = widget->property(KisStudioGroups::orderProperty);
-        const bool group = order.isValid() && (!own.isValid() || order.toInt() < own.toInt());
+        const bool box = widget->property(KisStudioGroups::boxProperty).toBool();
+        const bool group = order.isValid() && (!own.isValid() || (box == inBox ? order.toInt() < own.toInt() : box));
+        if (inBox && !group) continue;
         if (!group && !pills.contains(name) && !name.startsWith(QLatin1String("studioPanelGroup"))) continue;
         // a group gliding somewhere is already there
         const QRect target = widget->property("studioTarget").toRect();
@@ -381,12 +375,8 @@ void KisStudioLayout::readArrangement()
     const QString panelSide = cfg.readEntry<QString>(panelSideKey, QString());
     d->panelsLeft = panelSide == QLatin1String("left")
                     || (panelSide.isEmpty() && !d->pinned.isEmpty() && readSet(leftKey).contains(d->pinned));
-    d->toolRailLeft = cfg.readEntry<QString>(toolRailSideKey, QStringLiteral("left")) != QLatin1String("right");
-    d->toolRailSpot = readSpot(toolRailSpotKey);
     d->topBarSpot = readSpot(topBarSpotKey);
     d->panelsTucked = cfg.readEntry<bool>(panelsHiddenKey, false);
-    d->toolRailTucked = cfg.readEntry<bool>(toolRailHiddenKey, false);
-    d->toolRailFlat = cfg.readEntry<bool>(toolRailFlatKey, false);
     d->topBarTucked = cfg.readEntry<bool>(topBarHiddenKey, false);
     d->heights.clear();
     Q_FOREACH (const QString &entry, cfg.readEntry<QStringList>(heightsKey)) {
@@ -591,9 +581,21 @@ void KisStudioLayout::enter()
     // before the start page, which shows how far an update is
     KisSkissaUpdater::addActions(d->mainWindow);
     showStartPage(true);
-    if (!d->floatingGroups) d->floatingGroups = new KisStudioGroups(mainWindow, this);
+    if (!d->floatingGroups) {
+        d->floatingGroups = new KisStudioGroups(mainWindow, this);
+        d->floatingGroups->isPeeking = [this](QWidget *box) { return d->peeking.contains(QPointer<QWidget>(box)); };
+        connect(d->floatingGroups, &KisStudioGroups::boxesMoved, this, [this](bool done) {
+            if (!d->active) return;
+            placeWelcomePage();
+            placeWindowHandle();
+            if (!done) return;
+            // the panels keep off the groups in a box
+            Q_FOREACH (KisStudioPanelColumn *column, d->columns()) column->place();
+            updateCanvasInsets();
+        });
+    }
     createRail();
-    createBrushRail();
+    createToolRail();
     createTopBar();
 
     // the effects and brush pickers, opened at the pointer from Find, a shortcut or the top bar
@@ -1016,9 +1018,6 @@ void KisStudioLayout::leave()
     if (d->rail) {
         d->rail->hide();
     }
-    if (d->brushRail) {
-        d->brushRail->hide();
-    }
     if (d->floatingGroups) d->floatingGroups->setShown(false);
     if (d->topBar) {
         d->topBar->hide();
@@ -1110,16 +1109,10 @@ void KisStudioLayout::normalize()
     if (d->rail) {
         d->rail->setVisible(!railHidden);
     }
-    if (d->brushRail) {
-        d->brushRail->setVisible(!railHidden);
-    }
     if (d->floatingGroups) d->floatingGroups->setShown(!railHidden);
     adoptTopBars();
-    // the rail's commands only exist once the GUI is built, which happens after the rail; this runs at
-    // every setting change, so only then
-    if (d->toolRail && d->toolRail->hasMissingItems()) {
-        d->toolRail->refresh();
-    }
+    // the groups' commands only exist once the GUI is built, which happens after them
+    if (d->floatingGroups) d->floatingGroups->showMissing();
     placeWindowButtons();
     // also on the start page, where the window pill acts as the title bar
     const bool windowShown = !canvasOnly || d->peeking.contains(QPointer<QWidget>(d->windowPill.data()));
@@ -1281,14 +1274,6 @@ bool KisStudioLayout::eventFilter(QObject *watched, QEvent *event)
         QTimer::singleShot(0, this, &KisStudioLayout::normalize);
     }
 
-    if (watched == d->brushRail && d->brushRail) {
-        const QEvent::Type type = event->type();
-        if (type == QEvent::Move || type == QEvent::Resize || type == QEvent::Show || type == QEvent::Hide) {
-            placeWelcomePage();
-            placeWindowHandle();
-        }
-    }
-
     // refit an open flyout once when its contents change size (e.g. options revealed by a checkbox)
     if (event->type() == QEvent::LayoutRequest && d->flyout && !d->flyoutRefit) {
         auto *widget = qobject_cast<QWidget *>(watched);
@@ -1322,7 +1307,7 @@ bool KisStudioLayout::eventFilter(QObject *watched, QEvent *event)
             bool ownCard = false;
             // these have their own cards or menus, as does the canvas's selection bar
             for (QWidget *w = button; w && !ownCard; w = w->parentWidget()) {
-                ownCard = w->inherits("KisStudioToolRail") || w == d->rail || w->property("ownContextMenu").toBool();
+                ownCard = w == d->rail || w->property("ownContextMenu").toBool();
             }
             KisStudioFind *find = d->mainWindow->studioFind();
             if (!ownCard && find && find->showCard(button)) {
@@ -1344,10 +1329,9 @@ bool KisStudioLayout::eventFilter(QObject *watched, QEvent *event)
             const bool inFlyout = widget && d->flyoutWindow && d->flyoutWindow->isVisible()
                                   && d->flyoutWindow->rect().contains(d->flyoutWindow->mapFromGlobal(widget->mapToGlobal(at)));
             const bool onRail = d->rail && widget && (widget == d->rail || d->rail->isAncestorOf(widget));
-            // the chip toggles the tool options itself, and they should follow a tool picked on the tool rail
+            // the chip toggles the tool options itself, and they should follow a tool picked in a group
             const bool onChip = d->toolChip && widget == d->toolChip;
-            const bool pickingTool = d->flyoutAnchor && d->flyoutAnchor == d->toolChip && d->brushRail && widget
-                                     && d->brushRail->isAncestorOf(widget);
+            const bool pickingTool = d->flyoutAnchor && d->flyoutAnchor == d->toolChip && KisStudioGroups::holds(widget);
             if (widget && widget->window() == d->mainWindow && !inFlyout && !onRail && !onChip && !pickingTool) {
                 closeFlyout();
             }

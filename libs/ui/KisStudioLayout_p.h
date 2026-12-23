@@ -26,9 +26,8 @@ struct KisStudioLayout::Private
     /// The strip of panel buttons above the pinned panels
     QPointer<QToolBar> rail;
     QPointer<QToolButton> addPanelButton;
-    /// The tool rail, with the color chip under its tools
-    QPointer<QWidget> brushRail;
     QPointer<KisStudioGroups> floatingGroups;
+    /// Knows the tools, for every group
     QPointer<KisStudioToolRail> toolRail;
     QPointer<QWidget> windowHandle;
     /// Holds the tool chip, the tool options, size and opacity
@@ -93,13 +92,9 @@ struct KisStudioLayout::Private
     QList<QPointer<QWidget>> peeking;
     QPointer<QToolBar> windowBar;
     bool panelsLeft {false};
-    bool toolRailLeft {true};
-    /// Where the tool rail and the top bar were dragged to (see shareOf())
-    QPointF toolRailSpot;
+    /// Where the top bar was dragged to (see shareOf())
     QPointF topBarSpot;
     bool panelsTucked {false};
-    bool toolRailTucked {false};
-    bool toolRailFlat {false};
     bool topBarTucked {false};
     /// Where the bars were when the groups were last placed: the groups keep off them (see barRects)
     QVector<QRect> barsPlacedFor;
