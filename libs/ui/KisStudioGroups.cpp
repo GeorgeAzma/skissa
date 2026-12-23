@@ -307,7 +307,8 @@ public:
     {
         if (group.flat || group.folded || m_pressed || m_held) return;
         const int most = qMin(mostColumns, int(group.items.size()));
-        const int highest = room().height() + height();
+        const QPair<int, int> span = this->span();
+        const int highest = span.second - span.first;
         // each number of columns is tried at most once each way
         for (int i = 0; i < 2 * mostColumns; i++) {
             layout()->activate();
@@ -1106,27 +1107,34 @@ private:
         return at;
     }
 
-    /// Where its corner can go, as offset and extent: clear of the bars and the timeline
+    /// The top and bottom it can reach: clear of the bars and the timeline
+    QPair<int, int> span() const
+    {
+        const QWidget *area = parentWidget();
+        const int bars = area->property(topInsetProperty).toInt();
+        const int below = area->property(bottomInsetProperty).toInt();
+        if (!group.box) return {qMax(10, bars + 6), area->height() - qMax(below, area->property("studioTimelineReach").toInt()) - 6};
+        // and below the window's handle, which stays when the top bar goes elsewhere
+        const int handle = area->property(handleBottomProperty).toInt();
+        return {qMax(bars > 0 ? bars + 6 : boxMargin, handle > 0 ? handle + 6 : 0), area->height() - (below > 0 ? below + 6 : boxMargin)};
+    }
+
+    /// Where its corner can go, as offset and extent
     QRect room() const
     {
         const QWidget *area = parentWidget();
+        const int first = span().first;
+        const int last = span().second;
         if (group.box) {
-            // clear of the bars, and below the window's handle, which stays when the top bar goes elsewhere
-            constexpr int side = 10;
-            const int bars = area->property(topInsetProperty).toInt();
-            const int handle = area->property(handleBottomProperty).toInt();
-            const int first = qMax(bars > 0 ? bars + 6 : side, handle > 0 ? handle + 6 : 0);
-            const int below = area->property(bottomInsetProperty).toInt();
-            const int last = area->height() - (below > 0 ? below + 6 : side);
             // placed as if open, so its grip stays where it was when folded
             const QSize open = group.folded ? size().expandedTo(m_openSize) : size();
-            return QRect(side, first, qMax(0, area->width() - 2 * side - (group.flat ? open.width() : width())),
+            return QRect(boxMargin, first, qMax(0, area->width() - 2 * boxMargin - (group.flat ? open.width() : width())),
                          qMax(0, last - first - (group.flat ? height() : open.height())));
         }
-        const int top = qMax(10, area->property(topInsetProperty).toInt() + 6);
-        const int bottom = qMax(area->property(bottomInsetProperty).toInt(), area->property("studioTimelineReach").toInt());
-        return QRect(6, top, qMax(0, area->width() - 12 - width()), qMax(0, area->height() - bottom - 6 - top - height()));
+        return QRect(6, first, qMax(0, area->width() - 12 - width()), qMax(0, last - first - height()));
     }
+
+    static constexpr int boxMargin = 10;
 
     KisStudioGroups *m_groups;
     DragGrip *m_grip {nullptr};

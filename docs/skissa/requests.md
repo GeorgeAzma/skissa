@@ -47,7 +47,7 @@ Docs:
 
 ## Owner's list, Dec 23 night: everything fundamental, nothing bolted on (owner's words kept)
 
-- [ ] Look through the project and the whole UI for what feels unpolished or like a last minute addition, and make it part of the whole: fundamental, principled, minimal, extremely functional. Judge layout, sizes, looks and whether each thing serves what the artist wants: rare UI not in the face or too big, nothing in an unexpected place or grouped oddly, nothing rigid. Findings in `ui-review.md` (third look). To check in the app: the button that puts a brush back leaves after it is pressed; pictures of a references panel without a button come back as tabs.
+- [ ] Look through the project and the whole UI for what feels unpolished or like a last minute addition, and make it part of the whole: fundamental, principled, minimal, extremely functional. Judge layout, sizes, looks and whether each thing serves what the artist wants: rare UI not in the face or too big, nothing in an unexpected place or grouped oddly, nothing rigid. Findings in `ui-review.md` (third look). To check in the app: the button that puts a brush back leaves after it is pressed. (Seen: pictures of a references panel without a button come back as tabs.)
 - [x] Top bar not overly complicated: "Clip to layers below" makes no sense there with the brush; less used buttons (snap to shapes) live in the brush settings by default.
 - [ ] Groups "are not very polished or powerful": they hold anything (button, widget, brush, tool), and everything in them can be customized, at least resized.
   - Built: a group's corner, and the tool strip's, pulled makes its tiles larger or smaller (24 to 96 px, right click: back); the edge still sets how many side by side.
