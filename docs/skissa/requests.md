@@ -4,7 +4,6 @@ Only what is still open, grouped by area; finished items live in git history and
 
 ## Owner's list, Dec 24 (next; work top to bottom)
 
-- [ ] Brush presets panel, Ctrl+wheel: "scale in a way to not leave any gaps on the sides, so that it kinda scales the amount of columns instead of the actual size of the squares". A turn is one column more or fewer, the tiles always filling the width; the same for palettes and any other grid of tiles.
 - [ ] Color selector: swatches and some icons "look overloaded, I would want it to feel nice". Ideally only the selector shows most of the time, usually 1:1, stretched if the panel is tall; swatches "should earn their place and be in expected place, and only if user wants them, most useful things can stay". Start from what is reached for while painting; the rest comes when asked for. Show the owner a capture of the result.
 - [ ] Groups: snapping, animation, dragging and customizing "work very well and are fundamental and minimal while feeling very good. it should join nicely like lego pieces and place widgets in an expected visually nice way". Go through every join (group to group, to a panel, to a side; items in, out and between) and fix what doesn't feel so (`groups-plan.md`).
 - References: a real mouse drag of a file onto the panel is untested (the drop itself is, by a sent event).

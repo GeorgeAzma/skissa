@@ -49,6 +49,8 @@
 #include <QRegularExpression>
 #include <QLinearGradient>
 #include <QHash>
+#include <QWheelEvent>
+#include <cmath>
 
 #include "KisStudioItemCard.h"
 #include "KisStudioTints.h"
@@ -487,6 +489,19 @@ KisPresetChooser::KisPresetChooser(QWidget *parent)
             SLOT(notifyConfigChanged()));
     // stroke columns follow the list's width
     m_chooser->itemView()->installEventFilter(this);
+    // ...and leave room for its scroll bar only while there is one
+    auto *refit = new QTimer(this);
+    refit->setSingleShot(true);
+    connect(refit, &QTimer::timeout, this, [this]() {
+        if (m_delegate->strokes()) compactStrokeRows();
+    });
+    const auto refitSoon = [refit]() { refit->start(0); };
+    connect(m_chooser->tagFilterModel(), &QAbstractItemModel::modelReset, refit, refitSoon);
+    connect(m_chooser->tagFilterModel(), &QAbstractItemModel::rowsInserted, refit, refitSoon);
+    connect(m_chooser->tagFilterModel(), &QAbstractItemModel::rowsRemoved, refit, refitSoon);
+    connect(m_chooser->tagFilterModel(), &QAbstractItemModel::layoutChanged, refit, refitSoon);
+    // before the chooser's own, which steps squares
+    m_chooser->itemView()->viewport()->installEventFilter(this);
 
     // the size the thumbnails were zoomed to (Ctrl+wheel), kept for the next run
     setIconSize(KisConfig(true).presetIconSize());
@@ -636,11 +651,48 @@ void KisPresetChooser::compactStrokeRows()
     }
     m_chooser->setRowHeight(rowHeight);
     // a little short of the whole width: a row of cells filling it exactly wraps
-    if (columns > 1) m_chooser->setColumnWidth((width - 2) / columns);
+    if (columns > 1) {
+        const int rows = (m_chooser->tagFilterModel()->rowCount() + columns - 1) / columns;
+        const bool scrolls = rows * rowHeight > view->viewport()->height();
+        const int room = scrolls ? width : view->width() - 2 * view->frameWidth();
+        m_chooser->itemView()->setScrolls(scrolls);
+        m_chooser->setColumnWidth((room - 2) / columns);
+    }
+}
+
+void KisPresetChooser::stepStrokeColumns(int steps)
+{
+    QAbstractItemView *view = m_chooser->itemView();
+    const int width = view->width() - 2 * view->frameWidth() - view->style()->pixelMetric(QStyle::PM_ScrollBarExtent, nullptr, view);
+    // the row height at which a stroke is comfortable at a column's width (see compactStrokeRows())
+    const int text = m_delegate->strokeNames() ? 100 : 0;
+    const int rows = 4 + (m_delegate->strokePictures() ? 1 : 0);
+    auto rowHeightFor = [&](int columns) { return (width / columns - text) / rows; };
+    const int columns = m_strokeColumns - steps;
+    int rowHeight = 0;
+    if (m_strokeColumns <= 1 && steps > 0) {
+        // one column already: taller rows
+        rowHeight = qRound(iconSize() * 0.6) + 6 * steps;
+    } else if (m_strokeColumns <= 1 && qRound(iconSize() * 0.6) - 6 > rowHeightFor(2)) {
+        rowHeight = qRound(iconSize() * 0.6) - 6;
+    } else if (columns <= 1) {
+        rowHeight = rowHeightFor(2) + 1;
+    } else {
+        rowHeight = rowHeightFor(columns);
+    }
+    // the shortest row a stroke reads in
+    if (rowHeight < 28 && steps < 0) return;
+    setIconSize(int(std::ceil(qMax(28, rowHeight) / 0.6 - 0.5)));
 }
 
 bool KisPresetChooser::eventFilter(QObject *watched, QEvent *event)
 {
+    if (event->type() == QEvent::Wheel && m_delegate->strokes() && watched == m_chooser->itemView()->viewport()
+        && (static_cast<QWheelEvent *>(event)->modifiers() & Qt::ControlModifier)) {
+        // a turn is a column more or fewer
+        if (const int steps = KisModernStyle::wheelSteps(static_cast<QWheelEvent *>(event), this)) stepStrokeColumns(steps);
+        return true;
+    }
     if (watched == m_chooser->itemView() && event->type() == QEvent::Resize && m_delegate->strokes()) {
         compactStrokeRows();
     }

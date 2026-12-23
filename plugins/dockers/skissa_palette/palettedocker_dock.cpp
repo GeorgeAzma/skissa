@@ -68,6 +68,7 @@ namespace {
 const QString swatchSizeKey = QStringLiteral("StudioPaletteSwatch");
 /// Smaller swatches are hard to hit
 constexpr int smallestSwatch = 10;
+constexpr int defaultSwatch = 20;
 const QString swatchMimeType = QStringLiteral("application/x-krita-palette-swatch");
 /// A recently used color, dragged into the palette: its place in the recent row
 const QString recentMimeType = QStringLiteral("application/x-krita-recent-color");
@@ -197,15 +198,28 @@ public:
             update();
             return;
         }
-        // across the whole panel: as many of the palette's rows side by side as bring a swatch near the size wanted
-        const int blocks = blocksFor(columns, swatchSize());
-        m_cell = qBound(4, width() / (columns * blocks), 48);
-        const int left = (width() - columns * blocks * m_cell) / 2;
+        // across the whole panel, edge to edge: where the width doesn't divide, some swatches are a pixel wider
+        const int across = acrossFor(columns);
+        m_cell = qMax(4, qRound(qreal(width()) / across));
+        auto place = [this, across](int column, int y) {
+            const int left = qRound(qreal(column) * width() / across);
+            return QRect(left, y, qRound(qreal(column + 1) * width() / across) - left, m_cell);
+        };
+        // the palette's own rows, whole and side by side, where they fit across; else its colors one after another
+        const bool rows = across % columns == 0;
         const int headerHeight = fontMetrics().height() + 6;
         const bool canAdd = editable && editable();
 
         int y = 0;
         bool inGlobalGroup = true;
+        // the column the next swatch goes to
+        int at = 0;
+        auto endLine = [&]() {
+            if (at > 0) y += m_cell;
+            at = 0;
+        };
+        // the empty slot after the last swatch, where the palette's rows aren't kept
+        QModelIndex free;
         // the slot a dropped color goes to: after the last swatch of the first group, in a row of its own if it is full
         auto endGlobalGroup = [&]() {
             inGlobalGroup = false;
@@ -214,38 +228,42 @@ public:
             for (int i = 0; i < m_cells.size(); i++) {
                 if (isOccupied(m_cells[i].index)) last = i;
             }
-            if (last + 1 < m_cells.size()) {
+            if (rows && last + 1 < m_cells.size()) {
                 m_next = m_cells[last + 1].rect;
                 m_nextSlot = m_cells[last + 1].index;
-            } else if (m_offering) {
-                // a full palette gets a row for it only while a color is dragged over it
-                m_next = QRect(left, y, m_cell, m_cell);
-                y += m_cell;
+            } else if (free.isValid() || m_offering) {
+                // a full palette gets a place for it only while a color is dragged over it
+                m_next = place(at, y);
+                m_nextSlot = free;
+                if (free.isValid()) m_cells.append({m_nextSlot, m_next});
+                if (++at == across) endLine();
             }
         };
 
-        // the block the next row goes to
-        int block = 0;
-        auto endLine = [&]() {
-            if (block > 0) y += m_cell;
-            block = 0;
-        };
         for (int row = 0; row < m_model->rowCount(); row++) {
             const QModelIndex first = m_model->index(row, 0);
             if (first.data(KisPaletteModel::IsGroupNameRole).toBool()) {
-                endLine();
+                if (rows) endLine();
                 if (inGlobalGroup) endGlobalGroup();
-                m_headers.append({first.data(KisPaletteModel::GroupNameRole).toString(), QRect(left, y, columns * blocks * m_cell, headerHeight)});
+                endLine();
+                m_headers.append({first.data(KisPaletteModel::GroupNameRole).toString(), QRect(0, y, width(), headerHeight)});
                 y += headerHeight;
                 continue;
             }
             for (int column = 0; column < columns; column++) {
-                m_cells.append({QPersistentModelIndex(m_model->index(row, column)), QRect(left + (block * columns + column) * m_cell, y, m_cell, m_cell)});
+                const QModelIndex index = m_model->index(row, column);
+                if (!rows && !isOccupied(index)) {
+                    if (!free.isValid()) free = index;
+                    continue;
+                }
+                free = QModelIndex();
+                m_cells.append({QPersistentModelIndex(index), place(at, y)});
+                if (++at == across) endLine();
             }
-            if (++block == blocks) endLine();
         }
-        endLine();
+        if (rows) endLine();
         if (inGlobalGroup) endGlobalGroup();
+        endLine();
 
         m_contentHeight = y;
         setScroll(m_scroll);
@@ -358,9 +376,11 @@ protected:
         if (event->modifiers() & Qt::ControlModifier) {
             const int columns = m_model->colorSet() ? m_model->columnCount() : 0;
             const int steps = columns > 0 ? KisModernStyle::wheelSteps(event, this) : 0;
-            const int blocks = steps ? blocksFor(columns, swatchSize()) - steps : 0;
-            if (blocks >= 1 && width() / (columns * blocks) >= smallestSwatch) {
-                KisSettingsRegistry::writeLater(swatchSizeKey, width() / (columns * blocks));
+            const int across = steps ? acrossFor(columns) - steps : 0;
+            if (across >= 1 && width() / across >= smallestSwatch) {
+                KisSettingsRegistry::writeLater(sizeKey(), qRound(qreal(width()) / across));
+                m_across = across;
+                m_acrossWidth = width();
                 relayout();
             }
             event->accept();
@@ -557,16 +577,23 @@ private:
         return QRect();
     }
 
-    static int swatchSize()
+    /// Each palette keeps the size of its own swatches
+    QString sizeKey() const
     {
-        return KisConfig(true).readEntry<int>(swatchSizeKey, 20);
+        return swatchSizeKey + QLatin1Char(' ') + (m_model->colorSet() ? m_model->colorSet()->name() : QString());
     }
 
-    /// How many of the palette's rows of \p columns stand side by side for swatches about \p size large
-    int blocksFor(int columns, int size) const
+    /// How many swatches go side by side: as last turned to, or as many of the palette's rows of \p columns as fit
+    int acrossFor(int columns) const
     {
-        const int most = qMax(1, width() / (columns * smallestSwatch));
-        return qBound(1, qRound(qreal(width()) / (columns * qMax(smallestSwatch, size))), most);
+        const QString key = sizeKey();
+        if (m_across > 0 && m_acrossWidth == width() && m_acrossKey == key) return m_across;
+        const int size = KisConfig(true).readEntry<int>(key, 0);
+        m_acrossKey = key;
+        m_acrossWidth = width();
+        if (size > 0) m_across = qBound(1, qRound(qreal(width()) / size), qMax(1, width() / smallestSwatch));
+        else m_across = columns * qBound(1, qRound(qreal(width()) / (columns * defaultSwatch)), qMax(1, width() / (columns * smallestSwatch)));
+        return m_across;
     }
 
     void setScroll(int scroll)
@@ -626,6 +653,10 @@ private:
     bool m_offering {false};
     QPersistentModelIndex m_nextSlot;
     int m_cell {20};
+    /// Swatches side by side, and the width and palette that was found for
+    mutable int m_across {0};
+    mutable int m_acrossWidth {0};
+    mutable QString m_acrossKey;
     int m_contentHeight {0};
     int m_scroll {0};
     QRgb m_current {0};

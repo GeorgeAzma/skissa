@@ -69,6 +69,8 @@ public Q_SLOTS:
     void updateViewSettings();
     /// Stroke rows, shorter than the zoom: the name is on the stroke
     void compactStrokeRows();
+    /// Strokes \p steps columns fewer (or more, below 0), the rows as tall as fits them
+    void stepStrokeColumns(int steps);
 
     /// sets the icon size. Used by slider in view menu
     void setIconSize(int newSize);

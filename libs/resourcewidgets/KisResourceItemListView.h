@@ -49,6 +49,9 @@ public:
     /// In a grid of squares, which always fills the width: the size that shows \p steps fewer columns than \p length does
     int steppedLength(int length, int steps) const;
 
+    /// Whether a grid is taller than the view: only then is room kept for a scroll bar
+    void setScrolls(bool scrolls);
+
     void doItemsLayout() override;
 
     void setFixedToolTipThumbnailSize(const QSize &size);
@@ -83,6 +86,7 @@ protected:
 private:
     int columnsFor(int length) const;
     void fillWidth();
+    void setIndent(int left);
     void resizeEvent(QResizeEvent *event) override;
     void wheelEvent(QWheelEvent *event) override;
 

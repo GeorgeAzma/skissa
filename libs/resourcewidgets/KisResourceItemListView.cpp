@@ -87,6 +87,7 @@ KisResourceItemListView::~KisResourceItemListView()
 void KisResourceItemListView::setListViewMode(ListViewMode viewMode)
 {
     m_d->viewMode = viewMode;
+    if (viewMode != ListViewMode::IconGrid) setIndent(0);
 
     auto restoreScrollbar = [&, this] () {
         horizontalScrollBar()->setStyleSheet(m_d->prev_scrollbar_style);
@@ -140,6 +141,7 @@ void KisResourceItemListView::setItemSize(QSize size)
             fillWidth();
             break;
         }
+        setIndent(0);
         setGridSize(size);
         setIconSize(size);
         break;
@@ -174,9 +176,29 @@ void KisResourceItemListView::fillWidth()
     const int room = all - (scrolls ? style()->pixelMetric(QStyle::PM_ScrollBarExtent, nullptr, this) : 0);
     // a little short of the whole width: a row of cells filling it exactly wraps
     const int side = qMax(8, (room - 1) / columns);
+    // what the columns can't share out is kept off both sides alike
+    const int left = qMax(0, room - side * columns) / 2;
+    setIndent(left);
+    setScrolls(scrolls);
     const QSize cell(side, side);
     if (gridSize() != cell) setGridSize(cell);
     if (iconSize() != cell) setIconSize(cell);
+}
+
+void KisResourceItemListView::setIndent(int left)
+{
+    // the top may be somebody else's
+    QMargins margins = viewportMargins();
+    if (margins.left() == left) return;
+    margins.setLeft(left);
+    setViewportMargins(margins);
+}
+
+void KisResourceItemListView::setScrolls(bool scrolls)
+{
+    // Qt wraps a grid as if the scroll bar were there, unless there can be none
+    const Qt::ScrollBarPolicy policy = scrolls ? Qt::ScrollBarAsNeeded : Qt::ScrollBarAlwaysOff;
+    if (verticalScrollBarPolicy() != policy) setVerticalScrollBarPolicy(policy);
 }
 
 int KisResourceItemListView::steppedLength(int length, int steps) const
