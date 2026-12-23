@@ -9,6 +9,7 @@ Only what is still open, grouped by area; finished items live in git history and
 - [ ] Groups: snapping, animation, dragging and customizing "work very well and are fundamental and minimal while feeling very good. it should join nicely like lego pieces and place widgets in an expected visually nice way". Go through every join (group to group, to a panel, to a side; items in, out and between) and fix what doesn't feel so (`groups-plan.md`).
 - References: a real mouse drag of a file onto the panel is untested (the drop itself is, by a sent event).
 - [ ] "you know how we have blending brush, eraser brush and regular brush? should they be just one brush? or should they be some kind of customizable subgroup or something like in CSP? I want a system that is most convenient and minimal." A design question: answer with a proposal first (`tools-plan.md`), build on the owner's yes.
+  - Talked through Dec 24: the owner likes erasing as a transparent color, as in Clip Studio ("maybe erase mode should be a color selector thing"), in place of the eraser brush. "Water" (any brush blends) is dropped: not every brush can blend, so blenders stay ordinary brushes. No special hand gestures: keys that can be put on anything, held to switch for a moment, do that. Missing for it: a brush's own key (`KisStudioBrushKeys`) held does not go back to the brush before (`KisStudioHoldKeys::revert` knows only tools and switches). Build on the owner's yes.
 
 ## Owner's list, Dec 23 evening (work top to bottom; the owner's words kept)
 
