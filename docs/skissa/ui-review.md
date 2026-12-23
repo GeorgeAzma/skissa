@@ -20,6 +20,18 @@ November's list is done: shape and selection sizes, the line tool's help and "Sn
 
 What only looks wrong in the photos: dialogs on black with white fields (glass without its canvas), retired panels and empty tool cards (the tour opens what the Studio never does), earlier panels through glass, the text tool's card as noise.
 
+## Third look (Dec 23, from the photos and the running app)
+
+The question for each thing: whose is it, how often is it reached for, and is it already somewhere else?
+
+- **One home for each thing.** Clip to layers below stood on the top bar and in the layers panel, Shapes on the bar and in the brush editor (and showed for the rectangle tool, where it does nothing). A bar button is for what is turned on and off between strokes; a layer's things are with the layers, a brush's with the brush. *(done)*
+- **A button that can't do anything isn't there.** Putting a brush back shows only while there is something to put back. *(done)*
+- **One name in a list for one thing.** Further references panels were listed as References 2 to 4. *(done: one entry; a second panel comes from dragging a picture out)*
+- **On and off look the same everywhere.** The Stroke page had checkboxes, the grid page switches. *(the Stroke page done)* Left: the text tool, crop and Krita's forms behind a tool's chip.
+- **A heading is for telling groups apart.** The brush picker wrote "Other" over all the brushes there are. *(done)*
+- **The fill bar is the longest left:** six kinds of fill, three ways to pick the area, a reference switch, then the paint buttons, about 17 in all. Kinds of fill are one choice: one button picturing the kind in use, the others behind it. Waits for the owner, since it hides what is one click now.
+- **The effects list shows a favorite twice,** on top and in its group. Kept: the group is where it is looked for by what it does.
+
 ## Plans weighed
 
 - **Unified bar:** one kind of strip that holds anything (tools, brushes, colors, patterns, commands, switches) and can be a column, a row or a square grid by dragging its edge. The rail, the top bar and the zoom pill are three cases of it: same items (`StudioRailItems` keys), same card, same pin/unpin, same colors. Steps: share `RailButton` and `BarButton` as one button; let a strip lay out in N columns from its width; let any strip take any item kind; then let the artist make new strips (drag an item off onto the canvas). Primary places stay where they are by default.

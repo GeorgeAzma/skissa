@@ -749,9 +749,9 @@ int KisStudioToolRail::columnsFor(int thickness)
     return qBound(1, qRound(qreal(thickness + KisModernStyle::space1) / (railSide + KisModernStyle::space1)), mostColumns);
 }
 
-void KisStudioToolRail::makeSmallDrop(KisStudioItemButton *button)
+void KisStudioToolRail::makeSmallDrop(KisStudioItemButton *button, int side)
 {
-    constexpr int drop = (railSide - KisModernStyle::space1) / 2;
+    const int drop = (side - KisModernStyle::space1) / 2;
     button->setFixedSize(drop, drop);
     button->setIconSize(QSize(drop + 4, drop + 4));
     button->showsKey = false;

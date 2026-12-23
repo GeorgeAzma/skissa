@@ -43,6 +43,14 @@ Selection, Push, line art:
 Docs:
 - [ ] Update what is outdated.
 
+## Owner's list, Dec 23 night: everything fundamental, nothing bolted on (owner's words kept)
+
+- [ ] Look through the project and the whole UI for what feels unpolished or like a last minute addition, and make it part of the whole: fundamental, principled, minimal, extremely functional. Judge layout, sizes, looks and whether each thing serves what the artist wants: rare UI not in the face or too big, nothing in an unexpected place or grouped oddly, nothing rigid. Findings in `ui-review.md`.
+- [x] Top bar not overly complicated: "Clip to layers below" makes no sense there with the brush; less used buttons (snap to shapes) live in the brush settings by default.
+- [ ] Groups "are not very polished or powerful": they hold anything (button, widget, brush, tool), and everything in them can be customized, at least resized.
+- [ ] No side bar as an idea of its own: a group that works pretty much the same way (step 6 of `groups-plan.md`; the owner has now asked for it).
+- [x] Search shows "References" and "References 2": one References panel there, a second one still possible when wanted, without it being listed.
+
 ## Next, by importance (Dec 23)
 1. Groups (`groups-plan.md`): steps 1 to 5 are built. The zoom pill is a group since Dec 23 (step 6's first part). Left of step 6: the rail and the top bar, with tool bars as item groups; the owner finds them slightly unprincipled too. To watch: a button dragged with a real mouse or pen (tests start the drag from a real press but carry it by messages).
 

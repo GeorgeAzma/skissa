@@ -33,12 +33,14 @@ public:
 
     /// Shows the buttons that apply to the active tool (the brush's own only with the tools that use it)
     void updateForTool();
+    /// Shows the button that puts the brush back once there is something to put back
+    void followBrush();
     QStringList items() const;
     void setItems(const QStringList &items);
     /// Keeps what a floating group holds, which has no setting of its own
     std::function<void(const QStringList &items)> store;
-    /// What a floating group shows: \p items, \p columns tools side by side
-    void show(const QStringList &items, int columns);
+    /// What a floating group shows: \p items, \p columns tools side by side, each \p side wide (0: as they are)
+    void show(const QStringList &items, int columns, int side = 0);
     using QWidget::show;
     /// As many tools side by side as fit in \p width; returns how tall that comes out
     int fitWidth(int width);

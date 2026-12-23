@@ -144,7 +144,7 @@ KisStudioPicker::Source panelsSource(KisMainWindow *mainWindow, const KisStudioP
         QHash<QString, QDockWidget *> result;
         if (!window) return result;
         Q_FOREACH (QDockWidget *dock, window->dockWidgets()) {
-            // a spare panel (a further references panel with nothing in it) is offered only once it holds something
+            // a spare panel (a further references panel) is made by dragging a picture out, never picked from a list
             if (!dock->objectName().isEmpty() && !KisStudioPanelPicker::isRetired(dock->objectName()) && !dock->windowTitle().isEmpty()
                 && !dock->property("studioSpare").toBool()) {
                 result.insert(dock->objectName(), dock);
@@ -165,7 +165,7 @@ KisStudioPicker::Source panelsSource(KisMainWindow *mainWindow, const KisStudioP
         return ids;
     };
     source.otherGroups = [allIds = source.allIds](const QStringList &pinned) {
-        KisStudioPicker::Group group{i18nc("panels group: the ones not on the rail", "More panels"), {}};
+        KisStudioPicker::Group group{i18nc("panels group: the ones without a button", "More panels"), {}};
         Q_FOREACH (const QString &id, allIds()) {
             if (!pinned.contains(id)) group.ids << id;
         }
@@ -206,7 +206,7 @@ KisStudioPicker::Source panelsSource(KisMainWindow *mainWindow, const KisStudioP
     // the strip is the list: a panel picked joins it, one dragged off it leaves
     source.stars = false;
     source.tileSize = tileSize;
-    source.yoursTitle = i18nc("panels group: the ones on the rail", "On the rail");
+    source.yoursTitle = i18nc("panels group: the ones with a button", "Your panels");
     source.searchPlaceholder = i18nc("@info:placeholder", "Search panels");
     return source;
 }

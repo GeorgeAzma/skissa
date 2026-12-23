@@ -49,6 +49,7 @@
 #include <KisProfile.h>
 #include <KisViewManager.h>
 #include <kis_canvas_resource_provider.h>
+#include <kis_config.h>
 
 namespace
 {
@@ -141,6 +142,17 @@ public:
     }
 
     bool hasPictures() const { return !m_paths.isEmpty(); }
+
+    /// Every picture of the references panel \p from, as tabs at \p at or after the others
+    bool takeAll(QDockWidget *from, int at = -1)
+    {
+        auto *view = from ? static_cast<ReferencesView *>(from->findChild<QWidget *>(QStringLiteral("SkissaReferencesView"))) : nullptr;
+        if (!view || view == this) return false;
+        QStringList paths;
+        while (view->hasPictures()) paths << view->take(0);
+        add(paths, at);
+        return true;
+    }
 
 protected:
     QRect tabRect(int index) const
@@ -652,12 +664,7 @@ private:
         QDockWidget *own = ownPanel();
         KisMainWindow *window = own ? qobject_cast<KisMainWindow *>(own->window()) : nullptr;
         QDockWidget *from = window ? window->dockWidget(panel) : nullptr;
-        auto *view = from ? static_cast<ReferencesView *>(from->findChild<QWidget *>(QStringLiteral("SkissaReferencesView"))) : nullptr;
-        if (!view || view == this) return false;
-        QStringList paths;
-        while (view->hasPictures()) paths << view->take(0);
-        add(paths, at - first());
-        return true;
+        return takeAll(from, at - first());
     }
 
     QDockWidget *ownPanel() const
@@ -886,8 +893,8 @@ class ReferencesDock : public QDockWidget
 {
 public:
     explicit ReferencesDock(int number)
-        : QDockWidget(number == 1 ? i18nc("@title:window pictures to look at while drawing", "References")
-                                  : i18nc("@title:window a further panel of pictures to look at, its number", "References %1", number))
+        : QDockWidget(i18nc("@title:window pictures to look at while drawing", "References"))
+        , m_number(number)
     {
         auto *page = new QWidget(this);
         auto *layout = new QVBoxLayout(page);
@@ -896,14 +903,37 @@ public:
         layout->addWidget(view);
         setWidget(page);
         if (number > 1) {
-            // a further panel is offered (in the panel list, in Find) only while it holds pictures
-            view->changed = [this](bool any) {
-                setProperty("studioSpare", !any);
-                toggleViewAction()->setVisible(any);
-            };
+            // the panel list and Find know one References; a further one comes from dragging a picture out of it
+            setProperty("studioSpare", true);
+            // Krita's own layout has no other way back to one that holds pictures
+            view->changed = [this](bool any) { toggleViewAction()->setVisible(any); };
             view->changed(view->hasPictures());
         }
     }
+
+protected:
+    void showEvent(QShowEvent *event) override
+    {
+        QDockWidget::showEvent(event);
+        // deferred: the panels may still be on their way to their places
+        if (m_number == 1) QTimer::singleShot(0, this, [this]() { takeBack(); });
+    }
+
+private:
+    /// Pictures of further panels that no button leads to any more come back here as tabs
+    void takeBack()
+    {
+        auto *window = qobject_cast<KisMainWindow *>(this->window());
+        auto *view = static_cast<ReferencesView *>(findChild<QWidget *>(QStringLiteral("SkissaReferencesView")));
+        if (!window || !view || !KisConfig(true).readEntry("StudioLayoutActive", true)) return;
+        const QStringList buttons = KisConfig(true).readEntry<QStringList>("StudioLayoutPanels", QStringList());
+        for (int number = 2; number <= panelCount; number++) {
+            QDockWidget *dock = window->dockWidget(panelId(number));
+            if (dock && dock->isHidden() && !buttons.contains(panelId(number))) view->takeAll(dock);
+        }
+    }
+
+    const int m_number;
 };
 
 class ReferencesDockFactory : public KoDockFactoryBase

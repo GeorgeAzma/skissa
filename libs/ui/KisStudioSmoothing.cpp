@@ -9,7 +9,6 @@
 #include "KisStudioTools.h"
 
 #include <QAction>
-#include <QCheckBox>
 #include <QHBoxLayout>
 #include <QMenu>
 #include <QPainter>
@@ -710,14 +709,27 @@ void KisStudioStrokePage::rebuild()
         d->layout->addWidget(row);
         return row;
     };
-    auto addSwitch = [this](const QString &name, const QString &tip, bool on, std::function<void(bool)> apply) {
-        auto *box = new QCheckBox(name, this);
-        box->setFocusPolicy(Qt::NoFocus);
-        box->setChecked(on);
-        box->setToolTip(tip);
-        connect(box, &QCheckBox::toggled, this, apply);
-        d->layout->addWidget(box);
-        return box;
+    // on or off, following \p action when it is one
+    auto addSwitch = [this](const QString &name, const QString &tip, bool on, std::function<void(bool)> apply, QAction *action = nullptr) {
+        auto *row = new KisStudioChips(this);
+        row->setSwitches(true);
+        auto show = [row, name, tip](bool on) {
+            KisStudioChips::Chip chip;
+            chip.text = name;
+            chip.toolTip = tip;
+            chip.on = on;
+            row->setProperty("on", on);
+            row->setChips({chip});
+        };
+        show(on);
+        connect(row, &KisStudioChips::clicked, this, [row, apply, show](int index) {
+            if (index != 0) return;
+            const bool next = !row->property("on").toBool();
+            show(next);
+            apply(next);
+        });
+        if (action) connect(action, &QAction::toggled, row, show);
+        d->layout->addWidget(row);
     };
 
     if (options) {
@@ -820,14 +832,12 @@ void KisStudioStrokePage::rebuild()
 
     // a stroke held still at its end becomes a clean shape
     if (QAction *shapes = d->mainWindow ? d->mainWindow->actionCollection()->action(QStringLiteral("stroke_shapes")) : nullptr) {
-        QCheckBox *box = addSwitch(i18nc("strokes become clean shapes", "Shapes"), shapes->toolTip(), shapes->isChecked(),
-                                   [shapes](bool on) { shapes->setChecked(on); });
-        connect(shapes, &QAction::toggled, box, &QCheckBox::setChecked);
+        addSwitch(i18nc("strokes become clean shapes", "Shapes"), shapes->toolTip(), shapes->isChecked(),
+                  [shapes](bool on) { shapes->setChecked(on); }, shapes);
     }
     if (QAction *inside = d->mainWindow ? d->mainWindow->actionCollection()->action(QStringLiteral("stroke_inside_lines")) : nullptr) {
-        QCheckBox *box = addSwitch(i18nc("a stroke keeps to the area of the line art it starts in", "Stay inside the lines"), inside->toolTip(),
-                                   inside->isChecked(), [inside](bool on) { inside->setChecked(on); });
-        connect(inside, &QAction::toggled, box, &QCheckBox::setChecked);
+        addSwitch(i18nc("a stroke keeps to the area of the line art it starts in", "Stay inside the lines"), inside->toolTip(),
+                  inside->isChecked(), [inside](bool on) { inside->setChecked(on); }, inside);
     }
 
     if (guides) {

@@ -1302,6 +1302,7 @@ KisStudioPicker::KisStudioPicker(const Source &source, const QString &current, c
             return top + perColumn * m.cellHeight;
         };
         auto header = [&](const QString &title, int x, int y, int w, int list = -1) {
+            if (title.isEmpty()) return y;
             d->headers << Header{title, QRect(x, y, w, headerHeight), list};
             return y + headerHeight;
         };
@@ -1378,7 +1379,8 @@ KisStudioPicker::KisStudioPicker(const Source &source, const QString &current, c
                 // the user's groups are all the groups there are: what none of them holds comes last
                 QStringList rest;
                 Q_FOREACH (const Group &group, d->source.otherGroups(d->pinned + d->grouped())) rest << group.ids;
-                if (!rest.isEmpty()) groups << Group{i18nc("picker group of what is in no other", "Other"), rest, QString()};
+                // all there is needs no name
+                if (!rest.isEmpty()) groups << Group{y > 0 ? i18nc("picker group of what is in no other", "Other") : QString(), rest, QString()};
             }
             if (tiles) {
                 if (y > 0) y += 8;

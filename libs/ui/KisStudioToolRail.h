@@ -49,8 +49,8 @@ public:
     static constexpr int side = 40;
     /// A strip this many tools wide has room for a value as a slider
     static constexpr int sliderColumns = 3;
-    /// A color of a palette: a small drop, two in a tool's width
-    static void makeSmallDrop(KisStudioItemButton *button);
+    /// A color of a palette: a small drop, two in the width of a tool \p side wide
+    static void makeSmallDrop(KisStudioItemButton *button, int side = KisStudioToolRail::side);
 
     /// Appends the item with Find key \p key, unless it is already on the rail
     void addItem(const QString &key);

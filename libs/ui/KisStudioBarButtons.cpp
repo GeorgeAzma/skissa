@@ -11,6 +11,7 @@
 #include "KisStudioControls.h"
 #include "KisSettingsRegistry.h"
 #include "KisViewManager.h"
+#include "kis_canvas_resource_provider.h"
 #include "kis_paintop_box.h"
 #include "widgets/KisStudioValueRow.h"
 
@@ -31,7 +32,10 @@
 #include <kactioncollection.h>
 #include <KConfigGroup>
 #include <KSharedConfig>
+#include <brushengine/KisPaintOpPresetUpdateProxy.h>
+#include <brushengine/kis_paintop_preset.h>
 #include <kis_config.h>
+#include <kis_signal_auto_connection.h>
 #include <klocalizedstring.h>
 
 #include "KisMainWindow.h"
@@ -50,17 +54,15 @@ namespace
 {
 
 const QString itemsKey = QStringLiteral("StudioBarItems");
-/// Clipping to the layers below (KisStudioLayout makes it)
-const QString clipItem = QStringLiteral("action:studio_clip_below");
 const QString symmetryItem = KisStudioItems::symmetryKey();
-const QString shapesItem = QStringLiteral("action:stroke_shapes");
 const QString brushEditorItem = QStringLiteral("action:show_brush_editor");
+const QString reloadItem = QStringLiteral("action:reload_preset_action");
 
 QStringList defaultItems()
 {
-    // the brush editor opens from the brush's chip, before these
-    return {symmetryItem, shapesItem, QStringLiteral("action:erase_action"), QStringLiteral("action:preserve_alpha"), clipItem,
-            QStringLiteral("action:reload_preset_action")};
+    // what is turned on and off between strokes; the rest of the brush is in its editor (its chip, before these), and
+    // what belongs to a layer in the layers panel
+    return {symmetryItem, QStringLiteral("action:erase_action"), QStringLiteral("action:preserve_alpha"), reloadItem};
 }
 
 /// A look at the picture (flipped, in grays, blurred) shows as its \p button is pressed: let go quickly it stays, held it
@@ -133,7 +135,12 @@ struct KisStudioBarButtons::Private {
     QHBoxLayout *row {nullptr};
     KisStudioStripLayout *grid {nullptr};
     int columns {1};
+    /// A tile's side in the grid
+    int side {KisStudioToolRail::side};
     QStringList items;
+    /// The brush in use, followed for the button that puts it back
+    KisSignalAutoConnectionsStore brushConnections;
+    bool wasChanged {false};
     QList<QWidget *> widgets;
     QList<int> widgetItem;
     /// The item in the hand; -1: none
@@ -158,7 +165,22 @@ struct KisStudioBarButtons::Private {
         return KisStudioToolRail::isTool(key) || key == symmetryItem || key.startsWith(KisStudioItems::gapPrefix()) || resolve(key, &item);
     }
 
-    int iconSide() const { return grid ? 22 : 20; }
+    KisPaintOpPresetSP brush() const
+    {
+        KisViewManager *view = mainWindow->viewManager();
+        return view && view->canvasResourceProvider() ? view->canvasResourceProvider()->currentPreset() : KisPaintOpPresetSP();
+    }
+
+    /// Whether the brush differs from how it was saved
+    bool brushChanged() const
+    {
+        const KisPaintOpPresetSP preset = brush();
+        return preset && preset->isDirty();
+    }
+
+    int iconSide() const { return grid ? side * 22 / KisStudioToolRail::side : 20; }
+    /// How thick the grid is, \p across tiles wide
+    int thicknessOf(int across) const { return across * (side + KisModernStyle::space1) - KisModernStyle::space1; }
 
     QStringList defaults() const { return place == TopBar ? defaultItems() : QStringList(); }
 
@@ -227,15 +249,13 @@ KisStudioBarButtons::KisStudioBarButtons(KisMainWindow *mainWindow, QWidget *par
         cfg.writeEntry("StudioBarBrushEditorRetired", true);
         if (d->items.removeAll(brushEditorItem) && cfg.readEntry(itemsKey, QString()).size()) cfg.writeEntry(itemsKey, d->items);
     }
-    // clipping, beside alpha lock, offered once to a bar arranged before it
-    if (place == TopBar && !KisConfig(true).readEntry("StudioBarClipOffered", false)) {
+    // clipping (a layer's, in the layers panel) and shapes (in the brush editor, Stroke) leave a saved bar once, and
+    // stay if put back
+    if (place == TopBar && !KisConfig(true).readEntry("StudioBarSimplified", false)) {
         KisConfig cfg(false);
-        cfg.writeEntry("StudioBarClipOffered", true);
-        if (!d->items.contains(clipItem) && cfg.readEntry(itemsKey, QString()).size()) {
-            const int lock = d->items.indexOf(QStringLiteral("action:preserve_alpha"));
-            d->items.insert(lock >= 0 ? lock + 1 : d->items.size(), clipItem);
-            cfg.writeEntry(itemsKey, d->items);
-        }
+        cfg.writeEntry("StudioBarSimplified", true);
+        const int removed = d->items.removeAll(QStringLiteral("action:studio_clip_below")) + d->items.removeAll(QStringLiteral("action:stroke_shapes"));
+        if (removed && cfg.readEntry(itemsKey, QString()).size()) cfg.writeEntry(itemsKey, d->items);
     }
     // an undo or redo of the buttons
     connect(KisSettingsRegistry::instance(), &KisSettingsRegistry::valueChanged, this, [this](const QString &id) {
@@ -252,6 +272,15 @@ KisStudioBarButtons::KisStudioBarButtons(KisMainWindow *mainWindow, QWidget *par
     connect(mainWindow, &KisMainWindow::themeChanged, this, [this]() { QTimer::singleShot(0, this, &KisStudioBarButtons::rebuild); });
     if (KoToolManager *tools = KisStudioTools::manager(mainWindow)) {
         connect(tools, &KoToolManager::changedTool, this, &KisStudioBarButtons::updateForTool);
+    }
+    if (KisViewManager *view = place == TopBar ? mainWindow->viewManager() : nullptr) {
+        connect(view->canvasResourceProvider(), &KisCanvasResourceProvider::sigPaintOpPresetChanged, this,
+                [this]() { QTimer::singleShot(0, this, &KisStudioBarButtons::followBrush); });
+        // put back, the brush says nothing of it
+        if (QAction *reload = mainWindow->actionCollection()->action(QStringLiteral("reload_preset_action"))) {
+            connect(reload, &QAction::triggered, this, [this]() { QTimer::singleShot(0, this, &KisStudioBarButtons::followBrush); });
+        }
+        followBrush();
     }
     if (KisPaintopBox *box = mainWindow->viewManager() ? mainWindow->viewManager()->paintOpBox() : nullptr) {
         connect(box, &KisPaintopBox::sigOptionWidgetChanged, this, [this]() {
@@ -286,10 +315,12 @@ void KisStudioBarButtons::setItems(const QStringList &items)
     changed();
 }
 
-void KisStudioBarButtons::show(const QStringList &items, int columns)
+void KisStudioBarButtons::show(const QStringList &items, int columns, int side)
 {
     columns = qMax(1, columns);
-    if (items == d->items && columns == d->columns) return;
+    if (side <= 0) side = d->side;
+    if (items == d->items && columns == d->columns && side == d->side) return;
+    d->side = side;
     const bool others = items != d->items;
     d->items = items;
     d->columns = columns;
@@ -305,7 +336,7 @@ int KisStudioBarButtons::columns() const
 
 int KisStudioBarButtons::fitWidth(int width)
 {
-    show(d->items, (width + KisModernStyle::space1) / (KisStudioToolRail::side + KisModernStyle::space1));
+    show(d->items, (width + KisModernStyle::space1) / (d->side + KisModernStyle::space1), d->side);
     return d->layout->sizeHint().height();
 }
 
@@ -363,7 +394,7 @@ void KisStudioBarButtons::rebuild()
     if (rail) connect(rail, &KisStudioToolRail::toolInUseChanged, this, &KisStudioBarButtons::showInUse, Qt::UniqueConnection);
     // a grid is no wider than what is in it, unless something fills a line
     const int columns = hasWide() ? d->columns : qBound(1, d->columns, qMax(1, int(d->items.size())));
-    const int thickness = columns * (KisStudioToolRail::side + KisModernStyle::space1) - KisModernStyle::space1;
+    const int thickness = d->thicknessOf(columns);
     if (d->grid) {
         d->grid->close();
         d->grid->setThickness(thickness);
@@ -378,10 +409,10 @@ void KisStudioBarButtons::rebuild()
             if (!value) continue;
             if (d->grid && columns < KisStudioToolRail::sliderColumns) {
                 value->setUpright(true);
-                value->setFixedSize(KisStudioToolRail::side, KisStudioToolRail::side);
+                value->setFixedSize(d->side, d->side);
             } else {
                 value->setCompact(true);
-                if (d->grid) value->setFixedSize(thickness, value->sizeHint().height());
+                if (d->grid) value->setFixedSize(thickness, value->sizeHint().height() * qMax(d->side, KisStudioToolRail::side) / KisStudioToolRail::side);
                 else value->setFixedWidth(qMax(132, value->sizeHint().width() + 24));
             }
             value->setPinnable(true, true);
@@ -418,9 +449,14 @@ void KisStudioBarButtons::rebuild()
         QSharedPointer<Look> look;
         auto *button = zoom ? new KisStudioZoomButton(d->mainWindow, this) : new KisStudioItemButton(this);
         button->setIconSize(QSize(d->iconSide(), d->iconSide()));
-        if (d->grid) button->setFixedSize(KisStudioToolRail::side, KisStudioToolRail::side);
+        if (d->grid) button->setFixedSize(d->side, d->side);
         // the small buttons have no room for a key
-        else button->showsKey = false;
+        if (!d->grid || d->side < KisStudioToolRail::side) button->showsKey = false;
+        if (zoom && d->grid) {
+            QFont font = button->font();
+            font.setPointSizeF(font.pointSizeF() * qBound(0.8, qreal(d->side) / KisStudioToolRail::side, 1.6));
+            button->setFont(font);
+        }
         // named by its item, so Find knows the button and its shortcut
         if (!zoom) button->setObjectName(prefix + QString(key).replace(QLatin1Char(':'), QLatin1Char('_')));
 
@@ -435,7 +471,7 @@ void KisStudioBarButtons::rebuild()
             connect(button, &QToolButton::clicked, this, [this, key, button]() {
                 if (KisStudioToolRail *rail = d->rail()) rail->runItem(key, button, d->grid ? Qt::RightEdge : Qt::BottomEdge);
             });
-            if (d->grid && KisStudioItems::inPalette(d->items, i)) KisStudioToolRail::makeSmallDrop(button);
+            if (d->grid && KisStudioItems::inPalette(d->items, i)) KisStudioToolRail::makeSmallDrop(button, d->side);
         } else {
             KisStudioFind::Item item;
             if (!d->resolve(key, &item)) {
@@ -503,18 +539,36 @@ void KisStudioBarButtons::showEvent(QShowEvent *event)
     }
 }
 
+void KisStudioBarButtons::followBrush()
+{
+    d->brushConnections.clear();
+    const KisPaintOpPresetSP preset = d->brush();
+    auto show = [this]() {
+        // told at every step of a dragged value: only the first one changes anything here
+        if (d->brushChanged() != d->wasChanged) updateForTool();
+    };
+    if (preset && preset->updateProxy()) {
+        d->brushConnections.addConnection(preset->updateProxy(), &KisPaintOpPresetUpdateProxy::sigSettingsChanged, this, show);
+    }
+    show();
+}
+
 void KisStudioBarButtons::updateForTool()
 {
+    d->wasChanged = d->brushChanged();
     // a group shows all it holds: what is hidden would leave holes in the grid
     if (d->grid) return;
     // the brush's own buttons only with the tools they apply to; anything added stays
     const QString tool = KisStudioTools::activeToolId();
-    const QStringList brushOnly = {symmetryItem, shapesItem, brushEditorItem, QStringLiteral("action:reload_preset_action")};
-    const QStringList painting = {QStringLiteral("action:erase_action"), QStringLiteral("action:preserve_alpha"), clipItem};
+    const QStringList brushOnly = {symmetryItem, QStringLiteral("action:stroke_shapes"), brushEditorItem, reloadItem};
+    const QStringList painting = {QStringLiteral("action:erase_action"), QStringLiteral("action:preserve_alpha"),
+                                  QStringLiteral("action:studio_clip_below")};
     for (int w = 0; w < d->widgets.size(); w++) {
         const QString key = d->items.value(d->widgetItem[w]);
         const bool brush = brushOnly.contains(key) || key.startsWith(brushPrefix);
-        d->widgets[w]->setVisible(brush ? brushTool(tool) : painting.contains(key) ? paints(tool) : true);
+        // nothing to bring back while the brush is as it was saved
+        const bool idle = key == reloadItem && !d->brushChanged();
+        d->widgets[w]->setVisible(!idle && (brush ? brushTool(tool) : painting.contains(key) ? paints(tool) : true));
     }
     // a toolbar shrunk while nothing here applied hides this widget, whose changes then don't reach it
     if (parentWidget()) QApplication::postEvent(parentWidget(), new QEvent(QEvent::LayoutRequest));
@@ -721,8 +775,8 @@ void KisStudioBarButtons::open(int index, int columns, const QString &key)
     if (!d->grid) return;
     const bool wide = KisStudioControls::isControl(key) || key.startsWith(KisStudioItems::gapPrefix());
     if (!wide && !hasWide()) columns = qBound(1, columns, standing() + 1);
-    const int thickness = columns * (KisStudioToolRail::side + KisModernStyle::space1) - KisModernStyle::space1;
-    d->grid->open(d->layoutIndex(index), QSize(wide ? thickness : KisStudioToolRail::side, KisStudioToolRail::side), thickness);
+    const int thickness = d->thicknessOf(columns);
+    d->grid->open(d->layoutIndex(index), QSize(wide ? thickness : d->side, d->side), thickness);
     updateGeometry();
     d->grid->activate();
 }

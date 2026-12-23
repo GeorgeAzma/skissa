@@ -1128,7 +1128,7 @@ void KisStudioFind::rebuildIndex()
 
     // panels
     Q_FOREACH (QDockWidget *dock, mainWindow->dockWidgets()) {
-        if (KisStudioPanelPicker::isRetired(dock->objectName())) continue;
+        if (KisStudioPanelPicker::isRetired(dock->objectName()) || dock->property("studioSpare").toBool()) continue;
         QPointer<QDockWidget> target = dock;
         d->entries.append({QStringLiteral("panel:") + dock->objectName(), Kind::Panel, dock->windowTitle(),
                            QString(), QStringLiteral("docker panel"), QString(),
