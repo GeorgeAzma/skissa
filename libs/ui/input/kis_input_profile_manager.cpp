@@ -306,10 +306,33 @@ void KisInputProfileManager::tidyProfiles()
 {
     // once: profiles made before the bundled one changed get the same fixes
     KConfigGroup group = KSharedConfig::openConfig()->group(QStringLiteral("StudioInput"));
-    if (group.readEntry("tidied", 0) >= 1) return;
+    const int tidied = group.readEntry("tidied", 0);
+    if (tidied >= 2) return;
 
     bool changed = false;
+    // a mouse's side buttons, held: the lower one picks a color, the upper one draws a selection
     Q_FOREACH (KisInputProfile *profile, d->profiles) {
+        Qt::MouseButtons taken;
+        Q_FOREACH (KisShortcutConfiguration *shortcut, profile->allShortcuts()) {
+            if (shortcut->type() == KisShortcutConfiguration::MouseButtonType) taken |= shortcut->buttons();
+        }
+        auto add = [&](const QString &id, int mode, Qt::MouseButton side) {
+            KisAbstractInputAction *action = profile->actionForId(id);
+            if (!action || (taken & side)) return;
+            auto *shortcut = new KisShortcutConfiguration();
+            shortcut->setAction(action);
+            shortcut->setMode(mode);
+            shortcut->setType(KisShortcutConfiguration::MouseButtonType);
+            shortcut->setButtons(side | Qt::LeftButton);
+            profile->addShortcut(shortcut);
+            changed = true;
+        };
+        add(QStringLiteral("Alternate Invocation"), KisAlternateInvocationAction::SampleColorFgImageModeShortcut, Qt::XButton1);
+        add(QStringLiteral("Tool Invocation"), KisToolInvocationAction::FreehandSelToolShortcut, Qt::XButton2);
+    }
+
+    Q_FOREACH (KisInputProfile *profile, d->profiles) {
+        if (tidied >= 1) break;
         bool ctrlWheel = false;
         Q_FOREACH (KisShortcutConfiguration *shortcut, profile->allShortcuts()) {
             const QString id = shortcut->action() ? shortcut->action()->id() : QString();
@@ -346,7 +369,7 @@ void KisInputProfileManager::tidyProfiles()
         }
     }
     if (changed) saveProfiles();
-    group.writeEntry("tidied", 1);
+    group.writeEntry("tidied", 2);
 }
 
 KisInputProfile* KisInputProfileManager::loadProfileInternal(const QString &fullPath)

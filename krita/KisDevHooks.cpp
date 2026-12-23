@@ -398,7 +398,7 @@ private:
      * Input at a point of the capture image (lParam: x, y) through Qt's input queue, without moving the
      * system cursor. wParam: 0 move, 1/2 left press/release, 3/4 right press/release, 5/6 wheel up/down,
      * 7/8/9 touch down/move/up, 10/11 middle press/release, 12/13/14 pen down/move/up (15/16/17 with its eraser end) with the pressure in thousandths
-     * above the action's byte.
+     * above the action's byte, 18/19 and 20/21 the lower and upper side button press/release.
      */
     static void mouse(int action, const QPoint &imagePos, qreal pressure = 1.0)
     {
@@ -430,6 +430,10 @@ private:
         case 2: button = Qt::LeftButton; type = QEvent::MouseButtonRelease; buttons &= ~button; break;
         case 3: button = Qt::RightButton; type = QEvent::MouseButtonPress; buttons |= button; break;
         case 4: button = Qt::RightButton; type = QEvent::MouseButtonRelease; buttons &= ~button; break;
+        case 18:
+        case 20: button = action == 18 ? Qt::XButton1 : Qt::XButton2; type = QEvent::MouseButtonPress; buttons |= button; break;
+        case 19:
+        case 21: button = action == 19 ? Qt::XButton1 : Qt::XButton2; type = QEvent::MouseButtonRelease; buttons &= ~button; break;
         case 10: button = Qt::MiddleButton; type = QEvent::MouseButtonPress; buttons |= button; break;
         case 11: button = Qt::MiddleButton; type = QEvent::MouseButtonRelease; buttons &= ~button; break;
         case 5:

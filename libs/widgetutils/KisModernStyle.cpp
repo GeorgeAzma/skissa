@@ -4,6 +4,7 @@
  *  SPDX-License-Identifier: GPL-2.0-or-later
  */
 #include "KisModernStyle.h"
+#include <klocalizedstring.h>
 #include <QCursor>
 #include <QTimer>
 
@@ -558,9 +559,29 @@ QString KisModernStyle::keyCapText(const QString &nativeText)
 {
     // Only the first sequence, with short modifiers: "Ctrl+Shift+E" -> "Ctrl ⇧E".
     QString text = nativeText.section(QLatin1String(", "), 0, 0);
-    // a mouse's side buttons are its Back and Forward keys
-    if (text.endsWith(QLatin1String("Back"))) text = text.left(text.size() - 4) + mouseGlyph(Qt::XButton1);
-    else if (text.endsWith(QLatin1String("Forward"))) text = text.left(text.size() - 7) + mouseGlyph(Qt::XButton2);
+    // a mouse's side buttons are its Back and Forward keys, and what is done while one is held a second key (KisStudioMouseKeys)
+    static const QVector<QPair<QString, QString>> mouse = [] {
+        const auto named = [](int key) { return QKeySequence(key).toString(QKeySequence::NativeText); };
+        return QVector<QPair<QString, QString>>{
+            {named(Qt::Key_Back), mouseGlyph(Qt::XButton1)},
+            {named(Qt::Key_Forward), mouseGlyph(Qt::XButton2)},
+            {named(Qt::Key_LaunchG), i18nc("a mouse's sixth button on a small key cap", "Mouse 6")},
+            {named(Qt::Key_LaunchH), i18nc("a mouse's seventh button on a small key cap", "Mouse 7")},
+            {named(Qt::Key_Context1), mouseGlyph(Qt::MiddleButton)},
+            {named(Qt::Key_Context2), mouseGlyph(Qt::RightButton)},
+            {named(Qt::Key_ChannelUp), wheelGlyph() + QStringLiteral("↑")},
+            {named(Qt::Key_ChannelDown), wheelGlyph() + QStringLiteral("↓")},
+        };
+    }();
+    const auto drawn = [](const QString &key) -> QString {
+        for (const auto &each : mouse) {
+            if (!each.first.isEmpty() && key.endsWith(each.first)) return key.left(key.size() - each.first.size()) + each.second;
+        }
+        return key;
+    };
+    text = drawn(text);
+    const QString held = nativeText.section(QLatin1String(", "), 1, 1);
+    if (!held.isEmpty()) text += QLatin1Char(' ') + drawn(held);
     text.replace(QStringLiteral("Shift+"), QStringLiteral("⇧"));
     text.replace(QStringLiteral("Ctrl+"), QStringLiteral("Ctrl "));
     text.replace(QStringLiteral("Alt+"), QStringLiteral("Alt "));

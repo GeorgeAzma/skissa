@@ -54,6 +54,11 @@ bool KisStrokeShortcut::isMouseOnly() const
     return m_d->mouseOnly;
 }
 
+bool KisStrokeShortcut::isWithButtonHeld() const
+{
+    return m_d->buttons.size() > 1;
+}
+
 void KisStrokeShortcut::setButtons(const QSet<Qt::Key> &modifiers,
                                    const QSet<Qt::MouseButton> &buttons)
 {

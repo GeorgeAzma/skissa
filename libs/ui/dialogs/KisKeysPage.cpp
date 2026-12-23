@@ -52,6 +52,7 @@
 #include "KisPart.h"
 #include "KisStudioFind.h"
 #include "KisStudioItemCard.h"
+#include "KisStudioMouseKeys.h"
 #include "KisStudioTips.h"
 #include "input/kis_abstract_input_action.h"
 #include "input/kis_input_profile.h"
@@ -112,6 +113,8 @@ int chordOf(const QKeySequence &sequence)
 {
     if (sequence.isEmpty()) return 0;
     const int combined = sequence[0];
+    // a mouse's side button and what is done while it is held: a number no key has
+    if (sequence.count() > 1) return 0x01f00000 | (combined & int(Qt::KeyboardModifierMask)) | ((combined & 0xff) << 8) | (sequence[1] & 0xff);
     return chordOf(combined & ~int(Qt::KeyboardModifierMask), Qt::KeyboardModifiers(combined & int(Qt::KeyboardModifierMask)));
 }
 
@@ -631,6 +634,10 @@ struct KisKeysPage::Private
     int recordIndex {-1};
     /// The keys held so far while recording a held row; letting one go, or pressing a button, ends it
     QList<Qt::Key> recordedKeys;
+    /// A mouse's side button taken for a command
+    KisStudioMouseKeys::Recorder mouse;
+    /// The mouse button held so far while recording a held row, with others or on its own
+    Qt::MouseButton recordedButton {Qt::NoButton};
     /// While held rows are written to the profile: its reload must not end a recording
     bool storingHolds {false};
     /// The layer picked with the buttons; modifiers held on the real keyboard override it
@@ -1437,6 +1444,8 @@ struct KisKeysPage::Private
         recordRow = row;
         recordIndex = index;
         recordedKeys.clear();
+        recordedButton = Qt::NoButton;
+        mouse.reset();
         tree->setFocus();
         tree->grabKeyboard();
         tree->viewport()->update();
@@ -1484,7 +1493,7 @@ struct KisKeysPage::Private
             // the pen tip is what drags: keys held with it read as the keys alone
             if (config.buttons() == Qt::LeftButton && !keys.isEmpty()) return keys;
             QString buttons;
-            for (Qt::MouseButton button : {Qt::LeftButton, Qt::RightButton, Qt::MiddleButton, Qt::XButton1, Qt::XButton2}) {
+            for (Qt::MouseButton button : {Qt::XButton1, Qt::XButton2, Qt::LeftButton, Qt::RightButton, Qt::MiddleButton}) {
                 if (config.buttons() & button) buttons += KisModernStyle::mouseGlyph(button);
             }
             return with(buttons);
@@ -1916,27 +1925,41 @@ bool KisKeysPage::eventFilter(QObject *watched, QEvent *event)
         }
         return true;
     }
-    if (d->recording && type == QEvent::MouseButtonPress) {
+    if (d->recording && d->recordRow >= 0) {
+        QKeySequence sequence;
+        if (d->mouse.take(event, &sequence)) {
+            if (!sequence.isEmpty()) {
+                const int row = d->recordRow;
+                const int index = d->recordIndex;
+                d->stopRecording();
+                d->assignCommand(row, index, sequence);
+            }
+            return true;
+        }
+    }
+    if (d->recording && d->recordRow < 0
+        && (type == QEvent::MouseButtonPress || type == QEvent::MouseButtonDblClick || (type == QEvent::MouseButtonRelease && d->recordedButton))) {
         auto *mouse = static_cast<QMouseEvent *>(event);
         const Qt::MouseButton button = mouse->button();
         // while the pen alone paints, the real mouse's buttons are bindings of their own, its left one too
         const bool mouseHand = mouse->source() == Qt::MouseEventNotSynthesized
             && KisSettingsRegistry::instance()->value(QStringLiteral("PenOnlyPaints")).toBool();
-        if (d->recordRow < 0 && (mouseHand || button != Qt::LeftButton || !d->recordedKeys.isEmpty())) {
+        const bool side = button == Qt::XButton1 || button == Qt::XButton2;
+        if (type != QEvent::MouseButtonRelease && side && !d->recordedButton) {
+            // held for another button to drag with, or let go: it drags itself
+            d->recordedButton = button;
+            return true;
+        }
+        if (type == QEvent::MouseButtonRelease && button != d->recordedButton) return true;
+        if (mouseHand || button != Qt::LeftButton || d->recordedButton || !d->recordedKeys.isEmpty()) {
             // the pen's side buttons arrive as the right and middle buttons
             const QList<Qt::Key> keys = d->recordedKeys;
             const int index = -1 - d->recordRow;
+            const Qt::MouseButtons buttons = Qt::MouseButtons(button) | d->recordedButton;
             d->stopRecording();
-            d->assignHold(index, keys, Qt::MouseButtons(int(button) | (mouseHand ? KisShortcutConfiguration::MouseOnlyFlag : 0)));
-            return true;
-        }
-        if (d->recordRow >= 0 && (button == Qt::XButton1 || button == Qt::XButton2)) {
-            // a mouse's side buttons are its Back and Forward keys
-            const int row = d->recordRow;
-            const int index = d->recordIndex;
-            const Qt::KeyboardModifiers modifiers = mouse->modifiers() & (Qt::ControlModifier | Qt::ShiftModifier | Qt::AltModifier);
-            d->stopRecording();
-            d->assignCommand(row, index, QKeySequence(int(modifiers) | (button == Qt::XButton1 ? Qt::Key_Back : Qt::Key_Forward)));
+            // with a side button held, the pen may be what drags
+            const bool mouseOnly = mouseHand && buttons == Qt::MouseButtons(button);
+            d->assignHold(index, keys, Qt::MouseButtons(int(buttons) | (mouseOnly ? KisShortcutConfiguration::MouseOnlyFlag : 0)));
             return true;
         }
     }

@@ -15,6 +15,8 @@
  * with Find or given a key on its card. Keys sit under the hand that isn't holding the pen; tools are
  * the rail's numbers; Ctrl is for the file and the selection. N, R, V, W and Y are held on the canvas
  * to drag a value, pick a layer or draw a ruler (the input profile), so they have no tap of their own.
+ * A mouse's side buttons are Back and Forward; a second key is what is done while one is held: Channel Up and
+ * Down are the wheel, Context1 a middle click (KisStudioMouseKeys).
  */
 inline const QHash<QString, QString> &skissaDefaultShortcuts()
 {
@@ -32,14 +34,16 @@ inline const QHash<QString, QString> &skissaDefaultShortcuts()
         {QStringLiteral("erase_action"), QStringLiteral("E")},
         {QStringLiteral("toggle_fg_bg"), QStringLiteral("X")},
         {QStringLiteral("previous_preset"), QStringLiteral("Q")},
-        {QStringLiteral("decrease_brush_size"), QStringLiteral("[")},
-        {QStringLiteral("increase_brush_size"), QStringLiteral("]")},
+        {QStringLiteral("decrease_brush_size"), QStringLiteral("[; Back, Channel Down")},
+        {QStringLiteral("increase_brush_size"), QStringLiteral("]; Back, Channel Up")},
         {QStringLiteral("studio_color_picker"), QStringLiteral("Shift+I")},
         {QStringLiteral("studio_squint"), QStringLiteral("S")},
         {QStringLiteral("toggle_assistant"), QStringLiteral("Ctrl+Shift+L")},
 
         {QStringLiteral("studio_fit_view"), QStringLiteral("F")},
-        {QStringLiteral("mirror_canvas"), QStringLiteral("M")},
+        {QStringLiteral("mirror_canvas"), QStringLiteral("M; Forward, Context1")},
+        {QStringLiteral("rotate_canvas_right"), QStringLiteral("Forward, Channel Up")},
+        {QStringLiteral("rotate_canvas_left"), QStringLiteral("Forward, Channel Down")},
         {QStringLiteral("view_show_canvas_only"), QStringLiteral("Tab")},
 
         {QStringLiteral("isolate_active_layer"), QStringLiteral("`")},
@@ -49,13 +53,13 @@ inline const QHash<QString, QString> &skissaDefaultShortcuts()
         {QStringLiteral("create_quick_group"), QStringLiteral("Ctrl+G")},
         {QStringLiteral("clear"), QStringLiteral("Del; Backspace")},
 
-        {QStringLiteral("edit_undo"), QStringLiteral("Ctrl+Z")},
-        {QStringLiteral("edit_redo"), QStringLiteral("Ctrl+Shift+Z; Ctrl+Y")},
+        {QStringLiteral("edit_undo"), QStringLiteral("Ctrl+Z; Back")},
+        {QStringLiteral("edit_redo"), QStringLiteral("Ctrl+Shift+Z; Ctrl+Y; Back, Context1")},
         {QStringLiteral("edit_copy"), QStringLiteral("Ctrl+C")},
         {QStringLiteral("edit_cut"), QStringLiteral("Ctrl+X")},
         {QStringLiteral("edit_paste"), QStringLiteral("Ctrl+V")},
         {QStringLiteral("select_all"), QStringLiteral("Ctrl+A")},
-        {QStringLiteral("deselect"), QStringLiteral("Ctrl+D")},
+        {QStringLiteral("deselect"), QStringLiteral("Ctrl+D; Forward")},
         {QStringLiteral("reselect"), QStringLiteral("Ctrl+Shift+D")},
         {QStringLiteral("invert_selection"), QStringLiteral("Ctrl+Shift+I")},
         {QStringLiteral("KisToolTransform"), QStringLiteral("Ctrl+T")},

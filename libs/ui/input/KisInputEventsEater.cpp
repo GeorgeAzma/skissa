@@ -252,6 +252,12 @@ bool KisInputEventsEater::eventFilter(QObject* target, QEvent* event )
         }
     }
 
+    if (event->type() == QEvent::MouseButtonPress || event->type() == QEvent::MouseButtonRelease || event->type() == QEvent::MouseButtonDblClick) {
+        // no pen or finger is made into a side button: those are a mouse's, held in the other hand
+        const auto *mouse = static_cast<QMouseEvent*>(event);
+        if (mouse->source() == Qt::MouseEventNotSynthesized && mouse->button() >= Qt::XButton1) return false;
+    }
+
     const bool shouldEatMouseEvents =
         // On MacOS Qt sends fake mouse events instead of hover events,
         // so we should not block mouse events when the tablet just hovers

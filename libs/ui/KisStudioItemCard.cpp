@@ -40,6 +40,7 @@
 #include <kxmlguiclient.h>
 
 #include "KisStudioFind.h"
+#include "KisStudioMouseKeys.h"
 #include <kxmlguifactory.h>
 
 #include "KisMainWindow.h"
@@ -329,8 +330,6 @@ QString KisStudioShortcuts::itemMimeType()
 
 QString KisStudioShortcuts::badgeText(const QKeySequence &sequence)
 {
-    if (sequence == QKeySequence(Qt::Key_Back)) return i18nc("a shortcut: the mouse's back side button", "Mouse back");
-    if (sequence == QKeySequence(Qt::Key_Forward)) return i18nc("a shortcut: the mouse's forward side button", "Mouse forward");
     return KisModernStyle::keyCapText(sequence);
 }
 
@@ -431,43 +430,13 @@ KisStudioShortcuts::KeyPress KisStudioShortcuts::recordKey(const QKeyEvent *even
     return KeyPress::Shortcut;
 }
 
-namespace {
-/// A mouse's side button runs what has the Back or Forward key: Qt's shortcuts hold keys only
-class SideButtons : public QObject
-{
-public:
-    using QObject::QObject;
-
-    bool eventFilter(QObject *watched, QEvent *event) override
-    {
-        if (event->type() != QEvent::MouseButtonPress && event->type() != QEvent::MouseButtonDblClick) return false;
-        const Qt::MouseButton button = static_cast<QMouseEvent *>(event)->button();
-        if (button != Qt::XButton1 && button != Qt::XButton2) return false;
-        // a card recording a shortcut takes the button itself
-        QWidget *widget = qobject_cast<QWidget *>(watched);
-        if (!widget || qobject_cast<KisStudioItemCard *>(widget->window())) return false;
-        KisMainWindow *window = KisPart::instance()->currentMainwindow();
-        if (!window) return false;
-        const Qt::KeyboardModifiers modifiers =
-            static_cast<QMouseEvent *>(event)->modifiers() & (Qt::ControlModifier | Qt::ShiftModifier | Qt::AltModifier);
-        const QKeySequence sequence(int(modifiers) | (button == Qt::XButton1 ? Qt::Key_Back : Qt::Key_Forward));
-        Q_FOREACH (QAction *action, KisStudioShortcuts::allActions(window)) {
-            if (!action->isEnabled() || !action->shortcuts().contains(sequence)) continue;
-            action->trigger();
-            return true;
-        }
-        return false;
-    }
-};
-}
-
 void KisStudioShortcuts::enableMenuEditing()
 {
     static MenuShortcutEditor *editor = nullptr;
     if (editor) return;
     editor = new MenuShortcutEditor(qApp);
     qApp->installEventFilter(editor);
-    qApp->installEventFilter(new SideButtons(qApp));
+    KisStudioMouseKeys::install();
     // Tells the style to draw "+" on menu entries that can take a shortcut
     qApp->setProperty("kisMenuShortcutsEditable", true);
 }
@@ -507,14 +476,16 @@ bool KisStudioShortcuts::shareContext(const QStringList &toolsOfA, const QString
 QString KisStudioShortcuts::assign(KisMainWindow *mainWindow, QAction *action, const QKeySequence &sequence)
 {
     KConfigGroup group = savedShortcuts();
-    // the recorded key replaces the first one; other keys the command has (Ctrl+Y beside Ctrl+Shift+Z) stay
+    // the recorded key replaces the first of its kind, on the keyboard or the mouse; others (Ctrl+Y beside Ctrl+Shift+Z) stay
     QList<QKeySequence> keys = action->shortcuts();
     if (sequence.isEmpty()) {
         keys.clear();
     } else {
         keys.removeAll(sequence);
-        if (keys.isEmpty()) keys << sequence;
-        else keys[0] = sequence;
+        const bool mouse = KisStudioMouseKeys::isMouse(sequence);
+        auto same = std::find_if(keys.begin(), keys.end(), [mouse](const QKeySequence &key) { return KisStudioMouseKeys::isMouse(key) == mouse; });
+        if (same != keys.end()) *same = sequence;
+        else keys.insert(mouse ? keys.size() : 0, sequence);
     }
     const QString name = action->objectName();
     // every window has its own copy of each action
@@ -562,6 +533,7 @@ struct KisStudioItemCard::Private
     QVBoxLayout *commands {nullptr};
     QHBoxLayout *header {nullptr};
     bool recording {false};
+    KisStudioMouseKeys::Recorder mouse;
     KisPopupCloser *closer {nullptr};
 };
 
@@ -825,6 +797,7 @@ void KisStudioItemCard::finishRecording(bool assign, const QKeySequence &sequenc
 {
     releaseKeyboard();
     d->recording = false;
+    d->mouse.reset();
     d->keyCap->setRecording(false);
     d->note->hide();
     if (assign && d->action) {
@@ -841,13 +814,10 @@ void KisStudioItemCard::finishRecording(bool assign, const QKeySequence &sequenc
 
 bool KisStudioItemCard::event(QEvent *event)
 {
-    // a mouse's side buttons are taken as the Back and Forward keys, which a shortcut can hold
-    if (d->recording && event->type() == QEvent::MouseButtonPress) {
-        const Qt::MouseButton button = static_cast<QMouseEvent *>(event)->button();
-        if (button == Qt::XButton1 || button == Qt::XButton2) {
-            QKeyEvent key(QEvent::KeyPress, button == Qt::XButton1 ? Qt::Key_Back : Qt::Key_Forward,
-                          static_cast<QMouseEvent *>(event)->modifiers());
-            keyPressEvent(&key);
+    if (d->recording) {
+        QKeySequence sequence;
+        if (d->mouse.take(event, &sequence)) {
+            if (!sequence.isEmpty()) finishRecording(true, sequence);
             return true;
         }
     }

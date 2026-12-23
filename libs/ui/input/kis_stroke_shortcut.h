@@ -65,6 +65,8 @@ public:
     /// Only the real mouse starts it, and only while the pen alone paints
     void setMouseOnly(bool value);
     bool isMouseOnly() const;
+    /// Another mouse button is held for it
+    bool isWithButtonHeld() const;
 
     QMouseEvent fakeEndEvent(const QPointF &localPos) const;
 

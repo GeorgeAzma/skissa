@@ -1214,12 +1214,12 @@ bool isRealMousePress(const QEvent *event)
     return static_cast<const QMouseEvent *>(event)->source() == Qt::MouseEventNotSynthesized;
 }
 
-// plain painting: a held key with the button (a tool held, a line) is a choice and still runs
+// plain painting: a held key or button with it (a tool held, a line, a side button's color picker) is a choice and still runs
 bool paints(const KisStrokeShortcut *shortcut)
 {
     const QString id = shortcut->action()->id();
     return (id == QLatin1String("Tool Invocation") && shortcut->shortcutIndex() == KisToolInvocationAction::ActivateShortcut)
-        || id == QLatin1String("Alternate Invocation");
+        || (id == QLatin1String("Alternate Invocation") && !shortcut->isWithButtonHeld());
 }
 }
 
@@ -1349,11 +1349,11 @@ bool KisShortcutMatcher::tryEndRunningShortcut( Qt::MouseButton button, QEvent* 
             int shortcutIndex = runningShortcut->shortcutIndex();
 
             // Keep keyed stroke shortcuts in ready state between repeated
-            // button strokes while their activation keys are still held.
+            // button strokes while their activation keys, or a side button, are still held.
             QSet<Qt::MouseButton> buttonsAfterRelease = m_d->buttons;
             buttonsAfterRelease.remove(button);
             const bool keepReadyShortcut =
-                !m_d->keys.isEmpty() &&
+                (!m_d->keys.isEmpty() || !buttonsAfterRelease.isEmpty()) &&
                 runningShortcut->isAvailable(m_d->actionGroupMask()) &&
                 runningShortcut->matchReady(m_d->keys, buttonsAfterRelease);
 
