@@ -83,6 +83,7 @@
 #include "KisStudioTips.h"
 #include "widgets/KisStudioInlineEdit.h"
 #include "widgets/KisStudioPicker.h"
+#include "widgets/KisStudioValueRow.h"
 #include "KisViewManager.h"
 #include "KisView.h"
 #include "kis_canvas2.h"
@@ -96,7 +97,6 @@
 #include <kis_global.h>
 #include "kis_node_view_color_scheme.h"
 #include "KisLayerColorNames.h"
-#include "kis_slider_spin_box.h"
 #include "widgets/kis_curve_widget.h"
 
 #ifdef Q_OS_WIN
@@ -560,19 +560,6 @@ protected:
     }
 };
 
-/// A frameless KisSliderSpinBox or KisDoubleSliderSpinBox
-template<class Slider>
-Slider *quietSlider(QWidget *parent)
-{
-    auto *slider = new Slider(parent);
-    slider->setFrame(false);
-    slider->setProperty(KisModernStyle::quietFieldProperty, true);
-    slider->setButtonSymbols(QAbstractSpinBox::NoButtons);
-    slider->setFixedWidth(controlWidth);
-    slider->setMinimumHeight(28);
-    return slider;
-}
-
 // ---------------------------------------------------------------------------
 // Cards
 
@@ -810,8 +797,8 @@ struct Number {
     /// An optional narrower range than the setting's, in shown units
     qreal low {NAN};
     qreal high {NAN};
-    /// Above 1, the slider spends more of its length on the low values (sizes, counts that grow by ratios)
-    qreal exponent {1};
+    /// The bar goes by ratios (sizes, counts that grow by ratios)
+    bool byRatio {false};
     /// Write only when the slider is released, for settings that are costly to change (e.g. clearing undo, restarting threads)
     bool onRelease {false};
 };
@@ -928,6 +915,15 @@ struct Builder {
         return s ? s->label : id;
     }
 
+    static QString notesOf(const Setting &setting)
+    {
+        QStringList notes;
+        if (!setting.help.isEmpty()) notes << setting.help;
+        if (setting.flags & R::NewViews) notes << KisStudioTips::note(i18nc("@info:tooltip", "For images opened from now on"));
+        if (setting.flags & R::Machine) notes << KisStudioTips::note(i18nc("@info:tooltip", "Not included when you export settings"));
+        return notes.join(QLatin1Char('\n'));
+    }
+
     QWidget *row(const QString &label, QWidget *control, const QString &id = QString(), bool controlBelow = false)
     {
         auto *row = new QWidget(card);
@@ -944,11 +940,8 @@ struct Builder {
         }
         line->addWidget(text, 1);
         if (const Setting *s = id.isEmpty() ? nullptr : registry()->setting(id)) {
-            QStringList notes;
-            if (!s->help.isEmpty()) notes << s->help;
-            if (s->flags & R::NewViews) notes << KisStudioTips::note(i18nc("@info:tooltip", "For images opened from now on"));
-            if (s->flags & R::Machine) notes << KisStudioTips::note(i18nc("@info:tooltip", "Not included when you export settings"));
-            if (!notes.isEmpty()) row->setToolTip(notes.join(QLatin1Char('\n')));
+            const QString notes = notesOf(*s);
+            if (!notes.isEmpty()) row->setToolTip(notes);
             if (s->flags & R::Restart) line->insertWidget(1, restartMark(id, row));
             if (changedOnly && !registry()->isDefault(id)) line->addWidget(resetButton(id, row));
             if (KisStudioControls::canPinSetting(id) && !controlBelow) line->addWidget(pinButton(id, row));
@@ -1045,48 +1038,71 @@ struct Builder {
         if (!s) return nullptr;
         const qreal low = std::isnan(look.low) ? qMin(s->min * look.scale, s->max * look.scale) : look.low;
         const qreal high = std::isnan(look.high) ? qMax(s->min * look.scale, s->max * look.scale) : look.high;
-        QWidget *control = nullptr;
-        if (look.decimals == 0) {
-            auto *slider = quietSlider<KisSliderSpinBox>(card);
-            slider->setRange(int(std::ceil(low - 1e-9)), int(std::floor(high + 1e-9)));
-            slider->setSingleStep(int(look.step));
-            if (look.exponent != 1) slider->setExponentRatio(look.exponent);
-            control = bindSlider(slider, id, look);
-        } else {
-            auto *slider = quietSlider<KisDoubleSliderSpinBox>(card);
-            slider->setRange(low, high, look.decimals);
-            slider->setSingleStep(look.step);
-            if (look.exponent != 1) slider->setExponentRatio(look.exponent);
-            control = bindSlider(slider, id, look);
-        }
-        // Lets a right click reset the slider to the default
+        auto *control = new KisStudioValueRow(look.label.isEmpty() ? s->label : look.label, card);
+        KisStudioValueRow::Range range;
+        range.minimum = low;
+        range.maximum = high;
+        range.decimals = look.decimals;
+        range.suffix = look.suffix;
+        range.size = look.byRatio && low >= 0;
+        control->setRange(range);
         const QVariant fallback = registry()->defaultValue(id);
-        if (fallback.isValid()) control->setProperty("kisDefaultValue", fallback.toDouble() * look.scale);
-        return row(look.label.isEmpty() ? s->label : look.label, control, id);
-    }
-
-    template<class Slider>
-    Slider *bindSlider(Slider *slider, const QString &id, const Number &look)
-    {
-        using Value = decltype(slider->value());
+        if (fallback.isValid()) control->setDefaultValue(fallback.toDouble() * look.scale);
         const qreal scale = look.scale;
-        slider->setBlockUpdateSignalOnDrag(look.onRelease);
-        // Likewise, a typed number is applied once complete (Enter or focus out), not per digit
-        slider->setKeyboardTracking(!look.onRelease);
-        if (!look.suffix.isEmpty()) slider->setSuffix(look.suffix);
-        follow([slider, id, scale]() {
-            const qreal shown = R::instance()->value(id).toDouble() * scale;
-            const Value value = std::is_integral<Value>::value ? Value(qRound(shown)) : Value(shown);
-            if (std::abs(slider->value() - value) < 1e-9) return;
-            const QSignalBlocker blocker(slider);
-            slider->setValue(value);
-        });
-        QObject::connect(slider, QOverload<Value>::of(&Slider::valueChanged), card, [id, scale](Value value) {
+        follow([control, id, scale]() { control->setValue(R::instance()->value(id).toDouble() * scale); });
+        onChange(control, look.onRelease, [id, scale](qreal value) {
             const Setting *s = R::instance()->setting(id);
             const qreal stored = value / scale;
             R::instance()->setValue(id, s && s->fallback.userType() == QMetaType::Int ? QVariant(qRound(stored)) : QVariant(stored));
         });
-        return slider;
+        return valueRow(control, id);
+    }
+
+    /// Calls \p write with each new value of \p control, or only the one it is let go at
+    void onChange(KisStudioValueRow *control, bool onRelease, const std::function<void(qreal)> &write)
+    {
+        if (!onRelease) {
+            QObject::connect(control, &KisStudioValueRow::valueChanged, card, write);
+            return;
+        }
+        auto *rest = new QTimer(control);
+        rest->setSingleShot(true);
+        rest->setInterval(150);
+        QObject::connect(control, &KisStudioValueRow::valueChanged, rest, QOverload<>::of(&QTimer::start));
+        QObject::connect(rest, &QTimer::timeout, control, [control, rest, write]() {
+            if (QGuiApplication::mouseButtons() & Qt::LeftButton) rest->start();
+            else write(control->value());
+        });
+    }
+
+    /// A number across the card: its name, its value and the bar are one row
+    QWidget *valueRow(KisStudioValueRow *control, const QString &id)
+    {
+        auto *row = new QWidget(card);
+        auto *line = new QHBoxLayout(row);
+        line->setContentsMargins(0, 0, 0, 0);
+        line->setSpacing(KisModernStyle::space2);
+        control->setClickSetsValue(true);
+        line->addWidget(control, 1);
+        const Setting *s = registry()->setting(id);
+        if (!s) return row;
+        const QString notes = notesOf(*s);
+        if (!notes.isEmpty()) row->setToolTip(notes);
+        if (s->flags & R::Restart) line->addWidget(restartMark(id, row));
+        if (changedOnly && !registry()->isDefault(id)) line->addWidget(resetButton(id, row));
+        if (KisStudioControls::canPinSetting(id)) {
+            const QString key = KisStudioControls::settingKey(id);
+            KisMainWindow *mainWindow = window;
+            auto show = [control, mainWindow, key]() { control->setPinnable(true, KisStudioBarButtons::has(mainWindow, key)); };
+            follow(show);
+            if (KisStudioBarButtons *bar = KisStudioBarButtons::of(mainWindow)) {
+                QObject::connect(bar, &KisStudioBarButtons::sigItemsChanged, control, show);
+            }
+            QObject::connect(control, &KisStudioValueRow::pinClicked, control, [mainWindow, key]() { KisStudioBarButtons::toggle(mainWindow, key); });
+        }
+        rows << qMakePair(row, id);
+        layout->addWidget(row);
+        return row;
     }
 
     /// A segmented control when there are few short choices, otherwise a combo box
@@ -1728,10 +1744,7 @@ QVector<CardDef> makeCards()
                 if (id == *picked) return;
                 *picked = id;
                 auto set = [](QWidget *row, qreal value) {
-                    if (!row) return;
-                    Q_FOREACH (QWidget *control, row->findChildren<QWidget *>()) {
-                        if (control->property("kisDefaultValue").isValid()) control->setProperty("kisDefaultValue", value);
-                    }
+                    if (auto *control = row ? row->findChild<KisStudioValueRow *>() : nullptr) control->setDefaultValue(value);
                 };
                 Q_FOREACH (const KisStudioTheme::Theme &theme, KisStudioTheme::themes()) {
                     if (theme.id != id) continue;
@@ -1886,7 +1899,7 @@ QVector<CardDef> makeCards()
             Number size(i18nc("checkerboard", "Size"), 1, 0, i18nc("unit", " px"));
             size.low = 4;
             size.high = 128;
-            size.exponent = 2;
+            size.byRatio = true;
             b.number(QStringLiteral("checksize"), size);
             b.layout->addWidget(new LookSwatch(b.card, {QStringLiteral("checkerscolor"), QStringLiteral("checkerscolor2"), QStringLiteral("checksize")},
                                                [](QPainter &painter, const QRectF &box, const QColor &) {
@@ -1909,7 +1922,7 @@ QVector<CardDef> makeCards()
             Number from(i18nc("pixel grid", "Shown from zoom"), 100, 0, QStringLiteral("%"), 100);
             from.low = 100;
             from.high = 3200;
-            from.exponent = 2;
+            from.byRatio = true;
             b.number(QStringLiteral("pixelGridDrawingThreshold"), from);
             b.layout->addWidget(new LookSwatch(b.card, {QStringLiteral("pixelGridColor"), QStringLiteral("pixelGridDrawingThreshold")},
                                                [](QPainter &painter, const QRectF &box, const QColor &) {
@@ -2078,7 +2091,7 @@ QVector<CardDef> makeCards()
         QStringLiteral("history redo steps"), [](Builder &b) {
             Number steps(i18nc("undo", "Steps"), 1, 0, QString(), 5);
             steps.low = 10;
-            steps.exponent = 2;
+            steps.byRatio = true;
             steps.onRelease = true;
             b.number(QStringLiteral("undoStackLimit"), steps);
         });
@@ -2169,7 +2182,7 @@ QVector<CardDef> makeCards()
          QStringLiteral("StrokeShapeSnap"), QStringLiteral("StrokeInsideLines")},
         QStringLiteral("brush size largest tweaks dirty presets keep eraser own size opacity shapes snap quickshape line circle rectangle hold inside lines clip edge"), [](Builder &b) {
             Number largest(QString(), 1, 0, i18nc("unit", " px"), 100);
-            largest.exponent = 3;
+            largest.byRatio = true;
             b.number(QStringLiteral("maximumBrushSize"), largest);
             b.toggle(QStringLiteral("useDirtyPresets"));
             b.toggle(QStringLiteral("useEraserBrushSize"));
@@ -2281,27 +2294,26 @@ QVector<CardDef> makeCards()
         [](Builder &b) {
             b.choice(QStringLiteral("kritadisplayrc OpenGLRenderer"), i18nc("speed", "Drawing the canvas"));
             // one slider for both: all the way down is the screen's own rate
-            auto *slider = quietSlider<KisSliderSpinBox>(b.card);
-            slider->setRange(0, 360);
-            slider->setSuffix(i18nc("unit", " fps"));
-            slider->setSpecialValueText(i18nc("frame rate: as the screen's", "Screen"));
-            slider->setBlockUpdateSignalOnDrag(true);
-            slider->setKeyboardTracking(false);
-            slider->setProperty("kisDefaultValue", 0);
-            b.follow([slider]() {
-                const int shown = R::instance()->value(QStringLiteral("detectFpsLimit")).toBool() ? 0 : R::instance()->value(QStringLiteral("fpsLimit")).toInt();
-                if (slider->value() == shown) return;
-                const QSignalBlocker blocker(slider);
-                slider->setValue(shown);
+            auto *rate = new KisStudioValueRow(i18nc("speed", "Frame rate"), b.card);
+            KisStudioValueRow::Range range;
+            range.maximum = 360;
+            range.suffix = i18nc("unit", " fps");
+            rate->setRange(range);
+            rate->setDefaultValue(0);
+            auto named = [rate]() { rate->setValueText(rate->value() == 0 ? i18nc("frame rate: as the screen's", "Screen") : QString()); };
+            b.follow([rate, named]() {
+                rate->setValue(R::instance()->value(QStringLiteral("detectFpsLimit")).toBool() ? 0 : R::instance()->value(QStringLiteral("fpsLimit")).toInt());
+                named();
             });
-            QObject::connect(slider, QOverload<int>::of(&KisSliderSpinBox::valueChanged), b.card, [](int fps) {
+            QObject::connect(rate, &KisStudioValueRow::valueChanged, rate, named);
+            b.onChange(rate, true, [](qreal fps) {
                 if (fps == 0) {
                     R::instance()->setValue(QStringLiteral("detectFpsLimit"), true);
                 } else {
-                    R::instance()->setValues({{QStringLiteral("detectFpsLimit"), false}, {QStringLiteral("fpsLimit"), fps}});
+                    R::instance()->setValues({{QStringLiteral("detectFpsLimit"), false}, {QStringLiteral("fpsLimit"), qRound(fps)}});
                 }
             });
-            b.row(i18nc("speed", "Frame rate"), slider, QStringLiteral("fpsLimit"));
+            b.valueRow(rate, QStringLiteral("fpsLimit"));
 
             // too little and every image swaps to the disk; all of it leaves the system nothing
             Number share(QString(), 1, 0, QStringLiteral("%"));
