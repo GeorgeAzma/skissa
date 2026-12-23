@@ -555,13 +555,14 @@ QStringList KisStudioToolRail::defaultItems()
             spacePrefix, pushItem,
             slotPrefix + QStringLiteral("select"), slotPrefix + QStringLiteral("move"), slotPrefix + QStringLiteral("fill"),
             slotPrefix + QStringLiteral("shape"), slotPrefix + QStringLiteral("text"), slotPrefix + QStringLiteral("guides"),
-            effectsItem, KisStudioItems::colorsKey()};
+            effectsItem};
 }
 
 QStringList KisStudioToolRail::itemsBeforeGroups()
 {
     KisConfig cfg(true);
-    QStringList items = cfg.readEntry<QStringList>(itemsKey, defaultItems());
+    QStringList items = cfg.readEntry<QStringList>(itemsKey, QStringList());
+    if (items.isEmpty()) return defaultItems();
     // the blending brush a first start used to pin goes back to being the Blend slot
     if (!cfg.readEntry<bool>(blendSlotBackKey, false)) {
         const int at = items.indexOf(brushPrefix + blendingBrush());

@@ -1466,6 +1466,18 @@ void KisStudioGroups::carryOver()
     const QString viewMadeKey = QStringLiteral("StudioViewGroupMade");
     const QString toolsMadeKey = QStringLiteral("StudioToolsGroupMade");
     KisConfig cfg(false);
+    // the colors were among the tools everyone starts with; they stay where the tools were chosen
+    const QString colorsOffKey = QStringLiteral("StudioToolsWithoutColors");
+    if (!cfg.readEntry(colorsOffKey, false)) {
+        cfg.writeEntry(colorsOffKey, true);
+        if (!cfg.readEntry<QString>(floatingGroupsKey, QString()).isEmpty()) {
+            QList<Group> saved = readGroups();
+            for (Group &group : saved) {
+                if (group.items == KisStudioToolRail::defaultItems() + QStringList{KisStudioItems::colorsKey()}) group.items.removeLast();
+            }
+            cfg.writeEntry(floatingGroupsKey, written(saved));
+        }
+    }
     const bool viewMade = cfg.readEntry(viewMadeKey, false);
     if (viewMade && cfg.readEntry(toolsMadeKey, false)) return;
     QList<Group> groups;
