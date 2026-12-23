@@ -34,6 +34,7 @@
 #include <QTabletEvent>
 #include <QTimer>
 #include <QToolButton>
+#include <atomic>
 #include <new>
 #include <vector>
 
@@ -1559,8 +1560,29 @@ bool holdsFills(KisNodeSP node)
         && (node->nodeProperties().boolProperty(KisColorDrop::colorsMark) || node->name() == colorsLayerName());
 }
 
-/// Composes the visible layers of \p parent onto \p picture, less the layers of fills. \p key gets what they are made of.
-void composeLines(KisNodeSP parent, KisPaintDeviceSP picture, QByteArray *key)
+/// A layer of the picture the lines are read from: its pixels, or the layers in it when some of those are fills
+struct LinesPart {
+    KisPaintDeviceSP pixels;
+    QVector<LinesPart> inside;
+    QString compositeOp;
+    quint8 opacity {255};
+    QBitArray channels;
+};
+
+/// What the areas of an image's line art are read from, and a key that changes only when that does
+struct LinesPicture {
+    KisImageWSP image;
+    QRect bounds;
+    QByteArray key;
+    /// the whole picture, or its layers without the fills
+    KisPaintDeviceSP whole;
+    QVector<LinesPart> parts;
+    const KoColorSpace *colorSpace {nullptr};
+    KoColor paper;
+};
+
+/// Adds the visible layers of \p parent, less the layers of fills, to \p parts, as copies when \p snapshot is set
+void gatherLines(KisNodeSP parent, bool snapshot, QVector<LinesPart> *parts, QByteArray *key)
 {
     for (KisNodeSP node = parent->firstChild(); node; node = node->nextSibling()) {
         KisLayer *layer = qobject_cast<KisLayer *>(node.data());
@@ -1569,30 +1591,97 @@ void composeLines(KisNodeSP parent, KisPaintDeviceSP picture, QByteArray *key)
         const KisPaintDeviceSP own = node->projection();
         KisGroupLayer *group = qobject_cast<KisGroupLayer *>(node.data());
         const bool among = group && KisLayerUtils::recursiveFindNode(node, [](KisNodeSP n) { return holdsFills(n); });
-        if (key) {
-            key->append(QByteArray::number(quintptr(node.data()), 16) + ' ' + QByteArray::number(node->opacity()) + ' '
-                        + node->compositeOpId().toLatin1() + ' ' + QByteArray::number(int(layer->alphaChannelDisabled())) + ' '
-                        + QByteArray::number(node->x()) + ' ' + QByteArray::number(node->y()) + ' '
-                        + QByteArray::number(own && !among ? own->sequenceNumber() : -1) + ';');
-        }
+        key->append(QByteArray::number(quintptr(node.data()), 16) + ' ' + QByteArray::number(node->opacity()) + ' '
+                    + node->compositeOpId().toLatin1() + ' ' + QByteArray::number(int(layer->alphaChannelDisabled())) + ' '
+                    + QByteArray::number(node->x()) + ' ' + QByteArray::number(node->y()) + ' '
+                    + QByteArray::number(own && !among ? own->sequenceNumber() : -1) + ';');
         if (among && group->passThroughMode()) {
-            composeLines(node, picture, key);
+            gatherLines(node, snapshot, parts, key);
             continue;
         }
-        KisPaintDeviceSP source = own;
-        if (among) {
-            source = picture ? new KisPaintDevice(picture->colorSpace()) : KisPaintDeviceSP();
-            composeLines(node, source, key);
+        LinesPart part;
+        part.compositeOp = node->compositeOpId();
+        part.opacity = node->opacity();
+        if (layer->alphaChannelDisabled()) part.channels = layer->channelFlags();
+        if (among) gatherLines(node, snapshot, &part.inside, key);
+        else if (own) part.pixels = snapshot ? KisPaintDeviceSP(new KisPaintDevice(*own)) : own;
+        parts->append(part);
+    }
+}
+
+void composeLines(const QVector<LinesPart> &parts, KisPaintDeviceSP picture)
+{
+    for (const LinesPart &part : parts) {
+        KisPaintDeviceSP source = part.pixels;
+        if (!source) {
+            source = new KisPaintDevice(picture->colorSpace());
+            composeLines(part.inside, source);
         }
-        if (!picture || !source) continue;
         const QRect rect = source->extent();
         if (rect.isEmpty()) continue;
         KisPainter painter(picture);
-        painter.setCompositeOpId(node->compositeOpId());
-        painter.setOpacityU8(node->opacity());
-        if (layer->alphaChannelDisabled()) painter.setChannelFlags(layer->channelFlags());
+        painter.setCompositeOpId(part.compositeOp);
+        painter.setOpacityU8(part.opacity);
+        if (!part.channels.isEmpty()) painter.setChannelFlags(part.channels);
         painter.bitBlt(rect.topLeft(), source, rect);
     }
+}
+
+LinesPicture linesPictureOf(KisImageSP image, bool snapshot)
+{
+    LinesPicture lines;
+    lines.image = image;
+    lines.bounds = image->bounds();
+    lines.colorSpace = image->colorSpace();
+    lines.paper = image->projection()->defaultPixel();
+    if (KisLayerUtils::recursiveFindNode(image->root(), [](KisNodeSP node) { return holdsFills(node) && node->visible(); })) {
+        gatherLines(image->root(), snapshot, &lines.parts, &lines.key);
+    } else {
+        const KisPaintDeviceSP projection = image->projection();
+        lines.key = "whole " + QByteArray::number(projection->sequenceNumber());
+        lines.whole = snapshot ? KisPaintDeviceSP(new KisPaintDevice(*projection)) : projection;
+    }
+    return lines;
+}
+
+/// The areas last found, and what they were read from
+struct LastRegions {
+    QMutex mutex;
+    KisImageWSP image;
+    QByteArray key;
+    QSharedPointer<const KisLineArtRegions> regions;
+
+    QSharedPointer<const KisLineArtRegions> of(const LinesPicture &lines)
+    {
+        QMutexLocker locker(&mutex);
+        // another image may lie where a closed one did
+        if (!regions || !image.isValid() || !lines.image.isValid() || image.data() != lines.image.data()) return {};
+        return key == lines.key && regions->bounds() == lines.bounds ? regions : QSharedPointer<const KisLineArtRegions>();
+    }
+};
+
+LastRegions &lastRegions()
+{
+    static LastRegions last;
+    return last;
+}
+
+QSharedPointer<const KisLineArtRegions> regionsOf(const LinesPicture &lines)
+{
+    LastRegions &last = lastRegions();
+    if (const QSharedPointer<const KisLineArtRegions> known = last.of(lines)) return known;
+    KisPaintDeviceSP picture = lines.whole;
+    if (!picture) {
+        picture = new KisPaintDevice(lines.colorSpace);
+        picture->setDefaultPixel(lines.paper);
+        composeLines(lines.parts, picture);
+    }
+    const QSharedPointer<const KisLineArtRegions> regions = KisLineArtRegions::of(picture, lines.bounds);
+    QMutexLocker locker(&last.mutex);
+    last.image = lines.image;
+    last.key = lines.key;
+    last.regions = regions;
+    return regions;
 }
 
 /**
@@ -1601,29 +1690,46 @@ void composeLines(KisNodeSP parent, KisPaintDeviceSP picture, QByteArray *key)
  */
 QSharedPointer<const KisLineArtRegions> regionsIn(KisImageSP image)
 {
-    if (!KisLayerUtils::recursiveFindNode(image->root(), [](KisNodeSP node) { return holdsFills(node) && node->visible(); })) {
-        return KisLineArtRegions::of(image->projection(), image->bounds());
-    }
-    static QMutex mutex;
-    static QByteArray lastKey;
-    static QSharedPointer<const KisLineArtRegions> last;
-    QByteArray key = QByteArray::number(quintptr(image.data()), 16) + ';';
-    composeLines(image->root(), nullptr, &key);
-    {
-        QMutexLocker locker(&mutex);
-        if (last && lastKey == key && last->bounds() == image->bounds()) return last;
-    }
-    KisPaintDeviceSP picture = new KisPaintDevice(image->colorSpace());
-    picture->setDefaultPixel(image->projection()->defaultPixel());
-    composeLines(image->root(), picture, nullptr);
-    const QSharedPointer<const KisLineArtRegions> regions = KisLineArtRegions::of(picture, image->bounds());
-    QMutexLocker locker(&mutex);
-    last = regions;
-    lastKey = key;
-    return regions;
+    return regionsOf(linesPictureOf(image, false));
 }
 
 KisPixelSelectionSP followRegions(const QSharedPointer<const KisLineArtRegions> &regions, KisPixelSelectionSP drawn);
+}
+
+QSharedPointer<const KisLineArtRegions> KisColorDrop::lineArtRegions(KisImageSP image)
+{
+    try {
+        return image ? regionsIn(image) : QSharedPointer<const KisLineArtRegions>();
+    } catch (const std::bad_alloc &) {
+        return {};
+    }
+}
+
+bool KisColorDrop::prepareRegions(KisImageSP image, KisPaintDeviceSP layer)
+{
+    if (!image || qint64(image->width()) * image->height() > KisLineArtRegions::largest) return true;
+    static std::atomic<bool> busy {false};
+    if (busy) return false;
+    LinesPicture lines;
+    if (layer) {
+        lines.image = image;
+        lines.bounds = image->bounds();
+        lines.key = "layer " + QByteArray::number(quintptr(layer.data()), 16) + ' ' + QByteArray::number(layer->sequenceNumber());
+        lines.whole = new KisPaintDevice(*layer);
+    } else {
+        lines = linesPictureOf(image, true);
+    }
+    if (lastRegions().of(lines)) return true;
+    busy = true;
+    QtConcurrent::run([lines]() {
+        // out of memory: the fill itself will find out
+        try {
+            regionsOf(lines);
+        } catch (const std::exception &) {
+        }
+        busy = false;
+    });
+    return true;
 }
 
 KisSelectionSP KisColorDrop::insideLines(KisImageSP image, KisNodeSP node, const QPoint &point, KisSelectionSP selection)

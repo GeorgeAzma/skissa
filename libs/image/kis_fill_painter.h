@@ -22,6 +22,12 @@
 
 #include <kritaimage_export.h>
 
+#include <functional>
+
+class KisLineArtRegions;
+/// Finds the areas of the line art a fill takes one of
+using FindLineArtRegions = std::function<QSharedPointer<const KisLineArtRegions>()>;
+
 
 class KisFilterConfiguration;
 
@@ -439,8 +445,9 @@ public:
     }
 
     /// With no gap set, a line-art flood fills the area its lines enclose (KisLineArtRegions), not one bound by a gap size
-    void setLineArtRegions(bool regions) {
+    void setLineArtRegions(bool regions, FindLineArtRegions find = {}) {
         m_lineArtRegions = regions;
+        m_findLineArtRegions = find;
     }
 
     /// What the last fill covered (the selection taken into account); null for a fill in fast mode
@@ -493,6 +500,7 @@ private:
     int m_speckSize {0};
     KisPaintDeviceSP m_lineArtTarget;
     bool m_lineArtRegions {false};
+    FindLineArtRegions m_findLineArtRegions;
 };
 
 #endif //KIS_FILL_PAINTER_H_

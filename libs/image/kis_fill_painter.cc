@@ -374,7 +374,8 @@ KisPixelSelectionSP KisFillPainter::createFloodSelection(KisPixelSelectionSP pix
     bool byRegions = false;
     if (m_lineArtRegions && m_lineArt && m_closeGap == 0 && m_useCompositing && m_regionFillingMode == RegionFillingMode_FloodFill
         && !(m_useSelectionAsBoundary && existingSelection) && !sourceDevice->defaultBounds()->wrapAroundMode()) {
-        const QSharedPointer<const KisLineArtRegions> regions = KisLineArtRegions::of(sourceDevice, fillBoundsRect);
+        const QSharedPointer<const KisLineArtRegions> regions =
+            m_findLineArtRegions ? m_findLineArtRegions() : KisLineArtRegions::of(sourceDevice, fillBoundsRect);
         if (regions && !regions->isInk(startPoint)) {
             pixelSelection->applySelection(regions->selectionAt(startPoint, m_underLines, m_lineArtTarget), SELECTION_ADD);
             byRegions = true;

@@ -92,6 +92,9 @@ KisToolFill::KisToolFill(KoCanvasBase * canvas)
 {
     setObjectName("tool_fill");
     connect(&m_compressorFillUpdate, SIGNAL(timeout()), SLOT(slotUpdateFill()));
+    m_prepareSoon.setSingleShot(true);
+    m_prepareSoon.setInterval(100);
+    connect(&m_prepareSoon, &QTimer::timeout, this, &KisToolFill::prepareAreas);
     // a loop just filled is filled again as the switch turns
     connect(KisSettingsRegistry::instance(), &KisSettingsRegistry::valueChanged, this, [this](const QString &id) {
         if (id == KisStudioBrushMemory::fillInsideLinesKey()) m_redoLast.settingChanged();
@@ -130,10 +133,53 @@ void KisToolFill::activate(const QSet<KoShape*> &shapes)
                 SLOT(slot_currentNodeChanged(const KisNodeSP)));
         slot_currentNodeChanged(currentNode());
     }
+    if (image()) {
+        m_imageUpdated = connect(image().data(), &KisImage::sigImageUpdated, this, [this]() { areasChanged(); });
+    }
+    areasChanged();
+}
+
+void KisToolFill::areasChanged()
+{
+    m_areasReady = false;
+    if (!m_prepareSoon.isActive()) m_prepareSoon.start();
+}
+
+void KisToolFill::prepareAreas()
+{
+    if (!isActive() || !image() || !currentNode()) return;
+    if (m_isFilling || !image()->isIdle()) {
+        m_prepareSoon.start();
+        return;
+    }
+    if (m_closeGap != 0 || m_fillMode != FillMode_FillContiguousRegion) return;
+    const QPoint point = image()->bounds().contains(m_pointer) ? m_pointer : image()->bounds().center();
+    // only line art has them; elsewhere the pointer may still come to some
+    if (!KisColorDrop::linesAt(image(), point, currentNode())) return;
+    const KisPaintDeviceSP reference = referenceOf(currentNode());
+    m_areasReady = KisColorDrop::prepareRegions(image(), reference == image()->projection() ? nullptr : reference);
+    if (!m_areasReady) m_prepareSoon.start();
+}
+
+KisPaintDeviceSP KisToolFill::referenceOf(KisNodeSP from)
+{
+    const KisPaintDeviceSP own = from->paintDevice();
+    // a layer of fills, or an empty one, is filled from the picture: by itself it holds no lines
+    const bool alone = m_reference == Reference_CurrentLayer && own && !KisColorDrop::isColorsLayer(from) && !own->exactBounds().isEmpty();
+    return alone ? own : currentImage()->projection();
+}
+
+void KisToolFill::mouseMoveEvent(KoPointerEvent *event)
+{
+    m_pointer = convertToImagePixelCoordFloored(event);
+    if (!m_areasReady && !m_prepareSoon.isActive()) m_prepareSoon.start();
+    KisToolPaint::mouseMoveEvent(event);
 }
 
 void KisToolFill::deactivate()
 {
+    disconnect(m_imageUpdated);
+    m_prepareSoon.stop();
     m_redoLast.forget();
     m_referencePaintDevice = nullptr;
     m_referenceNodeList = nullptr;
@@ -563,14 +609,8 @@ void KisToolFill::beginFilling(const QPoint &seedPoint)
 
     KisPaintDeviceSP referencePaintDevice = nullptr;
     if (m_effectiveFillMode != FillMode_FillSelection) {
-        if (m_reference == Reference_CurrentLayer
-            && (KisColorDrop::isColorsLayer(from) || !from->paintDevice() || from->paintDevice()->exactBounds().isEmpty())) {
-            // a layer of fills, or an empty one, is filled from the picture: by itself it holds no lines
-            referencePaintDevice = currentImage()->projection();
-        } else if (m_reference == Reference_CurrentLayer) {
-            referencePaintDevice = from->paintDevice();
-        } else if (m_reference == Reference_AllLayers) {
-            referencePaintDevice = currentImage()->projection();
+        if (m_reference == Reference_CurrentLayer || m_reference == Reference_AllLayers) {
+            referencePaintDevice = referenceOf(from);
         } else if (m_reference == Reference_ColorLabeledLayers) {
             if (!m_referenceNodeList) {
                 referencePaintDevice = KisMergeLabeledLayersCommand::createRefPaintDevice(image(), "Fill Tool Reference Result Paint Device");
@@ -704,7 +744,11 @@ void KisToolFill::addFillingOperation(const QVector<QPoint> &seedPoints)
         visitor->setOpacitySpread(m_opacitySpread);
         visitor->setCloseGap(m_effectiveCloseGap);
         visitor->setLineArt(m_underLines, m_speckSize);
-        visitor->setLineArtRegions(m_byRegions);
+        FindLineArtRegions find;
+        if (m_byRegions && m_referencePaintDevice == image()->projection()) {
+            find = [weak = KisImageWSP(image())]() { return KisColorDrop::lineArtRegions(weak); };
+        }
+        visitor->setLineArtRegions(m_byRegions, find);
         visitor->setUseSelectionAsBoundary(m_useSelectionAsBoundary);
         visitor->setAntiAlias(m_antiAlias);
         visitor->setSizeMod(m_sizemod);

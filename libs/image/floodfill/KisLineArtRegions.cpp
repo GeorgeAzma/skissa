@@ -770,7 +770,7 @@ QSharedPointer<const KisLineArtRegions> KisLineArtRegions::of(KisPaintDeviceSP l
             }
         }
         const std::vector<quint8> wall = wallsOf(ink, bounds.width(), bounds.height());
-        {
+        auto known = [&]() -> QSharedPointer<const KisLineArtRegions> {
             QMutexLocker locker(&mutex);
             for (int i = 0; i < cache.size(); i++) {
                 if (cache[i].bounds == bounds && cache[i].regions->m_wall == wall) {
@@ -778,7 +778,13 @@ QSharedPointer<const KisLineArtRegions> KisLineArtRegions::of(KisPaintDeviceSP l
                     return cache.first().regions;
                 }
             }
-        }
+            return {};
+        };
+        if (const QSharedPointer<const KisLineArtRegions> found = known()) return found;
+        // one at a time: a fill that comes while the same areas are being worked out ahead waits for those
+        static QMutex building;
+        QMutexLocker builder(&building);
+        if (const QSharedPointer<const KisLineArtRegions> found = known()) return found;
         QSharedPointer<const KisLineArtRegions> regions(new KisLineArtRegions(wall, bounds));
         QMutexLocker locker(&mutex);
         cache.prepend(Cached {bounds, regions});

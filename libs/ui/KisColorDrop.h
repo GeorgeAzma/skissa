@@ -23,6 +23,7 @@ class KisViewManager;
 class QColor;
 class QMimeData;
 class QWidget;
+class KisLineArtRegions;
 
 /**
  * A color dragged onto the canvas fills the area under it. While the color is over the canvas the area
@@ -61,6 +62,11 @@ public:
      * \p selection when there is one; null where the picture has no areas (empty or too large).
      */
     static KisSelectionSP insideLines(KisImageSP image, KisNodeSP node, const QPoint &point, KisSelectionSP selection);
+    /// The areas of the image's line art, whose layers of fills count as no lines; null where there are none to find
+    static QSharedPointer<const KisLineArtRegions> lineArtRegions(KisImageSP image);
+    /// Works those areas out in the background (those of \p layer alone when given), so the next fill finds them ready.
+    /// False while others are being worked out.
+    static bool prepareRegions(KisImageSP image, KisPaintDeviceSP layer = nullptr);
     /**
      * A selection \p drawn on line art, following the lines: the areas it mostly covers, whole (under the lines as
      * fills reach); when it covers none, the part of it inside the area holding most of it. Null where \p picture

@@ -166,7 +166,7 @@ void FillProcessingVisitor::normalFill(KisPaintDeviceSP device, const QRect &fil
     fillPainter.setFeather(m_feather);
     // under the lines only on another layer than the lines: on theirs it would paint over them
     fillPainter.setLineArt(m_underLines && (m_unmerged ? device : m_refPaintDevice) != device, m_speckSize, device);
-    fillPainter.setLineArtRegions(m_lineArtRegions);
+    fillPainter.setLineArtRegions(m_lineArtRegions, m_findLineArtRegions);
     fillPainter.setFillThreshold(m_fillThreshold);
     fillPainter.setOpacitySpread(m_opacitySpread);
     fillPainter.setCloseGap(m_closeGap);
@@ -260,7 +260,7 @@ void FillProcessingVisitor::continuousFill(KisPaintDeviceSP device, const QRect 
         painter.setAntiAlias(m_antiAlias);
         painter.setFeather(m_feather);
         painter.setLineArt(m_underLines && sourceDevice != device, m_speckSize, device);
-        painter.setLineArtRegions(m_lineArtRegions);
+        painter.setLineArtRegions(m_lineArtRegions, m_findLineArtRegions);
         painter.setFillThreshold(m_fillThreshold);
         painter.setOpacitySpread(m_opacitySpread);
         painter.setCloseGap(m_closeGap);

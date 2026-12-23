@@ -11,6 +11,7 @@
 
 #include <QPoint>
 #include <QList>
+#include <QTimer>
 #include <QVector>
 
 #include "kis_tool_paint.h"
@@ -95,6 +96,7 @@ public:
 public Q_SLOTS:
     void activate(const QSet<KoShape*> &shapes) override;
     void deactivate() override;
+    void mouseMoveEvent(KoPointerEvent *event) override;
 
 protected:
     bool wantsAutoScroll() const override { return false; }
@@ -105,6 +107,11 @@ protected Q_SLOTS:
     void slotUpdateFill();
 
 private:
+    /// Works out the areas of the line art under the pointer before a click asks for one
+    void prepareAreas();
+    void areasChanged();
+    /// What a fill from \p from reads: the picture, or that layer alone when it is set to and holds something
+    KisPaintDeviceSP referenceOf(KisNodeSP from);
     /// Fills \p seedPoints' mask (m_fillMask, made by jobs before this one)
     void addMaskOperation(const QVector<QPoint> &seedPoints, QSharedPointer<KisProcessingVisitor::ProgressHelper> progressHelper);
     /// Fills the loop \p drawn (image pixels) on \p from: the line art's areas it means, or just what was drawn
@@ -157,6 +164,11 @@ private:
     int m_effectiveCloseGap {0};
     /// Auto on a picture small enough: the area the lines enclose (KisLineArtRegions), no gap size
     bool m_byRegions {false};
+    /// Whether the areas under the pointer are worked out for the picture as it is
+    bool m_areasReady {false};
+    QPoint m_pointer {-1, -1};
+    QTimer m_prepareSoon;
+    QMetaObject::Connection m_imageUpdated;
     QTransform m_transform;
 
     FillMode m_effectiveFillMode {FillMode_FillSelection};
