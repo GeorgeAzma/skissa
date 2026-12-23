@@ -83,6 +83,16 @@ void KisSelectionGestures::setFollowsEdges(bool on)
     KisConfig(false).writeEntry("StudioSelectFollowEdges", on);
 }
 
+bool KisSelectionGestures::takesEverywhere()
+{
+    return KisConfig(true).readEntry<bool>("StudioSelectEverywhere", false);
+}
+
+void KisSelectionGestures::setTakesEverywhere(bool on)
+{
+    KisConfig(false).writeEntry("StudioSelectEverywhere", on);
+}
+
 QVector<QPointF> KisSelectionGestures::cleanShape(const QVector<QPointF> &points)
 {
     if (points.size() < 8) return {};

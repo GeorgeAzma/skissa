@@ -55,8 +55,7 @@ public Q_SLOTS:
     void undoLastPoint();
 
 protected:
-    /// Whether a click does all it means by itself rather than starting corners
-    virtual bool clickEnds() const { return false; }
+    /// \p points: the line drawn, or the one point a selection was tapped at
     virtual void finishOutline(const QVector<QPointF>& points) = 0;
 
 private:
@@ -65,7 +64,7 @@ private:
     QPainterPath m_paintPath;
     QVector<QPointF> m_points;
     bool m_continuedMode;
-    /// A selection begun with a click: each click a corner, drags freehand parts, closed on its first point,
+    /// A selection begun by holding still where it starts: each click a corner, drags freehand parts, closed on its first point,
     /// a double click or Enter
     bool m_clickMode {false};
     /// The corner being dragged in click mode; a press on a line between corners adds one there

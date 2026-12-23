@@ -29,6 +29,10 @@ constexpr qreal snapBand = 24.0;
 KRITAUI_EXPORT bool followsEdges();
 KRITAUI_EXPORT void setFollowsEdges(bool on);
 
+/// A tap takes its color anywhere in the picture, not only the area under it
+KRITAUI_EXPORT bool takesEverywhere();
+KRITAUI_EXPORT void setTakesEverywhere(bool on);
+
 /// The clean box or ellipse \p points roughly drew, or nothing when they are neither
 KRITAUI_EXPORT QVector<QPointF> cleanShape(const QVector<QPointF> &points);
 

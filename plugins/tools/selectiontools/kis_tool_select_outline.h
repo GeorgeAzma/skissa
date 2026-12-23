@@ -17,6 +17,7 @@
 #include <KisToolOutlineBase.h>
 #include <kis_tool_select_base.h>
 #include <kis_icon.h>
+#include <KisRedoLast.h>
 
 class __KisToolSelectOutlineLocal : public KisToolOutlineBase
 {
@@ -36,13 +37,17 @@ public:
     bool primaryActionSupportsHiResEvents() const override;
     bool alternateActionSupportsHiResEvents(KisTool::AlternateAction action) const override;
     void resetCursorStyle() override;
+    QWidget *createOptionWidget() override;
 
 private:
-    /// With something selected, a click lets go of it
-    bool clickEnds() const override;
+    /// The area under \p pos as a fill would take it, or its color everywhere
+    void selectArea(const QPoint &pos, SelectionAction action);
     void finishOutline(const QVector<QPointF>& points) override;
     void beginShape() override;
     void endShape() override;
+
+    /// A tap's area again when how alike colors must be changes
+    KisRedoLast m_redoLast;
 };
 
 class KisToolSelectOutlineFactory : public KisSelectionToolFactoryBase

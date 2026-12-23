@@ -38,6 +38,17 @@
 #include <KisCursorOverrideLock.h>
 
 #include "kis_algebra_2d.h"
+#include "kis_fill_painter.h"
+#include "kis_processing_applicator.h"
+#include "kis_selection.h"
+#include "kis_selection_manager.h"
+#include "kis_slider_spin_box.h"
+#include <KisOptionCollectionWidget.h>
+#include <KisColorDrop.h>
+#include <KisSelectionGestures.h>
+#include <kconfiggroup.h>
+#include <ksharedconfig.h>
+#include <QtMath>
 
 __KisToolSelectOutlineLocal::__KisToolSelectOutlineLocal(KoCanvasBase * canvas)
     : KisToolOutlineBase(canvas, KisToolOutlineBase::SELECT,
@@ -51,10 +62,87 @@ KisToolSelectOutline::KisToolSelectOutline(KoCanvasBase * canvas)
     : KisToolSelectBase<__KisToolSelectOutlineLocal>(canvas, i18n("Freehand Selection"))
 {}
 
-bool KisToolSelectOutline::clickEnds() const
+namespace
+{
+/// The area selection's own settings: a tap here selects what it does
+KConfigGroup areaSettings()
+{
+    return KSharedConfig::openConfig()->group(QStringLiteral("KisToolSelectContiguous"));
+}
+constexpr int defaultThreshold = 8;
+}
+
+QWidget *KisToolSelectOutline::createOptionWidget()
+{
+    KisToolSelectBase::createOptionWidget();
+    KisSliderSpinBox *threshold = new KisSliderSpinBox;
+    threshold->setPrefix(i18nc("The 'threshold' spinbox prefix in contiguous selection tool options", "Threshold: "));
+    threshold->setRange(1, 100);
+    threshold->setValue(areaSettings().readEntry("threshold", defaultThreshold));
+    KisOptionCollectionWidgetWithHeader *section = new KisOptionCollectionWidgetWithHeader(
+        i18nc("The 'selection extent' section label in contiguous selection tool options", "Selection extent"));
+    section->appendWidget("sliderThreshold", threshold);
+    selectionOptionWidget()->insertWidget(3, "sectionSelectionExtent", section);
+    connect(threshold, QOverload<int>::of(&QSpinBox::valueChanged), this, [this](int value) {
+        areaSettings().writeEntry("threshold", value);
+        m_redoLast.settingChanged();
+    });
+    return selectionOptionWidget();
+}
+
+void KisToolSelectOutline::selectArea(const QPoint &pos, SelectionAction action)
 {
     KisCanvas2 *kisCanvas = dynamic_cast<KisCanvas2 *>(canvas());
-    return kisCanvas && selectionAction() == SELECTION_REPLACE && kisCanvas->viewManager()->selection();
+    KisImageSP image = currentImage();
+    if (!kisCanvas || !image || !currentNode() || !selectionEditable() || !image->bounds().contains(pos)) return;
+
+    KisCursorOverrideLock cursorLock(KisCursor::waitCursor());
+    const KUndo2MagicString name = kundo2_i18n("Select Contiguous Area");
+    KisProcessingApplicator applicator(image, currentNode(), KisProcessingApplicator::NONE, KisImageSignalVector(), name);
+
+    const bool everywhere = KisSelectionGestures::takesEverywhere();
+    const bool byRegions = !everywhere && KisColorDrop::linesAt(image, pos, currentNode());
+    const int threshold = areaSettings().readEntry("threshold", defaultThreshold);
+    const int spread = areaSettings().readEntry("opacitySpread", 100);
+    const bool antiAlias = antiAliasSelection();
+    const int grow = growSelection();
+    const int feather = featherSelection();
+    KisPixelSelectionSP selection = new KisPixelSelection(new KisSelectionDefaultBounds(image->projection()));
+
+    applicator.applyCommand(new KisCommandUtils::LambdaCommand([=, image = KisImageWSP(image)]() mutable -> KUndo2Command * {
+        KisImageSP strong = image;
+        if (!strong) return nullptr;
+        if (byRegions) {
+            if (KisSelectionSP inside = KisColorDrop::insideLines(strong, nullptr, pos, nullptr)) {
+                selection->applySelection(inside->pixelSelection(), SELECTION_REPLACE);
+                selection->invalidateOutlineCache();
+                return nullptr;
+            }
+        }
+        const QRect bounds = strong->bounds();
+        KisPaintDeviceSP picture = strong->projection();
+        KisFillPainter painter(picture);
+        painter.setWidth(bounds.width());
+        painter.setHeight(bounds.height());
+        painter.setFillThreshold(threshold);
+        painter.setOpacitySpread(spread);
+        painter.setAntiAlias(antiAlias);
+        painter.setSizemod(grow);
+        painter.setFeather(feather);
+        painter.setUseCompositing(true);
+        if (everywhere) {
+            painter.createSimilarColorsSelection(selection, picture->pixel(pos), picture, bounds, nullptr);
+        } else {
+            painter.setCloseGap(KisColorDrop::autoGap(picture, pos, bounds));
+            painter.createFloodSelection(selection, pos.x(), pos.y(), picture, nullptr);
+        }
+        selection->invalidateOutlineCache();
+        return nullptr;
+    }), KisStrokeJobData::BARRIER);
+
+    KisSelectionToolHelper helper(kisCanvas, name);
+    helper.selectPixelSelection(applicator, selection, action);
+    applicator.end();
 }
 
 void KisToolSelectOutline::finishOutline(const QVector<QPointF>& points)
@@ -68,11 +156,25 @@ void KisToolSelectOutline::finishOutline(const QVector<QPointF>& points)
 
     KisSelectionToolHelper helper(kisCanvas, kundo2_i18n("Freehand Selection"));
 
+    if (points.count() == 1) {
+        const QPoint pos = QPoint(qFloor(points.first().x()), qFloor(points.first().y()));
+        const SelectionAction action = selectionAction();
+        KisSelectionSP selection = kisCanvas->viewManager()->selection();
+        const quint8 selected = selection ? *selection->projection()->pixel(pos).data() : MIN_SELECTED;
+        endSelectInteraction();
+        // what is selected, tapped, no longer is; anywhere else, the area there is taken
+        if (action == SELECTION_REPLACE && selected > MIN_SELECTED) {
+            kisCanvas->viewManager()->selectionManager()->deselect();
+            return;
+        }
+        selectArea(pos, action);
+        m_redoLast.made(kisCanvas, kundo2_i18n("Select Contiguous Area"), [this, pos, action]() { selectArea(pos, action); });
+        return;
+    }
     if (helper.tryDeselectCurrentSelection(boundingViewRect, selectionAction())) {
         endSelectInteraction();
         return;
     }
-
     if (points.count() < 3) {
         return;
     }

@@ -1645,6 +1645,16 @@ void KisStudioToolStrip::setOptionWidgets(const QList<QPointer<QWidget>> &widget
                 edges->setCheckable(true);
                 edges->setChecked(KisSelectionGestures::followsEdges());
                 connect(edges, &QToolButton::toggled, edges, [](bool on) { KisSelectionGestures::setFollowsEdges(on); });
+                // a tap takes the area under the pen, or that color wherever it is
+                const bool everywhere = KisSelectionGestures::takesEverywhere();
+                auto everywhereIcon = [](bool on) { return KisIconUtils::loadIcon(on ? QStringLiteral("studio_everywhere_on") : QStringLiteral("studio_everywhere")); };
+                QToolButton *reach = addButton(everywhereIcon(everywhere), i18nc("@info:tooltip the area selection takes that color anywhere in the picture", "Everywhere"));
+                reach->setCheckable(true);
+                reach->setChecked(everywhere);
+                connect(reach, &QToolButton::toggled, reach, [reach, everywhereIcon](bool on) {
+                    KisSelectionGestures::setTakesEverywhere(on);
+                    reach->setIcon(everywhereIcon(on));
+                });
             }
             // drawn selections follow the line art, as strokes keep inside it: one switch for both
             const QString tool = KisStudioTools::activeToolId();

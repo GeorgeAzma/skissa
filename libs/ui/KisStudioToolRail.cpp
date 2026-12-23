@@ -74,16 +74,17 @@ const QString multiBrushToolId = QStringLiteral("KritaShape/KisToolMultiBrush");
 
 const QString fillToolId = QStringLiteral("KritaFill/KisToolFill");
 const QString gradientToolId = QStringLiteral("KritaFill/KisToolGradient");
+const QString lassoToolId = QStringLiteral("KisToolSelectOutline");
 const QString areaToolId = QStringLiteral("KisToolSelectContiguous");
 const QString sameColorToolId = QStringLiteral("KisToolSelectSimilar");
 
-/// The tool \p toolId is shown as: a gradient is what Fill fills with, and the same color everywhere is Area's reach, each
-/// a switch on the bar, not a tool to pick
+/// The tool \p toolId is shown as: a gradient is what Fill fills with, a switch on the bar, and an area or a color is
+/// what a tap of the lasso selects, none of them a tool to pick
 QString shownAs(const QString &toolId)
 {
     if (toolId == multiBrushToolId) return brushToolId;
     if (toolId == gradientToolId) return fillToolId;
-    if (toolId == sameColorToolId) return areaToolId;
+    if (toolId == areaToolId || toolId == sameColorToolId) return lassoToolId;
     return toolId;
 }
 
@@ -143,7 +144,7 @@ QVector<ToolSlot> toolSlots()
         {QStringLiteral("erase"), i18nc("@info:tooltip tool slot", "Erase"), QStringLiteral("studio_erase"), BrushMode::Erase,
          {brushToolId}},
         {QStringLiteral("select"), i18nc("@info:tooltip tool slot", "Select"), QStringLiteral("studio_select"), BrushMode::None,
-         {QStringLiteral("KisToolSelectRectangular"), QStringLiteral("KisToolSelectElliptical"), QStringLiteral("KisToolSelectOutline"),
+         {QStringLiteral("KisToolSelectRectangular"), QStringLiteral("KisToolSelectElliptical"), lassoToolId,
           // a lasso's clicked corners move, and its lines take new ones where dragged: no curve tool
           areaToolId, sameColorToolId}},
         {QStringLiteral("move"), i18nc("@info:tooltip tool slot", "Transform"), QStringLiteral("studio_move"), BrushMode::None,

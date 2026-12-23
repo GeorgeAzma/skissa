@@ -28,7 +28,7 @@ Dragging, groups, panels:
 
 Speed (as fast as physically possible, independent of canvas size):
 - [x] Every effect. (Zoomed out on 9600 × 6000: the first picture in 14 to 124 ms, 140 to 400 before; a drag shows 7 to 17 a second, 2 to 5 before; the full result comes after the settings rest.)
-- [ ] Tools that slow down on big canvases.
+- [x] Tools that slow down on big canvases. (Timed at 9600 × 6000, `tools.md`: the gradient about a third faster; a selection of thousands of pieces froze the window, now drawn in the background.)
 - [x] The brush cursor feels like 60 fps: measured (Dec 23, 240 Hz screen, simulated input): hovering draws about 210 frames a second over clear canvas, a stroke 214 (200 Hz pen) to 261; it draws every report, so a pen's own rate is the cap. Not measured with the real pen.
 - [ ] Anything else in the interface below the full refresh rate (left: theme sliders, every 40 ms because each step reloads the theme into every widget).
 
@@ -37,8 +37,8 @@ Effects:
 - [ ] Some effects feel too complex because of presets and such: simpler at a glance, if it costs neither speed nor ease; else leave them.
 
 Selection, Push, line art:
-- [ ] Contiguous, lasso and similar color don't feel like separate tools: one intuitive, fast tool. Question whether the selection system is the best one.
-- [ ] The lasso very powerful: along edges when wanted.
+- [x] Contiguous, lasso and similar color don't feel like separate tools: one intuitive, fast tool. Question whether the selection system is the best one.
+- [x] The lasso very powerful: along edges when wanted. (Follow edges on its bar; a tap takes the area, holding still starts corners.)
 - [ ] Reacting to line art in brushes as well, done in a good way.
 - [ ] Push as a brush with another engine and its own parameters (check that it is), perhaps the lasso too.
 
