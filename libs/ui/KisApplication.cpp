@@ -28,6 +28,7 @@
 #include <QSettings>
 #include <QStandardPaths>
 #include <QScreen>
+#include <QElapsedTimer>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -235,7 +236,11 @@ class KisApplication::Private
 {
 public:
     Private() {}
+    /// The main window's place, empty, from the start on until the main window is there
+    QPointer<QWidget> startWindow;
+    /// Only over a start that takes long, as the first one does (it reads all resources)
     QPointer<KisSplashScreen> splashScreen;
+    QElapsedTimer starting;
     KisLongPressEventFilter *longPressEventFilter {nullptr};
     QPointer<KisMainWindow> mainWindow; // The first mainwindow we create on startup
     bool batchRun {false};
@@ -253,23 +258,50 @@ public:
 class KisApplication::ResetStarting
 {
 public:
-    ResetStarting(KisSplashScreen *splash, int fileCount)
-        : m_splash(splash)
-        , m_fileCount(fileCount)
+    explicit ResetStarting(KisApplication *app)
+        : m_app(app)
     {
     }
 
-    ~ResetStarting()  {
-
-        if (m_splash) {
-            m_splash->hide();
-            m_splash->deleteLater();
-        }
+    ~ResetStarting()
+    {
+        m_app->hideSplashScreen();
+        delete m_app->d->splashScreen;
+        delete m_app->d->startWindow;
     }
 
-    QPointer<KisSplashScreen> m_splash;
-    int m_fileCount;
+private:
+    KisApplication *m_app;
 };
+
+namespace {
+
+/// An empty window where the main window will be, in its color
+QWidget *makeStartWindow()
+{
+    auto *window = new QWidget(nullptr, Qt::SplashScreen | Qt::FramelessWindowHint);
+    window->setWindowTitle(KisProfile::name());
+    window->setAttribute(Qt::WA_ShowWithoutActivating);
+    window->setCursor(Qt::BusyCursor);
+    const KConfigGroup place = KSharedConfig::openConfig()->group("MainWindow");
+    if (!window->restoreGeometry(QByteArray::fromBase64(place.readEntry("ko_geometry", QByteArray())))) {
+        // as KisMainWindow::initializeGeometry()
+        const QRect desk = QApplication::primaryScreen()->availableGeometry();
+        QRect r = desk;
+        if (desk.width() > 1024) r.setSize(QSize(desk.width() / 3 * 2, desk.height() / 3 * 2));
+        r.moveCenter(desk.center());
+        window->setGeometry(r);
+    } else if (window->windowState() & (Qt::WindowMaximized | Qt::WindowFullScreen)) {
+        const bool full = window->windowState() & Qt::WindowFullScreen;
+        const QScreen *screen = QGuiApplication::screenAt(window->geometry().center());
+        if (!screen) screen = QApplication::primaryScreen();
+        window->setWindowState(Qt::WindowNoState);
+        window->setGeometry(full ? screen->geometry() : screen->availableGeometry());
+    }
+    return window;
+}
+
+}
 
 KisApplication::KisApplication(const QString &key, int &argc, char **argv)
     : QtSingleApplication(key, argc, argv)
@@ -594,15 +626,6 @@ bool KisApplication::start(const KisApplicationArguments &args)
     // only show the mainWindow when no command-line mode option is passed
     bool showmainWindow = (!exportAs && !exportSequence); // would be !batchRun;
 
-#ifndef Q_OS_ANDROID
-    const bool showSplashScreen = !d->batchRun && qEnvironmentVariableIsEmpty("NOSPLASH");
-    if (showSplashScreen && d->splashScreen) {
-        d->splashScreen->show();
-        d->splashScreen->repaint();
-        processEvents();
-    }
-#endif
-
     KConfigGroup group(KSharedConfig::openConfig(), "theme");
 #ifndef Q_OS_HAIKU
     Digikam::ThemeManager themeManager;
@@ -610,8 +633,16 @@ bool KisApplication::start(const KisApplicationArguments &args)
     themeManager.setCurrentTheme(group.readEntry("Theme", "Skissa Light"));
 #endif
 
-    ResetStarting resetStarting(d->splashScreen, args.filenames().count()); // remove the splash when done
+    ResetStarting resetStarting(this);
     Q_UNUSED(resetStarting);
+#ifndef Q_OS_ANDROID
+    if (!d->batchRun && !args.noSplash() && qEnvironmentVariableIsEmpty("NOSPLASH")) {
+        d->startWindow = makeStartWindow();
+        d->startWindow->show();
+        d->startWindow->repaint();
+        d->starting.start();
+    }
+#endif
 
     // Make sure we can save resources and tags
     setSplashScreenLoadingText(i18n("Adding resource types..."));
@@ -955,13 +986,12 @@ KisApplication::~KisApplication()
     }
 }
 
-void KisApplication::setSplashScreen(QWidget *splashScreen)
-{
-    d->splashScreen = qobject_cast<KisSplashScreen*>(splashScreen);
-}
-
 void KisApplication::setSplashScreenLoadingText(const QString &textToLoad)
 {
+    if (d->startWindow && !d->splashScreen && d->starting.isValid() && d->starting.elapsed() > 4000) {
+        d->splashScreen = new KisSplashScreen(480);
+        d->splashScreen->show();
+    }
     if (d->splashScreen) {
         d->splashScreen->setLoadingText(textToLoad);
         d->splashScreen->repaint();
@@ -976,10 +1006,10 @@ void KisApplication::hideSplashScreen()
 #ifdef Q_OS_ANDROID
     KisAndroidDonations::setLoaded(true);
 #endif
-    if (d->splashScreen) {
-        // hide the splashscreen to see the dialog
-        d->splashScreen->hide();
-    }
+    // past here none is shown again
+    d->starting.invalidate();
+    if (d->splashScreen) d->splashScreen->hide();
+    if (d->startWindow) d->startWindow->hide();
 }
 
 

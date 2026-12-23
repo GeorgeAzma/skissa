@@ -22,6 +22,7 @@
 class QOpenGLContext;
 class QString;
 class QSurfaceFormat;
+class QSettings;
 
 /**
  * This class manages a shared OpenGL context and provides utility
@@ -70,6 +71,19 @@ public:
                                               KisConfig::RootSurfaceFormat preferredRootSurfaceFormat,
                                               KisConfig::CanvasSurfaceBitDepthMode preferredCanvasSurfaceBitMode,
                                               bool enableDebug);
+
+    /**
+     * The answer selectSurfaceConfig() gave the last time on this graphics driver with these settings, or a new
+     * one: trying every renderer takes about a second. It is taken out of \p displayrc until
+     * keepSurfaceConfig(), so a start that fails has the next one try them all again.
+     */
+    static RendererConfig surfaceConfigForStart(QSettings *displayrc,
+                                                KisOpenGL::OpenGLRenderer preferredRenderer,
+                                                KisConfig::RootSurfaceFormat preferredRootSurfaceFormat,
+                                                KisConfig::CanvasSurfaceBitDepthMode preferredCanvasSurfaceBitMode,
+                                                bool enableDebug);
+    /// Keeps that answer for the next start; call once initialize() has used it
+    static void keepSurfaceConfig(QSettings *displayrc);
 
     static void setDefaultSurfaceConfig(const RendererConfig &config);
 

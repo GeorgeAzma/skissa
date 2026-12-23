@@ -57,7 +57,6 @@
 #include <KisFrameRate.h>
 #include "KisUiFont.h"
 #include "input/KisQtWidgetsTweaker.h"
-#include "kis_splash_screen.h"
 #ifdef Q_OS_WIN
 #include "KisDevHooks.h"
 #include "KisDevTour.h"
@@ -483,7 +482,7 @@ if (!qEnvironmentVariableIsEmpty("KRITA_OPENGL_DEBUG")) {
             KisConfig::canvasSurfaceBitDepthMode(&kritarc);
 
         const KisOpenGL::RendererConfig config =
-            KisOpenGL::selectSurfaceConfig(preferredRenderer, rootSurfaceFormat, bitDepthMode, enableOpenGLDebug);
+            KisOpenGL::surfaceConfigForStart(&kritarc, preferredRenderer, rootSurfaceFormat, bitDepthMode, enableOpenGLDebug);
 
         KisOpenGL::setDefaultSurfaceConfig(config);
         KisOpenGL::setDebugSynchronous(openGLDebugSynchronous);
@@ -725,6 +724,7 @@ if (!qEnvironmentVariableIsEmpty("KRITA_OPENGL_DEBUG")) {
 
     KisUsageLogger::writeHeader();
     KisOpenGL::initialize();
+    KisOpenGL::keepSurfaceConfig(&kritarc);
 
 #ifdef HAVE_SET_HAS_BORDER_IN_FULL_SCREEN_DEFAULT
     if (QCoreApplication::testAttribute(Qt::AA_UseDesktopOpenGL)) {
@@ -868,11 +868,6 @@ if (!qEnvironmentVariableIsEmpty("KRITA_OPENGL_DEBUG")) {
 #endif
     app.installEventFilter(KisQtWidgetsTweaker::instance());
     app.setDesktopFileName(QStringLiteral("org.kde.krita"));
-
-    if (!args.noSplash()) {
-        QWidget *splash = new KisSplashScreen(480);
-        app.setSplashScreen(splash);
-    }
 
 #if defined Q_OS_WIN
     KisConfig cfg(false);

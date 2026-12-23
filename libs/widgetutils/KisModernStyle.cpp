@@ -629,13 +629,14 @@ QFont KisModernStyle::textFont(const QFont &font, qreal scale, QFont::Weight wei
     // Windows ships optical sizes Small (up to 9 pt), Text (body) and Display (from 15 pt).
     const qreal points = sized.pointSizeF() > 0 ? sized.pointSizeF() : sized.pixelSize() * 0.75;
     QString family = variable + (points < 9.5 ? QStringLiteral(" Small") : points >= 15 ? QStringLiteral(" Display") : QStringLiteral(" Text"));
-    // Weights between regular and bold are separate families.
+    // Weights between regular and bold are separate families. Asked for at another weight than their own, Qt
+    // takes the first for missing and reads every installed font (150 ms).
     if (weight == QFont::DemiBold || weight == QFont::Medium) {
         family += QStringLiteral(" Semibold");
-        sized.setWeight(QFont::Normal);
+        sized.setWeight(QFont::DemiBold);
     } else if (weight == QFont::Light || weight == QFont::ExtraLight) {
         family += QStringLiteral(" Light");
-        sized.setWeight(QFont::Normal);
+        sized.setWeight(QFont::Light);
     }
     static const QStringList installed = QFontDatabase().families();
     // Windows may truncate family names to 31 characters.

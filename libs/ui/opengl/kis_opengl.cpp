@@ -36,6 +36,7 @@
 
 #include <KisRepaintDebugger.h>
 #include <KisUsageLogger.h>
+#include "KisSkissaUpdater.h"
 #include <kis_assert.h>
 #include <kis_config.h>
 #include <kis_debug.h>
@@ -98,6 +99,9 @@ namespace
 
     bool g_forceDisableTextureBuffers = false;
 
+    /// What to keep for the next start: the setup it was chosen on, renderer, supported ones, Qt's own
+    QStringList g_surfaceChoice;
+
     void overrideSupportedRenderers(KisOpenGL::OpenGLRenderers supportedRenderers, KisOpenGL::OpenGLRenderer preferredByQt) {
         g_supportedRenderers = supportedRenderers;
         g_rendererPreferredByQt = preferredByQt;
@@ -152,7 +156,7 @@ void KisOpenGL::initialize()
 #ifdef Q_OS_WIN
 
     if (!qEnvironmentVariableIsSet("KRITA_UNLOCK_TEXTURE_BUFFERS") &&
-        openGLCheckResult->rendererString().toUpper().contains("ANGLE")) {
+        openGLCheckResult && openGLCheckResult->rendererString().toUpper().contains("ANGLE")) {
 
         // Angle should always be openGLES...
         KIS_SAFE_ASSERT_RECOVER_NOOP(KisOpenGL::hasOpenGLES());
@@ -1187,6 +1191,78 @@ KisOpenGL::RendererConfig KisOpenGL::selectSurfaceConfig(KisOpenGL::OpenGLRender
     return resultConfig;
 }
 
+namespace {
+
+const QString surfaceChoiceKey = QStringLiteral("OpenGLChoice");
+
+/// The graphics cards with their drivers' versions
+QStringList displayDrivers()
+{
+    QStringList drivers;
+#ifdef Q_OS_WIN
+    const QString adapters = QStringLiteral("HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Control\\Class\\{4d36e968-e325-11ce-bfc1-08002be10318}");
+    const QStringList names = QSettings(adapters, QSettings::NativeFormat).childGroups();
+    for (const QString &name : names) {
+        const QSettings adapter(adapters + QLatin1Char('\\') + name, QSettings::NativeFormat);
+        const QString version = adapter.value(QStringLiteral("DriverVersion")).toString();
+        if (!version.isEmpty()) drivers << adapter.value(QStringLiteral("DriverDesc")).toString() + QLatin1Char(' ') + version;
+    }
+#endif
+    return drivers;
+}
+
+}
+
+KisOpenGL::RendererConfig KisOpenGL::surfaceConfigForStart(QSettings *displayrc,
+                                                           KisOpenGL::OpenGLRenderer preferredRenderer,
+                                                           KisConfig::RootSurfaceFormat preferredRootSurfaceFormat,
+                                                           KisConfig::CanvasSurfaceBitDepthMode preferredCanvasSurfaceBitMode,
+                                                           bool enableDebug)
+{
+    const QStringList kept = displayrc->value(surfaceChoiceKey).toStringList();
+    if (!kept.isEmpty()) {
+        displayrc->remove(surfaceChoiceKey);
+        displayrc->sync();
+    }
+
+    // the wide formats depend on the screen, which can change between any two starts
+    const QStringList drivers = displayDrivers();
+    const bool plain = !drivers.isEmpty() && !enableDebug && preferredRenderer != RendererNone
+        && preferredRootSurfaceFormat == KisConfig::BT709_G22
+        && !qEnvironmentVariableIsSet("QT_ANGLE_PLATFORM") && !qEnvironmentVariableIsSet("QT_OPENGL");
+    if (!plain) {
+        return selectSurfaceConfig(preferredRenderer, preferredRootSurfaceFormat, preferredCanvasSurfaceBitMode, enableDebug);
+    }
+
+    const QString setup = (QStringList() << KisSkissaUpdater::version() << QString::number(int(preferredRenderer))
+                                         << QString::number(int(preferredCanvasSurfaceBitMode)) << drivers).join(QLatin1Char('|'));
+    auto plainConfig = [](OpenGLRenderer renderer) {
+        return generateSurfaceConfig(renderer, {KisSurfaceColorSpaceWrapper::DefaultColorSpace, 8}, false, false);
+    };
+
+    if (kept.size() == 4 && kept.first() == setup) {
+        g_surfaceChoice = kept;
+        overrideSupportedRenderers(OpenGLRenderers(QFlag(kept[2].toInt())), OpenGLRenderer(kept[3].toInt()));
+        return plainConfig(OpenGLRenderer(kept[1].toInt()));
+    }
+
+    const RendererConfig config =
+        selectSurfaceConfig(preferredRenderer, preferredRootSurfaceFormat, preferredCanvasSurfaceBitMode, enableDebug);
+    const OpenGLRenderer renderer = config.rendererId();
+    const RendererConfig again = plainConfig(renderer);
+    if (g_openglWarningStrings.isEmpty() && again.format == config.format && again.angleRenderer == config.angleRenderer) {
+        g_surfaceChoice = QStringList() << setup << QString::number(int(renderer)) << QString::number(int(g_supportedRenderers))
+                                        << QString::number(int(g_rendererPreferredByQt));
+    }
+    return config;
+}
+
+void KisOpenGL::keepSurfaceConfig(QSettings *displayrc)
+{
+    if (g_surfaceChoice.isEmpty() || !openGLCheckResult || !openGLCheckResult->isSupportedVersion()) return;
+    displayrc->setValue(surfaceChoiceKey, g_surfaceChoice);
+}
+
 void KisOpenGL::setDefaultSurfaceConfig(const KisOpenGL::RendererConfig &config)
 {
     KIS_SAFE_ASSERT_RECOVER_NOOP(!g_sanityDefaultFormatIsSet);
@@ -1210,5 +1286,5 @@ void KisOpenGL::setDefaultSurfaceConfig(const KisOpenGL::RendererConfig &config)
 
 bool KisOpenGL::hasOpenGL()
 {
-    return openGLCheckResult->isSupportedVersion();
+    return openGLCheckResult && openGLCheckResult->isSupportedVersion();
 }

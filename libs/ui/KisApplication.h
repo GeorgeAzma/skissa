@@ -73,12 +73,7 @@ public:
      */
     void askResetConfig();
 
-    /**
-     * Tell KisApplication to show this splashscreen when you call start();
-     * when start returns, the splashscreen is hidden. Use KSplashScreen
-     * to have the splash show correctly on Xinerama displays.
-     */
-    void setSplashScreen(QWidget *splash);
+    /// Hides what stands in for the main window while Krita starts, for a dialog or the main window to be seen
     void hideSplashScreen();
 
     /// Overridden to handle exceptions from event handlers.
