@@ -20,6 +20,7 @@
 #include "KisSettingsRegistry.h"
 #include "KisStudioBrushPicker.h"
 #include "KisStudioKeySets.h"
+#include "KisStudioTools.h"
 #include "widgets/KisStudioPopup.h"
 
 namespace
@@ -72,6 +73,11 @@ void KisStudioBrushKeys::setKey(const QString &presetName, const QKeySequence &s
     KisSettingsRegistry::instance()->setValue(key(), QString::fromUtf8(QJsonDocument(all).toJson(QJsonDocument::Compact)));
 }
 
+bool KisStudioBrushKeys::isKey(const QAction *action)
+{
+    return action && action->objectName() == QLatin1String("studio_brush_key");
+}
+
 void KisStudioBrushKeys::install(KisMainWindow *window)
 {
     if (!window) return;
@@ -90,9 +96,12 @@ void KisStudioBrushKeys::install(KisMainWindow *window)
             action->setObjectName(QStringLiteral("studio_brush_key"));
             action->setShortcut(sequence);
             action->setShortcutContext(Qt::WindowShortcut);
+            action->setAutoRepeat(false);
             const QString name = it.key();
             QObject::connect(action, &QAction::triggered, guarded, [guarded, name]() {
-                if (guarded) KisStudioBrushPicker::use(guarded->viewManager(), name);
+                if (!guarded) return;
+                if (!KisStudioBrushPicker::paintToolActive()) KisStudioTools::switchTo(QStringLiteral("KritaShape/KisToolBrush"));
+                KisStudioBrushPicker::use(guarded->viewManager(), name);
             });
             guarded->addAction(action);
         }

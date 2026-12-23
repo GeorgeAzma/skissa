@@ -16,8 +16,13 @@
 #include <KoToolManager.h>
 
 #include "KisMainWindow.h"
+#include "KisStudioBrushKeys.h"
+#include "KisStudioBrushPicker.h"
 #include "KisStudioItemCard.h"
+#include "KisViewManager.h"
+#include "kis_canvas_resource_provider.h"
 #include <KisModernStyle.h>
+#include <brushengine/kis_paintop_preset.h>
 
 namespace
 {
@@ -101,6 +106,11 @@ private:
         m_action = action;
         m_wasChecked = action->isChecked();
         m_toolBefore = KisStudioTools::activeToolId();
+        m_brushBefore = m_brushGiven = QString();
+        if (KisStudioBrushKeys::isKey(action)) {
+            m_brushBefore = brush();
+            QTimer::singleShot(0, this, [this]() { m_brushGiven = brush(); });
+        }
         // the tool the action switches to, known once it has run
         m_toolGiven.clear();
         QTimer::singleShot(0, this, [this]() { m_toolGiven = KisStudioTools::activeToolId(); });
@@ -136,14 +146,26 @@ private:
     void revert()
     {
         if (!m_action) return;
+        // a brush's key: the brush before, unless another was picked meanwhile
+        if (!m_brushBefore.isEmpty() && m_brushBefore != m_brushGiven && brush() == m_brushGiven) {
+            KisStudioBrushPicker::use(m_mainWindow->viewManager(), m_brushBefore);
+        }
         const QString tool = KisStudioTools::activeToolId();
         if (!m_toolBefore.isEmpty() && tool != m_toolBefore) {
             // switch back only if the held tool was used; a tool picked some other way meanwhile stays
             const bool givenKnown = !m_toolGiven.isEmpty() && m_toolGiven != m_toolBefore;
-            if (m_used && (!givenKnown || tool == m_toolGiven)) KisStudioTools::switchTo(m_toolBefore);
+            if ((m_used || !m_brushBefore.isEmpty()) && (!givenKnown || tool == m_toolGiven)) KisStudioTools::switchTo(m_toolBefore);
         } else if (m_action->isCheckable() && m_action->isChecked() != m_wasChecked) {
             m_action->trigger();
         }
+    }
+
+    /// The name of the brush in use
+    QString brush() const
+    {
+        const KisCanvasResourceProvider *resources = m_mainWindow->viewManager() ? m_mainWindow->viewManager()->canvasResourceProvider() : nullptr;
+        const KisPaintOpPresetSP preset = resources ? resources->currentPreset() : KisPaintOpPresetSP();
+        return preset ? preset->name() : QString();
     }
 
     KisMainWindow *m_mainWindow {nullptr};
@@ -159,6 +181,9 @@ private:
     bool m_wasChecked {false};
     QString m_toolBefore;
     QString m_toolGiven;
+    /// For a brush's key: the brush in use before it, and the one it gave
+    QString m_brushBefore;
+    QString m_brushGiven;
 };
 
 } // namespace
