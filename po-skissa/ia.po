@@ -774,10 +774,6 @@ msgctxt "a shape"
 msgid "Diamond"
 msgstr "Diamante (Quadro)"
 
-msgctxt "shortcut set"
-msgid "Krita"
-msgstr "Krita"
-
 msgctxt "keys group"
 msgid "Other"
 msgstr "Altere"

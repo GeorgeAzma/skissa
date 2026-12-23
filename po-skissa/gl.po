@@ -737,10 +737,6 @@ msgctxt "new image: one made to measure"
 msgid "Custom"
 msgstr "Personalizado"
 
-msgctxt "shortcut set"
-msgid "Krita"
-msgstr "Krita"
-
 msgctxt "held key"
 msgid "Rotate"
 msgstr "Rotar"

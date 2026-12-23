@@ -648,10 +648,6 @@ msgctxt "new image: one made to measure"
 msgid "Custom"
 msgstr "मनपसंद"
 
-msgctxt "shortcut set"
-msgid "Krita"
-msgstr "क्रिता"
-
 msgctxt "keys group"
 msgid "Other"
 msgstr "अन्य"

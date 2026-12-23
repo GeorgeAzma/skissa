@@ -771,10 +771,6 @@ msgctxt "part of warning in video importer."
 msgid "Skissa does not support the video transfer curve (%1), it will be loaded as linear."
 msgstr "Skissak ez du onartzen bideo transferentziaren kurba (%1), lineala bezala zamatuko da."
 
-msgctxt "shortcut set"
-msgid "Krita"
-msgstr "Krita"
-
 msgctxt "keys group"
 msgid "Other"
 msgstr "Bestelakoak"

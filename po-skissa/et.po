@@ -479,10 +479,6 @@ msgctxt "new image: one made to measure"
 msgid "Custom"
 msgstr "Kohandatud"
 
-msgctxt "shortcut set"
-msgid "Krita"
-msgstr "Krita"
-
 msgctxt "keys group"
 msgid "Other"
 msgstr "Muu"

@@ -136,10 +136,6 @@ msgctxt "@info:tooltip what a fill fills with"
 msgid "Gradient"
 msgstr "Overgang"
 
-msgctxt "shortcut set"
-msgid "Krita"
-msgstr "Krita"
-
 msgctxt "held key"
 msgid "Rotate"
 msgstr "Roter"

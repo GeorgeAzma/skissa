@@ -726,10 +726,6 @@ msgctxt "new image: one made to measure"
 msgid "Custom"
 msgstr "カスタム"
 
-msgctxt "shortcut set"
-msgid "Krita"
-msgstr "Krita"
-
 msgctxt "keys group"
 msgid "Other"
 msgstr "その他"

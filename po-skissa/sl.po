@@ -794,10 +794,6 @@ msgctxt "new image: one made to measure"
 msgid "Custom"
 msgstr "Po meri"
 
-msgctxt "shortcut set"
-msgid "Krita"
-msgstr "Krita"
-
 msgctxt "keys group"
 msgid "Other"
 msgstr "Drugo"

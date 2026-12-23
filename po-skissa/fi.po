@@ -610,10 +610,6 @@ msgstr "Varoitus: yrität tuoda Skissaan yli sata kuvaa.\n\nTämä voi ylikuormi
 msgid "WARNING: HDR mode was activated on surface working in 8-bit mode!\nPlease activate 10-bit mode in Skissa's Preferences dialog and restart Skissa to avoid color banding!"
 msgstr "VAROITUS: HDR-tila on aktivoitu 8-bittisessä tilassa toimivalle pinnalle!\nAktivoi 10-bittinen tila Skissan asetuksissa ja käynnistä Skissa uudelleen, jottei väri raidoitu!"
 
-msgctxt "shortcut set"
-msgid "Krita"
-msgstr "Krita"
-
 msgctxt "keys group"
 msgid "Other"
 msgstr "Muu"

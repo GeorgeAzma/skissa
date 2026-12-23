@@ -645,10 +645,6 @@ msgstr "Количество последних мазков, которые Ski
 msgid "Cumulative Undo allows Skissa to merge undo actions and make undo history cleaner. Skissa will still keep a few latest actions unmerged according to \"Wait before merging strokes\" and \"Exclude last strokes from merge\" options. Whenever an action gets outdated using the time limit and this action is not excluded using \"Exclude last strokes from merge\", Skissa will try  to merge this action into a group. The groups are formed using \"Max group strokes delay\" and \"Max group duration\" options."
 msgstr "Накопительная отмена позволяет программе Skissa объединять действия отмены и упрощать журнал действий. Skissa будет держать в памяти несколько последних действий без объединения, в соответствии с значениями параметров «Время ожидания перед объединением мазков» и «Исключить последние мазки из объединения». Когда действие становится устаревшим согласно ограничению времени и не исключается параметром «Исключить последние мазки из объединения», Skissa пытается добавить это действие в группу. Группы формируются на основе значений параметров «Максимальный интервал группировки мазков» и «Максимальная длительность группы»."
 
-msgctxt "shortcut set"
-msgid "Krita"
-msgstr "Krita"
-
 msgctxt "keys group"
 msgid "Other"
 msgstr "Другие"

@@ -352,10 +352,6 @@ msgctxt "a shape"
 msgid "Diamond"
 msgstr "Ruder"
 
-msgctxt "shortcut set"
-msgid "Krita"
-msgstr "Krita"
-
 msgctxt "held key"
 msgid "Rotate"
 msgstr "Rotér"

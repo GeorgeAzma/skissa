@@ -828,10 +828,6 @@ msgstr "Брой на последните щрихи, които Skissa ням�
 msgid "Cumulative Undo allows Skissa to merge undo actions and make undo history cleaner. Skissa will still keep a few latest actions unmerged according to \"Wait before merging strokes\" and \"Exclude last strokes from merge\" options. Whenever an action gets outdated using the time limit and this action is not excluded using \"Exclude last strokes from merge\", Skissa will try  to merge this action into a group. The groups are formed using \"Max group strokes delay\" and \"Max group duration\" options."
 msgstr "Кумулативното отменяне позволява на Skissa да обединява действия за отменяне и да направи историята на отменяне по-чиста. Skissa все още ще запази няколко от последните действия необединени според опциите „Изчакване преди обединяване на щрихи“ и „Изключване на последните щрихи от обединяването“. Всеки път, когато действие остарее според зададения времеви лимит и това действие не е изключено чрез „Изключване на последните щрихи от обединяването“, Skissa ще се опита да обедини това действие в група. Групите се формират чрез опциите „Макс. забавяне на щрихите в група“ и „Макс. продължителност на групата“."
 
-msgctxt "shortcut set"
-msgid "Krita"
-msgstr "Krita"
-
 msgctxt "keys group"
 msgid "Other"
 msgstr "Други"

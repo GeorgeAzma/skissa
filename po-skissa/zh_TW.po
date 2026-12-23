@@ -669,10 +669,6 @@ msgstr "Skissa 保留不合併的最近筆畫數目 (即使存留時間已到達
 msgid "Cumulative Undo allows Skissa to merge undo actions and make undo history cleaner. Skissa will still keep a few latest actions unmerged according to \"Wait before merging strokes\" and \"Exclude last strokes from merge\" options. Whenever an action gets outdated using the time limit and this action is not excluded using \"Exclude last strokes from merge\", Skissa will try  to merge this action into a group. The groups are formed using \"Max group strokes delay\" and \"Max group duration\" options."
 msgstr "合併復原容許 Skissa 將復原動作合併以令復原記錄更清晰。Skissa 會根據「筆畫合併前等候時間」和「排除合併最近筆畫」選項保留最近數項復原動作不被合併。每當有復原動作變得過時而又未被「排除合併最近筆畫數」選項排除，Skissa 便會嘗試將此動作合併至一個筆畫組。這些筆畫組會根據「筆畫組最大時間間隔」和「筆畫組最大時長」選項分組。"
 
-msgctxt "shortcut set"
-msgid "Krita"
-msgstr "Krita"
-
 msgctxt "keys group"
 msgid "Other"
 msgstr "其他"

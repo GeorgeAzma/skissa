@@ -840,10 +840,6 @@ msgctxt "part of warning in video importer."
 msgid "Skissa does not support the video transfer curve (%1), it will be loaded as linear."
 msgstr "Skissa לא תומכת בעקומת העברת וידאו (%1), הוא ייטען כקווי."
 
-msgctxt "shortcut set"
-msgid "Krita"
-msgstr "Krita"
-
 msgctxt "keys group"
 msgid "Other"
 msgstr "אחר"

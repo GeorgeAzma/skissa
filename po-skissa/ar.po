@@ -548,10 +548,6 @@ msgctxt "a shape"
 msgid "Rectangle"
 msgstr "مستطيل"
 
-msgctxt "shortcut set"
-msgid "Krita"
-msgstr "كريتا"
-
 msgctxt "keys group"
 msgid "Other"
 msgstr "أخرى"

@@ -200,10 +200,6 @@ msgctxt "@info:tooltip the color sampler takes the color as seen"
 msgid "Image"
 msgstr "Mynd"
 
-msgctxt "shortcut set"
-msgid "Krita"
-msgstr "Krita"
-
 msgctxt "held key input: nothing set"
 msgid "None"
 msgstr "Ekkert"

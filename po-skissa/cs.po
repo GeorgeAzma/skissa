@@ -777,10 +777,6 @@ msgctxt "new image: one made to measure"
 msgid "Custom"
 msgstr "Vlastní"
 
-msgctxt "shortcut set"
-msgid "Krita"
-msgstr "Krita"
-
 msgctxt "held key input: nothing set"
 msgid "None"
 msgstr "Žádný"

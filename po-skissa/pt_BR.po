@@ -852,10 +852,6 @@ msgstr "O número de últimos traços que o Skissa não irá mesclar (mesmo que 
 msgid "Cumulative Undo allows Skissa to merge undo actions and make undo history cleaner. Skissa will still keep a few latest actions unmerged according to \"Wait before merging strokes\" and \"Exclude last strokes from merge\" options. Whenever an action gets outdated using the time limit and this action is not excluded using \"Exclude last strokes from merge\", Skissa will try  to merge this action into a group. The groups are formed using \"Max group strokes delay\" and \"Max group duration\" options."
 msgstr "O Desfazer Cumulativo permite que o Skissa mescle ações de desfazer e torne o histórico de desfazer mais limpo. O Skissa ainda manterá algumas ações mais recentes não mescladas de acordo com as opções \"Aguardar antes de mesclar traços\" e \"Excluir últimos traços da mesclagem\". Sempre que uma ação ficar desatualizada usando o limite de tempo e esta ação não for excluída usando \"Excluir últimos traços da mesclagem\", o Skissa tentará mesclar esta ação em um grupo. Os grupos são formados usando as opções \"Atraso máximo de traços do grupo\" e \"Duração máxima do grupo\"."
 
-msgctxt "shortcut set"
-msgid "Krita"
-msgstr "Krita"
-
 msgctxt "keys group"
 msgid "Other"
 msgstr "Outro"

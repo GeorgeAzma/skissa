@@ -772,10 +772,6 @@ msgstr "Antal senaste drag som Skissa inte sammanfogar (även om de är gamla no
 msgid "Cumulative Undo allows Skissa to merge undo actions and make undo history cleaner. Skissa will still keep a few latest actions unmerged according to \"Wait before merging strokes\" and \"Exclude last strokes from merge\" options. Whenever an action gets outdated using the time limit and this action is not excluded using \"Exclude last strokes from merge\", Skissa will try  to merge this action into a group. The groups are formed using \"Max group strokes delay\" and \"Max group duration\" options."
 msgstr "Ackumulera ångra låter Skissa sammanfoga ångringsåtgärder och göra ångringshistoriken enklare. Skissa behåller fortfarande några av de senaste åtgärderna utan att sammanfoga dem enligt alternativen \"Vänta innan drag sammanfogas\" och \"Undanta senaste dragen från sammanfogning\". Så snart en åtgärd blir föråldrad enligt tidsgränsen och åtgärden inte undantas med \"Undanta senaste dragen från sammanfogning\", försöker Skissa sammanfoga åtgärden med en grupp. Grupperna skapas med alternativen \"Maximal fördröjning för gruppdrag\" och \"Maximal grupplängd\"."
 
-msgctxt "shortcut set"
-msgid "Krita"
-msgstr "Krita"
-
 msgctxt "held key"
 msgid "Rotate"
 msgstr "Rotera"

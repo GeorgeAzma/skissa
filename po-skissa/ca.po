@@ -816,10 +816,6 @@ msgstr "El nombre dels darrers traços que el Skissa no fusionarà (encara que s
 msgid "Cumulative Undo allows Skissa to merge undo actions and make undo history cleaner. Skissa will still keep a few latest actions unmerged according to \"Wait before merging strokes\" and \"Exclude last strokes from merge\" options. Whenever an action gets outdated using the time limit and this action is not excluded using \"Exclude last strokes from merge\", Skissa will try  to merge this action into a group. The groups are formed using \"Max group strokes delay\" and \"Max group duration\" options."
 msgstr "L'operació de desfer acumulatiu permet al Skissa fusionar les accions de desfer i fer més net l'historial de desfer. El Skissa encara mantindrà algunes accions recents sense fusionar d'acord amb les opcions «Espera abans de fusionar els traços» i «Exclou els darrers traços de la fusió». Sempre que una acció es desfaci utilitzant el límit de temps i aquesta acció no s'exclogui utilitzant «Exclou els darrers traços de la fusió», el Skissa intentarà fusionar aquesta acció en un grup. Els grups es formen utilitzant les opcions «Interval màxim de traços agrupats» i «Durada màxima del grup»."
 
-msgctxt "shortcut set"
-msgid "Krita"
-msgstr "Krita"
-
 msgctxt "held key"
 msgid "Rotate"
 msgstr "Gira"

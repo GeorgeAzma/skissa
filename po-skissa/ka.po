@@ -875,10 +875,6 @@ msgctxt "new image: one made to measure"
 msgid "Custom"
 msgstr "ხელით"
 
-msgctxt "shortcut set"
-msgid "Krita"
-msgstr "Krita"
-
 msgctxt "keys group"
 msgid "Other"
 msgstr "სხვა"

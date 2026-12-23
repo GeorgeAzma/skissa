@@ -792,10 +792,6 @@ msgstr "Il numero degli ultimi tratteggi che Skissa non unirà (anche se sono su
 msgid "Cumulative Undo allows Skissa to merge undo actions and make undo history cleaner. Skissa will still keep a few latest actions unmerged according to \"Wait before merging strokes\" and \"Exclude last strokes from merge\" options. Whenever an action gets outdated using the time limit and this action is not excluded using \"Exclude last strokes from merge\", Skissa will try  to merge this action into a group. The groups are formed using \"Max group strokes delay\" and \"Max group duration\" options."
 msgstr "L'annullamento cumulativo permette a Skissa di unire azioni e creare un pulitore di cronologia degli annullamenti. Skissa manterrà le ultime azioni non unite in base alle opzioni «Attendi prima di unire i tratteggi» e «Escludi gli ultimi tratteggi dall'unione». Ogni qualvolta un'azione diventa obsoleta tramite il limite di tempo e non viene esclusa utilizzando «Escludi gli ultimi tratteggi dall'unione», Skissa tenterà di unire l'azione a un gruppo. I gruppo vengono formati in base alle opzioni «Ritardo massimo dei tratteggi del gruppo» e «Durata massima del gruppo»."
 
-msgctxt "shortcut set"
-msgid "Krita"
-msgstr "Krita"
-
 msgctxt "keys group"
 msgid "Other"
 msgstr "Altro"

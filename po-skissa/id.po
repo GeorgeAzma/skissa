@@ -692,10 +692,6 @@ msgctxt "new image: one made to measure"
 msgid "Custom"
 msgstr "Kustom"
 
-msgctxt "shortcut set"
-msgid "Krita"
-msgstr "Krita"
-
 msgctxt "keys group"
 msgid "Other"
 msgstr "Lainnya"
