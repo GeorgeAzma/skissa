@@ -3,7 +3,7 @@
 Only what is still open, grouped by area; finished items live in git history and the area docs. Tick an item when it is done and say what changed in its area doc; ticked items are cleared out from time to time. The owner has Clip Studio Paint EX until about March 2027: look at its features and UI when useful.
 
 ## Next, by importance (Dec 23)
-1. Groups (`groups-plan.md`): steps 1 to 5 are built. The zoom pill is a group since Dec 23 (step 6's first part). Left of step 6: the rail and the top bar, with tool bars as item groups; the owner finds them slightly unprincipled too.
+1. Groups (`groups-plan.md`): steps 1 to 5 are built. The zoom pill is a group since Dec 23 (step 6's first part). Left of step 6: the rail and the top bar, with tool bars as item groups; the owner finds them slightly unprincipled too. To watch: a button dragged with a real mouse or pen (tests start the drag from a real press but carry it by messages).
 
 Waits for the owner:
 - Whether Crop should stay a tool of its own (it does for now, why is in `tools-plan.md`).

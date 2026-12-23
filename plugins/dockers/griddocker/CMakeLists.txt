@@ -1,4 +1,4 @@
-set(KRITA_GRIDDOCKER_SOURCES griddocker.cpp griddocker_dock.cpp grid_config_widget.cpp)
+set(KRITA_GRIDDOCKER_SOURCES griddocker.cpp griddocker_dock.cpp grid_config_widget.cpp KisStudioGridPage.cpp)
 ki18n_wrap_ui(KRITA_GRIDDOCKER_SOURCES
     grid_config_widget.ui
 )

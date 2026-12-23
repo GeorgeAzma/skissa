@@ -179,8 +179,11 @@ public:
             : m_held ? cornerFor(m_held->from, size())
                                           : QPoint(room.left() + offsetOf(group.spot.x(), room.width(), grown.width()),
                                                    room.top() + offsetOf(group.spot.y(), room.height(), grown.height()));
+        const QVariant before = property("studioTarget");
         m_glide->moveTo(KisStudioLayout::clearOfOthers(this, QRect(wanted, size()), room).topLeft(), m_byPointer);
         KisStudioLayout::keepAbove(this);
+        // the modes pill keeps off where it goes
+        if (!m_byPointer && property("studioTarget") != before) QApplication::postEvent(parentWidget(), new QEvent(QEvent::LayoutRequest));
     }
 
     /// Its corner at \p at, as near as there is room

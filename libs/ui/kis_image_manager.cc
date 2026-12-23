@@ -12,6 +12,7 @@
 #include <QAction>
 #include <QUrl>
 #include <QColorDialog>
+#include <QCursor>
 
 #include <klocalizedstring.h>
 
@@ -25,6 +26,9 @@
 #include "kis_import_catcher.h"
 #include "KisViewManager.h"
 #include "KisDocument.h"
+#include "KisStudioLayout.h"
+#include "widgets/KisStudioColorField.h"
+#include "widgets/KisStudioPopup.h"
 #include "dialogs/kis_dlg_image_properties.h"
 #include "commands/kis_image_commands.h"
 #include "kis_action.h"
@@ -192,6 +196,45 @@ void KisImageManager::slotImageColor()
 {
     KisImageWSP image = m_view->image();
     if (!image) return;
+
+    if (KisStudioLayout::isEnabledInConfig()) {
+        // the Studio's picker, the image following it
+        static const QString fieldName = QStringLiteral("studioBackgroundColorField");
+        QWidget *window = m_view->mainWindowAsQWidget();
+        if (!window || window->findChild<QWidget *>(fieldName)) return;
+        auto *field = new KisStudioColorField(window);
+        field->setObjectName(fieldName);
+        field->hide();
+        field->setAlphaEnabled(true);
+        // a color picked for a see-through background is meant to be seen
+        QColor shown = image->defaultProjectionColor().toQColor();
+        if (shown.alpha() == 0) shown.setAlpha(255);
+        field->setColor(shown);
+        auto *compressor = new KisSignalCompressor(100, KisSignalCompressor::FIRST_INACTIVE, field);
+        auto apply = [image, field]() {
+            if (!image) return;
+            KoColor color = image->defaultProjectionColor();
+            color.fromQColor(field->color());
+            KisLayerUtils::changeImageDefaultProjectionColor(image, color);
+        };
+        connect(field, &KisStudioColorField::colorChanged, compressor, &KisSignalCompressor::start);
+        connect(compressor, &KisSignalCompressor::timeout, field, apply);
+        field->openPickerAt(QCursor::pos());
+        auto *popup = field->findChild<KisStudioPopup *>();
+        if (!popup) {
+            field->deleteLater();
+            return;
+        }
+        connect(popup, &QObject::destroyed, field, [field, compressor, apply]() {
+            // closed before the last change was shown
+            if (compressor->isActive()) {
+                compressor->stop();
+                apply();
+            }
+            field->deleteLater();
+        });
+        return;
+    }
 
     QColorDialog dlg;
     dlg.setOption(QColorDialog::ShowAlphaChannel, true);

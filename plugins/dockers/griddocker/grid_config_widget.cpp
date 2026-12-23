@@ -6,6 +6,7 @@
 
 #include "grid_config_widget.h"
 #include "ui_grid_config_widget.h"
+#include "KisStudioGridPage.h"
 
 #include "kis_grid_config.h"
 #include "kis_guides_config.h"
@@ -13,6 +14,7 @@
 #include "kis_aspect_ratio_locker.h"
 #include "kis_int_parse_spin_box.h"
 
+#include <KisStudioLayout.h>
 #include <kis_icon_utils.h>
 #include <kis_config.h>
 #include <kis_config_notifier.h>
@@ -27,6 +29,8 @@ struct GridConfigWidget::Private
     KisGridConfig gridConfig;
     KisGuidesConfig guidesConfig;
     bool guiSignalsBlocked {false};
+    /// The Studio's page, shown in place of the form
+    KisStudioGridPage *page {nullptr};
 };
 
 GridConfigWidget::GridConfigWidget(QWidget *parent) :
@@ -138,6 +142,19 @@ GridConfigWidget::GridConfigWidget(QWidget *parent) :
     connect(ui->chkShowRulers,SIGNAL(toggled(bool)),SIGNAL(showRulersChanged(bool)));
 
     connect(KisConfigNotifier::instance(), SIGNAL(configChanged()), SLOT(slotPreferencesUpdated()));
+
+    if (KisStudioLayout::isEnabledInConfig()) {
+        ui->tabWidget->hide();
+        m_d->page = new KisStudioGridPage(this);
+        m_d->page->gridChanged = [this](const KisGridConfig &config) { setGridConfigImpl(config); };
+        m_d->page->guidesChanged = [this](const KisGuidesConfig &config) { setGuidesConfigImpl(config); };
+        m_d->page->rulersChanged = [this](bool shown) { setShowRulers(shown); };
+        m_d->page->guidesCleared = [this]() { removeAllGuides(); };
+        connect(ui->chkShowRulers, &QCheckBox::toggled, m_d->page, &KisStudioGridPage::setRulers);
+        layout()->addWidget(m_d->page);
+        m_d->page->setGrid(m_d->gridConfig);
+        m_d->page->setGuides(m_d->guidesConfig);
+    }
 }
 
 GridConfigWidget::~GridConfigWidget()
@@ -155,6 +172,7 @@ void GridConfigWidget::setGridConfig(const KisGridConfig &value)
 
 void GridConfigWidget::setGuidesConfig(const KisGuidesConfig &value)
 {
+    // the guides themselves aren't in the form, only in what it is given
     KisGuidesConfig currentConfig = fetchGuiGuidesConfig();
     if (currentConfig == value) return;
 
@@ -219,6 +237,7 @@ void GridConfigWidget::setGridConfigImpl(const KisGridConfig &value)
     ui->colorVertical->setColor(m_d->gridConfig.colorVertical());
 
     m_d->guiSignalsBlocked = false;
+    if (m_d->page) m_d->page->setGrid(m_d->gridConfig);
 
     Q_EMIT gridValueChanged();
 }
@@ -236,6 +255,7 @@ void GridConfigWidget::setGuidesConfigImpl(const KisGuidesConfig &value)
     ui->colorGuides->setColor(m_d->guidesConfig.guidesColor());
 
     m_d->guiSignalsBlocked = false;
+    if (m_d->page) m_d->page->setGuides(m_d->guidesConfig);
 
     Q_EMIT guidesValueChanged();
 }
@@ -253,6 +273,7 @@ KisGuidesConfig GridConfigWidget::guidesConfig() const
 
 void GridConfigWidget::removeAllGuides() {
     m_d->guidesConfig.removeAllGuides();
+    if (m_d->page) m_d->page->setGuides(m_d->guidesConfig);
     Q_EMIT guidesValueChanged();
 }
 
