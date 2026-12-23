@@ -2,6 +2,12 @@
 
 Only what is still open, grouped by area; finished items live in git history and the area docs. Tick an item when it is done and say what changed in its area doc; ticked items are cleared out from time to time. The owner has Clip Studio Paint EX until about March 2027: look at its features and UI when useful.
 
+## Colors: one pair, one row (owner, Dec 24; build, then release)
+
+- [ ] One pair of colors everywhere: the current and the last. The color bar and the rail's chip show different second colors now (last and background). Swapping by clicking "near the middle/intersection of the two colors" is asked for: a press on the last half already swaps, so make the whole meeting place do it too, if it stays clear of the hex field, the eyedropper and the menu. The swap key does the same. Krita's background color stays underneath for what needs it (gradients, brushes that mix the two), and files and presets keep working.
+- [ ] The two swatches leave the tool rail by default; they stay an item that can be added (for painting with the color panel closed), showing the same pair. An arrangement someone changed by hand is left alone.
+- [ ] Color panel, under the bar: one row, the color history. At its end a palette picker, with no palette chosen by default; choosing one adds its rows below, choosing none takes them away. No "Palette" text: "the palette text + colors do look a little ugly". It replaces the separate switches for the image's colors and the palette. History and palette swatches are one kind of swatch, one size, lined up with the picker's edges.
+
 ## Owner's list, Dec 24 (next; work top to bottom)
 
 - Color selector (Dec 24): only the picker and one bar of the color now and the last one; codes, eyedropper and the rest come with the pointer on the bar. The owner to say how it feels.
