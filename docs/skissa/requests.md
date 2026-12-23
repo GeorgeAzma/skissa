@@ -10,6 +10,11 @@ The owner: do everything left here in this order, without waiting for builds or 
 4. Never seen working: all seen (Dec 23): the timeline (edge, flat rail and top bar at the bottom), recording a mouse button on the Keys page, a pinned "Record time-lapse" button while recording, an old profile tidied at first load.
 5. Canvas speed: panels repainting whole in canvas frames while the overview's view box moves: done (Dec 23; a pan had 100 such frames in 665, now 3 in 744, each the overview's own).
 
+Now (Dec 23, the owner: finish everything, improve any UI that could look sleeker in Skissa's own style, archive finished sessions, then release without asking):
+- [ ] A palette's card, "Pin these colors": in the test copy a click closed the card and pinned nothing (dev clicks, `seq.ps1`; the row didn't light under the pointer either). Find out whether the click never reached the card (`KisDevHooks::mouse`) or the command is broken; then see From pinned in the palette list make a palette of the pins (built, not seen).
+- [ ] The tour's last part, paging through tool panels, and the three small texts not seen (item 3).
+- [ ] Release once the groups session has committed and the tree is clean: notes in `C:\code\krita-deps\release\notes-next.md` (add the groups work), `devtools\release.ps1 -NotesFile`.
+
 Waits for the owner:
 - The pressure filter (decision 3), tuned offline on the owner's strokes: waits for them to switch on Settings > Pen > Record pen strokes, draw for some days (slow and fast, light and heavy) and say so. The file is `pen-strokes.csv` in the profile folder (`small-systems.md`, Pen recording).
 
