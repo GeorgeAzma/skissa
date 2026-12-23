@@ -85,6 +85,12 @@ public:
 protected:
     void mousePressEvent(QMouseEvent *event) override
     {
+        // may be part of the shortcut being recorded: the card takes it
+        m_passedOn = m_recording && event->button() != Qt::LeftButton;
+        if (m_passedOn) {
+            event->ignore();
+            return;
+        }
         if (event->button() == Qt::RightButton) {
             event->accept();
             if (cleared && !text().isEmpty()) cleared();
@@ -97,6 +103,7 @@ protected:
     void contextMenuEvent(QContextMenuEvent *event) override
     {
         event->accept();
+        if (m_passedOn) return;
         if (cleared && !text().isEmpty()) cleared();
     }
 
@@ -115,6 +122,7 @@ protected:
 
 private:
     bool m_recording {false};
+    bool m_passedOn {false};
 };
 
 /// A variant tile: click picks it, dragging takes it out as an item, right click hides it
@@ -762,7 +770,15 @@ QKeySequence freeLeftHandKey(KisMainWindow *window, QAction *action)
 void KisStudioItemCard::updateKeyCap()
 {
     if (d->action) {
-        d->keyCap->setText(KisStudioShortcuts::badgeText(d->action->shortcut()));
+        // the key and the mouse combination, the first of each
+        QString key;
+        QString mouse;
+        Q_FOREACH (const QKeySequence &sequence, d->action->shortcuts()) {
+            QString &text = KisStudioMouseKeys::isMouse(sequence) ? mouse : key;
+            if (text.isEmpty()) text = KisStudioShortcuts::badgeText(sequence);
+        }
+        if (!key.isEmpty() && !mouse.isEmpty()) key += QStringLiteral("   ");
+        d->keyCap->setText(key + mouse);
         // a command reached often through Find without a key gets a free one to take with a click
         d->offer = QKeySequence();
         if (d->action->shortcut().isEmpty() && !d->action->objectName().isEmpty()
@@ -809,6 +825,8 @@ void KisStudioItemCard::finishRecording(bool assign, const QKeySequence &sequenc
         }
     }
     updateKeyCap();
+    // back to its width at once, without the note's
+    layout()->activate();
     adjustSize();
 }
 
