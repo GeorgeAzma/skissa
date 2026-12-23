@@ -372,7 +372,7 @@ void KisToolFreehand::reportStrokeEnded()
 void KisToolFreehand::initStroke(KoPointerEvent *event)
 {
     const QPointF pixel = convertToPixelCoord(event);
-    // a brush that paints behind line art goes to the colors under it
+    // a brush that stays inside the lines paints the colors under them
     KisNodeSP behind = KisStudioUnderLines::target(image(), currentPaintOpPreset(), currentNode(), pixel.toPoint());
     m_helper->initPaint(event,
                         pixel,

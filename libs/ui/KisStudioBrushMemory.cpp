@@ -24,6 +24,7 @@
 #include "KisStudioTools.h"
 #include "KisViewManager.h"
 #include "kis_canvas_resource_provider.h"
+#include <brushengine/kis_paintop_settings.h>
 
 namespace
 {
@@ -45,7 +46,13 @@ bool setting()
     return KisSettingsRegistry::instance()->value(settingKey).toBool();
 }
 
-/// Gives \p preset a choice of its own, or takes it away when it is the setting's
+/// What \p preset does until it is given a choice of its own: the setting's, or on for one saved to paint behind lines
+bool savedInsideLines(const KisPaintOpPresetSP &preset)
+{
+    return (preset && preset->settings() && preset->settings()->getBool(QStringLiteral("SkissaBehindLines"), false)) || setting();
+}
+
+/// Gives \p preset a choice of its own, or takes it away when it is the one it has anyway
 void keepInsideLines(const KisPaintOpPresetSP &preset, bool on)
 {
     const QString prefix = prefixOf(preset);
@@ -54,7 +61,7 @@ void keepInsideLines(const KisPaintOpPresetSP &preset, bool on)
     Q_FOREACH (const QString &entry, before) {
         if (!entry.startsWith(prefix)) entries << entry;
     }
-    if (on != setting()) entries << prefix + QLatin1Char(on ? '1' : '0');
+    if (on != savedInsideLines(preset)) entries << prefix + QLatin1Char(on ? '1' : '0');
     if (entries != before) KisSettingsRegistry::writeList(KisStudioBrushMemory::insideLinesKey(), entries);
 }
 
@@ -96,7 +103,7 @@ bool KisStudioBrushMemory::insideLines(KisPaintOpPresetSP preset)
             if (entry.startsWith(prefix)) return entry.mid(prefix.size()) == QLatin1String("1");
         }
     }
-    return setting();
+    return savedInsideLines(preset);
 }
 
 void KisStudioBrushMemory::watch(KisMainWindow *mainWindow)
@@ -138,7 +145,7 @@ void KisStudioBrushMemory::watch(KisMainWindow *mainWindow)
         QObject::connect(reload, &QAction::triggered, inside, [window]() {
             const KisPaintOpPresetSP brush = brushInUse(window);
             if (!brush) return;
-            keepInsideLines(brush, setting());
+            keepInsideLines(brush, savedInsideLines(brush));
             KisStudioSmoothing::forget(brush);
         });
     }
@@ -147,7 +154,7 @@ void KisStudioBrushMemory::watch(KisMainWindow *mainWindow)
 
 bool KisStudioBrushMemory::isChanged(KisPaintOpPresetSP preset)
 {
-    return preset && (preset->isDirty() || insideLines(preset) != setting() || KisStudioSmoothing::hasOwn(preset));
+    return preset && (preset->isDirty() || insideLines(preset) != savedInsideLines(preset) || KisStudioSmoothing::hasOwn(preset));
 }
 
 void KisStudioBrushMemory::reset(KisMainWindow *mainWindow, KisPaintOpPresetSP preset)

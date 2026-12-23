@@ -19,7 +19,6 @@
 #include "KisRedoLast.h"
 
 #include <QApplication>
-#include <QCheckBox>
 #include <QDrag>
 #include <QGridLayout>
 #include <QHBoxLayout>
@@ -97,7 +96,6 @@ namespace
 struct Options {
     int threshold {8};
     int closeGap {0};
-    bool underLines {true};
     int speckSize {4};
 
     static Options read()
@@ -106,7 +104,6 @@ struct Options {
         Options o;
         o.threshold = qBound(1, group.readEntry<int>("thresholdAmount", 8), 100);
         o.closeGap = qBound(0, group.readEntry<int>("closeGapAmount", 0), KisColorDrop::maxGap);
-        o.underLines = group.readEntry<bool>("fillUnderLines", true);
         o.speckSize = qBound(0, group.readEntry<int>("speckSize", 4), 32);
         return o;
     }
@@ -117,7 +114,6 @@ struct Options {
         KConfigGroup group = KSharedConfig::openConfig()->group("KritaFill/KisToolFill");
         group.writeEntry("thresholdAmount", threshold);
         group.writeEntry("closeGapAmount", closeGap);
-        group.writeEntry("fillUnderLines", underLines);
         KisSettingsRegistry::instance()->scheduleSync();
     }
 };
@@ -220,7 +216,7 @@ KisPixelSelectionSP regionAt(KisPaintDeviceSP reference, const QPoint &point, in
     painter.setFillThreshold(threshold);
     painter.setOpacitySpread(100);
     painter.setCloseGap(closeGap);
-    painter.setLineArt(options.underLines, options.speckSize);
+    painter.setLineArt(true, options.speckSize);
     painter.setAntiAlias(false);
     painter.setCareForSelection(false);
     painter.setUseCompositing(true);
@@ -778,12 +774,8 @@ public:
             spread->setRange(range);
         }
         spread->setToolTip(i18nc("@info:tooltip", "Higher takes in nearby shades"));
-        underLines = new QCheckBox(i18nc("color drop: the fill reaches under the lines", "Under lines"), this);
-        underLines->setFocusPolicy(Qt::NoFocus);
-        underLines->setToolTip(i18nc("@info:tooltip", "Fills to the middle of the lines"));
         grid->addWidget(gap);
         grid->addWidget(spread);
-        grid->addWidget(underLines);
         row->addLayout(grid);
         // the fill is made as it drops: done keeps it as it is, cancel takes it back
         auto *ends = new QHBoxLayout();
@@ -809,7 +801,7 @@ public:
         ends->addWidget(cancel);
         row->addLayout(ends);
         row->setAlignment(ends, Qt::AlignVCenter);
-        for (QWidget *widget : std::initializer_list<QWidget *>{gap, spread, underLines, everywhere}) {
+        for (QWidget *widget : std::initializer_list<QWidget *>{gap, spread, everywhere}) {
             KisStudioGlass::setSeeThrough(widget, true);
         }
         adjustSize();
@@ -818,7 +810,6 @@ public:
     KeepFillingChip *bucket {nullptr};
     KisStudioValueRow *gap {nullptr};
     KisStudioValueRow *spread {nullptr};
-    QCheckBox *underLines {nullptr};
     QToolButton *everywhere {nullptr};
 
     /// Drawn solid while on
@@ -1249,7 +1240,7 @@ struct KisColorDrop::Private {
                     QSharedPointer<const KisLineArtRegions> regions = o.closeGap <= 0 ? cachedRegions : nullptr;
                     if (!regions && o.closeGap <= 0 && lines != reference) result.regions = regions = KisLineArtRegions::of(lines, bounds);
                     if (regions && !regions->isInk(at)) {
-                        result.region = regions->selectionAt(at, o.underLines);
+                        result.region = regions->selectionAt(at, true);
                     } else {
                         result.gap = gapFor(o, lines, at, bounds, 0.5, t, &result.region);
                         if (!result.region) result.region = regionAt(lines, at, t, result.gap, o, bounds);
@@ -1272,7 +1263,6 @@ struct KisColorDrop::Private {
         if (panel->gap->isVisibleTo(panel) == !recolor && panel->everywhere->isVisibleTo(panel) == recolor
             && panel->spread->isVisibleTo(panel) == recolor) return;
         panel->gap->setVisible(!recolor);
-        panel->underLines->setVisible(!recolor);
         // line art stops at its lines; how alike colors must be matters only by color
         panel->spread->setVisible(recolor);
         panel->everywhere->setVisible(recolor);
@@ -1463,7 +1453,6 @@ struct KisColorDrop::Private {
         options.closeGap = qRound(panel->gap->value());
         options.threshold = qRound(panel->spread->value());
         showAutoGap();
-        options.underLines = panel->underLines->isChecked();
         options.write();
         threshold = options.threshold;
         redo.settingChanged();
@@ -1485,20 +1474,17 @@ struct KisColorDrop::Private {
             qApp->installEventFilter(q);
             QObject::connect(panel->gap, &KisStudioValueRow::valueChanged, q, [this]() { changed(); });
             QObject::connect(panel->spread, &KisStudioValueRow::valueChanged, q, [this]() { changed(); });
-            QObject::connect(panel->underLines, &QCheckBox::toggled, q, [this]() { changed(); });
             QObject::connect(panel->everywhere, &QToolButton::toggled, q, [this]() { changed(); });
             // beside the drop, clear of the pointer
             const QPoint at = canvasPos + QPoint(22, 22);
             panel->move(qBound(0, at.x(), widget->width() - panel->width()), qBound(0, at.y(), widget->height() - panel->height()));
         }
         {
-            const QSignalBlocker linesBlocker(panel->underLines);
             const QSignalBlocker everywhereBlocker(panel->everywhere);
             panel->gap->setValue(options.closeGap);
             panel->spread->setValue(threshold);
             // a right click goes back to the spread a fill by color found, or the line fills' default
             panel->spread->setDefaultValue(lastWay ? autoSpread : 8);
-            panel->underLines->setChecked(options.underLines);
             panel->everywhere->setChecked(everywhere);
             panel->showEverywhere();
         }
@@ -1740,7 +1726,7 @@ KisSelectionSP KisColorDrop::insideLines(KisImageSP image, KisNodeSP node, const
         const QSharedPointer<const KisLineArtRegions> regions = regionsIn(image);
         if (!regions || regions->regionAt(point) < 0) return nullptr;
         KisPaintDeviceSP target = node && node->paintDevice() ? node->paintDevice() : nullptr;
-        KisPixelSelectionSP area = regions->selectionAt(point, Options::read().underLines, target);
+        KisPixelSelectionSP area = regions->selectionAt(point, true, target);
         if (!area) return nullptr;
         if (selection) area->applySelection(selection->projection(), SELECTION_INTERSECT);
         KisSelectionSP inside = new KisSelection(new KisDefaultBounds(image), toQShared(new KisImageResolutionProxy(image)));
@@ -1793,7 +1779,6 @@ KisPixelSelectionSP followRegions(const QSharedPointer<const KisLineArtRegions> 
             if (!covered[size_t(label)]) seen[size_t(label)] = QPoint(it.x(), it.y());
             covered[size_t(label)]++;
         }
-        const bool underLines = Options::read().underLines;
         std::vector<bool> taken(count, false);
         QRect takenArea;
         size_t most = 0;
@@ -1806,7 +1791,7 @@ KisPixelSelectionSP followRegions(const QSharedPointer<const KisLineArtRegions> 
         if (takenArea.isEmpty()) {
             // a loop within one area keeps to it, as a stroke does
             if (!covered[most]) return nullptr;
-            KisPixelSelectionSP inside = regions->selectionAt(seen[most], underLines);
+            KisPixelSelectionSP inside = regions->selectionAt(seen[most], true);
             inside->applySelection(drawn, SELECTION_INTERSECT);
             inside->invalidateOutlineCache();
             return inside;
@@ -1816,7 +1801,6 @@ KisPixelSelectionSP followRegions(const QSharedPointer<const KisLineArtRegions> 
         while (out.nextPixel()) {
             const qint32 label = labels[size_t(out.y() - all.y()) * width + (out.x() - all.x())];
             if (label < 0 || !taken[size_t(label)]) continue;
-            if (!underLines && regions->isInk(QPoint(out.x(), out.y()))) continue;
             *out.rawData() = MAX_SELECTED;
         }
         result->invalidateOutlineCache();
@@ -2055,7 +2039,7 @@ bool KisColorDrop::fillAt(const KoColor &color, const QPoint &dropped)
     visitor->setCloseGap(gap);
     visitor->setUseSelectionAsBoundary(true);
     visitor->setAntiAlias(true);
-    visitor->setLineArt(d->options.underLines, d->options.speckSize);
+    visitor->setLineArt(true, d->options.speckSize);
     visitor->setLineArtRegions(byRegions);
     QSharedPointer<QRect> dirty(new QRect);
     visitor->setOutDirtyRect(dirty);

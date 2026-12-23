@@ -414,7 +414,7 @@ void KisToolFill::fillLoop(const QVector<QPointF> &drawn, KisNodeWSP from)
                                                    m_stopGrowingAtDarkestPixel, m_feather, m_useSelectionAsBoundary,
                                                    m_fillType == FillType_FillWithPattern, false, m_fillType == FillType_FillWithBackgroundColor,
                                                    m_useCustomBlendingOptions, m_customOpacity / 100.0, m_customCompositeOp, m_dirtyRect);
-        visitor->setLineArt(m_underLines, m_speckSize);
+        visitor->setLineArt(true, m_speckSize);
         image()->addJob(m_fillStrokeId,
                         new KisStrokeStrategyUndoCommandBased::Data(KUndo2CommandSP(new KisProcessingCommand(KisProcessingVisitorSP(visitor), m_fillNode)),
                                                                     false, KisStrokeJobData::SEQUENTIAL, KisStrokeJobData::EXCLUSIVE));
@@ -743,7 +743,7 @@ void KisToolFill::addFillingOperation(const QVector<QPoint> &seedPoints)
         visitor->setFillThreshold(m_threshold);
         visitor->setOpacitySpread(m_opacitySpread);
         visitor->setCloseGap(m_effectiveCloseGap);
-        visitor->setLineArt(m_underLines, m_speckSize);
+        visitor->setLineArt(true, m_speckSize);
         FindLineArtRegions find;
         if (m_byRegions && m_referencePaintDevice == image()->projection()) {
             find = [weak = KisImageWSP(image())]() { return KisColorDrop::lineArtRegions(weak); };
@@ -968,7 +968,6 @@ QWidget* KisToolFill::createOptionWidget()
     // Skissa: none is Auto, the area the lines enclose (see KisLineArtRegions)
     m_sliderCloseGap->setSpecialValueText(i18nc("fill gap closing: sized from the lines", "Close Gap: Auto"));
 
-    m_checkBoxUnderLines = new QCheckBox(i18nc("The fill tool option that fills under line art to the middle of its lines", "Under lines"));
     m_sliderSpecks = new KisSliderSpinBox;
     m_sliderSpecks->setPrefix(i18nc("The 'specks' spinbox prefix in fill tool options: small unfilled spots it fills too", "Specks: "));
     m_sliderSpecks->setRange(0, 32);
@@ -1050,7 +1049,6 @@ QWidget* KisToolFill::createOptionWidget()
     m_sliderThreshold->setToolTip(i18nc("@info:tooltip", "0% this exact color → 100% every color"));
     m_sliderSpread->setToolTip(i18nc("@info:tooltip", "0% fades with the color difference → 100% solid"));
     m_sliderCloseGap->setToolTip(i18nc("@info:tooltip", "Openings in the lines this wide still hold the fill; Auto sizes it from the lines"));
-    m_checkBoxUnderLines->setToolTip(i18nc("@info:tooltip", "Fill under the line art, when it's on another layer"));
     m_sliderSpecks->setToolTip(i18nc("@info:tooltip", "Fill spots up to this size too"));
     m_checkBoxSelectionAsBoundary->setToolTip(i18nc("@info:tooltip", "The selection's edge stops the fill too"));
 
@@ -1119,7 +1117,6 @@ QWidget* KisToolFill::createOptionWidget()
     sectionRegionExtent->appendWidget("sliderThreshold", m_sliderThreshold);
     sectionRegionExtent->appendWidget("sliderSpread", m_sliderSpread);
     sectionRegionExtent->appendWidget("sliderCloseGap", m_sliderCloseGap);
-    sectionRegionExtent->appendWidget("checkBoxUnderLines", m_checkBoxUnderLines);
     sectionRegionExtent->appendWidget("sliderSpecks", m_sliderSpecks);
     sectionRegionExtent->appendWidget("checkBoxSelectionAsBoundary", m_checkBoxSelectionAsBoundary);
     m_optionWidget->appendWidget("sectionRegionExtent", sectionRegionExtent);
@@ -1154,7 +1151,6 @@ QWidget* KisToolFill::createOptionWidget()
         m_optionWidget->setWidgetVisible("sectionDragFill", false);
         sectionRegionExtent->setWidgetVisible("checkBoxSelectionAsBoundary", false);
         sectionRegionExtent->setWidgetVisible("sliderCloseGap", false);
-        sectionRegionExtent->setWidgetVisible("checkBoxUnderLines", false);
         sectionRegionExtent->setWidgetVisible("sliderSpecks", false);
     }
     sectionRegionExtent->setPrimaryWidgetVisible(m_fillMode == FillMode_FillContiguousRegion);
@@ -1188,7 +1184,6 @@ QWidget* KisToolFill::createOptionWidget()
     m_sliderThreshold->setValue(m_threshold);
     m_sliderSpread->setValue(m_opacitySpread);
     m_sliderCloseGap->setValue(m_closeGap);
-    m_checkBoxUnderLines->setChecked(m_underLines);
     m_sliderSpecks->setValue(m_speckSize);
     m_checkBoxSelectionAsBoundary->setChecked(m_useSelectionAsBoundary);
     m_checkBoxAntiAlias->setChecked(m_antiAlias);
@@ -1240,7 +1235,6 @@ QWidget* KisToolFill::createOptionWidget()
     connect(m_sliderThreshold, SIGNAL(valueChanged(int)), SLOT(slot_sliderThreshold_valueChanged(int)));
     connect(m_sliderSpread, SIGNAL(valueChanged(int)), SLOT(slot_sliderSpread_valueChanged(int)));
     connect(m_sliderCloseGap, SIGNAL(valueChanged(int)), SLOT(slot_sliderCloseGap_valueChanged(int)));
-    connect(m_checkBoxUnderLines, SIGNAL(toggled(bool)), SLOT(slot_checkBoxUnderLines_toggled(bool)));
     connect(m_sliderSpecks, SIGNAL(valueChanged(int)), SLOT(slot_sliderSpecks_valueChanged(int)));
     connect(m_checkBoxSelectionAsBoundary,
             SIGNAL(toggled(bool)),
@@ -1319,7 +1313,6 @@ void KisToolFill::loadConfiguration()
     m_threshold = m_configGroup.readEntry<int>("thresholdAmount", 8);
     m_opacitySpread = m_configGroup.readEntry<int>("opacitySpread", 100);
     m_closeGap = m_configGroup.readEntry<int>("closeGapAmount", 0);
-    m_underLines = m_configGroup.readEntry<bool>("fillUnderLines", true);
     m_speckSize = qBound(0, m_configGroup.readEntry<int>("speckSize", 4), 32);
     m_useSelectionAsBoundary = m_configGroup.readEntry<bool>("useSelectionAsBoundary", true);
     m_antiAlias = m_configGroup.readEntry<bool>("antiAlias", true);
@@ -1410,8 +1403,6 @@ void KisToolFill::slot_optionButtonStripWhatToFill_buttonToggled(
         m_optionWidget->widgetAs<KisOptionCollectionWidgetWithHeader*>("sectionRegionExtent")
             ->setWidgetVisible("sliderCloseGap", true);
         m_optionWidget->widgetAs<KisOptionCollectionWidgetWithHeader*>("sectionRegionExtent")
-            ->setWidgetVisible("checkBoxUnderLines", true);
-        m_optionWidget->widgetAs<KisOptionCollectionWidgetWithHeader*>("sectionRegionExtent")
             ->setWidgetVisible("sliderSpecks", true);
         m_optionWidget->widgetAs<KisOptionCollectionWidgetWithHeader*>("sectionRegionExtent")
             ->setWidgetVisible("checkBoxSelectionAsBoundary", true);
@@ -1428,8 +1419,6 @@ void KisToolFill::slot_optionButtonStripWhatToFill_buttonToggled(
             ->setWidgetVisible("buttonContiguousFillBoundaryColor", false);
         m_optionWidget->widgetAs<KisOptionCollectionWidgetWithHeader*>("sectionRegionExtent")
             ->setWidgetVisible("sliderCloseGap", false);
-        m_optionWidget->widgetAs<KisOptionCollectionWidgetWithHeader*>("sectionRegionExtent")
-            ->setWidgetVisible("checkBoxUnderLines", false);
         m_optionWidget->widgetAs<KisOptionCollectionWidgetWithHeader*>("sectionRegionExtent")
             ->setWidgetVisible("sliderSpecks", false);
         m_optionWidget->widgetAs<KisOptionCollectionWidgetWithHeader*>("sectionRegionExtent")
@@ -1585,16 +1574,6 @@ void KisToolFill::slot_sliderCloseGap_valueChanged(int value)
     m_redoLast.settingChanged();
 }
 
-void KisToolFill::slot_checkBoxUnderLines_toggled(bool checked)
-{
-    if (checked == m_underLines) {
-        return;
-    }
-    m_underLines = checked;
-    m_configGroup.writeEntry("fillUnderLines", checked);
-    m_redoLast.settingChanged();
-}
-
 void KisToolFill::slot_sliderSpecks_valueChanged(int value)
 {
     if (value == m_speckSize) {
@@ -1732,7 +1711,6 @@ void KisToolFill::slot_buttonReset_clicked()
     m_sliderThreshold->setValue(8);
     m_sliderSpread->setValue(100);
     m_sliderCloseGap->setValue(0);
-    m_checkBoxUnderLines->setChecked(true);
     m_sliderSpecks->setValue(4);
     m_checkBoxSelectionAsBoundary->setChecked(true);
     m_checkBoxAntiAlias->setChecked(true);
