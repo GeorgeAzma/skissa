@@ -421,7 +421,6 @@ QVector<Setting> describeAll()
             all << made(grouped(number(QStringLiteral("skissaAngle"), 0.0, -360, 360, i18nc("setting", "Shape angle"), R::Fork), shapeGroup));
             all << made(grouped(toggle(QStringLiteral("skissaStretched"), false, i18nc("setting", "Shape stretched"), R::Fork), shapeGroup));
         }
-        all << itemList(QStringLiteral("StudioRailItems"), i18nc("setting", "Tools"));
         all << itemList(QStringLiteral("StudioBarItems"), i18nc("setting", "Top bar buttons"));
         // the groups floating over the canvas (KisStudioGroups)
         all << make(Kind::Text, QStringLiteral("StudioGroups"), QString(), i18nc("setting", "Floating groups"),

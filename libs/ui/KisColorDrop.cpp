@@ -27,6 +27,7 @@
 #include <QFutureWatcher>
 #include <QMimeData>
 #include <QMutex>
+#include <QWaitCondition>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPointer>
@@ -1630,19 +1631,36 @@ LinesPicture linesPictureOf(KisImageSP image, bool snapshot)
     return lines;
 }
 
-/// The areas last found, and what they were read from
+/// The areas last found (none where the picture has none), and what they were read from
 struct LastRegions {
     QMutex mutex;
+    QWaitCondition found;
     KisImageWSP image;
     QByteArray key;
+    QRect bounds;
     QSharedPointer<const KisLineArtRegions> regions;
+    /// what is being worked out now
+    QVector<QByteArray> underWay;
 
-    QSharedPointer<const KisLineArtRegions> of(const LinesPicture &lines)
+    /// With the mutex held. Another image may lie where a closed one did
+    bool holds(const LinesPicture &lines) const
+    {
+        return image.isValid() && lines.image.isValid() && image.data() == lines.image.data() && key == lines.key && bounds == lines.bounds;
+    }
+
+    bool knows(const LinesPicture &lines)
     {
         QMutexLocker locker(&mutex);
-        // another image may lie where a closed one did
-        if (!regions || !image.isValid() || !lines.image.isValid() || image.data() != lines.image.data()) return {};
-        return key == lines.key && regions->bounds() == lines.bounds ? regions : QSharedPointer<const KisLineArtRegions>();
+        return holds(lines);
+    }
+
+    void keep(const LinesPicture &lines, const QSharedPointer<const KisLineArtRegions> &areas)
+    {
+        QMutexLocker locker(&mutex);
+        image = lines.image;
+        key = lines.key;
+        bounds = lines.bounds;
+        regions = areas;
     }
 };
 
@@ -1655,7 +1673,23 @@ LastRegions &lastRegions()
 QSharedPointer<const KisLineArtRegions> regionsOf(const LinesPicture &lines)
 {
     LastRegions &last = lastRegions();
-    if (const QSharedPointer<const KisLineArtRegions> known = last.of(lines)) return known;
+    {
+        // the same areas already being worked out come sooner than from the start again
+        QMutexLocker locker(&last.mutex);
+        while (!last.holds(lines) && last.underWay.contains(lines.key)) last.found.wait(&last.mutex);
+        if (last.holds(lines)) return last.regions;
+        last.underWay << lines.key;
+    }
+    struct Done {
+        LastRegions &last;
+        const QByteArray key;
+        ~Done()
+        {
+            QMutexLocker locker(&last.mutex);
+            last.underWay.removeOne(key);
+            last.found.wakeAll();
+        }
+    } done {last, lines.key};
     KisPaintDeviceSP picture = lines.whole;
     if (!picture) {
         picture = new KisPaintDevice(lines.colorSpace);
@@ -1663,10 +1697,7 @@ QSharedPointer<const KisLineArtRegions> regionsOf(const LinesPicture &lines)
         composeLines(lines.parts, picture);
     }
     const QSharedPointer<const KisLineArtRegions> regions = KisLineArtRegions::of(picture, lines.bounds);
-    QMutexLocker locker(&last.mutex);
-    last.image = lines.image;
-    last.key = lines.key;
-    last.regions = regions;
+    last.keep(lines, regions);
     return regions;
 }
 
@@ -1703,15 +1734,17 @@ bool KisColorDrop::prepareRegions(KisImageSP image, KisPaintDeviceSP layer)
         lines.key = "layer " + QByteArray::number(quintptr(layer.data()), 16) + ' ' + QByteArray::number(layer->sequenceNumber());
         lines.whole = new KisPaintDevice(*layer);
     } else {
+        if (lastRegions().knows(linesPictureOf(image, false))) return true;
         lines = linesPictureOf(image, true);
     }
-    if (lastRegions().of(lines)) return true;
+    if (lastRegions().knows(lines)) return true;
     busy = true;
     QtConcurrent::run([lines]() {
-        // out of memory: the fill itself will find out
+        // out of memory: a picture without areas, not tried again until it changes
         try {
             regionsOf(lines);
         } catch (const std::exception &) {
+            lastRegions().keep(lines, {});
         }
         busy = false;
     });

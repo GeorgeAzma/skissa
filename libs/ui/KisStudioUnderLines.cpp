@@ -5,7 +5,9 @@
  */
 #include "KisStudioUnderLines.h"
 
+#include <QCoreApplication>
 #include <QFuture>
+#include <QTimer>
 #include <QtConcurrent>
 
 #include <KoCompositeOpRegistry.h>
@@ -46,11 +48,30 @@ bool erases(KisPaintOpPresetSP preset)
     KisPaintOpSettingsSP settings = preset ? preset->settings() : nullptr;
     return settings && (settings->eraserMode() || settings->paintOpCompositeOp() == COMPOSITE_ERASE);
 }
+
+/// The areas a stroke may keep to, worked out in the background while the pen hovers and again once the picture changed
+void prepareAreas(KisImageSP image)
+{
+    static KisImageWSP hovered;
+    static QTimer *soon = []() {
+        auto *timer = new QTimer(qApp);
+        timer->setSingleShot(true);
+        timer->setInterval(100);
+        QObject::connect(timer, &QTimer::timeout, timer, [timer]() {
+            KisImageSP image = hovered.toStrongRef();
+            if (image && (!image->isIdle() || !KisColorDrop::prepareRegions(image))) timer->start();
+        });
+        return timer;
+    }();
+    hovered = image;
+    if (!soon->isActive()) soon->start();
+}
 } // namespace
 
 void KisStudioUnderLines::prepare(KisImageSP image, KisPaintOpPresetSP preset, KisNodeSP current, const QPoint &point)
 {
     if (!image || !current || !KisStudioBrushMemory::insideLines(preset)) return;
+    prepareAreas(image);
     Decision &d = decision();
     if (d.layer.toStrongRef() == current && d.brush == preset.data()) return;
     d = Decision();
