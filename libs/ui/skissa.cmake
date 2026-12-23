@@ -87,6 +87,7 @@ set(skissa_ui_SRCS
     KisPenLatency.cpp
     KisPenRecorder.cpp
     KisEffectPanels.cpp
+    KisFilterStop.cpp
     KisStudioCanvasSize.cpp
     KisStudioFlash.cpp
     KisStudioGlide.cpp

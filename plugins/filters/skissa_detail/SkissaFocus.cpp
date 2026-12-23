@@ -15,6 +15,7 @@
 
 #include "KoCompositeOpInLinear.h"
 #include "SkissaPixels.h"
+#include "KisFilterStop.h"
 
 namespace SkissaFocus
 {
@@ -245,6 +246,7 @@ void Focus::apply(const float *source, const QRect &sourceRect, const QRect &rec
     }
     const QRect frame = m_bounds.isEmpty() ? sourceRect : m_bounds;
     for (int y = 0; y < h; y++) {
+        KisFilterStop::check();
         const int py = sourceRect.top() + y;
         if (py < frame.top() || py > frame.bottom()) continue;
         for (int x = 0; x < w; x++) {
@@ -274,6 +276,7 @@ void Focus::apply(const float *source, const QRect &sourceRect, const QRect &rec
         const float cellSize = std::ldexp(1.0f, level);
         const int width = grid.cells.width();
         for (int cy = 0; cy < from.height(); cy++) {
+            KisFilterStop::check();
             for (int cx = 0; cx < from.width(); cx++) {
                 const Cell &cell = cells[level][size_t(cy) * from.width() + cx];
                 if (cell.value[4] <= 0) continue;
@@ -326,6 +329,7 @@ void Focus::apply(const float *source, const QRect &sourceRect, const QRect &rec
     }
 
     for (int y = 0; y < rect.height(); y++) {
+        KisFilterStop::check();
         for (int x = 0; x < rect.width(); x++) {
             const int px = rect.left() + x, py = rect.top() + y;
             double total[5] = {0, 0, 0, 0, 0};

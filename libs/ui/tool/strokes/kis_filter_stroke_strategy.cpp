@@ -10,6 +10,7 @@
 #include <KoUpdater.h>
 #include "KisUpdatePacer.h"
 #include "KisCoarseFilterPreview.h"
+#include "KisFilterStop.h"
 
 #include <filter/kis_filter.h>
 #include <filter/kis_filter_configuration.h>
@@ -95,6 +96,7 @@ struct KisFilterStrokeStrategy::Private {
     KisFilterStrokeStrategy::PreviewHandleSP preview;
     int coarsestLevel {6};
     int displayLevel {0};
+    QRect visible;
     QMutex progressMutex;
     QWeakPointer<KisProcessingVisitor::ProgressHelper> progress;
     /// The coarse pass while it is being written to the target
@@ -105,8 +107,9 @@ struct KisFilterStrokeStrategy::Private {
     QSharedPointer<std::function<void(int)>> coarsePass;
 };
 
-KisFilterStrokeStrategy::PreviewHandleSP KisFilterStrokeStrategy::setProgressivePreview(bool progressive, int coarsestLevel, int displayLevel)
+KisFilterStrokeStrategy::PreviewHandleSP KisFilterStrokeStrategy::setProgressivePreview(bool progressive, int coarsestLevel, int displayLevel, const QRect &visible)
 {
+    m_d->visible = visible;
     m_d->coarsestLevel = coarsestLevel;
     m_d->displayLevel = displayLevel;
     m_d->preview = progressive ? PreviewHandleSP(new PreviewHandle) : PreviewHandleSP();
@@ -118,12 +121,28 @@ void KisFilterStrokeStrategy::tryCancelCurrentStrokeJobAsync()
     if (m_d->preview) {
         QMutexLocker l(&m_d->preview->mutex);
         m_d->preview->cancelled = true;
+        m_d->preview->stop = true;
         m_d->preview->wake.wakeAll();
     }
     QMutexLocker l(&m_d->progressMutex);
     if (QSharedPointer<KisProcessingVisitor::ProgressHelper> progress = m_d->progress.toStrongRef()) {
         progress->cancel();
     }
+}
+
+namespace
+{
+/// Runs \p filter on \p rect of \p device; once \p preview is cancelled it ends midway, and nobody looks at the device
+void runFilter(const KisFilterSP &filter, KisPaintDeviceSP device, const QRect &rect, const KisFilterConfigurationSP &config, KoUpdater *updater,
+               const KisFilterStrokeStrategy::PreviewHandleSP &preview)
+{
+    KisFilterStop::Scope scope(preview ? &preview->stop : nullptr);
+    try {
+        KisFilterStop::check();
+        filter->processImpl(device, rect, config, updater);
+    } catch (const KisFilterStop::Stopped &) {
+    }
+}
 }
 
 struct SubTaskSharedData {
@@ -276,6 +295,9 @@ void KisFilterStrokeStrategy::doStrokeCallback(KisStrokeJobData *data)
             QMutexLocker l(&m_d->progressMutex);
             m_d->progress = progress;
         }
+        QSharedPointer<QElapsedTimer> started(new QElapsedTimer);
+        started->start();
+        KisUpdatePacer::log(QStringLiteral("filter stroke starts (lod %1)").arg(m_d->levelOfDetail));
         addJobSequential(jobs, [this, shared, progress](){
             // Switch time if necessary..
             if (shared->shouldSwitchTime()) {
@@ -324,42 +346,26 @@ void KisFilterStrokeStrategy::doStrokeCallback(KisStrokeJobData *data)
 
                 if (shared->filter()->supportsThreading()) {
                     // Split stroke into patches...
-                    const QSize size = patchSizeFor(marginOf(shared->filter().data(), shared->filterConfig()),
+                    const QSize size = patchSizeFor(marginOf(shared->filter().data(), shared->filterConfig()) >> shared->levelOfDetail(),
                                                     shared->processRect, KritaUtils::optimalPatchSize());
                     QVector<QRect> patches = KritaUtils::splitRectIntoPatches(shared->processRect, size);
 
                     Q_FOREACH (const QRect &patch, patches) {
                         if (!patch.isEmpty()) {
-                            addJobConcurrent(processJobs, [patch, shared, progress](){
-                                shared->filter()->processImpl(shared->filterDevice, patch,
-                                                              shared->filterConfig().data(),
-                                                              progress->updater());
+                            addJobConcurrent(processJobs, [patch, shared, progress, preview = m_d->preview](){
+                                runFilter(shared->filter(), shared->filterDevice, patch, shared->filterConfig(), progress->updater(), preview);
                             });
                         }
                     }
                 } else {
                     if (!shared->processRect.isEmpty()) {
-                        addJobSequential(processJobs, [shared, progress](){
-                            shared->filter()->processImpl(shared->filterDevice, shared->processRect,
-                                                          shared->filterConfig().data(),
-                                                          progress->updater());
+                        addJobSequential(processJobs, [shared, progress, preview = m_d->preview](){
+                            runFilter(shared->filter(), shared->filterDevice, shared->processRect, shared->filterConfig(), progress->updater(), preview);
                         });
                     }
                 }
                 runnableJobsInterface()->addRunnableJobs(processJobs);
             };
-
-            // a progressive preview of a large region: the filter on a downscaled copy, upscaled and
-            // shown first; the full pass replaces it once the settings settle
-            // not for a layer that was moved (downscaling needs the copies at the same offset), nor when a
-            // zoomed-out preview was shown already and this is the result being made
-            const int lod = m_d->preview && m_d->levelOfDetail == 0 && !shared->shouldSwitchTime() && !m_d->hasBeenLodCloned
-                    && !shared->filterDevice->x() && !shared->filterDevice->y()
-                ? qMin(KisCoarseFilterPreview::level(shared->filter(), shared->filterConfig(), shared->processRect), m_d->coarsestLevel) : 0;
-            if (lod <= 0 || shared->processRect.isEmpty()) {
-                startFull();
-                return;
-            }
 
             // waits while the settings may still change, \p ms at most; false: they did, nothing more is to be made
             auto settled = [this](qint64 ms) {
@@ -375,14 +381,45 @@ void KisFilterStrokeStrategy::doStrokeCallback(KisStrokeJobData *data)
                 }
                 return !m_d->preview->cancelled;
             };
+            // longer the slower the full pass will be: one started while the settings still change finishes its patches
+            // in progress before the next settings show
+            auto settleTime = [](qint64 estimate) { return qBound<qint64>(40, estimate / 8, 400); };
+
+            // shown at the canvas's level of detail already, by the stroke's copy at that level
+            if (m_d->preview && m_d->hasBeenLodCloned) {
+                if (settled(settleTime(m_d->preview->fullEstimate.loadAcquire()))) startFull();
+                return;
+            }
+
+            // what is on screen first, when that is well under all of it
+            const int level = m_d->levelOfDetail;
+            QRect shown = shared->processRect;
+            if (m_d->preview && !m_d->visible.isEmpty() && !shared->filterDevice->defaultBounds()->wrapAroundMode()) {
+                const QRect seen = shown & KisLodTransformBase::scaledRect(KisLodTransformBase::alignedRect(m_d->visible, level), level);
+                const qreal all = qreal(shown.width()) * shown.height();
+                if (!seen.isEmpty() && all > 2.0e6 && qreal(seen.width()) * seen.height() < 0.7 * all) shown = seen;
+            }
+            const bool part = shown != shared->processRect;
+
+            // a progressive preview of a large region: the filter on a downscaled copy, upscaled and
+            // shown first; the full pass replaces it once the settings settle
+            // not for a layer that was moved (downscaling needs the copies at the same offset), nor when a
+            // zoomed-out preview was shown already and this is the result being made
+            const bool passes = m_d->preview && !shared->shouldSwitchTime() && !shared->filterDevice->x() && !shared->filterDevice->y();
+            const int lod = passes
+                ? qBound(0, qMin(KisCoarseFilterPreview::level(shared->filter(), shared->filterConfig(), shown, level), m_d->coarsestLevel - level), 6) : 0;
+            if (!passes || (lod == 0 && !part) || shared->processRect.isEmpty()) {
+                startFull();
+                return;
+            }
 
             // A pass at a level of detail: the filter on a downscaled copy, upscaled and written into the target in place of
             // the pass before. Zoomed out, the first is followed by one at the canvas's own resolution, on screen as
             // sharp as the result in a fraction of its time; then the full pass, once the settings settle.
-            const int display = qMin(m_d->displayLevel, lod);
+            const int display = qBound(0, m_d->displayLevel - level, lod);
             auto coarsePass = QSharedPointer<std::function<void(int)>>::create();
             QWeakPointer<std::function<void(int)>> again = coarsePass;
-            *coarsePass = [this, shared, startFull, display, settled, again](int lod) {
+            *coarsePass = [this, shared, startFull, display, settled, settleTime, again, shown, part, level](int lod) {
                 struct Coarse {
                     KisPaintDeviceSP small;
                     KisPaintDeviceSP up;
@@ -394,11 +431,15 @@ void KisFilterStrokeStrategy::doStrokeCallback(KisStrokeJobData *data)
                 QSharedPointer<Coarse> coarse(new Coarse);
                 coarse->time.start();
                 const KoColorSpace *space = shared->filterDevice->colorSpace();
-                coarse->small = new KisPaintDevice(space);
-                coarse->small->setDefaultBounds(KisCoarseFilterPreview::lodBounds(shared->filterDevice->defaultBounds(), lod));
-                coarse->small->setDefaultPixel(shared->filterDevice->defaultPixel());
-                const QRect aligned = KisLodTransformBase::alignedRect(shared->processRect, lod);
-                const QRect needed = KisLodTransformBase::alignedRect(shared->filter()->neededRect(aligned, shared->filterConfig().data(), 0), lod);
+                if (lod > 0) {
+                    coarse->small = new KisPaintDevice(space);
+                    coarse->small->setDefaultBounds(KisCoarseFilterPreview::lodBounds(shared->filterDevice->defaultBounds(), lod));
+                    coarse->small->setDefaultPixel(shared->filterDevice->defaultPixel());
+                } else {
+                    coarse->small = new KisPaintDevice(*shared->filterDevice);
+                }
+                const QRect aligned = KisLodTransformBase::alignedRect(shown, lod);
+                const QRect needed = KisLodTransformBase::alignedRect(shared->filter()->neededRect(aligned, shared->filterConfig().data(), level), lod);
                 const QRect smallRect = KisLodTransformBase::scaledRect(aligned, lod);
                 // upscaled into a device of its own, written into the target in one go
                 coarse->up = new KisPaintDevice(space);
@@ -406,15 +447,22 @@ void KisFilterStrokeStrategy::doStrokeCallback(KisStrokeJobData *data)
 
                 QVector<KisRunnableStrokeJobData*> coarseJobs;
                 // downscaled in strips of whole tile rows, in parallel; below a quarter, from a quarter-size copy
-                {
+                if (lod > 0) {
                     const int first = qMin(lod, 2);
                     KisPaintDeviceSP quarter = lod > first ? new KisPaintDevice(space) : coarse->small;
                     const int strip = 64 << first;
                     const QRect source = needed & KisLodTransformBase::alignedRect(shared->filterDevice->extent(), lod);
+                    // downscaling reads a device's full size data: at a level of detail, a copy whose full size that is
+                    KisPaintDeviceSP from = shared->filterDevice;
+                    if (level > 0) {
+                        from = new KisPaintDevice(space);
+                        from->setDefaultPixel(shared->filterDevice->defaultPixel());
+                        KisPainter::copyAreaOptimized(source.topLeft(), shared->filterDevice, from, source);
+                    }
                     for (int y = source.top() - (source.top() % strip + strip) % strip; y <= source.bottom(); y += strip) {
                         const QRect part = QRect(source.left(), y, source.width(), strip) & source;
-                        addJobConcurrent(coarseJobs, [shared, quarter, part, first]() {
-                            shared->filterDevice->generateLodCloneDevice(quarter, part, first);
+                        addJobConcurrent(coarseJobs, [from, quarter, part, first]() mutable {
+                            from->generateLodCloneDevice(quarter, part, first);
                         });
                     }
                     if (quarter != coarse->small) {
@@ -422,28 +470,28 @@ void KisFilterStrokeStrategy::doStrokeCallback(KisStrokeJobData *data)
                             quarter->generateLodCloneDevice(coarse->small, KisLodTransformBase::scaledRect(source, first), lod - first);
                         });
                     }
-                    addJobSequential(coarseJobs, [coarse]() {
-                        coarse->filterStart = coarse->time.elapsed();
-                        // patches read the unfiltered pixels, not what a neighbor already wrote
-                        coarse->smallTransaction.reset(new KisTransaction(coarse->small));
-                    });
                 }
+                addJobSequential(coarseJobs, [coarse]() {
+                    coarse->filterStart = coarse->time.elapsed();
+                    // patches read the unfiltered pixels, not what a neighbor already wrote
+                    coarse->smallTransaction.reset(new KisTransaction(coarse->small));
+                });
                 const QSize patchSize = KritaUtils::optimalPatchSize();
-                const QSize smallPatch = patchSizeFor(marginOf(shared->filter().data(), shared->filterConfig()) >> lod, smallRect,
+                const QSize smallPatch = patchSizeFor(marginOf(shared->filter().data(), shared->filterConfig()) >> (lod + level), smallRect,
                                                       QSize(qMax(64, patchSize.width() >> lod), qMax(64, patchSize.height() >> lod)));
                 if (shared->filter()->supportsThreading()) {
                     Q_FOREACH (const QRect &patch, KritaUtils::splitRectIntoPatches(smallRect, smallPatch)) {
                         if (patch.isEmpty()) continue;
-                        addJobConcurrent(coarseJobs, [shared, coarse, patch]() {
+                        addJobConcurrent(coarseJobs, [shared, coarse, patch, preview = m_d->preview]() {
                             // filters expect an updater; the coarse pass reports no progress
                             KoDummyUpdaterHolder updater;
-                            shared->filter()->processImpl(coarse->small, patch, shared->filterConfig().data(), updater.updater());
+                            runFilter(shared->filter(), coarse->small, patch, shared->filterConfig(), updater.updater(), preview);
                         });
                     }
                 } else {
-                    addJobSequential(coarseJobs, [shared, coarse, smallRect]() {
+                    addJobSequential(coarseJobs, [shared, coarse, smallRect, preview = m_d->preview]() {
                         KoDummyUpdaterHolder updater;
-                        shared->filter()->processImpl(coarse->small, smallRect, shared->filterConfig().data(), updater.updater());
+                        runFilter(shared->filter(), coarse->small, smallRect, shared->filterConfig(), updater.updater(), preview);
                     });
                 }
                 addJobSequential(coarseJobs, [coarse]() {
@@ -451,15 +499,19 @@ void KisFilterStrokeStrategy::doStrokeCallback(KisStrokeJobData *data)
                     delete coarse->smallTransaction->endAndTake();
                     coarse->smallTransaction.reset();
                 });
-                Q_FOREACH (const QRect &patch, KritaUtils::splitRectIntoPatches(shared->processRect, patchSize)) {
-                    if (patch.isEmpty()) continue;
-                    addJobConcurrent(coarseJobs, [coarse, patch, lod]() {
-                        KisCoarseFilterPreview::upscale(coarse->small, coarse->up, patch, lod);
-                    });
+                if (lod == 0) {
+                    coarse->up = coarse->small;
+                } else {
+                    Q_FOREACH (const QRect &patch, KritaUtils::splitRectIntoPatches(shown, patchSize)) {
+                        if (patch.isEmpty()) continue;
+                        addJobConcurrent(coarseJobs, [coarse, patch, lod]() {
+                            KisCoarseFilterPreview::upscale(coarse->small, coarse->up, patch, lod);
+                        });
+                    }
                 }
                 // the target written in one step, the pass before taken back in it, after the image's updates still
                 // queued: an update between would show the target half written or without the effect (a flicker)
-                addJobBarrier(coarseJobs, [this, shared, coarse, lod, startFull, display, settled, again]() {
+                addJobBarrier(coarseJobs, [this, shared, coarse, lod, startFull, display, settled, settleTime, again, shown, part, level]() {
                     const bool replacing = m_d->coarse;
                     if (replacing) {
                         m_d->updatesFacade->disableDirtyRequests();
@@ -467,31 +519,30 @@ void KisFilterStrokeStrategy::doStrokeCallback(KisStrokeJobData *data)
                         m_d->coarse.clear();
                     }
                     m_d->coarseWriting.reset(new KisTransaction(shared->targetDevice()));
-                    KisPainter::copyAreaOptimized(shared->processRect.topLeft(), coarse->up, shared->targetDevice(), shared->processRect, shared->selection());
+                    KisPainter::copyAreaOptimized(shown.topLeft(), coarse->up, shared->targetDevice(), shown, shared->selection());
                     m_d->coarse = toQShared(m_d->coarseWriting->endAndTake());
                     m_d->coarseWriting.reset();
                     if (replacing) m_d->updatesFacade->enableDirtyRequests();
-                    KisUpdatePacer::log(QStringLiteral("filter coarse pass (lod %1) shown %2 ms").arg(lod).arg(coarse->time.elapsed()));
+                    KisUpdatePacer::log(QStringLiteral("filter coarse pass (lod %1) shown %2 ms").arg(lod + level).arg(coarse->time.elapsed()));
                     if (shared->shouldRedraw()) {
-                        shared->node()->setDirty(shared->processRect);
-                        m_d->nextExternalUpdateRect |= shared->processRect;
+                        shared->node()->setDirty(shown);
+                        m_d->nextExternalUpdateRect |= shown;
                     }
                     if (m_d->preview) m_d->preview->coarseShown.storeRelease(1);
 
                     QVector<KisRunnableStrokeJobData*> next;
                     const QSharedPointer<std::function<void(int)>> pass = again.toStrongRef();
-                    if (lod > display && display > 0 && pass) {
+                    if (lod > display && (display > 0 || part) && pass) {
                         // the canvas's own resolution next, unless the settings change at once (a drag goes on)
                         addJobSequential(next, [settled, pass, display]() {
                             if (settled(30)) (*pass)(display);
                         });
                     } else {
-                        // the full pass, waiting a little longer the slower it will be: one started while the settings
-                        // still change finishes its patches in progress before the next settings show
-                        const qint64 estimate = coarse->filterTime << (2 * lod);
-                        const qint64 settleTime = qBound<qint64>(40, estimate / 8, 400);
-                        addJobSequential(next, [settled, startFull, settleTime]() {
-                            if (settled(settleTime)) startFull();
+                        const QRect &all = shared->processRect;
+                        const qreal share = qreal(all.width()) * all.height() / (qreal(shown.width()) * shown.height());
+                        const qint64 wait = settleTime(qRound64((coarse->filterTime << (2 * lod)) * share));
+                        addJobSequential(next, [settled, startFull, wait]() {
+                            if (settled(wait)) startFull();
                         });
                     }
                     runnableJobsInterface()->addRunnableJobs(next);
@@ -503,7 +554,7 @@ void KisFilterStrokeStrategy::doStrokeCallback(KisStrokeJobData *data)
 
         });
 
-        addJobSequential(jobs, [this, shared](){
+        addJobSequential(jobs, [this, shared, started](){
             // We will first apply the transaction to the temporary filterDevice
             runAndSaveCommand(toQShared(shared->filterDeviceTransaction->endAndTake()), KisStrokeJobData::BARRIER, KisStrokeJobData::NORMAL);
             shared->filterDeviceTransaction.reset();
@@ -519,6 +570,9 @@ void KisFilterStrokeStrategy::doStrokeCallback(KisStrokeJobData *data)
                 m_d->coarse->undo();
                 m_d->coarse.clear();
             }
+            if (m_d->levelOfDetail > 0 && m_d->preview) {
+                m_d->preview->fullEstimate.storeRelease(int(qMin<qint64>(started->elapsed() << (2 * m_d->levelOfDetail), 1 << 20)));
+            }
             if (!changed) {
                 if (tookBack) {
                     m_d->updatesFacade->enableDirtyRequests();
@@ -526,7 +580,8 @@ void KisFilterStrokeStrategy::doStrokeCallback(KisStrokeJobData *data)
                 }
                 return;
             }
-            KisUpdatePacer::log(QStringLiteral("filter full pass written"));
+            KisUpdatePacer::log(m_d->levelOfDetail > 0 ? QStringLiteral("filter coarse pass (lod %1) shown %2 ms").arg(m_d->levelOfDetail).arg(started->elapsed())
+                                                       : QStringLiteral("filter full pass written"));
 
             // Make a transaction, change the target device, and "end" transaction.
             // Should be useful for undoing later.
@@ -628,10 +683,17 @@ void KisFilterStrokeStrategy::finishStrokeCallback()
 
 KisStrokeStrategy* KisFilterStrokeStrategy::createLodClone(int levelOfDetail)
 {
+    // asked for at full size alone
+    if (m_d->preview && m_d->coarsestLevel == 0) return 0;
     if (!m_d->filter->supportsLevelOfDetail(m_d->filterConfig.data(), levelOfDetail)) return 0;
     if (!m_d->node->supportsLodPainting()) return 0;
 
     KisFilterStrokeStrategy *clone = new KisFilterStrokeStrategy(*this, levelOfDetail);
+    // the same preview: the copy shows it, and one cancelled ends the other
+    clone->m_d->preview = m_d->preview;
+    clone->m_d->coarsestLevel = m_d->coarsestLevel;
+    clone->m_d->displayLevel = m_d->displayLevel;
+    clone->m_d->visible = m_d->visible;
     m_d->hasBeenLodCloned = true;
     return clone;
 }

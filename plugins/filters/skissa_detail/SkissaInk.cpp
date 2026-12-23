@@ -17,6 +17,7 @@
 #include "KoCompositeOpInLinear.h"
 #include "SkissaDetail.h"
 #include "SkissaFewer.h"
+#include "KisFilterStop.h"
 
 namespace SkissaInk
 {
@@ -119,6 +120,7 @@ Flow flowOf(const std::vector<float> lab[3], int w, int h, qreal sigma, float ca
     const size_t count = size_t(w) * h;
     std::vector<float> e(count), f(count), g(count), scratch(count);
     for (int y = 0; y < h; y++) {
+        KisFilterStop::check();
         const int up = std::max(y - 1, 0), down = std::min(y + 1, h - 1);
         for (int x = 0; x < w; x++) {
             const int left = std::max(x - 1, 0), right = std::min(x + 1, w - 1);
@@ -325,6 +327,7 @@ std::vector<float> toothOf(const QRect &rect, float pixel)
     const int w = around.width(), h = around.height();
     std::vector<float> fine(size_t(w) * h), coarse(size_t(w) * h), scratch(size_t(w) * h);
     for (int y = 0; y < h; y++) {
+        KisFilterStop::check();
         const quint32 imageY = quint32(qint32(std::floor((around.top() + y + 0.5f) * pixel)));
         for (int x = 0; x < w; x++) {
             const quint32 imageX = quint32(qint32(std::floor((around.left() + x + 0.5f) * pixel)));
@@ -340,6 +343,7 @@ std::vector<float> toothOf(const QRect &rect, float pixel)
     const float fineSpread = float(kept(small)), coarseSpread = float(kept(large));
     std::vector<float> out(size_t(rect.width()) * rect.height());
     for (int y = 0; y < rect.height(); y++) {
+        KisFilterStop::check();
         for (int x = 0; x < rect.width(); x++) {
             const size_t from = size_t(y + margin) * w + x + margin;
             const float z = (fine[from] / fineSpread + 0.35f * coarse[from] / coarseSpread) / std::sqrt(1.1225f);
@@ -631,6 +635,7 @@ std::vector<float> stripesOnGrid(const Flow &flow, const std::vector<float> &noi
     SkissaDetail::gaussian(power.data(), scratch.data(), ew, eh, spacing);
     std::vector<float> out(size_t(area.width()) * area.height());
     for (int y = 0; y < area.height(); y++) {
+        KisFilterStop::check();
         for (int x = 0; x < area.width(); x++) {
             const size_t from = size_t(area.top() + y - evened.top()) * ew + (area.left() + x - evened.left());
             out[size_t(y) * area.width() + x] = field[from] / std::sqrt(power[from] + 1e-12f);
@@ -661,6 +666,7 @@ std::vector<float> stripesOf(const Flow &flow, const QRect &sourceRect, float pi
     grid.y.resize(size_t(cw) * ch);
     std::vector<float> noise(size_t(cw) * ch);
     for (int y = 0; y < ch; y++) {
+        KisFilterStop::check();
         const int middleY = (cells.top() + y) * cell + cell / 2;
         const quint32 imageY = quint32(qint32(std::floor((middleY + 0.5f) * pixel)));
         const int sy = std::clamp(middleY - sourceRect.top(), 0, h - 1);
@@ -683,6 +689,7 @@ std::vector<float> stripesOf(const Flow &flow, const QRect &sourceRect, float pi
     if (cell == 1 && areaCells == area) return coarse;
     std::vector<float> out(size_t(area.width()) * area.height());
     for (int y = 0; y < area.height(); y++) {
+        KisFilterStop::check();
         const float gy = (onImage.top() + y + 0.5f) / cell - 0.5f - cells.top() - areaCells.top();
         for (int x = 0; x < area.width(); x++) {
             const float gx = (onImage.left() + x + 0.5f) / cell - 0.5f - cells.left() - areaCells.left();
@@ -835,6 +842,7 @@ void Ink::apply(const float *source, const QRect &sourceRect, const QRect &rect,
     const Settings &s = m_settings;
     if (s.changesNothing() || count == 0) {
         for (int y = 0; y < rect.height(); y++) {
+            KisFilterStop::check();
             std::copy_n(source + (size_t(inside.top() + y) * w + inside.left()) * 4, rect.width() * 4, out + size_t(y) * rect.width() * 4);
         }
         return;
@@ -894,6 +902,7 @@ void Ink::apply(const float *source, const QRect &sourceRect, const QRect &rect,
         auto cut = [&](const std::vector<float> &plane) {
             std::vector<float> part(size_t(work.width()) * work.height());
             for (int y = 0; y < work.height(); y++) {
+                KisFilterStop::check();
                 std::copy_n(plane.data() + size_t(work.top() + y) * w + work.left(), work.width(), part.data() + size_t(y) * work.width());
             }
             return part;
@@ -936,6 +945,7 @@ void Ink::apply(const float *source, const QRect &sourceRect, const QRect &rect,
     }
     std::vector<float> coverage(drawn.size());
     for (int y = 0; y < wh; y++) {
+        KisFilterStop::check();
         for (int x = 0; x < ww; x++) {
             const size_t i = size_t(y) * ww + x;
             if (marked) {
@@ -1006,6 +1016,7 @@ void Ink::apply(const float *source, const QRect &sourceRect, const QRect &rect,
             turnY[t] = float(std::sin(angle));
         }
         for (int y = 0; y < rh; y++) {
+            KisFilterStop::check();
             const float imageY = (rect.top() + y + 0.5f) * pixel;
             for (int x = 0; x < rw; x++) {
                 const float imageX = (rect.left() + x + 0.5f) * pixel;
@@ -1092,6 +1103,7 @@ void Ink::apply(const float *source, const QRect &sourceRect, const QRect &rect,
         local.x.resize(coverage.size());
         local.y.resize(coverage.size());
         for (int y = 0; y < local.h; y++) {
+            KisFilterStop::check();
             for (int x = 0; x < local.w; x++) {
                 const size_t from = size_t(work.top() + y) * w + work.left() + x;
                 local.x[size_t(y) * local.w + x] = flow.x[from];
@@ -1123,6 +1135,7 @@ void Ink::apply(const float *source, const QRect &sourceRect, const QRect &rect,
             picture.assign(4, std::vector<float>(size_t(rect.width()) * rect.height()));
             for (int c = 0; c < 4; c++) {
                 for (int y = 0; y < rect.height(); y++) {
+                    KisFilterStop::check();
                     std::copy_n(premultiplied[c].data() + size_t(inside.top() + y) * w + inside.left(), rect.width(), picture[c].data() + size_t(y) * rect.width());
                 }
             }
@@ -1148,6 +1161,7 @@ void Ink::apply(const float *source, const QRect &sourceRect, const QRect &rect,
         screenY[k] = float(std::sin(angle));
     }
     for (int y = 0; y < rect.height(); y++) {
+        KisFilterStop::check();
         for (int x = 0; x < rect.width(); x++) {
             const size_t i = size_t(y) * rect.width() + x;
             float cover = std::clamp(smoothed[i], 0.0f, 1.0f);

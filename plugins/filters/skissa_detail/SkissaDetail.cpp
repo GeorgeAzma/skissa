@@ -4,6 +4,7 @@
  *  SPDX-License-Identifier: GPL-2.0-or-later
  */
 #include "SkissaDetail.h"
+#include "KisFilterStop.h"
 
 #include <algorithm>
 #include <array>
@@ -70,6 +71,7 @@ void boxRows(float *data, int w, int h, const Box &box)
     const double width = 2 * r + 1 + 2 * box.alpha;
     std::vector<float> line(size_t(w) + 2 * pad);
     for (int y = 0; y < h; y++) {
+        KisFilterStop::check();
         float *row = data + size_t(y) * w;
         for (int i = 0; i < w + 2 * pad; i++) line[i] = row[std::clamp(i - pad, 0, w - 1)];
         double sum = 0;
@@ -95,6 +97,7 @@ void boxColumns(const float *in, float *out, int w, int h, const Box &box)
         for (int x = 0; x < w; x++) sum[x] += add[x];
     }
     for (int y = 0; y < h; y++) {
+        KisFilterStop::check();
         const float *before = row(y - r - 1);
         const float *after = row(y + r + 1);
         const float *leaving = row(y - r);
@@ -125,6 +128,7 @@ void blurAcross(float *data, int w, int h, qreal sigma)
     const int half = int(kernel.size()) / 2;
     std::vector<float> line(size_t(w) + 2 * half);
     for (int y = 0; y < h; y++) {
+        KisFilterStop::check();
         float *row = data + size_t(y) * w;
         std::fill(line.begin(), line.begin() + half, row[0]);
         std::copy_n(row, w, line.begin() + half);
@@ -157,6 +161,7 @@ void blurDown(float *data, float *scratch, int w, int h, qreal sigma)
     const std::vector<float> kernel = kernelOf(sigma);
     const int half = int(kernel.size()) / 2;
     for (int y = 0; y < h; y++) {
+        KisFilterStop::check();
         float *target = data + size_t(y) * w;
         const float *centre = scratch + size_t(y) * w;
         const float middle = kernel[half];
@@ -352,6 +357,7 @@ private:
         std::vector<float> wide(static_cast<size_t>(wideWidth));
         std::vector<float> across(size_t(w) * cells.height());
         for (int y = 0; y < cells.height(); y++) {
+            KisFilterStop::check();
             rowOf(fine, rect, cells.top() + y, wideLeft, wideWidth, wide.data());
             const float *row = wide.data();
             float *out = across.data() + size_t(y) * w;
@@ -419,6 +425,7 @@ std::vector<float> enlarged(const std::vector<float> &grid, const QRect &cells, 
     }
     std::vector<float> out(size_t(w) * h, 0.0f);
     for (int y = 0; y < h; y++) {
+        KisFilterStop::check();
         const float v = (target.top() + y + 0.5f) / cell - 0.5f;
         const int j = int(std::floor(v));
         float wy[4];
@@ -595,6 +602,7 @@ void apply(const Plan &plan, const Planes &source, const QRect &sourceRect, cons
         const float gain = c < 3 ? plan.fine : alphaLevels.first();
         if (gain == 0) continue;
         for (int y = 0; y < resultRect.height(); y++) {
+            KisFilterStop::check();
             const float *from = source.plane[c].data() + size_t(y + offset.y()) * w + offset.x();
             float *to = result.plane[c].data() + size_t(y) * resultRect.width();
             for (int x = 0; x < resultRect.width(); x++) to[x] = gain * from[x];

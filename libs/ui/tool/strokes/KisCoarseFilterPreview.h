@@ -17,8 +17,8 @@ namespace KisCoarseFilterPreview
 {
 /// \p base's bounds a level of detail smaller: filters scale their sizes by it (KisLodTransformScalar)
 KisDefaultBoundsBaseSP lodBounds(KisDefaultBoundsBaseSP base, int lod);
-/// The level of detail of a coarse pass (about half a megapixel), or 0 when it isn't worth it
-int level(KisFilterSP filter, const KisFilterConfigurationSP &config, const QRect &rect);
+/// The level of detail of a coarse pass (about half a megapixel), or 0 when it isn't worth it; \p rect is at the level \p above already
+int level(KisFilterSP filter, const KisFilterConfigurationSP &config, const QRect &rect, int above = 0);
 /// \p patch of \p target from \p small, \p lod levels smaller, scaled up bilinearly
 void upscale(KisPaintDeviceSP small, KisPaintDeviceSP target, const QRect &patch, int lod);
 }

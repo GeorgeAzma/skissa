@@ -27,7 +27,7 @@ Dragging, groups, panels:
 - [ ] Groups are still very buggy: drag them around for real and fix what shows (tests cheap in tokens).
 
 Speed (as fast as physically possible, independent of canvas size):
-- [ ] Every effect.
+- [x] Every effect. (Zoomed out on 9600 × 6000: the first picture in 14 to 124 ms, 140 to 400 before; a drag shows 7 to 17 a second, 2 to 5 before; the full result comes after the settings rest.)
 - [ ] Tools that slow down on big canvases.
 - [x] The brush cursor feels like 60 fps: measured (Dec 23, 240 Hz screen, simulated input): hovering draws about 210 frames a second over clear canvas, a stroke 214 (200 Hz pen) to 261; it draws every report, so a pen's own rate is the cap. Not measured with the real pen.
 - [ ] Anything else in the interface below the full refresh rate (left: theme sliders, every 40 ms because each step reloads the theme into every widget).

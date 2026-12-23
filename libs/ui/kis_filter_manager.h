@@ -70,6 +70,8 @@ public:
     //! Call `cancelRunningStroke()` and then delete dialog `d`
     void cancelDialog();
     bool isStrokeRunning() const;
+    /// The running preview is made at the canvas's level of detail: the image itself has no effect yet
+    bool previewsSmaller() const;
 
     bool isIdle() const;
 
@@ -90,6 +92,8 @@ private Q_SLOTS:
     void filterDialogHasFinished(int);
 
 private:
+    /// apply(), \p whole at once at full size rather than what the canvas shows first
+    void start(KisFilterConfigurationSP filterConfig, bool whole);
     struct Private;
     QScopedPointer<Private> d;
 };

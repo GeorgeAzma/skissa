@@ -7,6 +7,7 @@
 
 #include "kis_filter_manager.h"
 
+#include <QApplication>
 #include <QTimer>
 #include <KisProfile.h>
 #include "KisUpdatePacer.h"
@@ -68,6 +69,9 @@ struct KisFilterManager::Private {
     KisFilterConfigurationSP lastConfiguration;
     /// the running preview's coarse pass and full pass (see KisFilterStrokeStrategy::setProgressivePreview)
     KisFilterStrokeStrategy::PreviewHandleSP preview;
+    bool previewsSmaller = false;
+    /// once the settings rest, a preview made at the canvas's level of detail is made at full size
+    QTimer *rest = nullptr;
     KisFilterConfigurationSP currentlyAppliedConfiguration;
     KisStrokeId currentStrokeId;
     KisFilterStrokeStrategy::ExternalCancelUpdatesStorageSP externalCancelUpdatesStorage;
@@ -371,7 +375,31 @@ void KisFilterManager::rememberLastUsed(KisFilterConfigurationSP config, KisPain
     if (device) KisConfig(false).writeEntry(lastUsedColorModelKey(filter->id()), device->colorSpace()->id());
 }
 
-void KisFilterManager::apply(KisFilterConfigurationSP _filterConfig)
+void KisFilterManager::apply(KisFilterConfigurationSP filterConfig)
+{
+    start(filterConfig, false);
+    if (!d->previewsSmaller) return;
+    if (!d->rest) {
+        d->rest = new QTimer(this);
+        d->rest->setSingleShot(true);
+        d->rest->setInterval(500);
+        connect(d->rest, &QTimer::timeout, this, [this]() {
+            if (!previewsSmaller() || !d->currentlyAppliedConfiguration || !d->view || d->strokeImage != d->view->image()
+                || KisNodeSP(d->strokeNode) != d->view->activeNode()) {
+                return;
+            }
+            // still held: the next step would wait for the patches of this one
+            if (QApplication::mouseButtons() != Qt::NoButton) {
+                d->rest->start();
+                return;
+            }
+            start(d->currentlyAppliedConfiguration, true);
+        });
+    }
+    d->rest->start();
+}
+
+void KisFilterManager::start(KisFilterConfigurationSP _filterConfig, bool whole)
 {
     KisFilterConfigurationSP filterConfig = _filterConfig->cloneWithResourcesSnapshot();
     KisUpdatePacer::log(QStringLiteral("filter asked"));
@@ -412,21 +440,33 @@ void KisFilterManager::apply(KisFilterConfigurationSP _filterConfig)
                                                                     d->externalCancelUpdatesStorage.toWeakRef());
     {
         KConfigGroup group( KSharedConfig::openConfig(), "filterdialog");
-        strategy->setForceLodModeIfPossible(group.readEntry("forceLodMode", false));
+        // a large layer zoomed out is previewed at the canvas's own level of detail: on screen the same, at a cost that
+        // follows the screen's size, not the canvas's (making the whole layer again takes a third of a second at 60 MP)
+        // (the image's size: while a preview runs, the layer gives its extent at that preview's level)
+        const QSize area = image->bounds().size();
+        const KisLodPreferences lod = image->lodPreferences();
+        const bool smaller = !whole && (group.readEntry("forceLodMode", false) || qreal(area.width()) * area.height() > 6.0e6);
+        strategy->setForceLodModeIfPossible(smaller);
+        d->previewsSmaller = lod.lodSupported() && lod.desiredLevelOfDetail() > 0 && !whole && (smaller || lod.lodPreferred());
     // at full resolution, a coarse pass first (shown at once), then the full one in its place. No coarser than
     // one level below what the canvas shows: a much coarser pass looks far softer than the result, which then
     // seems to undo the effect when it lands. Zoomed out, a pass at what the canvas shows comes between: on screen
     // it is the result, long before the full pass is (a little short of a whole level still counts as one)
     int coarsest = 6;
     int display = 0;
+    QRect visible;
     if (KisCanvas2 *canvas = d->view->canvasBase()) {
         const qreal zoom = canvas->coordinatesConverter()->effectivePhysicalZoom();
+        visible = canvas->coordinatesConverter()->widgetRectInImagePixels().toAlignedRect();
         if (zoom > 0) {
             coarsest = qMax(0, int(std::floor(std::log2(1.0 / zoom)))) + 1;
             display = qMax(0, int(std::floor(std::log2(1.0 / zoom) + 0.15)));
         }
     }
-    d->preview = strategy->setProgressivePreview(true, coarsest, display);
+    if (whole) coarsest = display = 0;
+    d->preview = strategy->setProgressivePreview(true, coarsest, display, whole ? QRect() : visible);
+    // the canvas shows these settings already: the next ones needn't wait
+    if (whole) d->preview->coarseShown.storeRelease(1);
     }
 
     d->currentStrokeId =
@@ -525,6 +565,11 @@ void KisFilterManager::cancelDialog()
 bool KisFilterManager::isStrokeRunning() const
 {
     return bool(d->currentStrokeId);
+}
+
+bool KisFilterManager::previewsSmaller() const
+{
+    return d->currentStrokeId && d->previewsSmaller;
 }
 
 bool KisFilterManager::isIdle() const

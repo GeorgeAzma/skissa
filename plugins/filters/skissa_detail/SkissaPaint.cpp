@@ -18,6 +18,7 @@
 #include "KoCompositeOpInLinear.h"
 #include "KoCompositeOpMix.h"
 #include "SkissaDetail.h"
+#include "KisFilterStop.h"
 
 namespace SkissaPaint
 {
@@ -164,6 +165,7 @@ void Paint::apply(const float *source, const QRect &sourceRect, const QRect &rec
     // between colors as light as each other, nor around a white shape on a clear layer
     std::vector<float> e(count), f(count), g(count), scratch(count);
     for (int y = 0; y < h; y++) {
+        KisFilterStop::check();
         const int up = std::max(y - 1, 0), down = std::min(y + 1, h - 1);
         for (int x = 0; x < w; x++) {
             const int left = std::max(x - 1, 0), right = std::min(x + 1, w - 1);
@@ -200,6 +202,7 @@ void Paint::apply(const float *source, const QRect &sourceRect, const QRect &rec
     const std::vector<Point> &spread = pattern();
     const float q = 1 + 17 * s.sharpness;
     for (int y = 0; y < rect.height(); y++) {
+        KisFilterStop::check();
         for (int x = 0; x < rect.width(); x++) {
             const int sx = inside.left() + x, sy = inside.top() + y;
             const size_t i = size_t(sy) * w + sx;

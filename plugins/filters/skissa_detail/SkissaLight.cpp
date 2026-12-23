@@ -19,6 +19,7 @@
 #include "KoCompositeOpInLinear.h"
 #include "SkissaDetail.h"
 #include "SkissaPixels.h"
+#include "KisFilterStop.h"
 
 namespace SkissaLight
 {
@@ -96,6 +97,7 @@ void addSpikes(const Plane3 &shine, const QRect &rect, const QRect &area, const 
     coarse.resize(cells.width(), cells.height());
     std::vector<float> counts(size_t(cells.width()) * cells.height(), 0.0f);
     for (int y = 0; y < shine.h; y++) {
+        KisFilterStop::check();
         const int cy = down(rect.top() + y) - cells.top();
         for (int x = 0; x < shine.w; x++) {
             const size_t to = size_t(cy) * cells.width() + (down(rect.left() + x) - cells.left());
@@ -182,6 +184,7 @@ void addSpikes(const Plane3 &shine, const QRect &rect, const QRect &area, const 
             }
             // turned back onto the grid
             for (int y = 0; y < ch; y++) {
+                KisFilterStop::check();
                 for (int x = 0; x < cw; x++) {
                     const double px = x - pivotX, py = y - pivotY;
                     const float u = float(px * dx + py * dy - firstU), v = float(-px * dy + py * dx - firstV);
@@ -192,6 +195,7 @@ void addSpikes(const Plane3 &shine, const QRect &rect, const QRect &area, const 
     }
     // enlarged back over the pixels, between the cells' middles
     for (int y = 0; y < area.height(); y++) {
+        KisFilterStop::check();
         const float cy = (float(area.top() + y) + 0.5f) / cell - 0.5f - cells.top();
         for (int x = 0; x < area.width(); x++) {
             const float cx = (float(area.left() + x) + 0.5f) / cell - 0.5f - cells.left();
@@ -217,6 +221,7 @@ Level halved(const Level &finer)
     out.planes.resize(right - out.origin.x() + 1, bottom - out.origin.y() + 1);
     std::vector<float> counts(size_t(out.planes.w) * out.planes.h, 0.0f);
     for (int y = 0; y < finer.planes.h; y++) {
+        KisFilterStop::check();
         const int oy = down(finer.origin.y() + y) - out.origin.y();
         for (int x = 0; x < finer.planes.w; x++) {
             const size_t to = size_t(oy) * out.planes.w + (down(finer.origin.x() + x) - out.origin.x());
@@ -279,6 +284,7 @@ void addGlare(const Plane3 &shining, const QRect &sourceRect, const QRect &rect,
             blurred = at.planes.c[c];
             SkissaDetail::gaussian(blurred.data(), scratch.data(), lw, lh, left);
             for (int y = 0; y < rect.height(); y++) {
+                KisFilterStop::check();
                 float *to = light.c[c].data() + size_t(y) * rect.width();
                 if (!level) {
                     const float *from = blurred.data() + size_t(inside.top() + y) * w + inside.left();
@@ -407,6 +413,7 @@ void Light::apply(const float *source, const QRect &sourceRect, const QRect &rec
     const QRect inside = rect.translated(-sourceRect.topLeft());
     if (s.changesNothing() || count == 0) {
         for (int y = 0; y < rect.height(); y++) {
+            KisFilterStop::check();
             std::copy_n(source + (size_t(inside.top() + y) * w + inside.left()) * 4, rect.width() * 4, out + size_t(y) * rect.width() * 4);
         }
         return;
@@ -462,6 +469,7 @@ void Light::apply(const float *source, const QRect &sourceRect, const QRect &rec
 
     // added as light; over what is clear, as opaque as it is bright
     for (int y = 0; y < rect.height(); y++) {
+        KisFilterStop::check();
         for (int x = 0; x < rect.width(); x++) {
             const float *pixel = source + (size_t(inside.top() + y) * w + inside.left() + x) * 4;
             const size_t i = size_t(y) * rect.width() + x;

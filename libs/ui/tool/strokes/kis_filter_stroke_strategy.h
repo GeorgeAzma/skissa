@@ -12,6 +12,8 @@
 #include "kis_lod_transform.h"
 #include "kis_resources_snapshot.h"
 
+#include <atomic>
+
 #include <QAtomicInt>
 #include <QMutex>
 #include <QWaitCondition>
@@ -93,6 +95,12 @@ public:
             wake.wakeAll();
         }
 
+        /// how long the full pass will take, as the passes before it suggest (ms)
+        QAtomicInt fullEstimate;
+
+        /// set with cancelled, read by the effect as it runs (KisFilterStop)
+        std::atomic<bool> stop {false};
+
         QMutex mutex;
         QWaitCondition wake;
         bool released = false;
@@ -106,8 +114,9 @@ public:
      * downscaled copy) shown at once, replaced by the full pass once the settings settle.
      * \p coarsestLevel limits how coarse it may be, so it isn't much softer than the canvas shows the image;
      * a coarser one is followed by a pass at \p displayLevel, the resolution the canvas shows, before the full one.
+     * The passes before the full one make only what lies in \p visible (image pixels; empty: everything).
      */
-    PreviewHandleSP setProgressivePreview(bool progressive, int coarsestLevel = 6, int displayLevel = 0);
+    PreviewHandleSP setProgressivePreview(bool progressive, int coarsestLevel = 6, int displayLevel = 0, const QRect &visible = QRect());
 
     KisFilterStrokeStrategy(KisFilterSP filter,
                             KisFilterConfigurationSP filterConfig,

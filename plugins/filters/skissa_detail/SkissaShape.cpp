@@ -15,6 +15,7 @@
 #include "KisColorMath.h"
 #include "KoCompositeOpInLinear.h"
 #include "SkissaDetail.h"
+#include "KisFilterStop.h"
 
 namespace SkissaShape
 {
@@ -75,6 +76,7 @@ std::vector<int> nearestOf(int w, int h, const std::vector<char> &isEdge)
         for (int y = 0; y < h; y++) line[y] = isEdge[size_t(y) * w + x] ? 0.0f : none;
         lowerEnvelope(line.data(), h, out.data(), at.data(), roots, bounds);
         for (int y = 0; y < h; y++) {
+            KisFilterStop::check();
             columns[size_t(y) * w + x] = out[y];
             rowOf[size_t(y) * w + x] = at[y];
         }
@@ -82,6 +84,7 @@ std::vector<int> nearestOf(int w, int h, const std::vector<char> &isEdge)
     // then along each row, over those columns
     std::vector<int> nearest(count, -1);
     for (int y = 0; y < h; y++) {
+        KisFilterStop::check();
         lowerEnvelope(columns.data() + size_t(y) * w, w, out.data(), at.data(), roots, bounds);
         for (int x = 0; x < w; x++) {
             if (out[x] >= none * 0.5f) continue;
@@ -228,6 +231,7 @@ std::vector<float> signedDistance(const float *source, int w, int h, float solid
     const std::vector<int> nearestOut = nearestOf(w, h, clear);
     std::vector<float> distance(count);
     for (int y = 0; y < h; y++) {
+        KisFilterStop::check();
         for (int x = 0; x < w; x++) {
             const size_t i = size_t(y) * w + x;
             const float alpha = cover(i);
@@ -258,6 +262,7 @@ void Shape::apply(const float *source, const QRect &sourceRect, const QRect &rec
     const QRect inside = rect.translated(-sourceRect.topLeft());
     if (s.changesNothing() || count == 0) {
         for (int y = 0; y < rect.height(); y++) {
+            KisFilterStop::check();
             std::copy_n(source + (size_t(inside.top() + y) * w + inside.left()) * 4, rect.width() * 4, out + size_t(y) * rect.width() * 4);
         }
         return;
@@ -377,6 +382,7 @@ void Shape::apply(const float *source, const QRect &sourceRect, const QRect &rec
         return true;
     };
     for (int y = 0; y < rect.height(); y++) {
+        KisFilterStop::check();
         for (int x = 0; x < rect.width(); x++) {
             const int sx = inside.left() + x, sy = inside.top() + y;
             const size_t i = size_t(sy) * w + sx;

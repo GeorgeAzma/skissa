@@ -14,6 +14,7 @@
 #include "KoCompositeOpInLinear.h"
 #include "SkissaDetail.h"
 #include "SkissaPixels.h"
+#include "KisFilterStop.h"
 
 namespace SkissaLens
 {
@@ -386,6 +387,7 @@ void Lens::apply(const float *source, const QRect &sourceRect, const QRect &rect
         plane[p].resize(workCount);
         const Grid &grid = levels.front();
         for (int y = 0; y < wh; y++) {
+            KisFilterStop::check();
             const float *from = grid.plane[p].data() + size_t(work.top() - near.top() + y) * near.width() + (work.left() - near.left());
             float *to = plane[p].data() + size_t(y) * ww;
             for (int x = 0; x < ww; x++) to[x] = m_keep * from[x];
@@ -429,11 +431,13 @@ void Lens::apply(const float *source, const QRect &sourceRect, const QRect &rect
             scratch.resize(buffer.size());
             for (int p = 0; p < planes; p++) {
                 for (int y = 0; y < ah; y++) {
+                    KisFilterStop::check();
                     std::copy_n(grid.plane[p].data() + size_t(around.top() - grid.cells.top() + y) * grid.cells.width() + (around.left() - grid.cells.left()), aw,
                                 buffer.data() + size_t(y) * aw);
                 }
                 if (blur > 0.2) SkissaDetail::gaussian(buffer.data(), scratch.data(), aw, ah, blur);
                 for (int y = 0; y < wh; y++) {
+                    KisFilterStop::check();
                     const float *r0 = buffer.data() + size_t(y0[y]) * aw;
                     const float *r1 = buffer.data() + size_t(y1[y]) * aw;
                     float *to = plane[p].data() + size_t(y) * ww;
@@ -474,6 +478,7 @@ void Lens::apply(const float *source, const QRect &sourceRect, const QRect &rect
     const float unit2 = float(m_unit * m_unit);
     const float lastX = float(ww - 1), lastY = float(wh - 1);
     for (int y = 0; y < rect.height(); y++) {
+        KisFilterStop::check();
         const double dy = rect.top() + y + 0.5 - m_center.y();
         for (int x = 0; x < rect.width(); x++) {
             const double dx = rect.left() + x + 0.5 - m_center.x();

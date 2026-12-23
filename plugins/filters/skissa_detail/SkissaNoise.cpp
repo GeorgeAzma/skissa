@@ -16,6 +16,7 @@
 #include "KoCompositeOpInLinear.h"
 #include "KoCompositeOpOklch.h"
 #include "SkissaDetail.h"
+#include "KisFilterStop.h"
 
 namespace SkissaNoise
 {
@@ -253,6 +254,7 @@ void Field::render(const QRect &rect, quint32 key, float *out) const
         // onto the pixels, smoothly between grid points
         const qreal perPixel = toImage / d;
         for (int y = 0; y < h; y++) {
+            KisFilterStop::check();
             float *row = out + size_t(y) * w;
             if (perPixel == 1) {
                 const float *from = sum.data() + size_t(rect.top() + y - j0) * gw + (rect.left() - i0);
@@ -300,6 +302,7 @@ void apply(const Settings &settings, qreal scale, const float *source, const QRe
     const int sw = sourceRect.width(), sh = sourceRect.height();
     auto at = [&](int x, int y) { return source + (size_t(std::clamp(y, 0, sh - 1)) * sw + std::clamp(x, 0, sw - 1)) * 4; };
     for (int y = 0; y < h; y++) {
+        KisFilterStop::check();
         for (int x = 0; x < w; x++) {
             const size_t i = size_t(y) * w + x;
             const int sx = rect.left() + x - sourceRect.left();

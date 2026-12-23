@@ -33,7 +33,7 @@ public:
     QRect bounds() const override { return KisLodTransformBase::scaledRect(m_base->bounds(), m_lod); }
     bool wrapAroundMode() const override { return m_base->wrapAroundMode(); }
     WrapAroundAxis wrapAroundModeAxis() const override { return m_base->wrapAroundModeAxis(); }
-    int currentLevelOfDetail() const override { return m_lod; }
+    int currentLevelOfDetail() const override { return m_base->currentLevelOfDetail() + m_lod; }
     int currentTime() const override { return m_base->currentTime(); }
     bool externalFrameActive() const override { return m_base->externalFrameActive(); }
     void *sourceCookie() const override { return m_base->sourceCookie(); }
@@ -101,12 +101,12 @@ KisDefaultBoundsBaseSP KisCoarseFilterPreview::lodBounds(KisDefaultBoundsBaseSP 
     return new LodBounds(base, lod);
 }
 
-int KisCoarseFilterPreview::level(KisFilterSP filter, const KisFilterConfigurationSP &config, const QRect &rect)
+int KisCoarseFilterPreview::level(KisFilterSP filter, const KisFilterConfigurationSP &config, const QRect &rect, int above)
 {
     const qreal pixels = qreal(rect.width()) * rect.height();
     if (pixels < 2.0e6) return 0;
     // per pixel only (a curve, levels): as fast at full resolution as making it smaller and back
-    const QRect needed = filter->neededRect(rect, config, 0);
+    const QRect needed = filter->neededRect(rect, config, above);
     if (needed.width() <= rect.width() + 4 && needed.height() <= rect.height() + 4) return 0;
     const int margin = qMax(needed.width() - rect.width(), needed.height() - rect.height()) / 2;
     int lod = qBound(1, qCeil(std::log(pixels / 0.5e6) / std::log(4.0)), 6);
@@ -114,7 +114,7 @@ int KisCoarseFilterPreview::level(KisFilterSP filter, const KisFilterConfigurati
     if (margin < qMax(rect.width(), rect.height())) {
         while (lod < 6 && (margin >> lod) > 24) lod++;
     }
-    while (lod > 0 && !filter->supportsLevelOfDetail(config, lod)) lod--;
+    while (lod > 0 && !filter->supportsLevelOfDetail(config, lod + above)) lod--;
     return lod;
 }
 

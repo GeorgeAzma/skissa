@@ -16,6 +16,7 @@
 
 #include "KoCompositeOpInLinear.h"
 #include "SkissaPixels.h"
+#include "KisFilterStop.h"
 
 namespace SkissaRadial
 {
@@ -253,6 +254,7 @@ void Radial::apply(const float *source, const QRect &sourceRect, const QRect &re
 
     if (m_settings.changesNothing()) {
         for (int y = 0; y < h; y++) {
+            KisFilterStop::check();
             for (int x = 0; x < w; x++) std::copy_n(original(x, y), 4, out + (size_t(y) * w + x) * 4);
         }
         return;
@@ -283,6 +285,7 @@ void Radial::apply(const float *source, const QRect &sourceRect, const QRect &re
     }
     double least = std::numeric_limits<double>::infinity(), most = -std::numeric_limits<double>::infinity();
     for (int y = 0; y < h; y++) {
+        KisFilterStop::check();
         const double dy = rect.top() + y + 0.5 - m_center.y();
         for (int x = 0; x < w; x++) {
             const double dx = rect.left() + x + 0.5 - m_center.x();
@@ -303,6 +306,7 @@ void Radial::apply(const float *source, const QRect &sourceRect, const QRect &re
     }
     if (least > most) {
         for (int y = 0; y < h; y++) {
+            KisFilterStop::check();
             for (int x = 0; x < w; x++) alone(x, y);
         }
         return;

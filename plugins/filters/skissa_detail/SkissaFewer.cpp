@@ -16,6 +16,7 @@
 #include <kis_properties_configuration.h>
 
 #include "KoCompositeOpMix.h"
+#include "KisFilterStop.h"
 
 namespace SkissaFewer
 {
@@ -231,6 +232,7 @@ std::vector<float> cellColors(const float *pixels, const QRect &read, const QRec
     std::vector<std::array<float, 4>> means(size_t(around.width()) * around.height(), {0, 0, 0, 0});
     std::vector<int> counts(means.size(), 0);
     for (int cy = around.top(); cy <= around.bottom(); cy++) {
+        KisFilterStop::check();
         for (int cx = around.left(); cx <= around.right(); cx++) {
             const QRect area = pixelsIn(QPoint(cx, cy));
             const size_t m = size_t(cy - around.top()) * around.width() + (cx - around.left());
@@ -250,6 +252,7 @@ std::vector<float> cellColors(const float *pixels, const QRect &read, const QRec
     std::vector<std::array<float, 4>> samples;
     std::vector<int> side;
     for (int cy = cells.top(); cy <= cells.bottom(); cy++) {
+        KisFilterStop::check();
         for (int cx = cells.left(); cx <= cells.right(); cx++) {
             const size_t m = size_t(cy - around.top()) * around.width() + (cx - around.left());
             if (!counts[m]) continue;
@@ -502,6 +505,7 @@ void apply(const Settings &settings, const Quantizer &quantizer, float *pixels, 
     constexpr int kept = 1024;
     std::vector<Mix> mixes(dithered ? kept : 0);
     for (int y = 0; y < rect.height(); y++) {
+        KisFilterStop::check();
         for (int x = 0; x < rect.width(); x++) {
             float *pixel = pixels + (size_t(y) * rect.width() + x) * 4;
             if (pixel[3] <= 0) continue;

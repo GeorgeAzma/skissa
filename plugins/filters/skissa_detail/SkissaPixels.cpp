@@ -25,6 +25,7 @@
 #include <kis_datamanager.h>
 #include <kis_paint_device.h>
 
+#include "KisFilterStop.h"
 #include "KoCompositeOpInLinear.h"
 
 namespace SkissaPixels
@@ -178,15 +179,21 @@ std::shared_ptr<const std::vector<float>> wholeResult(KisPaintDeviceSP device, c
     // a band a core, the patches waiting meanwhile
     const int bands = std::max(1, std::min(QThread::idealThreadCount(), whole.height()));
     std::vector<std::thread> threads;
+    const std::atomic<bool> *stop = KisFilterStop::flag();
     for (int b = 0; b < bands; b++) {
         const int top = whole.top() + whole.height() * b / bands, bottom = whole.top() + whole.height() * (b + 1) / bands;
         if (bottom <= top) continue;
         threads.emplace_back([&, top, bottom]() {
             const QRect part(whole.left(), top, whole.width(), bottom - top);
-            make(in.data(), part, out->data() + size_t(top - whole.top()) * whole.width() * 4);
+            KisFilterStop::Scope scope(stop);
+            try {
+                make(in.data(), part, out->data() + size_t(top - whole.top()) * whole.width() * 4);
+            } catch (const KisFilterStop::Stopped &) {
+            }
         });
     }
     for (std::thread &thread : threads) thread.join();
+    KisFilterStop::check();
     made->pixels = out;
     made->done = true;
     return out;

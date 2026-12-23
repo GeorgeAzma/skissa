@@ -64,7 +64,6 @@
 
 #include "KisDocument.h"
 #include "KisEffectCanvasEditor.h"
-#include <KisLodPreferences.h>
 #include "KisEffectPanels.h"
 #include "KisRetiredEffects.h"
 #include "KisMainWindow.h"
@@ -599,13 +598,13 @@ struct KisStudioEffectOverlay::Private
     /// The image whose autosave waits for the panel
     QPointer<KisDocument> held;
 
-    Private() : compressor(200, KisSignalCompressor::FIRST_ACTIVE)
+    Private() : compressor(8, KisSignalCompressor::FIRST_ACTIVE)
     {
         // as in the filter dialog: apply each change once the previous preview is done, waiting at most 200 ms
         compressor.setDelay([this]() {
             KisFilterManager *manager = filterManager();
             return !manager || manager->isIdle();
-        }, 10, 200);
+        }, 4, 200);
     }
 
     KisMainWindow *mainWindow {nullptr};
@@ -731,8 +730,7 @@ struct KisStudioEffectOverlay::Private
         if (!gl || !before || !current()) return false;
         // zoomed out with instant preview, the preview is made and shown at a level of detail while the image itself
         // has no effect yet: the canvas made again from the image would show none
-        const KisLodPreferences lod = canvas->image()->lodPreferences();
-        if (lod.lodSupported() && lod.lodPreferred() && lod.desiredLevelOfDetail() > 0) return false;
+        if (filterManager() && filterManager()->previewsSmaller()) return false;
         gl->openGLImageTextures()->setShownInstead(before);
         redraw(canvas);
         showingBefore = canvas;
@@ -1196,8 +1194,7 @@ void KisStudioEffectOverlay::createMask(KisFilterConfigurationSP config)
     // the preview stays on the canvas until the mask has made it again, not the layer without it meanwhile
     KisCanvas2 *canvas = d->current() ? viewManager->canvasBase() : nullptr;
     auto *gl = canvas ? dynamic_cast<KisOpenGLCanvas2 *>(canvas->canvasWidget()) : nullptr;
-    const KisLodPreferences lod = image->lodPreferences();
-    if (lod.lodSupported() && lod.lodPreferred() && lod.desiredLevelOfDetail() > 0) gl = nullptr;
+    if (filterManager->previewsSmaller()) gl = nullptr;
     const QPointer<KisCanvas2> wasShowingBefore = d->showingBefore;
     if (gl) {
         gl->openGLImageTextures()->setShownInstead(KisEffectPanels::fullSizeCopy(image->projection()));
