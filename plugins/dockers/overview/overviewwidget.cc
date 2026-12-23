@@ -28,7 +28,12 @@
 #include "OverviewLive.h"
 #include "kis_canvas_controller.h"
 #include <KisModernStyle.h>
+#include <QAction>
 #include <QContextMenuEvent>
+#include <KisMainWindow.h>
+#include <kactioncollection.h>
+#include <KoViewTransformStillPoint.h>
+#include <kis_coordinates_converter.h>
 #include <QtMath>
 #include <cmath>
 
@@ -79,9 +84,9 @@ void OverviewWidget::recalculatePreviewDimensions()
     const qreal hScale = 1.0 * this->width() / imageSize.width();
     const qreal vScale = 1.0 * this->height() / imageSize.height();
 
-    m_previewScale = qMin(hScale, vScale) * m_zoom;
+    m_previewScale = qMin(hScale, vScale);
     m_previewSize = imageSize * m_previewScale;
-    m_previewOrigin = calculatePreviewOrigin(m_previewSize) + m_zoomOffset;
+    m_previewOrigin = calculatePreviewOrigin(m_previewSize);
 
 }
 
@@ -144,7 +149,7 @@ QPolygonF OverviewWidget::previewPolygon()
 QTransform OverviewWidget::previewToCanvasTransform()
 {
     QTransform previewToImage =
-            QTransform::fromTranslate(-this->width() / 2.0 - m_zoomOffset.x(), -this->height() / 2.0 - m_zoomOffset.y()) *
+            QTransform::fromTranslate(-this->width() / 2.0, -this->height() / 2.0) *
             QTransform::fromScale(1.0 / m_previewScale, 1.0 / m_previewScale) *
             QTransform::fromTranslate(m_canvas->image()->width() / 2.0, m_canvas->image()->height() / 2.0);
 
@@ -265,15 +270,10 @@ void OverviewWidget::mouseReleaseEvent(QMouseEvent* event)
     if (m_turning && event->button() == Qt::RightButton) {
         m_turning = false;
         if (!m_turned && m_canvas) {
-            if (auto *controller = dynamic_cast<KisCanvasController *>(m_canvas->canvasController())) controller->resetCanvasRotation();
-            // and the overview shows the whole image again
-            if (m_zoom != 1.0) {
-                m_zoom = 1.0;
-                m_zoomOffset = QPointF();
-                recalculatePreviewDimensions();
-                triggerCacheUpdate();
-                update();
-            }
+            // the whole picture upright, and again: back to exactly where the view was (as F)
+            KisMainWindow *window = m_canvas->viewManager()->mainWindow();
+            if (QAction *whole = window ? window->actionCollection()->action(QStringLiteral("studio_fit_view")) : nullptr) whole->trigger();
+            else if (auto *controller = dynamic_cast<KisCanvasController *>(m_canvas->canvasController())) controller->resetCanvasRotation();
         }
         event->accept();
         return;
@@ -288,23 +288,23 @@ void OverviewWidget::mouseReleaseEvent(QMouseEvent* event)
 
 void OverviewWidget::wheelEvent(QWheelEvent* event)
 {
-    // the wheel magnifies the overview itself, about the pointer; a right click shows it whole again
+    // the wheel zooms the view into the place pointed at: the box is the view, whatever moves or sizes it
     event->accept();
-    if (!m_canvas || event->angleDelta().y() == 0) return;
-    const qreal notches = event->angleDelta().y() / 120.0;
-    const qreal zoom = qBound<qreal>(1.0, m_zoom * std::pow(1.25, notches), 8.0);
-    if (qFuzzyCompare(zoom, m_zoom)) return;
-    const QPointF center(width() / 2.0, height() / 2.0);
-    const QPointF pointer = event->position();
-    if (zoom == 1.0) {
-        m_zoomOffset = QPointF();
-    } else {
-        m_zoomOffset = pointer - center - (pointer - center - m_zoomOffset) * (zoom / m_zoom);
+    if (!m_canvas) return;
+    const int steps = KisModernStyle::wheelSteps(event, this);
+    if (!steps) return;
+    KoCanvasController *controller = m_canvas->canvasController();
+    const QRectF view = m_canvas->canvasWidget()->rect();
+    QPointF pointed = previewToCanvasTransform().map(event->position());
+    if (!view.contains(pointed)) {
+        controller->pan((pointed - view.center()).toPoint());
+        pointed = view.center();
     }
-    m_zoom = zoom;
-    recalculatePreviewDimensions();
-    if (!m_oldPixmap.isNull()) m_pixmap = m_oldPixmap.scaled(m_previewSize, Qt::KeepAspectRatio, Qt::FastTransformation);
-    triggerCacheUpdate();
+    for (int i = 0; i < qAbs(steps); i++) {
+        const KoViewTransformStillPoint still = m_canvas->coordinatesConverter()->makeWidgetStillPoint(pointed);
+        if (steps > 0) controller->zoomIn(still);
+        else controller->zoomOut(still);
+    }
     update();
 }
 

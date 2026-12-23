@@ -380,41 +380,6 @@ private:
     bool m_hovered {false};
 };
 
-class FitOnRightClick : public QObject
-{
-public:
-    using QObject::QObject;
-
-    // a right drag turns the view (the overview's own); a right click without one fits and straightens it
-    bool eventFilter(QObject *, QEvent *event) override
-    {
-        if (event->type() == QEvent::ContextMenu) return true;
-        if (event->type() != QEvent::MouseButtonPress && event->type() != QEvent::MouseButtonRelease && event->type() != QEvent::MouseMove) {
-            return false;
-        }
-        auto *mouse = static_cast<QMouseEvent *>(event);
-        if (event->type() == QEvent::MouseButtonPress) {
-            if (mouse->button() == Qt::RightButton) {
-                m_pressAt = mouse->pos();
-                m_turned = false;
-            }
-        } else if (event->type() == QEvent::MouseMove) {
-            if ((mouse->buttons() & Qt::RightButton) && (mouse->pos() - m_pressAt).manhattanLength() >= KisModernStyle::dragDistance(mouse)) {
-                m_turned = true;
-            }
-        } else if (mouse->button() == Qt::RightButton && !m_turned) {
-            KisMainWindow *window = KisPart::instance()->currentMainwindow();
-            // straightened before it fits, so a turned view ends as an upright one does
-            if (QAction *action = window ? window->actionCollection()->action(QStringLiteral("studio_fit_view")) : nullptr) action->trigger();
-        }
-        return false;
-    }
-
-private:
-    QPoint m_pressAt;
-    bool m_turned {false};
-};
-
 /// The time-lapse under the overview's picture, its frames shown over the picture while its line is dragged
 std::function<void()> withTimelapse(QDockWidget *dock, QWidget *content, QWidget *picture)
 {
@@ -486,14 +451,10 @@ std::function<void()> overviewPage(QDockWidget *dock, QWidget *content)
     // on the panel's glass rather than on a box of its own
     picture->setAutoFillBackground(false);
     picture->setMinimumHeight(140);
-    auto *fit = new FitOnRightClick(picture);
-    picture->installEventFilter(fit);
     relayout();
-    QPointer<FitOnRightClick> filter = fit;
     const std::function<void()> timelapse = withTimelapse(dock, content, picture);
-    return [page, shown, minimum, filter, relayout, timelapse]() {
+    return [page, shown, minimum, relayout, timelapse]() {
         if (timelapse) timelapse();
-        if (filter) filter->deleteLater();
         if (shown) {
             shown->setAutoFillBackground(true);
             shown->setMinimumHeight(minimum);
