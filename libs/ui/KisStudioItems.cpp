@@ -45,7 +45,7 @@ QColor colorIn(const QString &key)
 
 bool KisStudioItems::isPicked(const QString &key)
 {
-    return key == colorsKey() || key.startsWith(colorPrefix()) || key.startsWith(QLatin1String("pattern:")) || key.startsWith(QLatin1String("gradient:"));
+    return key.startsWith(colorPrefix()) || key.startsWith(QLatin1String("pattern:")) || key.startsWith(QLatin1String("gradient:"));
 }
 
 bool KisStudioItems::hasPicture(const QString &key)
@@ -117,12 +117,9 @@ KisStudioItems::Carried &KisStudioItems::carried()
     return carried;
 }
 
-QStringList KisStudioItems::dropped(const QWidget *strip, const QStringList &items, const QString &carriedKey, int to, QDropEvent *event)
+QStringList KisStudioItems::dropped(const QWidget *strip, const QStringList &items, const QString &key, int to, QDropEvent *event)
 {
     Carried &item = carried();
-    // the current colors left where they are: a copy is the color carried, pinned
-    const bool pins = carriedKey == colorsKey() && item.from && event->keyboardModifiers() & (Qt::AltModifier | Qt::ControlModifier);
-    const QString key = pins ? colorPrefix() + event->mimeData()->colorData().value<QColor>().name() : carriedKey;
     const bool gap = key.startsWith(gapPrefix());
     const bool own = item.from == strip && items.value(item.index) == key;
     const bool copy = item.from && event->keyboardModifiers() & (Qt::AltModifier | Qt::ControlModifier);
@@ -135,7 +132,7 @@ QStringList KisStudioItems::dropped(const QWidget *strip, const QStringList &ite
     }
     next.insert(qBound(0, to, int(next.size())), key);
     item.landed = strip;
-    item.copied = copy && (pins || item.from != strip);
+    item.copied = copy && item.from != strip;
     event->setDropAction(item.from && !item.copied ? Qt::MoveAction : Qt::CopyAction);
     event->accept();
     return next;
@@ -192,10 +189,6 @@ bool KisStudioItems::find(KisMainWindow *window, const QString &key, KisStudioFi
         const QColor color = colorIn(key);
         if (item) *item = {key, color.name().toUpper(), QIcon(), nullptr, {}};
         return color.isValid();
-    }
-    if (key == colorsKey()) {
-        if (item) *item = {key, i18nc("@info:tooltip the current colors, as an item", "Colors"), KisIconUtils::loadIcon(QStringLiteral("studio_color")), nullptr, {}};
-        return window;
     }
     if (key == symmetryKey()) {
         if (item) *item = {key, i18nc("@info:tooltip", "Symmetry"), KisIconUtils::loadIcon(QStringLiteral("studio_symmetry")), nullptr, {}};

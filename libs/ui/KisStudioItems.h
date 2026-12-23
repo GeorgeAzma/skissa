@@ -26,7 +26,7 @@ inline QString gapPrefix() { return QStringLiteral("space:"); }
 inline QString colorPrefix() { return QStringLiteral("color:"); }
 /// The view's zoom and turn, shown as numbers (KisStudioZoomButton)
 inline QString zoomKey() { return QStringLiteral("action:studio_zoom"); }
-/// The current colors: carried, they are the paint under the pointer, and they move only onto a strip
+/// The current colors, which saved arrangements may still hold as an item: left out as they are read, the color panel shows them
 inline QString colorsKey() { return QStringLiteral("bar:colors"); }
 /// The symmetry switch, whose card is the menu of its modes
 inline QString symmetryKey() { return QStringLiteral("bar:symmetry"); }
@@ -38,7 +38,7 @@ bool hasPicture(const QString &key);
 /// Whether the color at \p index stands among enough others in a row to be a palette, shown as small drops
 bool inPalette(const QStringList &items, int index);
 
-/// A pinned color's icon: a round drop of paint like the color chip's, with a faint edge so white and black show
+/// A pinned color's icon: a round drop of paint, with a faint edge so white and black show
 QIcon dropIcon(const QColor &color);
 /// A picture as a rounded tile of \p side
 QIcon tileIcon(const QIcon &picture, int side);

@@ -103,7 +103,9 @@ struct Group {
     static Group from(const QJsonObject &json)
     {
         Group group;
-        Q_FOREACH (const QJsonValue &item, json[QStringLiteral("items")].toArray()) group.items << item.toString();
+        Q_FOREACH (const QJsonValue &item, json[QStringLiteral("items")].toArray()) {
+            if (item.toString() != KisStudioItems::colorsKey()) group.items << item.toString();
+        }
         group.columns = qBound(1, json[QStringLiteral("columns")].toInt(1), mostColumns);
         group.side = qBound(leastSide, json[QStringLiteral("side")].toInt(KisStudioToolRail::side), mostSide);
         group.spot = QPointF(qBound(0.0, json[QStringLiteral("x")].toDouble(), 1.0), qBound(0.0, json[QStringLiteral("y")].toDouble(), 1.0));
@@ -1466,18 +1468,6 @@ void KisStudioGroups::carryOver()
     const QString viewMadeKey = QStringLiteral("StudioViewGroupMade");
     const QString toolsMadeKey = QStringLiteral("StudioToolsGroupMade");
     KisConfig cfg(false);
-    // the colors were among the tools everyone starts with; they stay where the tools were chosen
-    const QString colorsOffKey = QStringLiteral("StudioToolsWithoutColors");
-    if (!cfg.readEntry(colorsOffKey, false)) {
-        cfg.writeEntry(colorsOffKey, true);
-        if (!cfg.readEntry<QString>(floatingGroupsKey, QString()).isEmpty()) {
-            QList<Group> saved = readGroups();
-            for (Group &group : saved) {
-                if (group.items == KisStudioToolRail::defaultItems() + QStringList{KisStudioItems::colorsKey()}) group.items.removeLast();
-            }
-            cfg.writeEntry(floatingGroupsKey, written(saved));
-        }
-    }
     const bool viewMade = cfg.readEntry(viewMadeKey, false);
     if (viewMade && cfg.readEntry(toolsMadeKey, false)) return;
     QList<Group> groups;

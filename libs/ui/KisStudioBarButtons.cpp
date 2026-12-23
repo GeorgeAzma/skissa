@@ -45,7 +45,6 @@
 #include "KisStudioZoomButton.h"
 #include "KisStudioItemButton.h"
 #include "KisStudioItemCard.h"
-#include "KisStudioColorChip_p.h"
 #include "KisStudioItems.h"
 #include "KisStudioStripLayout.h"
 #include "KisStudioTints.h"
@@ -265,6 +264,7 @@ KisStudioBarButtons::KisStudioBarButtons(KisMainWindow *mainWindow, QWidget *par
     d->indicator->setProperty("dropMark", true);
 
     if (place != Floating) d->items = KisConfig(true).readEntry<QStringList>(itemsKey, d->defaults());
+    d->items.removeAll(KisStudioItems::colorsKey());
     // the brush's chip opens the brush editor: a bar saved with the editor's button loses it once, and keeps it if put back
     if (place == TopBar && !KisConfig(true).readEntry("StudioBarBrushEditorRetired", false)) {
         KisConfig cfg(false);
@@ -282,7 +282,8 @@ KisStudioBarButtons::KisStudioBarButtons(KisMainWindow *mainWindow, QWidget *par
     // an undo or redo of the buttons
     connect(KisSettingsRegistry::instance(), &KisSettingsRegistry::valueChanged, this, [this](const QString &id) {
         if (d->grid || id != itemsKey) return;
-        const QStringList items = KisConfig(true).readEntry<QStringList>(itemsKey, d->defaults());
+        QStringList items = KisConfig(true).readEntry<QStringList>(itemsKey, d->defaults());
+        items.removeAll(KisStudioItems::colorsKey());
         if (items == d->items) return;
         d->items = items;
         changed();
@@ -508,15 +509,6 @@ void KisStudioBarButtons::rebuild()
             gap->onDrag = [this, index, gap]() { startDrag(index, gap); };
             d->layout->addWidget(gap);
             d->widgets << gap;
-            d->widgetItem << i;
-            continue;
-        }
-        if (key == KisStudioItems::colorsKey()) {
-            auto *chip = new KisStudioColorChip(d->mainWindow, d->grid ? d->side : d->iconSide() + 8, this);
-            chip->setObjectName(prefix + QStringLiteral("bar_colors"));
-            chip->onDrag = [this, index, chip](const QColor &color) { startDrag(index, chip, color); };
-            d->layout->addWidget(chip);
-            d->widgets << chip;
             d->widgetItem << i;
             continue;
         }
@@ -822,8 +814,6 @@ void KisStudioBarButtons::showRestoreCard(const QPoint &globalPos, const QList<s
             choices << choice;
         };
         for (const KisStudioToolRail::SlotEntry &slot : rail->slotEntries()) offer(QStringLiteral("slot:") + slot.id, slot.icon, slot.title);
-        KisStudioFind::Item colors;
-        if (KisStudioItems::find(d->mainWindow, KisStudioItems::colorsKey(), &colors)) offer(colors.key, colors.icon, colors.title);
     }
     if (!choices.isEmpty()) {
         card->setChoices(choices);

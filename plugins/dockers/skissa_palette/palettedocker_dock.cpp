@@ -160,7 +160,7 @@ class PaletteGrid : public QWidget
 {
 public:
     std::function<void(const QModelIndex &)> picked;
-    /// A color dragged in from elsewhere (the color chip, another palette, the image) dropped on an empty slot, or on the
+    /// A color dragged in from elsewhere (the color bar, another palette, the image) dropped on an empty slot, or on the
     /// slot after the last swatch (an invalid slot: a new row)
     std::function<void(const KoColor &color, const QModelIndex &slot)> colorDropped;
     std::function<void(const QModelIndex &, QWidget *anchor)> cardRequested;
@@ -502,7 +502,7 @@ protected:
 
     void dragEnterEvent(QDragEnterEvent *event) override
     {
-        // swatches of this palette, moved; any other color (recent, the color chip, another palette), kept
+        // swatches of this palette, moved; any other color (recent, the color bar, another palette), kept
         if (editable && editable() && (m_dragging || KisColorDrop::carriesColor(event->mimeData()))) {
             event->acceptProposedAction();
             if (!m_dragging) offer(true);

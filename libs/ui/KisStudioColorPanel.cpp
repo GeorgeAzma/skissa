@@ -1104,8 +1104,7 @@ private:
 
 /**
  * The color now and the one before, side by side under the picker as one bar: a small difference shows best where two
- * colors touch. Before them the transparent one: on, it takes the current color's place. A press on the one before, or where the two
- * meet, swaps them; either is dragged onto the canvas. Under the pointer it also has the color written out (a double click types another), the eyedropper and what else the panel can show.
+ * colors touch. Before them the transparent one: on, it takes the current color's place. A press on the one before swaps them; either is dragged onto the canvas. Under the pointer it also has the color written out (a double click types another), the eyedropper and what else the panel can show.
  */
 class NowBar : public QWidget
 {
@@ -1160,7 +1159,6 @@ protected:
             const Part part = partAt(pos);
             const QString tip = part == Clear ? i18nc("@info:tooltip the transparent color, which erases", "Transparent")
                 : part == Sample ? i18nc("@info:tooltip", "Sample a color")
-                : part == Swap ? i18nc("@info:tooltip the current color and the last one", "Swap")
                 : part == Before ? i18nc("@info:tooltip the color painted with before the current one", "Last color")
                                  : QString();
             if (tip.isEmpty()) QToolTip::hideText();
@@ -1201,21 +1199,6 @@ protected:
             painter.setPen(inkOn(m_now, 0.75));
             painter.drawText(partRect(Now), Qt::AlignCenter, m_now.name().mid(1).toUpper());
         }
-        if (!m_hex->isVisible()) {
-            // an arrow into each, in the ink that reads on the color it is over
-            const QPointF seam = QPointF(partRect(Before).left(), height() / 2.0);
-            const qreal alpha = m_hover == Swap || m_hover == Before ? 1.0 : 0.65;
-            auto arrow = [&painter, seam](qreal toward, const QColor &ink) {
-                QPen pen(ink, 1.5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);
-                painter.setPen(pen);
-                painter.setBrush(Qt::NoBrush);
-                const QPointF tip = seam + QPointF(toward * 7.5, 0);
-                painter.drawLine(seam + QPointF(toward * 2.5, 0), tip);
-                painter.drawPolyline(QPolygonF({tip + QPointF(-toward * 2.5, -2.5), tip, tip + QPointF(-toward * 2.5, 2.5)}));
-            };
-            arrow(-1, inkOn(m_clear ? QColor(Qt::white) : m_now, alpha));
-            arrow(1, inkOn(m_before, alpha));
-        }
         const QRect sampleRect = partRect(Sample);
         const qreal dpr = devicePixelRatioF();
         QPixmap dropper = KisIconUtils::loadIcon(QStringLiteral("studio_sampler")).pixmap(QSize(16, 16) * dpr);
@@ -1248,9 +1231,8 @@ protected:
         const Part dragged = m_pressed;
         m_pressed = None;
         // the transparent color is painted with, not dropped
-        const bool now = dragged == Now || (dragged == Swap && partRect(Now).contains(m_pressAt));
-        if (dragged == Clear || (now && m_clear)) return;
-        KisColorDrop::startDrag(this, now ? m_now : m_before);
+        if (dragged == Clear || (dragged == Now && m_clear)) return;
+        KisColorDrop::startDrag(this, dragged == Now ? m_now : m_before);
     }
 
     void mouseReleaseEvent(QMouseEvent *event) override
@@ -1258,7 +1240,7 @@ protected:
         const Part part = m_pressed;
         m_pressed = None;
         if (part == None || part != partAt(event->pos())) return;
-        if ((part == Before || part == Swap) && swap) swap();
+        if (part == Before && swap) swap();
         else if ((part == Clear || (part == Now && m_clear)) && clear) clear();
         else if (part == Sample && sample) sample();
         else if (part == More && menu) menu(mapToGlobal(QPoint(partRect(More).left(), height())));
@@ -1285,7 +1267,7 @@ protected:
     }
 
 private:
-    enum Part { None, Clear, Now, Swap, Before, Sample, More };
+    enum Part { None, Clear, Now, Before, Sample, More };
 
     QRect partRect(Part part) const
     {
@@ -1295,7 +1277,6 @@ private:
         switch (part) {
         case Clear: return QRect(0, 0, first, height());
         case Now: return QRect(first, 0, half - first, height());
-        case Swap: return QRect(half - height() / 2, 0, height(), height());
         case Before: return QRect(half, 0, width() - half, height());
         case Sample: return QRect(width() - 2 * button - KisModernStyle::hairline, 0, button, height());
         case More: return QRect(width() - button - KisModernStyle::hairline, 0, button, height());
@@ -1306,7 +1287,7 @@ private:
 
     Part partAt(const QPoint &pos) const
     {
-        for (Part part : {More, Sample, Clear, Swap, Now, Before}) {
+        for (Part part : {More, Sample, Clear, Now, Before}) {
             if (partRect(part).contains(pos)) return part;
         }
         return None;

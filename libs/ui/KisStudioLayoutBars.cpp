@@ -916,7 +916,7 @@ void KisStudioLayout::updateContextBar()
         {"mirror_actions", false},
         {"gradients", gradient},
         {"patterns", fills || shapeTool},
-        // the color chip on the rail replaces it
+        // the color panel has them
         {"dual", false},
         // set up once rather than per stroke; available in Find
         {"workspaces", false},

@@ -575,8 +575,7 @@ QStringList KisStudioToolRail::itemsBeforeGroups()
         while (at < items.size() && !items[at].startsWith(spacePrefix)) at++;
         items.insert(at < items.size() ? at + 1 : 0, pushItem);
     }
-    // the colors were always at its foot
-    if (!items.contains(KisStudioItems::colorsKey())) items << KisStudioItems::colorsKey();
+    items.removeAll(KisStudioItems::colorsKey());
     return items;
 }
 
