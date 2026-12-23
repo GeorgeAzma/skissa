@@ -464,8 +464,8 @@ protected:
 private:
     enum Part { None, Hues, Shape };
     static constexpr qreal stripWidth = 18;
-    /// How far the hue's knob reaches past the strip
-    static constexpr qreal knobRoom = stripWidth / 2 + 3;
+    /// How far the knobs reach past the edges
+    static constexpr qreal knobRoom = KisModernStyle::space2 + 1;
 
     QPointF center() const { return QRectF(rect()).center(); }
     qreal outerRadius() const { return qMin(width(), height()) / 2.0 - 1; }
@@ -478,9 +478,8 @@ private:
         if (m_layout == HueLayout::Strip) {
             // room around for the knobs, which reach past the edges
             const QRectF area = QRectF(rect()).adjusted(knobRoom, knobRoom, -knobRoom, -knobRoom);
-            const qreal side = std::floor(qMax(0.0, qMin(area.width() - stripWidth - KisModernStyle::space2, area.height())));
-            const qreal left = std::round(area.left() + (area.width() - side - KisModernStyle::space2 - stripWidth) / 2);
-            return QRectF(left, std::round(area.top() + (area.height() - side) / 2), side, side);
+            // all of it: the shape has two axes, neither needs the other's length
+            return QRectF(area.left(), area.top(), std::floor(qMax(1.0, area.width() - stripWidth - KisModernStyle::space2)), std::floor(qMax(1.0, area.height())));
         }
         const qreal side = std::floor((innerRadius() - 6) * std::sqrt(2.0));
         const QPointF c = center();
@@ -1286,7 +1285,7 @@ public:
     {
         setMouseTracking(true);
         setAttribute(Qt::WA_Hover);
-        setFixedSize(48, 26);
+        setFixedSize(qMax(30, fontMetrics().horizontalAdvance(QStringLiteral("+10.0")) + KisModernStyle::space1), 22);
         setCursor(Qt::SizeHorCursor);
     }
 
@@ -1302,9 +1301,23 @@ protected:
         QPainter painter(this);
         painter.setRenderHint(QPainter::Antialiasing, true);
         const QColor ink = palette().color(QPalette::WindowText);
-        const QColor shown = m_stops > 0.0 || underMouse() ? ink : KisModernStyle::secondaryInk(ink);
-        // a sun: brighter than white
-        const QPointF sun(8, height() / 2.0);
+        // one tile: how far past white fills it, and the number takes the sun's place
+        const QPainterPath tile = KisModernStyle::squircle(QRectF(rect()), KisModernStyle::cornerRadius);
+        QColor fill = ink;
+        fill.setAlphaF(underMouse() ? 0.12 : 0.06);
+        painter.fillPath(tile, fill);
+        if (m_stops > 0.0) {
+            QPainterPath part;
+            part.addRect(0, 0, width() * m_stops / maxStops, height());
+            fill.setAlphaF(0.16);
+            painter.fillPath(tile.intersected(part), fill);
+            painter.setPen(ink);
+            if (!m_editing) painter.drawText(rect(), Qt::AlignCenter, text());
+            return;
+        }
+        if (m_editing) return;
+        const QColor shown = underMouse() ? ink : KisModernStyle::secondaryInk(ink);
+        const QPointF sun = QRectF(rect()).center();
         painter.setPen(Qt::NoPen);
         painter.setBrush(shown);
         painter.drawEllipse(sun, 2.8, 2.8);
@@ -1314,8 +1327,6 @@ protected:
             const QPointF ray(std::cos(a), std::sin(a));
             painter.drawLine(sun + ray * 4.6, sun + ray * 6.4);
         }
-        painter.setPen(shown);
-        if (!m_editing) painter.drawText(textRect(), Qt::AlignRight | Qt::AlignVCenter, text());
     }
 
     void mousePressEvent(QMouseEvent *event) override
@@ -1352,7 +1363,7 @@ protected:
     {
         if (event->button() != Qt::LeftButton) return;
         m_editing = true;
-        QLineEdit *editor = KisStudioInlineEdit::open(this, textRect().toRect(), QString::number(m_stops, 'f', 1), Qt::AlignRight, font(),
+        QLineEdit *editor = KisStudioInlineEdit::open(this, rect(), QString::number(m_stops, 'f', 1), Qt::AlignCenter, font(),
                                                       [this](const QString &typed) {
             bool ok = false;
             const qreal stops = QLocale().toDouble(QString(typed).remove(QLatin1Char('+')).trimmed(), &ok);
@@ -1388,7 +1399,7 @@ protected:
         if (event->type() == QEvent::ToolTip) {
             QStringList gestures = KisStudioTips::valueGestures();
             gestures << KisStudioTips::scrollStep();
-            const QString tip = KisStudioTips::tip(i18nc("@info:tooltip", "Brighter than white: +1 is twice as bright, +2 four times"), gestures);
+            const QString tip = KisStudioTips::tip(i18nc("@info:tooltip", "Intensity: light past white, each +1 doubles it"), gestures);
             QToolTip::showText(static_cast<QHelpEvent *>(event)->globalPos(), KisStudioTips::html(tip), this);
             return true;
         }
@@ -1396,11 +1407,6 @@ protected:
     }
 
 private:
-    QRectF textRect() const
-    {
-        return QRectF(16, 0, width() - 16, height());
-    }
-
     QString text() const
     {
         return m_stops > 0.0 ? QLatin1Char('+') + QLocale().toString(m_stops, 'f', 1) : QStringLiteral("0");
@@ -1550,7 +1556,7 @@ struct KisStudioColorPanel::Private
         };
     }
 
-    /// A color typed in the hex field, in any format; the one before becomes the previous
+    /// A color typed in the hex field, in any format; the one before is remembered
     void pickWritten(const TypedColor &written)
     {
         const QVector<qreal> &parts = written.parts;
@@ -1587,14 +1593,14 @@ struct KisStudioColorPanel::Private
         refresh();
     }
 
-    /// Shows a color set elsewhere; the one before becomes the previous color. Taken by value, as it may be \c previous itself.
+    /// Shows a color set elsewhere; the one before is remembered. Taken by value, as it may be \c previous itself.
     void showColor(KoColor color)
     {
         // a color past white is shown as the color it is at white, and how many stops past
         QColor rgb;
         const qreal stops = intensityOf(color, rgb);
         if (rgb != current || !qFuzzyCompare(stops + 1.0, intensity + 1.0)) {
-            if (current.isValid()) previous = currentColor;
+            remember();
             current = rgb;
             intensity = stops;
             intensityChip->setStops(stops);
@@ -1649,10 +1655,10 @@ struct KisStudioColorPanel::Private
         return std::round(std::log2(brightest) * 10.0) / 10.0;
     }
 
-    /// A new color at white, keeping the intensity; the one before becomes the previous
+    /// A new color at white, keeping the intensity; the one before is remembered
     void setBase(const QColor &rgb)
     {
-        if (current.isValid()) previous = currentColor;
+        remember();
         current = QColor::fromRgb(rgb.rgb());
         readCoordinates(rgb);
         refresh();
@@ -1676,9 +1682,14 @@ struct KisStudioColorPanel::Private
         applyColor(brightened(koColorFromRgb(rgb)));
     }
 
+    /// The color being left becomes the previous one if it was painted with: colors only looked at on the way to
+    /// another don't push out the one to go back to
     void remember()
     {
-        if (current.isValid()) previous = currentColor;
+        if (!current.isValid()) return;
+        KisUniqueColorSet *history = document ? document->colorHistoryModel() : nullptr;
+        const bool painted = history && history->size() > 0 && history->color(0).toQColor().rgb() == currentColor.toQColor().rgb();
+        if (!previous || painted) previous = currentColor;
     }
 
     void setStyle(HueLayout pickedLayout, PickerShape pickedShape)
@@ -1727,18 +1738,20 @@ KisStudioColorPanel::KisStudioColorPanel()
 
     auto *contents = new QWidget(this);
     auto *layout = new QVBoxLayout(contents);
-    layout->setContentsMargins(KisModernStyle::space2, KisModernStyle::space2, KisModernStyle::space2, KisModernStyle::space2);
-    layout->setSpacing(KisModernStyle::space2);
+    // the picker is as wide as the panel, its knobs' room is its margin
+    layout->setContentsMargins(KisModernStyle::space1, KisModernStyle::space1, KisModernStyle::space1, KisModernStyle::space2);
+    layout->setSpacing(KisModernStyle::space1);
 
     d->picker = new ColorPicker(contents);
     layout->addWidget(d->picker, 1);
 
     auto *row = new QHBoxLayout();
     row->setSpacing(KisModernStyle::space2);
+    row->setContentsMargins(KisModernStyle::space1, 0, KisModernStyle::space1, 0);
     d->currentRow = new Swatches(22, contents);
     d->currentRow->setJoined();
     d->currentRow->setFixedWidth(22 * 2);
-    d->currentRow->setToolTip(i18nc("@info:tooltip", "Current and previous color"));
+    d->currentRow->setToolTip(i18nc("@info:tooltip", "Current color, and the last one painted with"));
     row->addWidget(d->currentRow);
     d->recentRow = new Swatches(16, contents);
     d->recentRow->setToolTip(i18nc("@info:tooltip", "Colors in this image"));
@@ -1973,7 +1986,12 @@ KisStudioColorPanel::KisStudioColorPanel()
     };
     d->currentRow->picked = [this](int index) {
         // picking the previous color swaps the two, so a second click goes back
-        if (index == 1 && d->previous) d->setColor(*d->previous);
+        if (index != 1 || !d->previous) return;
+        const KoColor back = *d->previous;
+        const KoColor left = d->currentColor;
+        d->setColor(back);
+        d->previous = left;
+        d->refresh();
     };
     d->recentRow->picked = [this](int index) {
         KisUniqueColorSet *history = d->document ? d->document->colorHistoryModel() : nullptr;
