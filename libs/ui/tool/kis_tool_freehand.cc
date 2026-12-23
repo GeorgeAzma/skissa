@@ -13,6 +13,7 @@
 #include "kis_tool_freehand.h"
 #include "KisStudioShapeEdit.h"
 #include "KisStudioUnderLines.h"
+#include "KisStudioUndoPlace.h"
 
 #include "KisLastStrokeReplay.h"
 #include "KisModernStyle.h"
@@ -109,6 +110,8 @@ void explainNothingPainted(KisCanvas2 *canvas, KisNodeSP node, const QPoint &pix
         why = i18nc("@info on the canvas: a stroke started where the selection leaves nothing to paint", "Outside the selection");
         // the edge lights at every such stroke; the words only now and then
         if (auto decoration = qobject_cast<KisSelectionDecoration *>(canvas->decoration(QStringLiteral("selection")).data())) decoration->flash();
+        // a selection forgotten somewhere out of sight
+        KisStudioUndoPlace::point(canvas->imageView(), selection->selectedExactRect());
     } else if (layer && layer->paintDevice()) {
         KoCanvasResourceProvider *resources = canvas->resourceManager();
         const bool erasing = resources->resource(KoCanvasResource::EraserMode).toBool();

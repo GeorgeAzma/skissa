@@ -148,7 +148,7 @@ Verdicts: **keep** · **polish** (small fixes) · **rework** (right idea, wrong 
 1. ~~Filter apply waits on the GUI thread~~: it only waits for work queued before; effects already run as a stroke.
 2. ~~Color drop fills twice~~: by color it already reuses the preview; on line art the commit adds antialiasing, selection and patterns.
 3. ~~Pinned brush settings re-read the whole editor~~ (left: compressed and skipped while hidden; splitting Krita's read saves about a millisecond).
-4. **Picking a layer reads every layer** (`KisToolUtils::findNodes`): test bounds first, read pixels only under the point.
+4. ~~Picking a layer reads every layer~~: it already reads one pixel of each.
 5. **Outline job redoes the whole outline** (`KisUpdateOutlineJob`): update the dirty rect.
 6. **A 30 ms floor for costly compressors** instead of one frame.
 7. **Find scores every entry per key**: score only the previous key's survivors while typing forward.
