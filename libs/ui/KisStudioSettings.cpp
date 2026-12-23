@@ -3342,6 +3342,8 @@ struct KisStudioSettings::Private
 
     QString shownSection() const
     {
+        // the search and Changed look through the keys while they are shown
+        if (section == keysSection) return keysSection;
         if (!search->text().trimmed().isEmpty()) return searchId;
         if (showChanged) return changedId;
         return section;
@@ -3381,9 +3383,10 @@ struct KisStudioSettings::Private
 
     void updateChangedCount()
     {
-        int count = 0;
+        const bool ofKeys = section == keysSection && keys;
+        int count = ofKeys ? keys->changedCount() : 0;
         Q_FOREACH (const CardDef &card, allCards()) {
-            if (cardChanged(card)) count++;
+            if (!ofKeys && cardChanged(card)) count++;
         }
         changedButton->setText(count ? i18nc("@action:button settings changed from default, with a count", "Changed %1", count)
                                      : i18nc("@action:button settings changed from default", "Changed"));
@@ -3585,15 +3588,25 @@ struct KisStudioSettings::Private
             if (!keys) {
                 keys = new KisKeysPage(keysHolder);
                 keysHolder->layout()->addWidget(keys);
+                QObject::connect(keys, &KisKeysPage::changedCountChanged, q, [this]() { updateChangedCount(); });
+                QObject::connect(keys, &KisKeysPage::keyPicked, q, [this](const QString &key) {
+                    const QSignalBlocker blocker(search);
+                    search->setText(key);
+                });
             }
+            keys->setFilter(search->text().trimmed(), showChanged);
             showInStack(keysHolder);
             rail->setCurrent(keysSection);
+            search->setPlaceholderText(i18nc("@info:placeholder keys page", "Find a command"));
+            updateChangedCount();
             q->reposition();
             return;
         }
         const int kept = shown == lastShown && shown != searchId ? scroll->verticalScrollBar()->value() : 0;
         lastShown = shown;
         showInStack(scroll);
+        search->setPlaceholderText(i18nc("@info:placeholder", "Find a setting"));
+        updateChangedCount();
         auto *fresh = new Page(scroll);
         fresh->setAutoFillBackground(false);
         UserSections sections = UserSections::load();

@@ -52,6 +52,7 @@ set(skissa_ui_SRCS
     KisStudioUnderLines.cpp
     KisBrushKinds.cpp
     KisStudioMotion.cpp
+    KisClipStudioKeys.cpp
     KisStudioKeySets.cpp
     KisStudioMouseKeys.cpp
     KisStudioPanelPicker.cpp

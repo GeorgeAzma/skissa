@@ -23,6 +23,15 @@ public:
 
     void apply();
 
+    /// Shows the commands \p text finds, only the changed ones if \p changed
+    void setFilter(const QString &text, bool changed);
+    int changedCount() const;
+
+Q_SIGNALS:
+    void changedCountChanged(int count);
+    /// A key of the drawn keyboard was picked, or let go of (empty): its commands are shown
+    void keyPicked(const QString &key);
+
 protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
     void showEvent(QShowEvent *event) override;

@@ -7,6 +7,7 @@
 #define KISSTUDIOMOUSEKEYS_H
 
 #include <QKeySequence>
+#include <QString>
 
 class QEvent;
 class QMouseEvent;
@@ -25,6 +26,10 @@ namespace KisStudioMouseKeys
 {
 /// Runs the commands: a tap on its release, anything done with something held at once
 void install();
+
+/// The setting that has the mouse's shortcuts on
+QString settingKey();
+bool isOn();
 
 /// Whether a press of the right or middle button on \p widget is a command's, not the canvas's or the ring's
 bool takes(const QWidget *widget, const QMouseEvent *event);

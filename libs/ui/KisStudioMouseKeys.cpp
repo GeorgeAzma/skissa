@@ -184,6 +184,10 @@ public:
         auto *widget = qobject_cast<QWidget *>(watched);
         // a card recording a shortcut takes the buttons itself
         if (!widget || qobject_cast<KisStudioItemCard *>(widget->window())) return false;
+        if (!KisStudioMouseKeys::isOn() && !m_held && !m_eaten) {
+            // the canvas has tools on the side buttons too
+            return event->type() != QEvent::Wheel && isSide(static_cast<QMouseEvent *>(event)->button());
+        }
         if (event->type() == QEvent::Wheel) return wheel(widget, static_cast<QWheelEvent *>(event));
         auto *mouse = static_cast<QMouseEvent *>(event);
         return isPress(event->type()) ? press(widget, mouse) : release(mouse);
@@ -450,8 +454,19 @@ bool KisStudioMouseKeys::keyUsed()
     return s_keyUsed;
 }
 
+QString KisStudioMouseKeys::settingKey()
+{
+    return QStringLiteral("StudioMouseKeys");
+}
+
+bool KisStudioMouseKeys::isOn()
+{
+    return KisSettingsRegistry::instance()->value(settingKey()).toBool();
+}
+
 bool KisStudioMouseKeys::takes(const QWidget *widget, const QMouseEvent *event)
 {
+    if (!isOn()) return false;
     const Qt::MouseButton button = event->button();
     if ((button != Qt::RightButton && button != Qt::MiddleButton) || event->buttons() != button) return false;
     // a pen's side buttons come as these too, and are the input profile's

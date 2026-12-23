@@ -299,12 +299,12 @@ void KisCanvasController::rotateCanvas(qreal angle)
 
 void KisCanvasController::rotateCanvasRight15()
 {
-    rotateCanvas(15.0);
+    rotateCanvas(10.0);
 }
 
 void KisCanvasController::rotateCanvasLeft15()
 {
-    rotateCanvas(-15.0);
+    rotateCanvas(-10.0);
 }
 
 qreal KisCanvasController::rotation() const

@@ -6,6 +6,7 @@
 #include "KisKeysPage.h"
 #include <KisProfile.h>
 
+#include <QAbstractButton>
 #include <QAbstractItemView>
 #include <QApplication>
 #include <QComboBox>
@@ -212,23 +213,23 @@ QVector<KeyCell> keyboardLayout()
     return cells;
 }
 
-/// A legend entry for a key mark: a bar for keys held on the canvas, a red badge for conflicts
-class KeyLegend : public QWidget
+/// A set of shortcuts that can be on: filled while it is
+class SetSwitch : public QAbstractButton
 {
 public:
-    enum Mark { Held, Clash };
-
-    KeyLegend(Mark mark, const QString &text, QWidget *parent)
-        : QWidget(parent)
-        , m_mark(mark)
-        , m_text(text)
+    SetSwitch(const QString &text, QWidget *parent)
+        : QAbstractButton(parent)
     {
-        setToolTip(mark == Held ? i18nc("@info:tooltip", "Works while held, like Space to pan") : i18nc("@info:tooltip", "Two commands on one key"));
+        setText(text);
+        setCheckable(true);
+        setAttribute(Qt::WA_Hover);
+        setFocusPolicy(Qt::TabFocus);
+        setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
     }
 
     QSize sizeHint() const override
     {
-        return QSize(cap + 6 + fontMetrics().horizontalAdvance(m_text) + 10, qMax(cap + 3, fontMetrics().height()));
+        return QSize(fontMetrics().horizontalAdvance(text()) + 2 * KisModernStyle::space4, fontMetrics().height() + 2 * KisModernStyle::space2);
     }
 
 protected:
@@ -236,34 +237,15 @@ protected:
     {
         QPainter painter(this);
         painter.setRenderHint(QPainter::Antialiasing, true);
-        const QColor window = palette().color(QPalette::Window);
-        const QColor text = palette().color(QPalette::WindowText);
-        const QRectF r(0.5, (height() - cap - 2.5) / 2.0, cap, cap);
-        const QColor face = KisModernStyle::mix(window, text, 0.15);
+        QColor fill = palette().color(QPalette::WindowText);
+        fill.setAlphaF((isChecked() ? 0.2 : 0.05) + (underMouse() || hasFocus() ? 0.05 : 0));
         painter.setPen(Qt::NoPen);
-        painter.setBrush(KisModernStyle::mix(face, QColor(0, 0, 0), 0.45));
-        painter.drawPath(KisModernStyle::squircle(r.translated(0, 2.5), 4));
-        painter.setBrush(face);
-        painter.drawPath(KisModernStyle::squircle(r, 4));
-        if (m_mark == Held) {
-            QColor bar = text;
-            bar.setAlphaF(0.6);
-            painter.setBrush(bar);
-            painter.drawRoundedRect(QRectF(r.center().x() - 4, r.bottom() - 4, 8, 2), 1, 1);
-        } else {
-            painter.setBrush(QColor(226, 92, 92));
-            painter.drawEllipse(QRectF(r.right() - 8, r.top() + 2, 6, 6));
-        }
-        QColor ink = text;
-        ink.setAlphaF(0.6);
-        painter.setPen(ink);
-        painter.drawText(QRectF(cap + 6, 0, width() - cap - 6, height()), Qt::AlignLeft | Qt::AlignVCenter, m_text);
+        painter.setBrush(fill);
+        painter.drawPath(KisModernStyle::squircle(QRectF(rect()), KisModernStyle::tileRadius));
+        const QColor ink = palette().color(QPalette::WindowText);
+        painter.setPen(isChecked() ? ink : KisModernStyle::secondaryInk(ink));
+        painter.drawText(rect(), Qt::AlignCenter, text());
     }
-
-private:
-    static constexpr int cap = 18;
-    Mark m_mark;
-    QString m_text;
 };
 
 /// One thing a key does, as shown on the keyboard
@@ -572,6 +554,13 @@ constexpr int GroupRole = Qt::UserRole + 1; ///< set on group headings
 
 struct KisKeysPage::Private
 {
+    explicit Private(KisKeysPage *page)
+        : q(page)
+    {
+    }
+
+    KisKeysPage *const q;
+
     struct Command {
         QPointer<QAction> action;
         /// Other actions of the same name (a copy in another collection), given the same keys
@@ -581,6 +570,8 @@ struct KisKeysPage::Private
         QString group;
         QString search;   ///< lowercase search text: name, id, group and the names other apps use
         QList<QKeySequence> current;
+        /// Its key is the set's while that is on
+        bool waits {false};
         /// The tools it is a shortcut of, only while one is in use; empty: everywhere
         QStringList tools;
         /// Changed on this page: only these are written, so keys set elsewhere meanwhile stay
@@ -606,18 +597,19 @@ struct KisKeysPage::Private
     /// The input profile in use: the keys held on the canvas
     QString profile;
 
-    QLineEdit *search {nullptr};
-    QToolButton *pressKeys {nullptr};
-    QToolButton *changedOnly {nullptr};
-    /// The keys of another program laid over the artist's own (KisStudioKeySets)
-    QComboBox *keysLike {nullptr};
-    /// Which keys the keyboard shows: those that work everywhere, or while a tool is in use
-    QComboBox *contextBox {nullptr};
+    /// What is searched for, and whether only what is changed shows
+    QString searched;
+    bool changedOnly {false};
+    int changedShown {-1};
+    /// The sets of shortcuts by id, and the mouse's
+    QHash<QString, SetSwitch *> setSwitches;
+    SetSwitch *mouseSwitch {nullptr};
+    /// The tool whose keys the keyboard shows; pressed, it shows those that work everywhere again
+    SetSwitch *contextShown {nullptr};
     /// The tool shown (its id), or empty for everywhere
     QString context;
     /// The tools that have shortcuts of their own, by name
     QList<QPair<QString, QString>> contextTools;
-    QList<QToolButton *> layerButtons;
     KeyboardMap *map {nullptr};
     KeysTree *tree {nullptr};
     QLabel *note {nullptr};
@@ -659,6 +651,12 @@ struct KisKeysPage::Private
         const QVariant own = command.action ? command.action->property("defaultShortcuts") : QVariant();
         if (own.isValid()) return own.value<QList<QKeySequence>>();
         return QKeySequence::listFromString(KisActionRegistry::instance()->getActionProperty(command.id, QStringLiteral("shortcut")));
+    }
+
+    void showSets()
+    {
+        for (auto it = setSwitches.constBegin(); it != setSwitches.constEnd(); ++it) it.value()->setChecked(it.key() == KisStudioKeySets::active());
+        mouseSwitch->setChecked(KisStudioMouseKeys::isOn());
     }
 
     /// The keys as another set, or none, gives them
@@ -711,7 +709,9 @@ struct KisKeysPage::Private
             }
             const QString title = plainText(action->text());
             auto *widgetAction = qobject_cast<QWidgetAction *>(action);
-            if (id.isEmpty() || title.isEmpty() || action->isSeparator() || action->menu() || (widgetAction && widgetAction->defaultWidget())) continue;
+            // controls of the toolbars aren't commands, but for the one that swaps the colors when run
+            const bool control = widgetAction && widgetAction->defaultWidget() && id != QLatin1String("toggle_fg_bg");
+            if (id.isEmpty() || title.isEmpty() || action->isSeparator() || action->menu() || control) continue;
             // Skip toolbar toggles: the studio layout has no toolbars
             if (id.endsWith(QLatin1String("ToolBar")) || id == QLatin1String("BrushesAndStuff") || id.startsWith(QLatin1String("customToolBar"))) continue;
 
@@ -981,7 +981,7 @@ struct KisKeysPage::Private
 
     void filter()
     {
-        const QStringList words = search->text().toLower().split(QLatin1Char(' '), Qt::SkipEmptyParts);
+        const QStringList words = searched.toLower().split(QLatin1Char(' '), Qt::SkipEmptyParts);
         auto matches = [&](const QString &haystack, const QSet<int> &chords) {
             if (keyFilter) return chords.contains(keyFilter);
             for (const QString &word : words) {
@@ -989,23 +989,31 @@ struct KisKeysPage::Private
             }
             return true;
         };
+        // looking around: what is on a key; looking for something: everything
+        const bool all = !words.isEmpty() || keyFilter || changedOnly;
+        const bool mouseOn = KisStudioMouseKeys::isOn();
         for (int i = 0; i < commands.size(); i++) {
             Command &command = commands[i];
+            bool onKey = all;
+            Q_FOREACH (const QKeySequence &sequence, command.current) onKey = onKey || mouseOn || !KisStudioMouseKeys::isMouse(sequence);
+            command.waits = command.id == QLatin1String("studio_brush_key") && !command.current.isEmpty() && KisStudioKeySets::takes(command.current.first());
             QString keys;
             Q_FOREACH (const QKeySequence &sequence, command.current) keys += QLatin1Char(' ') + sequence.toString(QKeySequence::NativeText).toLower();
-            const bool shown = matches(command.search + keys, chordsOfRow(i)) && (!changedOnly->isChecked() || changed(command));
+            const bool shown = onKey && matches(command.search + keys, chordsOfRow(i)) && (!changedOnly || changed(command));
             if (command.item) command.item->setHidden(!shown);
         }
         for (int i = 0; i < holds.size(); i++) {
-            const bool shown = matches(holds[i].title.toLower() + QLatin1Char(' ') + holds[i].staged.getInputText().toLower(), chordsOfRow(-1 - i))
-                && (!changedOnly->isChecked() || holdChanged(i));
+            const bool shown = (all || isSet(holds[i])) && matches(holds[i].title.toLower() + QLatin1Char(' ') + holds[i].staged.getInputText().toLower(), chordsOfRow(-1 - i))
+                && (!changedOnly || holdChanged(i));
             if (holds[i].item) holds[i].item->setHidden(!shown);
         }
         int count = 0;
         for (const Command &command : qAsConst(commands)) count += changed(command) ? 1 : 0;
         for (int i = 0; i < holds.size(); i++) count += holdChanged(i) ? 1 : 0;
-        changedOnly->setText(i18nc("@action:button keys page: show only the changed shortcuts, %1 is how many", "Changed %1", count));
-        changedOnly->setVisible(count || changedOnly->isChecked());
+        if (count != changedShown) {
+            changedShown = count;
+            Q_EMIT q->changedCountChanged(count);
+        }
         for (int g = 0; g < tree->topLevelItemCount(); g++) {
             QTreeWidgetItem *group = tree->topLevelItem(g);
             bool any = false;
@@ -1026,12 +1034,14 @@ struct KisKeysPage::Private
                 const int row = item->data(0, RowRole).toInt();
                 map->lit = chordsOfRow(row);
                 // a tool's own command is shown on the keyboard of that tool
-                if (row >= 0 && row < commands.size() && !commands[row].tools.contains(context)) {
-                    Q_FOREACH (const QString &tool, commands[row].tools) {
-                        if (contextBox && contextBox->findData(tool) >= 0) {
-                            showContext(tool);
-                            break;
-                        }
+                const QStringList tools = row >= 0 && row < commands.size() ? commands[row].tools : QStringList();
+                if (tools.isEmpty()) {
+                    showContext(QString());
+                } else if (!tools.contains(context)) {
+                    for (const auto &tool : qAsConst(contextTools)) {
+                        if (!tools.contains(tool.first)) continue;
+                        showContext(tool.first);
+                        break;
                     }
                 }
             }
@@ -1042,25 +1052,13 @@ struct KisKeysPage::Private
     void showContext(const QString &tool)
     {
         context = tool;
-        if (contextBox) {
-            const QSignalBlocker blocker(contextBox);
-            contextBox->setCurrentIndex(qMax(0, contextBox->findData(tool)));
+        if (contextShown) {
+            contextShown->setVisible(!tool.isEmpty());
+            if (!tool.isEmpty()) contextShown->setText(toolName(tool));
+            contextShown->setChecked(true);
+            contextShown->updateGeometry();
         }
         map->update();
-    }
-
-    void fillContexts()
-    {
-        if (!contextBox) return;
-        findContextTools();
-        const QSignalBlocker blocker(contextBox);
-        contextBox->clear();
-        contextBox->addItem(i18nc("keys page: the keys that work everywhere, not only in one tool", "Everywhere"), QString());
-        for (const auto &tool : qAsConst(contextTools)) {
-            contextBox->addItem(i18nc("keys page: the keys while a tool is in use, %1 is a tool", "While using %1", tool.second), tool.first);
-        }
-        contextBox->setCurrentIndex(qMax(0, contextBox->findData(context)));
-        contextBox->setVisible(!contextTools.isEmpty());
     }
 
     /**
@@ -1114,6 +1112,8 @@ struct KisKeysPage::Private
 
         void add(const Command &command, const QString &context)
         {
+            // a brush's own key waits while the set on uses it
+            if (command.waits) return;
             if (command.tools.isEmpty()) everywhere << &command;
             else if (context.isEmpty()) tools << &command;
             else if (command.tools.contains(context)) mine << &command;
@@ -1297,6 +1297,9 @@ struct KisKeysPage::Private
                     if (shortcut.unserialize(entry) && KisStudioKeySets::adaptHeld(set, group, &shortcut)) shipped[group] << shortcut;
                 }
             }
+            Q_FOREACH (KisAbstractInputAction *action, KisInputProfileManager::instance()->actions()) {
+                Q_FOREACH (const KisShortcutConfiguration &held, KisStudioKeySets::heldBesides(set, action->id())) shipped[action->id()] << held;
+            }
             return;
         }
     }
@@ -1475,7 +1478,9 @@ struct KisKeysPage::Private
         const bool recordingThis = recording && recordRow == row;
         if (row >= 0) {
             const Command &command = commands[row];
+            const bool mouseOn = KisStudioMouseKeys::isOn();
             for (int i = 0; i < command.current.size(); i++) {
+                if (!mouseOn && KisStudioMouseKeys::isMouse(command.current[i])) continue;
                 const bool rec = recordingThis && recordIndex == i;
                 add(rec ? i18nc("@info recording a shortcut", "Press keys") : KisModernStyle::keyCapText(command.current[i]), i,
                     rec ? KisModernStyle::KeyCap::Recording : KisModernStyle::KeyCap::Shown);
@@ -1531,7 +1536,7 @@ public:
 
 KisKeysPage::KisKeysPage(QWidget *parent)
     : QWidget(parent)
-    , d(new Private)
+    , d(new Private(this))
 {
     d->mainWindow = KisPart::instance()->currentMainwindow();
     KisInputProfile *current = KisInputProfileManager::instance()->currentProfile();
@@ -1551,71 +1556,35 @@ KisKeysPage::KisKeysPage(QWidget *parent)
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(8);
 
-    // Search by text or keys, the changed-only filter, and the set of keys in use
+    // What the keys are like: another program's laid over the artist's own, one at a time, and the mouse's with any
     auto *bar = new QHBoxLayout;
-    bar->setSpacing(6);
-    d->search = new QLineEdit(this);
-    d->search->setPlaceholderText(i18nc("@info:placeholder keys page", "Find a command"));
-    d->search->setClearButtonEnabled(true);
-    bar->addWidget(d->search, 1);
-    d->pressKeys = new QToolButton(this);
-    d->pressKeys->setIcon(KisIconUtils::loadIcon(QStringLiteral("config-keyboard")));
-    d->pressKeys->setToolTip(i18nc("@info:tooltip keys page: find by pressing keys", "Press keys to find"));
-    d->pressKeys->setCheckable(true);
-    d->pressKeys->setAutoRaise(true);
-    bar->addWidget(d->pressKeys);
-    // shown while something differs from the set started from, with how many
-    d->changedOnly = new QToolButton(this);
-    d->changedOnly->setCheckable(true);
-    d->changedOnly->setAutoRaise(true);
-    d->changedOnly->setProperty(KisModernStyle::tabButtonProperty, true);
-    bar->addWidget(d->changedOnly);
-    bar->addSpacing(KisModernStyle::space2);
-    bar->addWidget(new QLabel(i18nc("@label:listbox keys page: before the name of a program", "Keys like"), this));
-    d->keysLike = new QComboBox(this);
-    d->keysLike->addItem(KisStudioKeySets::title(QString()), QString());
-    Q_FOREACH (const QString &id, KisStudioKeySets::ids()) d->keysLike->addItem(KisStudioKeySets::title(id), id);
-    d->keysLike->setCurrentIndex(qMax(0, d->keysLike->findData(KisStudioKeySets::active())));
-    d->keysLike->setToolTip(i18nc("@info:tooltip", "Your own keys come back with Skissa"));
-    bar->addWidget(d->keysLike);
-    layout->addLayout(bar);
-
-    // Modifier layer buttons
-    auto *layers = new QHBoxLayout;
-    layers->setSpacing(2);
-    const QVector<QPair<QString, Qt::KeyboardModifiers>> layerList = {
-        {i18nc("keyboard layer: no modifier", "Keys"), Qt::NoModifier},
-        {QStringLiteral("Ctrl"), Qt::ControlModifier},
-        {QStringLiteral("Shift"), Qt::ShiftModifier},
-        {QStringLiteral("Alt"), Qt::AltModifier},
-        {QStringLiteral("Ctrl+Shift"), Qt::ControlModifier | Qt::ShiftModifier},
-        {QStringLiteral("Ctrl+Alt"), Qt::ControlModifier | Qt::AltModifier},
-        {QStringLiteral("Alt+Shift"), Qt::AltModifier | Qt::ShiftModifier},
-    };
-    for (const auto &entry : layerList) {
-        auto *button = new QToolButton(this);
-        button->setText(entry.first);
-        button->setCheckable(true);
-        button->setAutoRaise(true);
-        button->setProperty(KisModernStyle::tabButtonProperty, true);
-        button->setProperty("layer", int(entry.second));
-        layers->addWidget(button);
-        d->layerButtons << button;
+    bar->setSpacing(KisModernStyle::space1);
+    bar->addStretch();
+    Q_FOREACH (const QString &id, KisStudioKeySets::ids()) {
+        auto *set = new SetSwitch(KisStudioKeySets::title(id), this);
+        bar->addWidget(set);
+        d->setSwitches.insert(id, set);
+        connect(set, &QAbstractButton::clicked, this, [this, id](bool on) {
+            d->stopRecording();
+            d->storeTimer.stop();
+            d->storeEdited();
+            KisStudioKeySets::setActive(on ? id : QString());
+        });
     }
-    // the keys of a tool in use: its own cover the others there
-    d->contextBox = new QComboBox(this);
-    d->contextBox->setToolTip(i18nc("@info:tooltip", "Keys that work everywhere, or only with a tool"));
-    connect(d->contextBox, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this]() {
-        d->context = d->contextBox->currentData().toString();
-        d->map->update();
-    });
-    layers->addSpacing(KisModernStyle::space3);
-    layers->addWidget(d->contextBox);
-    layers->addStretch();
-    // Legend for the key marks
-    layers->addWidget(new KeyLegend(KeyLegend::Held, i18nc("@info keys page legend: a key held on the canvas", "Held"), this));
-    layers->addWidget(new KeyLegend(KeyLegend::Clash, i18nc("@info keys page legend: two commands on one key", "Conflict"), this));
-    layout->addLayout(layers);
+    bar->addSpacing(KisModernStyle::space3);
+    d->mouseSwitch = new SetSwitch(i18nc("@option:check keys page: the mouse's buttons and wheel run commands", "Mouse"), this);
+    d->mouseSwitch->setToolTip(i18nc("@info:tooltip", "Side buttons, holding right to erase, the wheel with something held"));
+    bar->addWidget(d->mouseSwitch);
+    connect(d->mouseSwitch, &QAbstractButton::clicked, this, [](bool on) { KisSettingsRegistry::instance()->setValue(KisStudioMouseKeys::settingKey(), on); });
+    d->showSets();
+    bar->addSpacing(KisModernStyle::space3);
+    d->contextShown = new SetSwitch(QString(), this);
+    d->contextShown->setToolTip(i18nc("@info:tooltip", "Back to the keys that work everywhere"));
+    d->contextShown->hide();
+    bar->addWidget(d->contextShown);
+    connect(d->contextShown, &QAbstractButton::clicked, this, [this]() { d->showContext(QString()); });
+    bar->addStretch();
+    layout->addLayout(bar);
 
     d->map = new KeyboardMap(this);
     d->map->usesOn = [this](int chord, int *commandCount) { return d->usesOn(chord, commandCount); };
@@ -1699,7 +1668,7 @@ KisKeysPage::KisKeysPage(QWidget *parent)
     connect(&d->storeTimer, &QTimer::timeout, this, [this]() { d->storeEdited(); });
 
     d->collectCommands();
-    d->fillContexts();
+    d->findContextTools();
     d->collectHolds();
     d->rebuildTree();
 
@@ -1707,24 +1676,19 @@ KisKeysPage::KisKeysPage(QWidget *parent)
     auto pickLayer = [this](Qt::KeyboardModifiers layer) {
         d->pickedLayer = layer;
         d->map->layer = layer;
-        Q_FOREACH (QToolButton *button, d->layerButtons) button->setChecked(Qt::KeyboardModifiers(button->property("layer").toInt()) == layer);
         d->map->update();
     };
-    Q_FOREACH (QToolButton *button, d->layerButtons) {
-        connect(button, &QToolButton::clicked, this, [pickLayer, button]() { pickLayer(Qt::KeyboardModifiers(button->property("layer").toInt())); });
-    }
     pickLayer(Qt::NoModifier);
     d->map->clicked = [this, pickLayer](int chord) {
         if (chord < 0) {
-            // A modifier was clicked: sync the layer buttons
+            // a modifier: it stays held
             pickLayer(d->map->layer);
             return;
         }
         // Filter by this key; clicking it again clears the filter
         d->keyFilter = d->keyFilter == chord ? 0 : chord;
-        d->search->blockSignals(true);
-        d->search->setText(d->keyFilter ? KisModernStyle::keyCapText(QKeySequence(chord)) : QString());
-        d->search->blockSignals(false);
+        d->searched.clear();
+        Q_EMIT keyPicked(d->keyFilter ? KisModernStyle::keyCapText(QKeySequence(chord)) : QString());
         d->filter();
         int count = 0;
         if (d->keyFilter && d->usesOn(chord, &count).isEmpty()) {
@@ -1760,40 +1724,33 @@ KisKeysPage::KisKeysPage(QWidget *parent)
         }
     };
 
-    connect(d->search, &QLineEdit::textEdited, this, [this]() {
-        d->keyFilter = 0;
-        d->filter();
-    });
-    connect(d->changedOnly, &QToolButton::toggled, this, [this]() { d->filter(); });
-    connect(d->pressKeys, &QToolButton::toggled, this, [this](bool on) {
-        if (on) {
-            d->search->setFocus();
-            d->search->clear();
-            d->search->setPlaceholderText(i18nc("@info:placeholder keys page", "Press keys to see what they do"));
-        } else {
-            d->search->setPlaceholderText(i18nc("@info:placeholder keys page", "Find a command"));
-        }
-    });
-    d->search->installEventFilter(this);
     connect(d->tree, &QTreeWidget::currentItemChanged, this, [this]() { d->updateLit(); });
-    connect(d->keysLike, QOverload<int>::of(&QComboBox::activated), this, [this](int index) {
-        d->stopRecording();
-        d->storeTimer.stop();
-        d->storeEdited();
-        KisStudioKeySets::setActive(d->keysLike->itemData(index).toString());
-    });
     // picked here, by its switch, or taken back
     connect(KisSettingsRegistry::instance(), &KisSettingsRegistry::valueChanged, this, [this](const QString &key) {
+        if (key == KisStudioKeySets::settingKey() || key == KisStudioMouseKeys::settingKey()) d->showSets();
+        if (key == KisStudioMouseKeys::settingKey()) d->filter();
         if (key != KisStudioKeySets::settingKey()) return;
         d->stopRecording();
         d->storeTimer.stop();
-        d->keysLike->setCurrentIndex(qMax(0, d->keysLike->findData(KisStudioKeySets::active())));
         d->reread();
     });
 }
 
 KisKeysPage::~KisKeysPage()
 {
+}
+
+void KisKeysPage::setFilter(const QString &text, bool changed)
+{
+    d->keyFilter = 0;
+    d->searched = text;
+    d->changedOnly = changed;
+    d->filter();
+}
+
+int KisKeysPage::changedCount() const
+{
+    return d->changedShown;
 }
 
 void KisKeysPage::showEvent(QShowEvent *event)
@@ -1915,24 +1872,6 @@ bool KisKeysPage::eventFilter(QObject *watched, QEvent *event)
         return true;
     }
 
-    // "Press keys" search: filter by the key pressed in the field
-    if (watched == d->search && d->pressKeys->isChecked() && type == QEvent::KeyPress) {
-        auto *key = static_cast<QKeyEvent *>(event);
-        if (isModifierKey(key->key())) return true;
-        if (key->key() == Qt::Key_Escape) {
-            d->pressKeys->setChecked(false);
-            return true;
-        }
-        d->keyFilter = chordOf(key->key(), key->modifiers());
-        d->search->setText(KisModernStyle::keyCapText(QKeySequence(d->keyFilter)));
-        d->filter();
-        return true;
-    }
-    if (watched == d->search && type == QEvent::ShortcutOverride && d->pressKeys->isChecked()) {
-        event->accept();
-        return true;
-    }
-
     // Show the layer of modifiers held anywhere, while they are held
     if ((type == QEvent::KeyPress || type == QEvent::KeyRelease) && isVisible() && !d->recording) {
         auto *key = static_cast<QKeyEvent *>(event);
@@ -1940,7 +1879,6 @@ bool KisKeysPage::eventFilter(QObject *watched, QEvent *event)
             Qt::KeyboardModifiers held = key->modifiers() & (Qt::ControlModifier | Qt::ShiftModifier | Qt::AltModifier);
             if (type == QEvent::KeyRelease) held &= ~modifierOf(key->key());
             d->map->layer = held ? held : d->pickedLayer;
-            Q_FOREACH (QToolButton *button, d->layerButtons) button->setChecked(Qt::KeyboardModifiers(button->property("layer").toInt()) == d->map->layer);
             d->map->update();
         }
     }

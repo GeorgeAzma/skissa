@@ -7,6 +7,7 @@
 
 #include "KisStudioBrushMemory.h"
 #include "KisPenRecorder.h"
+#include "KisStudioMouseKeys.h"
 #include "KisStudioRings.h"
 #include "KisSettingsUndo.h"
 #include "KisSuperellipse.h"
@@ -703,6 +704,7 @@ QVector<Setting> describeAll()
         all << text(KisStudioRings::rightClickKey(), QString(), i18nc("setting", "Right-click ring"), R::Fork | R::OwnNotice | R::Arranged);
         // the keys of another program laid over the artist's own (KisStudioKeySets)
         all << text(QStringLiteral("StudioKeySet"), QString(), i18nc("setting", "Keys like"), R::Fork | R::OwnNotice);
+        all << toggle(KisStudioMouseKeys::settingKey(), true, i18nc("setting: side buttons, the right button and the wheel run commands", "Mouse shortcuts"), R::Fork | R::OwnNotice);
         // the colors given to tools, brushes and pins to find them at a glance (KisStudioTints), as JSON
         all << text(QStringLiteral("StudioItemTints"), QString(), i18nc("setting", "Item colors"), R::Fork | R::OwnNotice | R::Arranged);
         // the groups the pickers' items were arranged in (KisStudioPicker), as JSON; written here so Ctrl+Z takes them back

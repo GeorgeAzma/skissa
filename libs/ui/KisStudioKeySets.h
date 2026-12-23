@@ -53,6 +53,8 @@ void replace(const QMap<QString, QString> &own, const QHash<QString, QMap<QStrin
 QString ofProfile(const QString &profile);
 /// Makes \p held, one of \p action's keys held on the canvas, as set \p id has it; false: the set has no place for it
 bool adaptHeld(const QString &id, const QString &action, KisShortcutConfiguration *held);
+/// What set \p id has held for \p action besides
+QList<KisShortcutConfiguration> heldBesides(const QString &id, const QString &action);
 }
 
 #endif // KISSTUDIOKEYSETS_H

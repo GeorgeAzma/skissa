@@ -20,6 +20,7 @@
 #include <KisProfile.h>
 #include <kis_action_registry.h>
 
+#include "KisClipStudioKeys.h"
 #include "KisMainWindow.h"
 #include "KisPart.h"
 #include "KisSettingsRegistry.h"
@@ -27,6 +28,7 @@
 #include "input/kis_abstract_input_action.h"
 #include "input/kis_input_profile.h"
 #include "input/kis_input_profile_manager.h"
+#include "input/kis_rotate_canvas_action.h"
 #include "input/kis_shortcut_configuration.h"
 
 namespace
@@ -41,39 +43,18 @@ struct KeySet {
     QVector<QPair<QString, QString>> keys;
     /// Held for the brush size instead of Shift
     QList<Qt::Key> sizeKeys;
+    /// Held for a straight line instead of V, to pick a layer instead of R, and to turn the canvas
+    Qt::Key straight {Qt::Key_unknown};
+    Qt::Key pickLayer {Qt::Key_unknown};
+    Qt::Key rotate {Qt::Key_unknown};
 };
 
 const QVector<KeySet> &sets()
 {
+    static const KisClipStudioKeys clipStudio = KisClipStudioKeys::read();
     static const QVector<KeySet> all = {
-        {QStringLiteral("clipstudio"), QStringLiteral("Clip Studio"),
-         {
-             {QStringLiteral("KritaShape/KisToolBrush"), QStringLiteral("B; P")},
-             {QStringLiteral("erase_action"), QStringLiteral("E; C")},
-             {QStringLiteral("studio_slot_blend"), QStringLiteral("J")},
-             {QStringLiteral("KisToolSelectOutline"), QStringLiteral("M")},
-             {QStringLiteral("KisToolSelectContiguous"), QStringLiteral("W")},
-             {QStringLiteral("KritaSelected/KisToolColorSampler"), QStringLiteral("I")},
-             {QStringLiteral("KritaFill/KisToolFill"), QStringLiteral("G")},
-             {QStringLiteral("KritaTransform/KisToolMove"), QStringLiteral("K")},
-             {QStringLiteral("InteractionTool"), QStringLiteral("O")},
-             {QStringLiteral("KritaShape/KisToolLine"), QStringLiteral("U")},
-             {QStringLiteral("SvgTextTool"), QStringLiteral("T")},
-             {QStringLiteral("PathTool"), QStringLiteral("Y")},
-             {QStringLiteral("PanTool"), QStringLiteral("H")},
-             {QStringLiteral("ZoomTool"), QStringLiteral("/")},
-             {QStringLiteral("KisToolTransform"), QStringLiteral("Ctrl+T; Ctrl+Shift+T")},
-             {QStringLiteral("rotate_canvas_left"), QStringLiteral("-")},
-             {QStringLiteral("rotate_canvas_right"), QStringLiteral("^")},
-             {QStringLiteral("view_zoom_in"), QStringLiteral("Ctrl++")},
-             {QStringLiteral("view_zoom_out"), QStringLiteral("Ctrl+-")},
-             {QStringLiteral("studio_fit_view"), QStringLiteral("Ctrl+0")},
-             {QStringLiteral("zoom_to_100pct"), QStringLiteral("Ctrl+Alt+0")},
-             {QStringLiteral("add_new_paint_layer"), QStringLiteral("Ctrl+Shift+N")},
-             {QStringLiteral("create_quick_clipping_group"), QStringLiteral("Ctrl+Alt+G")},
-             {QStringLiteral("fill_selection_foreground_color"), QStringLiteral("Alt+Del")},
-         },
-         {Qt::Key_Control, Qt::Key_Alt}},
+        {QStringLiteral("clipstudio"), QStringLiteral("Clip Studio"), clipStudio.commands,
+         {Qt::Key_Control, Qt::Key_Alt}, Qt::Key_Shift, clipStudio.pickLayer, clipStudio.rotate},
         {QStringLiteral("photoshop"), QStringLiteral("Photoshop"),
          {
              {QStringLiteral("KritaShape/KisToolBrush"), QStringLiteral("B")},
@@ -105,7 +86,7 @@ const QVector<KeySet> &sets()
              {QStringLiteral("zoom_to_100pct"), QStringLiteral("Ctrl+1")},
          },
          {}},
-        {QStringLiteral("sai"), QStringLiteral("Paint Tool SAI"),
+        {QStringLiteral("sai"), QStringLiteral("SAI"),
          {
              {QStringLiteral("KritaShape/KisToolBrush"), QStringLiteral("B; N")},
              {QStringLiteral("studio_slot_blend"), QStringLiteral("C")},
@@ -280,6 +261,13 @@ void holdKeysOf(const KeySet &set)
             if (!held->action() || KisStudioKeySets::adaptHeld(set.id, held->action()->id(), held)) continue;
             profile->removeShortcut(held);
             delete held;
+        }
+        Q_FOREACH (KisAbstractInputAction *action, manager->actions()) {
+            Q_FOREACH (const KisShortcutConfiguration &held, KisStudioKeySets::heldBesides(set.id, action->id())) {
+                auto *added = new KisShortcutConfiguration(held);
+                added->setAction(action);
+                profile->addShortcut(added);
+            }
         }
     }
     manager->setCurrentProfile(profile);
@@ -481,12 +469,39 @@ bool KisStudioKeySets::adaptHeld(const QString &id, const QString &action, KisSh
         held->setKeys(set->sizeKeys);
         return true;
     }
+    // the size's keys are its alone (Ctrl+Alt picks a color from the layer without the set)
+    if (!set->sizeKeys.isEmpty() && action != QLatin1String("Change Primary Setting") && held->buttons() == Qt::LeftButton
+        && QSet<Qt::Key>(keys.begin(), keys.end()) == QSet<Qt::Key>(set->sizeKeys.begin(), set->sizeKeys.end())) {
+        return false;
+    }
+    if (action == QLatin1String("Temporary Straight Ruler") && keys == QList<Qt::Key>{Qt::Key_V} && set->straight != Qt::Key_unknown) {
+        held->setKeys({set->straight});
+        return true;
+    }
+    if (action == QLatin1String("Select Layer") && keys.contains(Qt::Key_R) && set->pickLayer != Qt::Key_unknown) {
+        QList<Qt::Key> moved = keys;
+        moved.replace(moved.indexOf(Qt::Key_R), set->pickLayer);
+        held->setKeys(moved);
+        return true;
+    }
     if (keys.size() != 1) return true;
     // a key that picks a tool in the set can't be held for something else
     for (const auto &given : set->keys) {
         if (keysOf(given.second).contains(QKeySequence(keys.first()))) return false;
     }
     return true;
+}
+
+QList<KisShortcutConfiguration> KisStudioKeySets::heldBesides(const QString &id, const QString &action)
+{
+    const KeySet *set = setOf(id);
+    if (!set || set->rotate == Qt::Key_unknown || action != QLatin1String("Rotate Canvas")) return {};
+    KisShortcutConfiguration turn;
+    turn.setType(KisShortcutConfiguration::MouseButtonType);
+    turn.setMode(KisRotateCanvasAction::RotateModeShortcut);
+    turn.setKeys({set->rotate});
+    turn.setButtons(Qt::LeftButton);
+    return {turn};
 }
 
 void KisStudioKeySets::install(KisMainWindow *mainWindow)

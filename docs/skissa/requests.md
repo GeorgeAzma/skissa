@@ -19,7 +19,7 @@ Waits for the owner:
 ## Keys (`KisKeysPage.cpp`, `small-systems.md` shortcuts)
 - Keys defaults seen in an apart twin (Dec 22): wheel and Ctrl+wheel zoom, a smooth wheel pans, digits pick the rail, F fits and straightens, Z drags flow, N opacity, S squints. Alt+click stays with the tool system.
 - Right button held erases (Dec 23): a mouse's ring now opens as the button is let go, so press, move and let go on an item in one motion is only the pen's. The owner to say how it feels. A key with a command of its own (Q) still runs it on its press when it is held for the wheel: pick a free one.
-- Keys like Clip Studio, Photoshop or SAI (Dec 23, `KisStudioKeySets`): the owner to say which keys are missing or wrong in the Clip Studio set. Bringing settings in from a file with a set on is not tried in the app.
+- Keys like Clip Studio (Dec 23): read from the owner's own Clip Studio; the owner to say what still differs. Not there: ruler, frame and select-layer tools, Shift+Del, merge visible. Bringing settings in from a file with a set on is not tried in the app.
 - Side buttons (Dec 23): once, a test copy driven with posted mouse messages (the real cursor elsewhere) stopped painting with the pen after a few taps; a replay of the same steps on three builds didn't. Look at `KisShortcutMatcher`'s `buttons` and `cursorEntered` first if it is ever seen by hand. Not tried with a real mouse and pen together.
 
 ## Panels (`layout.md`)
