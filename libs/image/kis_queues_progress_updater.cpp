@@ -113,15 +113,24 @@ void KisQueuesProgressUpdater::stopTicking()
 
 void KisQueuesProgressUpdater::timerTicked()
 {
-    QMutexLocker locker(&m_d->mutex);
+    // the bar coming or going may resize the canvas, which reports its progress here again: not with the mutex held
+    int initial = 0;
+    int left = 0;
+    QString name;
+    {
+        QMutexLocker locker(&m_d->mutex);
+        initial = m_d->initialQueueSizeMetric;
+        left = m_d->queueSizeMetric;
+        name = m_d->jobName;
+    }
 
-    if (!m_d->initialQueueSizeMetric) {
+    if (!initial) {
         m_d->progressProxy->setRange(0, 100);
         m_d->progressProxy->setValue(100);
         m_d->progressProxy->setFormat("%p%");
     } else {
-        m_d->progressProxy->setRange(0, m_d->initialQueueSizeMetric);
-        m_d->progressProxy->setValue(m_d->initialQueueSizeMetric - m_d->queueSizeMetric);
-        m_d->progressProxy->setFormat(m_d->jobName);
+        m_d->progressProxy->setRange(0, initial);
+        m_d->progressProxy->setValue(initial - left);
+        m_d->progressProxy->setFormat(name);
     }
 }
