@@ -46,6 +46,7 @@
 #include <QAction>
 #include <klocalizedstring.h>
 #include <QKeySequence>
+#include <QScopedValueRollback>
 #include <QStack>
 #include <QLabel>
 class CanvasData
@@ -259,7 +260,8 @@ void KoToolManager::switchInputDeviceRequested(const KoInputDevice &id)
 
 void KoToolManager::switchBackRequested()
 {
-    if (!d->canvasData) return;
+    // a tool held with a key or button lets go as another takes its place: that one stays
+    if (!d->canvasData || d->changingTool) return;
     if (d->canvasData->mostRecentTools.isEmpty()) return;
     d->switchTool(d->canvasData->mostRecentTools.first()->toolId());
 }
@@ -504,7 +506,10 @@ void KoToolManager::Private::disconnectActiveTool()
         canvasData->deactivateToolActions();
         // repaint the decorations before we deactivate the tool as it might deleted
         // data needed for the repaint
-        Q_EMIT q->aboutToChangeTool(canvasData->canvas);
+        {
+            QScopedValueRollback<bool> guard(changingTool, true);
+            Q_EMIT q->aboutToChangeTool(canvasData->canvas);
+        }
         canvasData->activeTool->deactivate();
         disconnect(canvasData->activeTool, SIGNAL(cursorChanged(QCursor)),
                    q, SLOT(updateCursor(QCursor)));
@@ -851,6 +856,8 @@ void KoToolManager::Private::switchInputDevice(const KoInputDevice &device)
     CanvasData *cd = createCanvasData(canvasData->canvas, device);
     // switch to new canvas as the active one.
     QString oldTool = canvasData->activeToolId;
+    // the tool in use may be one held for a moment: the new device goes back to the same one (the tools are shared)
+    cd->mostRecentTools = canvasData->mostRecentTools;
 
     items.append(cd);
     canvasses[cd->canvas] = items;

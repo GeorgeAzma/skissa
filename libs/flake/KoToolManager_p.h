@@ -69,6 +69,7 @@ public:
     QHash<KoCanvasBase*, KoToolProxy*> proxies;
 
     CanvasData *canvasData; // data about the active canvas.
+    bool changingTool {false}; // the active tool is being left for another
 
     KoInputDevice inputDevice;
 
