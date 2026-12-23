@@ -10,12 +10,11 @@ The owner's December list is in `requests.md` (work it first). Below: older appr
 - **The owner asked to be reminded** of shader filters and custom blend modes written as shader-like code (Shadertoy-style GLSL in the effect panel, sliders from uniforms); they liked the idea.
 - **Pen pressure:** a tablet driver can refuse WinTab to every program (seen with an XP-Pen, cause unknown). Skissa defaults to Windows Ink (`useWin8PointerInput`) and falls back to it for the session when WinTab is refused (`KisWinTab::refused()`, `krita/KisWinTab.cpp`). Test the app side with `pen.ps1`; for a real pen, log whether the canvas gets tablet or mouse presses.
 - **Left from the November 2026 review:** Light's and Radial blur's light isn't reclipped (a white plateau near white lamps; a look the owner tuned); the picker can only make sRGB colors; Krita's Feather (and so the Fill tool's) is a gaussian of sigma N cut at one sigma, unlike Soft (changing it changes Krita's selection tests).
+- **Settled in December, no need to ask again:** no blend modes as glyphs, no Clip Studio style clipping (inherit alpha covers it), no new G-pen preset, no changed brush defaults, no taper setting, no vector work. Later: cutting a drop at necks (needs a failing image), caching the layers above and below while opacity or a mode is dragged.
 - **Ideas weighed and left:** handles to nudge a snapped shape, time-lapse trimming, a theme taken from the image, a canvas flip gesture, lasso fill (Krita's Freehand Path brush does it).
 
 ## Backlog
 Proposed and not built yet; build from the top when there is nothing else, remove what is done or declined.
-
-- **The owner's December list** lives in [`docs/skissa/requests.md`](docs/skissa/requests.md): work through it before the items below, tick what is done.
 
 - **Approved by the owner (November 2026), in this order** (and later all the items below but Fewer settings, Vector and the small ones; the selection outline is wanted visible but easy to hide, now a zoom pill switch):
   1. Drag onto what it should change: colors, gradients, patterns and effects drop on the canvas, a selection and layer rows (`KisStudioItemDrop`, `KisStudioPatternDrag`; patterns fill the area under the pointer as colors do) (layer styles dropped: the Shape effect covers them).

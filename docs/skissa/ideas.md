@@ -29,10 +29,8 @@ The owner asked for a look at everything with full freedom. The large shapes (gr
 
 ## Sleeker (Dec 23, for the owner to pick)
 
-1. **A setting's row is its value.** Settings' thin line sliders become rows that fill with their value, as in the brush editor: drag anywhere on the row, fewer lines, one kind of slider in the whole app.
-2. **Panels without boxes.** Between sections of a panel only space, no lines or grips until pointed at; the rim light stays on the outer edge alone. The picture shows through more, and the eye finds content instead of frames.
-3. **Quiet at rest.** Bar buttons that are off fade to a third while the pen paints and come back as it leaves the picture; what is on stays lit, so state is still read at a glance.
-4. **Each blend mode once.** A favorite is a star on its tile in its own row, not a second copy above; the first rows then hold twice as many different modes.
+1. **Panels without boxes.** Between sections of a panel only space, no lines or grips until pointed at; the rim light stays on the outer edge alone. The picture shows through more, and the eye finds content instead of frames.
+2. **Quiet at rest.** Bar buttons that are off fade to a third while the pen paints and come back as it leaves the picture; what is on stays lit, so state is still read at a glance.
 
 ## Looked at and left
 
