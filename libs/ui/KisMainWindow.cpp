@@ -564,14 +564,6 @@ KisMainWindow::KisMainWindow(QUuid uuid)
     d->studioFind->setPanelOpener([this](QDockWidget *dock) { d->studioLayout->showPanel(dock); });
     d->studioFind->setSettingsOpener([this](const QString &cardId) { d->studioLayout->openSettings(cardId); });
     d->studioRings = new KisStudioRings(this);
-    // opened at once, to put things on it
-    QAction *newRing = actionCollection()->addAction(QStringLiteral("studio_ring_new"));
-    newRing->setText(i18nc("@action", "New Ring"));
-    newRing->setIcon(KisIconUtils::loadIcon(QStringLiteral("studio_ring")));
-    connect(newRing, &QAction::triggered, this, [this]() {
-        QAction *ring = d->studioRings->createRing();
-        d->studioRings->open(ring->objectName().mid(QStringLiteral("studio_ring_").size()));
-    });
 
     createActions();
     KisStudioKeySets::install(this);

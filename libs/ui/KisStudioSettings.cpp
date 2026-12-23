@@ -672,6 +672,17 @@ QIcon choicePicture(const QString &id, int value, const QColor &ink, qreal ratio
     return QIcon(picture);
 }
 
+/// A choice too rare or too close to another to be offered; whoever has it keeps it, and Krita's files may bring it
+bool isRareChoice(const QString &id, int value)
+{
+    if (id == QLatin1String("newCursorStyle") || id == QLatin1String("eraserCursorStyle")) {
+        return value == CURSOR_STYLE_TOOLICON || value == CURSOR_STYLE_TRIANGLE_RIGHTHANDED || value == CURSOR_STYLE_TRIANGLE_LEFTHANDED
+            || value == CURSOR_STYLE_BLACK_PIXEL || value == CURSOR_STYLE_WHITE_PIXEL;
+    }
+    // smooth: as the best one, a little softer
+    return id == QLatin1String("OpenGLFilterMode") && value == 2;
+}
+
 /// The cursor as it rests over a stroke on the canvas: its outline, its pointer and the outline's color
 class CursorPreview : public QWidget
 {
@@ -1111,7 +1122,10 @@ struct Builder {
     {
         const Setting *s = registry()->setting(id);
         if (!s) return nullptr;
-        const QVector<R::Choice> choices = registry()->choices(*s);
+        QVector<R::Choice> choices = registry()->choices(*s);
+        const QVariant now = registry()->value(id);
+        choices.erase(std::remove_if(choices.begin(), choices.end(), [&](const R::Choice &c) { return c.value != now && isRareChoice(id, c.value.toInt()); }),
+                      choices.end());
         QStringList texts;
         Q_FOREACH (const R::Choice &c, choices) texts << c.text;
         auto indexOf = [choices](const QVariant &value) {
@@ -1768,6 +1782,7 @@ QVector<CardDef> makeCards()
             const auto on = b.isOn(QStringLiteral("StudioGlass"));
             b.showWhen(b.number(QStringLiteral("StudioGlassBlur"), {i18nc("glass", "Blur"), 100, 0, QStringLiteral("%")}), on);
             b.showWhen(b.number(QStringLiteral("StudioGlassOpacity"), {i18nc("glass", "Opacity"), 100, 0, QStringLiteral("%")}), on);
+            b.more();
             b.showWhen(b.number(QStringLiteral("StudioGlassRimLight"), {i18nc("glass", "Rim light"), 100, 0, QStringLiteral("%")}), on);
             b.showWhen(b.number(QStringLiteral("StudioGlassVibrancy"), {i18nc("glass: how vivid the colors behind look", "Vibrancy"), 100, 0, QStringLiteral("%")}), on);
             b.showWhen(b.number(QStringLiteral("StudioGlassGrain"), {i18nc("glass: the frost's grain", "Grain"), 100, 0, QStringLiteral("%")}), on);
@@ -1865,6 +1880,7 @@ QVector<CardDef> makeCards()
             b.color(QStringLiteral("cursorMaincColor"));
             b.layout->addWidget(new CursorPreview(b.card, false));
 
+            b.more();
             b.part(i18nc("cursors", "Eraser"));
             b.toggle(QStringLiteral("separateEraserCursor"), i18nc("eraser cursor", "Its own cursor"));
             const auto on = b.isOn(QStringLiteral("separateEraserCursor"));
@@ -1876,7 +1892,6 @@ QVector<CardDef> makeCards()
             b.layout->addWidget(eraserPreview);
             b.showWhen(eraserPreview, on);
 
-            b.more();
             b.part(i18nc("cursors", "Color sampler"));
             b.choice(QStringLiteral("colorSamplerPreviewStyle"), i18nc("color sampler", "Preview"));
             auto ring = []() { return R::instance()->value(QStringLiteral("colorSamplerPreviewStyle")).toInt() == 1; };

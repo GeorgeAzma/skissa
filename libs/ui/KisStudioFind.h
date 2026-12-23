@@ -41,6 +41,13 @@ public:
     /// Sets how to check and change whether an item is pinned to the tools panel.
     void setTools(std::function<bool(const QString &key)> isOnTools, std::function<void(const QString &key, bool on)> setOnTools);
 
+    /// Whether items can be pinned to the tools now
+    bool canPin() const;
+    bool isPinned(const QString &key) const;
+    void setPinned(const QString &key, bool on);
+    /// Draws a push pin in \p rect, filled when pinned
+    static void paintPin(QPainter *painter, const QRectF &rect, const QColor &ink, bool pinned);
+
     void open(const QString &text = QString());
     /// Opens Find as a chooser: the chosen item's key goes to \p picked instead of being run.
     void pick(const QString &placeholder, std::function<void(const QString &key)> picked, const QString &keyPrefix = QString());

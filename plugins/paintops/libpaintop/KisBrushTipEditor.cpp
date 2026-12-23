@@ -1725,6 +1725,7 @@ KisBrushTipQuickPage::KisBrushTipQuickPage(KisAutoBrushModel *autoModel,
             delete model;
             KisStudioPicker::Source source;
             source.pinnedKey = QStringLiteral("StudioPinnedBrushTips");
+            source.groupsKey = QStringLiteral("StudioBrushTipGroups");
             source.initialPinned = []() { return QStringList(); };
             source.allIds = [ids]() { return ids; };
             source.otherGroups = [ids](const QStringList &pinned) {
@@ -1747,7 +1748,7 @@ KisBrushTipQuickPage::KisBrushTipQuickPage(KisAutoBrushModel *autoModel,
             source.recent = []() { return KisConfig(true).readEntry<QStringList>(recentTipsKey, QStringList()); };
             source.tiles = true;
             source.tileSize = QSize(84, 96);
-            source.yoursTitle = i18nc("brush tip group", "Your tips");
+            source.yoursTitle = i18nc("brush tip group", "Favorites");
             source.searchPlaceholder = i18nc("@info:placeholder", "Search %1 tips", ids.size());
             const QString current = d->type.get() == Predefined ? d->predefinedModel->resourceSignature().md5sum : QString();
             auto *picker = new KisStudioPicker(source, current, {}, window());

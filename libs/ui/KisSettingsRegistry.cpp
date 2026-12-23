@@ -8,7 +8,6 @@
 #include "KisStudioBrushMemory.h"
 #include "KisPenRecorder.h"
 #include "KisStudioMouseKeys.h"
-#include "KisStudioRings.h"
 #include "KisSettingsUndo.h"
 #include "KisSuperellipse.h"
 #include "widgets/KisBlendModePicker.h"
@@ -52,6 +51,7 @@
 #include "KisMimeDatabase.h"
 #include "KisPart.h"
 #include "KisPlatformPluginInterfaceFactory.h"
+#include "KisStudioBrushPicker.h"
 #include "KisStudioGlass.h"
 #include "KisStudioLayout.h"
 #include "KisStudioTheme.h"
@@ -283,8 +283,6 @@ QHash<QString, QString> explanations()
         {QStringLiteral("maximumBrushSize"), i18nc("@info:tooltip", "Huge brushes paint slowly")},
         {QStringLiteral("useDirtyPresets"), i18nc("@info:tooltip", "Changes to a brush stay until you save or reload it")},
         {QStringLiteral("[filterdialog] forceLodMode"), i18nc("@info:tooltip", "Large images preview at lower resolution while you work")},
-        {QStringLiteral("[KisToolTransform] forceLodMode"), i18nc("@info:tooltip", "Large images preview at lower resolution while you work")},
-        {QStringLiteral("[KritaTransform/KisToolMove] forceLodMode"), i18nc("@info:tooltip", "Large images preview at lower resolution while you work")},
         {QStringLiteral("useCumulativeUndoRedo"), i18nc("@info:tooltip", "Older strokes made in quick succession become one undo step")},
         {QStringLiteral("ResourceDirectory"), i18nc("@info:tooltip", "Brushes, palettes and bundles live here")},
         {QStringLiteral("StrokeShapeSnap"), i18nc("@info:tooltip", "Hold the pen still at the end of a stroke to turn it into a clean line, circle or rectangle")},
@@ -430,7 +428,7 @@ QVector<Setting> describeAll()
                     KisSettingsRegistry::Fork | KisSettingsRegistry::OwnNotice | KisSettingsRegistry::Arranged);
         all << make(Kind::Text, QStringLiteral("StudioPanelItems"), QString(), i18nc("setting", "Buttons in panels"),
                     KisSettingsRegistry::Fork | KisSettingsRegistry::OwnNotice | KisSettingsRegistry::Arranged);
-        all << itemList(QStringLiteral("StudioRadialSlots"), i18nc("setting", "Main ring"));
+        all << itemList(QStringLiteral("StudioRadialSlots"), i18nc("setting", "Ring"));
         all << itemList(QStringLiteral("StudioLayoutPanels"), i18nc("setting", "Panel buttons"));
         {
             // where the panels and bars are, one step for each change (KisStudioLayout::arrangementNow)
@@ -690,25 +688,23 @@ QVector<Setting> describeAll()
         all << toggle(KisStudioBrushMemory::fillInsideLinesKey(), true, i18nc("setting", "Fills stay inside the lines"), R::Fork | R::OwnNotice);
         all << toggle(QStringLiteral("StudioColorIntensity"), true, i18nc("setting: colors past white", "Color intensity"), R::Fork | R::OwnNotice);
         all << toggle(QStringLiteral("StudioTooltips"), true, i18nc("setting", "Tooltips"), R::Fork | R::OwnNotice);
-        {
-            // the rings of commands, all of them as one JSON text (KisStudioRings), so making, filling, renaming and
-            // removing them are steps Ctrl+Z takes back
-            Setting rings = text(QStringLiteral("StudioRingsState"), QString(), i18nc("setting", "Rings"), R::Fork | R::OwnNotice | R::Arranged);
-            rings.read = []() { return QVariant(KisStudioRings::state()); };
-            rings.write = [](const QVariant &value) { KisStudioRings::setState(value.toString()); };
-            all << rings;
-        }
-        // the ring the right button opens; empty: the main one
-        all << text(KisStudioRings::rightClickKey(), QString(), i18nc("setting", "Right-click ring"), R::Fork | R::OwnNotice | R::Arranged);
         // the keys of another program laid over the artist's own (KisStudioKeySets)
         all << text(QStringLiteral("StudioKeySet"), QString(), i18nc("setting", "Keys like"), R::Fork | R::OwnNotice);
         all << toggle(KisStudioMouseKeys::settingKey(), true, i18nc("setting: side buttons, the right button and the wheel run commands", "Mouse shortcuts"), R::Fork | R::OwnNotice);
         // the colors given to tools, brushes and pins to find them at a glance (KisStudioTints), as JSON
         all << text(QStringLiteral("StudioItemTints"), QString(), i18nc("setting", "Item colors"), R::Fork | R::OwnNotice | R::Arranged);
         // the groups the pickers' items were arranged in (KisStudioPicker), as JSON; written here so Ctrl+Z takes them back
-        all << text(QStringLiteral("StudioBrushGroups"), QString(), i18nc("setting", "Brush picker groups"), R::Fork | R::OwnNotice | R::Arranged);
-        all << text(QStringLiteral("StudioEffectGroups"), QString(), i18nc("setting", "Effect picker groups"), R::Fork | R::OwnNotice | R::Arranged);
-        all << text(QStringLiteral("StudioBlendModeGroups"), QString(), i18nc("setting", "Blend mode picker groups"), R::Fork | R::OwnNotice | R::Arranged);
+        {
+            // the brushes' tags themselves
+            Setting tags = text(QStringLiteral("StudioBrushGroups"), QString(), i18nc("setting", "Brush tags"), R::Fork | R::OwnNotice | R::Arranged);
+            tags.read = []() { return QVariant(KisStudioBrushPicker::tagsText()); };
+            tags.write = [](const QVariant &value) { KisStudioBrushPicker::setTagsText(value.toString()); };
+            all << tags;
+        }
+        all << text(QStringLiteral("StudioBrushTipGroups"), QString(), i18nc("setting", "Brush tip tags"), R::Fork | R::OwnNotice | R::Arranged);
+        all << text(QStringLiteral("StudioPatternGroups"), QString(), i18nc("setting", "Pattern tags"), R::Fork | R::OwnNotice | R::Arranged);
+        all << text(QStringLiteral("StudioEffectGroups"), QString(), i18nc("setting", "Effect tags"), R::Fork | R::OwnNotice | R::Arranged);
+        all << text(QStringLiteral("StudioBlendModeGroups"), QString(), i18nc("setting", "Blend mode tags"), R::Fork | R::OwnNotice | R::Arranged);
         // symmetry's settings (KisStudioSymmetry), set on the canvas and its bar; written here so Ctrl+Z takes them back
         {
             const QString group = QStringLiteral("Symmetry");
@@ -746,9 +742,17 @@ QVector<Setting> describeAll()
             all << favorites;
         }
         all << toggle(QStringLiteral("StudioUpdates"), true, i18nc("setting", "Update automatically"), R::Fork | R::OwnNotice);
-        all << grouped(toggle(QStringLiteral("forceLodMode"), false, i18nc("setting", "Instant preview in effects")), QStringLiteral("filterdialog"));
-        all << grouped(toggle(QStringLiteral("forceLodMode"), false, i18nc("setting", "Instant preview in Transform")), QStringLiteral("KisToolTransform"));
-        all << grouped(toggle(QStringLiteral("forceLodMode"), false, i18nc("setting", "Instant preview in Move")), QStringLiteral("KritaTransform/KisToolMove"));
+        {
+            // one switch for the three places Krita keeps it
+            Setting instant = grouped(toggle(QStringLiteral("forceLodMode"), false, i18nc("setting", "Instant preview")), QStringLiteral("filterdialog"));
+            instant.read = []() { return QVariant(KSharedConfig::openConfig()->group("filterdialog").readEntry("forceLodMode", false)); };
+            instant.write = [](const QVariant &value) {
+                for (const char *place : {"filterdialog", "KisToolTransform", "KritaTransform/KisToolMove"}) {
+                    KSharedConfig::openConfig()->group(place).writeEntry("forceLodMode", value.toBool());
+                }
+            };
+            all << instant;
+        }
         all << number(QStringLiteral("undoStackLimit"), 300, 0, 1000, i18nc("setting", "Undo steps"));
         all << toggle(QStringLiteral("useCumulativeUndoRedo"), false, i18nc("setting", "Merge strokes in undo"));
         all << toggle(QStringLiteral("ConvertToImageColorSpaceOnImport"), false, i18nc("setting", "Imported layers take the image's colors"));

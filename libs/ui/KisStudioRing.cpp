@@ -8,7 +8,6 @@
 #include <QApplication>
 #include <QContextMenuEvent>
 #include <QDropEvent>
-#include <QLineEdit>
 #include <QMimeData>
 #include <QPainter>
 #include <QPainterPath>
@@ -33,7 +32,6 @@
 #include "KisViewManager.h"
 #include "kis_canvas_resource_provider.h"
 #include "kis_paintop_preset.h"
-#include "widgets/KisStudioInlineEdit.h"
 
 namespace
 {
@@ -85,11 +83,10 @@ protected:
         painter.setOpacity(1.0);
         if (m_dragging && !out) paintSlot(painter, r->m_slots[m_pressed], m_at, slotSize, KisStudioItems::Hovered);
 
-        // in the middle, the name of what the pointer is on; else the ring's own, or the point it opened at
-        if (m_renaming) return;
+        // in the middle, the name of what the pointer is on; else the ring's own while the pointer is there, or the point it opened at
         const bool named = r->m_hover >= 0 && !r->m_slots[r->m_hover].item.key.isEmpty();
         QString name = named ? r->m_slots[r->m_hover].item.title : QString();
-        if (name.isEmpty() && !r->m_held && (r->m_id != KisStudioRings::mainRing() || m_onMiddle)) name = r->m_rings->name(r->m_id);
+        if (name.isEmpty() && !r->m_held && m_onMiddle) name = r->m_rings->name();
         if (name.isEmpty()) {
             painter.setPen(QPen(KisModernStyle::secondaryInk(ink), 1.5));
             painter.setBrush(Qt::NoBrush);
@@ -138,12 +135,6 @@ protected:
         m_pressed = r->slotAt(event->localPos());
         m_pressedAt = m_at = event->localPos();
         m_dragging = false;
-    }
-
-    void mouseDoubleClickEvent(QMouseEvent *event) override
-    {
-        if (event->button() == Qt::LeftButton && r->isMiddle(event->localPos())) r->rename();
-        else mousePressEvent(event);
     }
 
     void mouseMoveEvent(QMouseEvent *event) override
@@ -228,7 +219,6 @@ protected:
     }
 
 public:
-    bool m_renaming {false};
 
 private:
     KisStudioRing *const r;
@@ -239,11 +229,10 @@ private:
     bool m_onMiddle {false};
 };
 
-KisStudioRing::KisStudioRing(KisStudioRings *rings, KisMainWindow *mainWindow, const QString &id)
+KisStudioRing::KisStudioRing(KisStudioRings *rings, KisMainWindow *mainWindow)
     : KisStudioPopup(mainWindow)
     , m_rings(rings)
     , m_mainWindow(mainWindow)
-    , m_id(id)
 {
     m_face = new Face(this);
     connect(KisSettingsRegistry::instance(), &KisSettingsRegistry::valueChanged, this, [this](const QString &setting) {
@@ -264,7 +253,7 @@ void KisStudioRing::openAt(const QPoint &global, const Here &here, QWidget *anch
     m_anchor = anchor;
     load();
     const int margin = shadowMargin();
-    const int half = qCeil((count() > m_rings->places(m_id) ? outerRadius : ringRadius) + slotSize / 2.0 + KisModernStyle::space3);
+    const int half = qCeil((count() > m_rings->places() ? outerRadius : ringRadius) + slotSize / 2.0 + KisModernStyle::space3);
     setFixedSize(2 * (half + margin), 2 * (half + margin));
     m_face->setGeometry(rect());
     popupAt(global - QPoint(half, half), anchor);
@@ -290,7 +279,7 @@ void KisStudioRing::load()
     recent.removeAll(current);
 
     m_slots.clear();
-    Q_FOREACH (const QString &kept, m_rings->items(m_id)) {
+    Q_FOREACH (const QString &kept, m_rings->items()) {
         Slot slot;
         slot.kept = kept;
         if (kept == KisStudioRings::colorHere()) {
@@ -308,12 +297,12 @@ void KisStudioRing::load()
 
 int KisStudioRing::count() const
 {
-    return m_here.selection ? m_slots.size() : qMin(m_rings->places(m_id), m_slots.size());
+    return m_here.selection ? m_slots.size() : qMin(m_rings->places(), m_slots.size());
 }
 
 QPointF KisStudioRing::centerOf(int index) const
 {
-    const int places = m_rings->places(m_id);
+    const int places = m_rings->places();
     if (index < places) {
         const qreal angle = qDegreesToRadians(-90.0 + 360.0 * index / places);
         return m_middle + ringRadius * QPointF(qCos(angle), qSin(angle));
@@ -431,30 +420,29 @@ void KisStudioRing::fill(int index)
     KisStudioFind *find = m_mainWindow->studioFind();
     if (!find) return;
     // Find takes the focus, which closes the ring: it opens again with what was chosen on it
-    const QString id = m_id;
     const QPoint global = m_global;
     const Here here = m_here;
     QPointer<KisStudioRings> rings = m_rings;
     close();
-    find->pick(i18nc("@info:placeholder", "Put on the ring"), [rings, id, index, global, here](const QString &key) {
+    find->pick(i18nc("@info:placeholder", "Put on the ring"), [rings, index, global, here](const QString &key) {
         if (!rings || key.isEmpty()) return;
-        rings->put(id, index, key);
-        rings->reopen(id, global, here);
+        rings->put(index, key);
+        rings->reopen(global, here);
     });
 }
 
 void KisStudioRing::put(int index, const QString &key)
 {
-    m_rings->put(m_id, index, key);
+    m_rings->put(index, key);
 }
 
 void KisStudioRing::move(int from, int to)
 {
     if (from == to) return;
-    QStringList items = m_rings->items(m_id);
+    QStringList items = m_rings->items();
     if (from >= items.size() || to >= items.size()) return;
     items.swapItemsAt(from, to);
-    m_rings->setItems(m_id, items);
+    m_rings->setItems(items);
 }
 
 void KisStudioRing::showCard(int index)
@@ -475,7 +463,7 @@ void KisStudioRing::showCard(int index)
     }
     card->addCommand({KisIconUtils::loadIcon(QStringLiteral("studio_find")), i18nc("@action another item in this place of the ring", "Change…"),
                       [self, index]() { if (self) QTimer::singleShot(0, self, [self, index]() { if (self) self->fill(index); }); }});
-    const QString first = KisStudioRings::defaultItem(m_id, index);
+    const QString first = KisStudioRings::defaultItem(index);
     if (!first.isEmpty() && first != slot.kept) {
         card->addCommand({KisIconUtils::loadIcon(QStringLiteral("studio_reload")), m_rings->titleOf(first),
                           [self, index, first]() { if (self) self->put(index, first); }});
@@ -497,36 +485,8 @@ void KisStudioRing::showBrushSettings(int index)
 
 void KisStudioRing::showRingCard()
 {
-    QPointer<KisStudioRing> self = this;
-    QAction *action = m_rings->action(m_id);
-    auto *card = new KisStudioItemCard(m_mainWindow, KisIconUtils::loadIcon(QStringLiteral("studio_ring")), m_rings->name(m_id), action);
+    auto *card = new KisStudioItemCard(m_mainWindow, KisIconUtils::loadIcon(QStringLiteral("studio_ring")), m_rings->name(), m_rings->action());
     card->setParent(this, card->windowFlags());
-    const bool right = m_rings->rightClickRing() == m_id;
-    // the main ring has it unless another took it
-    if (!right || m_id != KisStudioRings::mainRing()) {
-        KisStudioItemCard::Command command;
-        command.toolTip = i18nc("@option:check the right mouse or pen button opens this ring", "Right click");
-        command.checkable = true;
-        command.checked = right;
-        command.run = [self, right]() {
-            if (self) self->m_rings->setRightClickRing(right ? KisStudioRings::mainRing() : self->m_id);
-        };
-        card->addCommand(command);
-    }
-    if (m_id != KisStudioRings::mainRing()) {
-        card->addCommand({QIcon(), i18nc("@action", "Rename"),
-                          [self]() { if (self) QTimer::singleShot(0, self, [self]() { if (self) self->rename(); }); }});
-        card->addHeaderCommand({KisIconUtils::loadIcon(QStringLiteral("edit-delete")), i18nc("@info:tooltip", "Remove"), [self]() {
-            if (!self) return;
-            QPointer<KisStudioRings> rings = self->m_rings;
-            const QString id = self->m_id;
-            // after the card, which is the ring's own, has closed
-            QTimer::singleShot(0, rings, [self, rings, id]() {
-                if (self) self->close();
-                rings->remove(id);
-            });
-        }});
-    }
     showBeside(card, m_middle);
 }
 
@@ -538,22 +498,6 @@ void KisStudioRing::showBeside(KisStudioItemCard *card, const QPointF &center)
     anchor->setGeometry(QRect(margin, qRound(center.y()) - slotSize / 2, width() - 2 * margin, slotSize));
     card->popupBeside(anchor);
     anchor->deleteLater();
-}
-
-void KisStudioRing::rename()
-{
-    if (m_id == KisStudioRings::mainRing()) return;
-    m_face->m_renaming = true;
-    activateWindow();
-    QPointer<KisStudioRing> self = this;
-    QLineEdit *edit = KisStudioInlineEdit::open(m_face, m_face->nameRect(), m_rings->name(m_id), Qt::AlignHCenter, font(), [self](const QString &typed) {
-        if (self && !typed.trimmed().isEmpty()) self->m_rings->rename(self->m_id, typed.trimmed());
-    });
-    connect(edit, &QObject::destroyed, m_face, [face = m_face]() {
-        face->m_renaming = false;
-        face->update();
-    });
-    m_face->update();
 }
 
 void KisStudioRing::paintEvent(QPaintEvent *)

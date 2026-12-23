@@ -23,8 +23,7 @@ class QPainter;
 /**
  * A popup for picking one of many items (blend modes, effects, brushes,
  * panels). It shows the recent items, the user's own numbered list (reordered
- * by dragging, extended with the star), the groups they made, then all other
- * items in groups, and a search over everything. Hovering an item emits sigPreview(); a click or
+ * by dragging), their tags, then all other items, and a search over everything. Hovering an item emits sigPreview(); a click or
  * Enter picks it, and Escape or a click outside leaves things as they were.
  * A Source describes the items.
  */
@@ -49,6 +48,8 @@ public:
         QString groupsKey;
         /// The user's groups until they change them
         std::function<QVector<Group>()> initialGroups;
+        /// The user's groups where they are kept elsewhere than in kritarc; writing groupsKey's setting changes them there
+        std::function<QVector<Group>()> groupsNow;
         /// Items added since groups may have been saved: each goes once into the group of its initial one
         QStringList addedLater;
         std::function<QStringList()> allIds;
@@ -66,8 +67,8 @@ public:
         std::function<QStringList()> recent;
         /// Tiles with large previews instead of rows with swatches
         bool tiles {false};
-        /// Stars that put an item in the user's list or take it out; without them the list is changed where it shows
-        bool stars {true};
+        /// A right click puts an item in the user's list and tags, or takes it out; without it the list is changed where it shows
+        bool tags {true};
         /// What is in the user's list is left out of its group until it leaves the list
         bool onceEach {false};
         /// Tile size including the name; invalid for the default landscape tile
@@ -76,7 +77,8 @@ public:
         int previewDelay {0};
         QString yoursTitle;
         QString searchPlaceholder;
-        /// An item dragged out of the picker is carried off as this prefix and its id (as Find's items are); none: it stays
+        /// An item dragged out of the picker is carried off as this prefix and its id (as Find's items are), and has a pin that keeps it with
+        /// the tools; none: it stays
         QString dragKey;
     };
 
@@ -91,6 +93,9 @@ public:
     static void setPinnedIds(const Source &source, const QStringList &ids);
     static QVector<Group> userGroups(const Source &source);
     static void setUserGroups(const Source &source, const QVector<Group> &groups);
+    /// Groups as groupsKey's setting has them
+    static QString groupsText(const QVector<Group> &groups);
+    static QVector<Group> groupsOf(const QString &text);
     /// The user's list and groups followed by all other items, in the order the picker shows them
     static QStringList scrollOrder(const Source &source);
 

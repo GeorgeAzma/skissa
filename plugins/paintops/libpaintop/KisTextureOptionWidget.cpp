@@ -231,6 +231,7 @@ QWidget *KisTextureOptionWidget::createQuickPage(PaintopCategory category, QWidg
         delete resources;
         KisStudioPicker::Source source;
         source.pinnedKey = QStringLiteral("StudioPinnedPatterns");
+        source.groupsKey = QStringLiteral("StudioPatternGroups");
         source.initialPinned = []() { return QStringList(); };
         source.allIds = [all]() { return all; };
         source.otherGroups = [all](const QStringList &pinned) {
@@ -247,7 +248,7 @@ QWidget *KisTextureOptionWidget::createQuickPage(PaintopCategory category, QWidg
         source.recent = []() { return KisConfig(true).readEntry<QStringList>(recentPatternsKey, QStringList()); };
         source.tiles = true;
         source.tileSize = QSize(84, 96);
-        source.yoursTitle = i18nc("pattern group", "Your patterns");
+        source.yoursTitle = i18nc("pattern group", "Favorites");
         source.searchPlaceholder = i18nc("@info:placeholder", "Search %1 patterns", all.size());
         const KoPatternSP current = model->textureResource().dynamicCast<KoPattern>();
         auto *picker = new KisStudioPicker(source, current ? current->md5Sum() : QString(), {}, patterns->window());

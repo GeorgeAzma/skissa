@@ -20,8 +20,11 @@
 #include <KisResourceModelProvider.h>
 #include <KisResourceTypes.h>
 #include <KisTagFilterResourceProxyModel.h>
+#include <KisTag.h>
 #include <KisTagModel.h>
 #include <KisTagResourceModel.h>
+#include <KConfigGroup>
+#include <KSharedConfig>
 #include <klocalizedstring.h>
 
 #include "KisMainWindow.h"
@@ -74,53 +77,65 @@ struct Catalog {
 };
 
 const QString pinnedKey = QStringLiteral("StudioBrushes");
+const QString groupsKey = QStringLiteral("StudioBrushGroups");
 const QString recentKey = QStringLiteral("StudioRecentBrushes");
 constexpr int recentKept = 24;
 
-/// Puts each brush under the first of its tags, the tags in the order the brush panel's tag chooser lists them
+/// Puts each brush under its tags, the tags in the order the brush panel's tag chooser lists them. A folded tag, one of
+/// the many Krita comes with, holds only what no tag before it has.
 void groupByTags(Catalog &catalog, const QHash<int, QString> &nameOfId)
 {
-    QHash<int, int> groupOfTag;
+    struct Tag {
+        Group group;
+        QSet<QString> has;
+    };
+    QVector<Tag> open, folded;
+    QHash<int, QPair<bool, int>> placeOf;
+    const QStringList foldedUrls = KisResourceOrder::foldedTags(ResourceType::PaintOpPresets);
     KisTagModel tags(ResourceType::PaintOpPresets);
     for (int row = 0; row < tags.rowCount(); row++) {
         const QModelIndex index = tags.index(row, 0);
         const int id = index.data(Qt::UserRole + KisAllTagsModel::Id).toInt();
         // All and All untagged
         if (id < 0) continue;
-        groupOfTag.insert(id, catalog.tagGroups.size());
-        catalog.tagGroups << Group{index.data(Qt::UserRole + KisAllTagsModel::Name).toString(), {},
-                                   index.data(Qt::UserRole + KisAllTagsModel::Url).toString()};
+        const QString url = index.data(Qt::UserRole + KisAllTagsModel::Url).toString();
+        QVector<Tag> &list = foldedUrls.contains(url) ? folded : open;
+        placeOf.insert(id, {&list == &folded, list.size()});
+        list << Tag{Group{index.data(Qt::UserRole + KisAllTagsModel::Name).toString(), {}, url}, {}};
     }
 
-    QHash<QString, int> firstGroup;
     KisTagResourceModel tagged(ResourceType::PaintOpPresets);
     for (int row = 0; row < tagged.rowCount(); row++) {
         const QModelIndex index = tagged.index(row, 0);
-        const auto group = groupOfTag.constFind(index.data(Qt::UserRole + KisAllTagResourceModel::TagId).toInt());
+        const auto place = placeOf.constFind(index.data(Qt::UserRole + KisAllTagResourceModel::TagId).toInt());
         const QString name = nameOfId.value(index.data(Qt::UserRole + KisAllTagResourceModel::ResourceId).toInt());
-        if (group == groupOfTag.constEnd() || name.isEmpty()) continue;
-        auto first = firstGroup.find(name);
-        if (first == firstGroup.end()) {
-            firstGroup.insert(name, *group);
-        } else {
-            *first = qMin(*first, *group);
-        }
+        if (place == placeOf.constEnd() || name.isEmpty()) continue;
+        (place->first ? folded : open)[place->second].has.insert(name);
     }
+
+    QSet<QString> placed;
+    const auto take = [&catalog, &placed](Tag &tag, bool onlyNew) {
+        QHash<QString, int> order;
+        const QStringList files = KisResourceOrder::inTag(ResourceType::PaintOpPresets, tag.group.key);
+        for (int i = 0; i < files.size(); i++) order.insert(files[i], i);
+        Q_FOREACH (const QString &id, catalog.ids) {
+            if (tag.has.contains(id) && !(onlyNew && placed.contains(id))) tag.group.ids << id;
+        }
+        std::stable_sort(tag.group.ids.begin(), tag.group.ids.end(), [&catalog, &order](const QString &a, const QString &b) {
+            return order.value(catalog.brushes.value(a).file, INT_MAX) < order.value(catalog.brushes.value(b).file, INT_MAX);
+        });
+        Q_FOREACH (const QString &id, tag.group.ids) placed.insert(id);
+        if (!tag.group.ids.isEmpty()) catalog.tagGroups << tag.group;
+    };
+    for (Tag &tag : open) take(tag, false);
+    for (Tag &tag : folded) take(tag, true);
 
     // the brushes put away from the list stay out of Other too; search still finds them
     const QStringList awayFiles = KisResourceOrder::putAway(ResourceType::PaintOpPresets);
     const QSet<QString> away(awayFiles.begin(), awayFiles.end());
     Q_FOREACH (const QString &id, catalog.ids) {
-        auto first = firstGroup.constFind(id);
-        if (first != firstGroup.constEnd()) {
-            catalog.tagGroups[*first].ids << id;
-        } else if (!away.contains(catalog.brushes.value(id).file)) {
-            catalog.untagged << id;
-        }
+        if (!placed.contains(id) && !away.contains(catalog.brushes.value(id).file)) catalog.untagged << id;
     }
-    catalog.tagGroups.erase(std::remove_if(catalog.tagGroups.begin(), catalog.tagGroups.end(),
-                                           [](const Group &group) { return group.ids.isEmpty(); }),
-                            catalog.tagGroups.end());
 }
 
 std::shared_ptr<Catalog> loadCatalog()
@@ -236,15 +251,122 @@ QStringList initialBrushes()
     return names;
 }
 
-KisStudioPicker::Source brushSource(std::shared_ptr<Catalog> catalog)
+/// The tag \p group stands for, made or brought back if it isn't there
+KisTagSP tagOf(const Group &group)
 {
+    KisTagModel tags(ResourceType::PaintOpPresets);
+    KisTagSP tag = tags.tagForUrl(group.key.isEmpty() ? group.title : group.key);
+    if (!tag) return tags.addTag(group.title, false, {});
+    if (!tag->active()) tags.setTagActive(tag);
+    return tag;
+}
+
+/// Makes the brushes' tags what \p groups say, where that differs from how they are
+void writeTags(const QVector<Group> &groups)
+{
+    const QString type = ResourceType::PaintOpPresets;
+    // kept while the tags change under it
+    const std::shared_ptr<Catalog> now = catalog();
+    const auto idsOf = [now](const QStringList &names) {
+        QVector<int> ids;
+        Q_FOREACH (const QString &name, names) {
+            if (now->brushes.contains(name)) ids << now->brushes.value(name).resourceId;
+        }
+        return ids;
+    };
+    QStringList urls;
+    Q_FOREACH (const Group &group, groups) {
+        const auto same = std::find_if(now->tagGroups.cbegin(), now->tagGroups.cend(), [&group](const Group &shown) {
+            return group.key.isEmpty() ? shown.title == group.title : shown.key == group.key;
+        });
+        const bool shown = same != now->tagGroups.cend();
+        if (shown && same->title == group.title && same->ids == group.ids) {
+            urls << same->key;
+            continue;
+        }
+        KisTagSP tag = tagOf(shown ? *same : group);
+        if (!tag) continue;
+        if (shown && same->title != group.title) {
+            const QString before = tag->url();
+            if (KisTagModel(type).renameTag(tag, group.title, false)) {
+                KisResourceOrder::followTagRename(type, before, group.title);
+                if (KisTagSP renamed = KisTagModel(type).tagForUrl(group.title)) tag = renamed;
+            }
+        }
+        const QStringList had = shown ? same->ids : QStringList();
+        QStringList in, out;
+        Q_FOREACH (const QString &id, group.ids) if (!had.contains(id)) in << id;
+        Q_FOREACH (const QString &id, had) if (!group.ids.contains(id)) out << id;
+        KisTagResourceModel tagging(type);
+        if (!in.isEmpty()) tagging.tagResources(tag, idsOf(in));
+        if (!out.isEmpty()) tagging.untagResources(tag, idsOf(out));
+        if (had != group.ids) {
+            QStringList files;
+            Q_FOREACH (const QString &id, group.ids) if (now->brushes.contains(id)) files << now->brushes.value(id).file;
+            // those the picker shows under another tag keep their place after them
+            Q_FOREACH (const QString &file, KisResourceOrder::inTag(type, tag->url())) if (!files.contains(file)) files << file;
+            KisResourceOrder::setInTag(type, tag->url(), files);
+        }
+        urls << tag->url();
+    }
+    QStringList were;
+    Q_FOREACH (const Group &shown, now->tagGroups) {
+        were << shown.key;
+        const bool stays = std::any_of(groups.cbegin(), groups.cend(), [&shown](const Group &group) {
+            return group.key.isEmpty() ? group.title == shown.title : group.key == shown.key;
+        });
+        if (stays) continue;
+        KisTagModel tags(type);
+        if (KisTagSP tag = tags.tagForUrl(shown.key)) tags.setTagInactive(tag);
+    }
+    // moved among each other: the places they had, filled in their new order
+    QStringList before, after = urls;
+    Q_FOREACH (const QString &url, were) if (urls.contains(url)) before << url;
+    after.erase(std::remove_if(after.begin(), after.end(), [&were](const QString &url) { return !were.contains(url); }), after.end());
+    if (before == after || before.size() != after.size()) return;
+    QStringList all;
+    KisTagModel tags(type);
+    for (int row = 0; row < tags.rowCount(); row++) {
+        const QModelIndex index = tags.index(row, 0);
+        if (index.data(Qt::UserRole + KisAllTagsModel::Id).toInt() >= 0) all << index.data(Qt::UserRole + KisAllTagsModel::Url).toString();
+    }
+    int next = 0;
+    for (QString &url : all) if (next < after.size() && before.contains(url)) url = after[next++];
+    KisResourceOrder::setTags(type, all);
+}
+
+/// Groups made in this picker before they were the brushes' tags become tags, once
+void keepOldGroups()
+{
+    KConfigGroup config = KSharedConfig::openConfig()->group(QString());
+    if (!config.hasKey(groupsKey)) return;
+    const QVector<Group> old = KisStudioPicker::groupsOf(config.readEntry(groupsKey, QString()));
+    config.deleteEntry(groupsKey);
+    const std::shared_ptr<Catalog> now = catalog();
+    Q_FOREACH (const Group &group, old) {
+        QVector<int> ids;
+        Q_FOREACH (const QString &name, group.ids) {
+            if (now->brushes.contains(name)) ids << now->brushes.value(name).resourceId;
+        }
+        if (ids.isEmpty()) continue;
+        const KisTagSP known = group.key.isEmpty() ? KisTagSP() : KisTagModel(ResourceType::PaintOpPresets).tagForUrl(group.key);
+        // a tag deleted since stays so
+        if (known && !known->active()) continue;
+        if (KisTagSP tag = tagOf(group)) KisTagResourceModel(ResourceType::PaintOpPresets).tagResources(tag, ids);
+    }
+}
+
+KisStudioPicker::Source brushSource()
+{
+    keepOldGroups();
+    const std::shared_ptr<Catalog> catalog = ::catalog();
     KisStudioPicker::Source source;
     source.pinnedKey = pinnedKey;
     source.initialPinned = initialBrushes;
-    source.groupsKey = QStringLiteral("StudioBrushGroups");
+    source.groupsKey = groupsKey;
     source.dragKey = QStringLiteral("brush:");
-    // Krita's tags, as groups of the user's own
-    source.initialGroups = [catalog]() { return catalog->tagGroups; };
+    // the brush panel's tags
+    source.groupsNow = []() { return ::catalog()->tagGroups; };
     source.allIds = [catalog]() { return catalog->ids; };
     source.otherGroups = [catalog](const QStringList &pinned) {
         const QSet<QString> skipped(pinned.begin(), pinned.end());
@@ -299,12 +421,23 @@ QString currentPresetName(KisMainWindow *mainWindow)
 } // namespace
 
 KisStudioBrushPicker::KisStudioBrushPicker(KisMainWindow *mainWindow)
-    : KisStudioPicker(brushSource(catalog()), currentPresetName(mainWindow), QSet<QString>(), mainWindow)
+    : KisStudioPicker(brushSource(), currentPresetName(mainWindow), QSet<QString>(), mainWindow)
 {
     connect(this, &KisStudioPicker::sigPicked, this, [mainWindow](const QString &id) {
         recordUse(id);
         use(mainWindow->viewManager(), id);
     });
+}
+
+QString KisStudioBrushPicker::tagsText()
+{
+    return groupsText(catalog()->tagGroups);
+}
+
+void KisStudioBrushPicker::setTagsText(const QString &text)
+{
+    // nothing is no list at all, not one without tags
+    if (!text.isEmpty()) writeTags(groupsOf(text));
 }
 
 QStringList KisStudioBrushPicker::recentBrushes()
@@ -326,7 +459,7 @@ void KisStudioBrushPicker::recordUse(const QString &presetName)
 
 QString KisStudioBrushPicker::neighbour(KisMainWindow *, const QString &current, int step)
 {
-    const QStringList yours = pinnedIds(brushSource(catalog()));
+    const QStringList yours = pinnedIds(brushSource());
     if (yours.isEmpty()) {
         return QString();
     }
@@ -385,5 +518,5 @@ bool KisStudioBrushPicker::paintToolActive()
 
 QStringList KisStudioBrushPicker::yourBrushes()
 {
-    return pinnedIds(brushSource(catalog()));
+    return pinnedIds(brushSource());
 }

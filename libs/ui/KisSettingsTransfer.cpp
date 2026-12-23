@@ -86,6 +86,7 @@ const QStringList arrangedKeys = {
     QStringLiteral("StudioGroups"), QStringLiteral("StudioPanelItems"),
     QStringLiteral("StudioRailItems"), QStringLiteral("StudioHiddenVariants"), QStringLiteral("StudioBrushes"),
     QStringLiteral("StudioEffects"), QStringLiteral("StudioBlendModeGroups"), QStringLiteral("StudioEffectGroups"), QStringLiteral("StudioBrushGroups"),
+    QStringLiteral("StudioBrushTipGroups"), QStringLiteral("StudioPatternGroups"),
     QStringLiteral("StudioPinned"), QStringLiteral("StudioRing"), QStringLiteral("StudioColorHues"), QStringLiteral("StudioColorShape"), QStringLiteral("StudioColorKeepLightness"),
     QStringLiteral("StudioColorCopyFormat"), QStringLiteral("StudioLastStrokeFollowsBrush"), QStringLiteral("BrushTipSizeLinked"), QStringLiteral("StudioTag"),
     QStringLiteral("recorder/"), QStringLiteral("recorder_export/"),

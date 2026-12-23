@@ -1,6 +1,6 @@
 # UI review
 
-What a sweep of the whole UI found, and the rules it is judged by. Read this before a UI redesign; add to it and strike what gets done. The tour that fed it: `KRITA_DEV_TOUR` (see CLAUDE.md), photos in `C:\code\krita-deps\tour\<date>`; contact sheets of a section: `python sheet.py "<tour>/05 panels" out.png 4 360 [start]` (16 photos per sheet, ~1.5k tokens).
+What a sweep of the whole UI found, and the rules it is judged by. Read this before a UI redesign; add to it and strike what gets done. The tour that fed it: `KRITA_DEV_TOUR` (see CLAUDE.md), photos in `C:\code\krita-deps\tour\<date>`; contact sheets of a section: `python tour_sheet.py "<tour>/05 panels" out.png 4 360 0 16` (columns, width, first photo, how many; 16 photos, ~1.5k tokens; not `sheet.py`, which deletes what it joins).
 
 ## Rules every surface is checked against
 

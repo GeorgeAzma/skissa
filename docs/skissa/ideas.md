@@ -42,10 +42,8 @@ The owner asked for a look at everything with full freedom. The large shapes (gr
 - **An endless desk** (images, references and versions around the canvas): panels would stay, so it is one more place, not one fewer.
 - Declined by the owner: a field of variations on the canvas, the picture's colors as handles, layers lifted apart in 3D, a mixing surface.
 
-## Fewer features (proposed, the owner to pick)
+## Fewer features
 
-1. **One way to keep a thing at hand.** Stars (brushes, effects, tips, patterns, blend modes), picker groups, rail pins, floating groups, panel items, tag items and rings of one's own all do it. Keep pins (in any group) and tags, and the one main ring.
-2. **One switch for line art.** Stay inside the lines, Fills stay inside the lines, Behind lines and the fill's Under lines are one wish: color goes under the lines and stays in its area.
-3. **One history.** The line, snapshots, recipes and Compare layers: keep the line with marks on it (snapshots), retire recipes and Compare.
-4. **Transform and Push as the only ways to reshape:** Bend's pins on Transform's own box instead of a mode.
-5. **Settings nobody should need:** ten cursor shapes twice, glass as five sliders, three instant preview switches, four canvas scalings.
+- Done: pins, tags and one ring in place of stars, picker groups and rings of one's own; one line-art switch (Stay inside the lines: color goes under the lines and keeps to its area); rare settings folded or no longer offered.
+- History is one line with snapshots as marks on it. Left to retire if the owner says so: recipes and Compare layers.
+- Declined: Bend's pins on Transform's own box. At a small size they would sit on the box's handles, and bend is rarely used.

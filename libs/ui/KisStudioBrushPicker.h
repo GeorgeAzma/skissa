@@ -37,6 +37,9 @@ public:
     static bool paintToolActive();
     /// The user's pinned brushes, in their order
     static QStringList yourBrushes();
+    /// The brushes' tags as the picker groups by them, and changing them (a setting, so Ctrl+Z takes it back)
+    static QString tagsText();
+    static void setTagsText(const QString &text);
 };
 
 #endif // KISSTUDIOBRUSHPICKER_H

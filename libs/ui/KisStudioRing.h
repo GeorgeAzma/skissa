@@ -30,7 +30,7 @@ class KisStudioRing : public KisStudioPopup
 {
     Q_OBJECT
 public:
-    KisStudioRing(KisStudioRings *rings, KisMainWindow *mainWindow, const QString &id);
+    KisStudioRing(KisStudioRings *rings, KisMainWindow *mainWindow);
     ~KisStudioRing() override;
 
     /// What was under the pointer when it opened
@@ -46,8 +46,6 @@ public:
     void hold(int key, bool pen);
     /// Told when the held button was let go, and whether it was the pen's
     std::function<void(bool pen)> buttonReleased;
-
-    QString id() const { return m_id; }
 
 protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
@@ -82,11 +80,9 @@ private:
     void showBrushSettings(int index);
     void showRingCard();
     void showBeside(KisStudioItemCard *card, const QPointF &center);
-    void rename();
 
     KisStudioRings *m_rings {nullptr};
     KisMainWindow *m_mainWindow {nullptr};
-    const QString m_id;
     Face *m_face {nullptr};
     QVector<Slot> m_slots;
     Here m_here;

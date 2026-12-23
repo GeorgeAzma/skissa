@@ -15,6 +15,9 @@
 #include "kis_config.h"
 #include "KisSettingsRegistry.h"
 #include "KisStudioItemCard.h"
+#include "KisMainWindow.h"
+#include "KisPart.h"
+#include "KisStudioFind.h"
 
 #include <QAbstractButton>
 #include <QApplication>
@@ -130,24 +133,14 @@ QRect previewRect(const QRect &cell, bool tiles, bool numbered, int label = 26)
     return QRect(cell.left() + (numbered ? 22 : 8), cell.center().y() - 10, 30, 20);
 }
 
-QRectF starRect(const QRect &cell, bool tiles)
+/// The pin in an item's corner
+QRectF pinRect(const QRect &cell, bool tiles)
 {
     if (tiles) {
         const QRect preview = previewRect(cell, true, false);
         return QRectF(preview.right() - 18, preview.top() + 5, 13, 13);
     }
     return QRectF(cell.right() - 20, cell.center().y() - 6.5, 13, 13);
-}
-
-QPolygonF starShape(const QRectF &r)
-{
-    QPolygonF star;
-    for (int i = 0; i < 10; i++) {
-        const qreal radius = (i % 2 ? 0.42 : 1.0) * r.width() / 2;
-        const qreal angle = M_PI / 2 + i * M_PI / 5;
-        star << r.center() + QPointF(radius * std::cos(angle), -radius * std::sin(angle));
-    }
-    return star;
 }
 
 } // namespace
@@ -186,6 +179,11 @@ struct KisStudioPicker::Private
     QLineEdit *search {nullptr};
     QWidget *grid {nullptr};
     QScrollArea *scroll {nullptr};
+
+    QPointer<KisStudioFind> find;
+    /// Whether items have a pin that keeps them with the tools
+    bool pins() const { return find && !source.dragKey.isEmpty() && find->canPin(); }
+    bool isPinned(const QString &id) const { return find && find->isPinned(source.dragKey + id); }
 
     QVector<Group> groups;
     /// The name of the user's own list, which they can rename when they can make groups
@@ -423,6 +421,8 @@ protected:
         painter.setRenderHint(QPainter::Antialiasing, true);
         const QPalette &pal = palette();
         const bool tiles = m_d->source.tiles;
+        const bool pins = m_d->pins();
+        const int pinRoom = pins ? 24 : KisModernStyle::space1;
         const QColor dim = KisModernStyle::secondaryInk(pal.color(QPalette::WindowText));
 
         const QFont headerFont = headerFontOf(font());
@@ -505,24 +505,21 @@ protected:
                 }
             } else {
                 const int textLeft = preview.right() + 9 - item.rect.left();
-                painter.drawText(item.rect.adjusted(textLeft, 0, -24, 0), Qt::AlignVCenter | Qt::AlignLeft,
-                                 painter.fontMetrics().elidedText(item.name, Qt::ElideRight, item.rect.width() - textLeft - 26));
+                painter.drawText(item.rect.adjusted(textLeft, 0, -pinRoom, 0), Qt::AlignVCenter | Qt::AlignLeft,
+                                 painter.fontMetrics().elidedText(item.name, Qt::ElideRight, item.rect.width() - textLeft - pinRoom - KisModernStyle::hairline));
             }
 
-            // among matches and recent items, pinned ones always show their star: nothing else marks them
-            const bool pinned = item.list == 0 || m_d->pinned.contains(item.id);
-            if (m_d->source.stars && (highlighted || (pinned && item.list != 0) || KisTouchMode::isActive())) {
-                const QRectF star = starRect(item.rect, tiles);
+            const bool pinned = pins && m_d->isPinned(item.id);
+            if (pins && (highlighted || pinned || KisTouchMode::isActive())) {
+                const QRectF pin = pinRect(item.rect, tiles);
                 if (tiles) {
                     painter.setPen(Qt::NoPen);
                     painter.setBrush(QColor(0, 0, 0, 120));
-                    painter.drawEllipse(star.center(), 10, 10);
+                    painter.drawEllipse(pin.center(), 10, 10);
                 }
-                QColor ink = pinned ? pal.color(QPalette::Link) : (tiles ? QColor(Qt::white) : pal.color(QPalette::WindowText));
+                QColor ink = tiles ? QColor(Qt::white) : pal.color(QPalette::WindowText);
                 ink.setAlphaF(pinned ? 0.95 : (tiles ? 0.8 : 0.45));
-                painter.setPen(QPen(ink, 1.1));
-                painter.setBrush(pinned ? ink : Qt::NoBrush);
-                painter.drawPolygon(starShape(star));
+                KisStudioFind::paintPin(&painter, pin, ink, pinned);
             }
         }
         painter.setOpacity(1.0);
@@ -601,7 +598,7 @@ protected:
     void contextMenuEvent(QContextMenuEvent *event) override
     {
         event->accept();
-        // pinning would re-lay out the items under the drag
+        // tagging would re-lay out the items under the drag
         if (m_dragging >= 0) return;
         // inside popups Qt can give the position in the window's coordinates
         const QPoint pos = mapFromGlobal(event->globalPos());
@@ -612,9 +609,7 @@ protected:
         }
         const int index = itemAt(pos);
         if (index < 0) return;
-        if (!m_d->source.stars) return;
-        if (m_d->source.groupsKey.isEmpty()) togglePinned(m_d->items[index].id);
-        else listsMenu(m_d->items[index].id, event->globalPos());
+        if (m_d->source.tags) listsMenu(m_d->items[index].id, event->globalPos());
     }
 
     bool eventFilter(QObject *watched, QEvent *event) override
@@ -729,8 +724,16 @@ protected:
             return;
         }
         const Item &item = m_d->items[index];
-        if (!m_lifted && m_d->source.stars && starRect(item.rect, m_d->source.tiles).adjusted(-4, -6, 4, 6).contains(event->pos())) {
-            togglePinned(item.id);
+        if (m_lifted) {
+            // held and let go where it was, a finger's right click
+            if (m_d->source.tags) {
+                const QString id = item.id;
+                listsMenu(id, event->globalPos());
+                return;
+            }
+        } else if (m_d->pins() && pinRect(item.rect, m_d->source.tiles).adjusted(-4, -6, 4, 6).contains(event->pos())) {
+            m_d->find->setPinned(m_d->source.dragKey + item.id, !m_d->isPinned(item.id));
+            update();
             return;
         }
         m_d->pick(index);
@@ -778,7 +781,7 @@ private:
         auto *layout = new QHBoxLayout(box);
         layout->setContentsMargins(KisModernStyle::space1, KisModernStyle::space1, KisModernStyle::space1, KisModernStyle::space1);
         auto *field = new KisPopupSelfActivatingLineEdit(box);
-        field->setPlaceholderText(i18nc("@info:placeholder", "New group"));
+        field->setPlaceholderText(i18nc("@info:placeholder", "New tag"));
         layout->addWidget(field);
         auto *fieldAction = new QWidgetAction(&menu);
         fieldAction->setDefaultWidget(box);
@@ -1121,17 +1124,11 @@ void KisStudioPicker::setPinnedIds(const Source &source, const QStringList &ids)
 namespace {
 QVector<KisStudioPicker::Group> storedGroups(const KisStudioPicker::Source &source)
 {
+    if (source.groupsNow) return source.groupsNow();
     if (!KSharedConfig::openConfig()->group(QString()).hasKey(source.groupsKey)) {
         return initialGroupsOf(source);
     }
-    QVector<KisStudioPicker::Group> groups;
-    const QJsonArray array = QJsonDocument::fromJson(KisConfig(true).readEntry<QString>(source.groupsKey, QString()).toUtf8()).array();
-    for (const QJsonValue &value : array) {
-        const QJsonObject object = value.toObject();
-        KisStudioPicker::Group group{object.value(QStringLiteral("title")).toString(), {}, object.value(QStringLiteral("key")).toString()};
-        for (const QJsonValue &id : object.value(QStringLiteral("ids")).toArray()) group.ids << id.toString();
-        if (!group.title.isEmpty()) groups << group;
-    }
+    QVector<KisStudioPicker::Group> groups = KisStudioPicker::groupsOf(KisConfig(true).readEntry<QString>(source.groupsKey, QString()));
     // groups saved before the picker's own groups were the user's too get those, once
     if (KisConfig(true).readEntry<int>(source.groupsKey + QStringLiteral("Version"), 1) < 2) {
         Q_FOREACH (const KisStudioPicker::Group &group, initialGroupsOf(source)) {
@@ -1186,24 +1183,46 @@ void KisStudioPicker::setUserGroups(const Source &source, const QVector<Group> &
             kept << old;
         }
     }
-    QJsonArray array;
-    Q_FOREACH (const Group &group, kept) {
-        QJsonObject object;
-        object.insert(QStringLiteral("title"), group.title);
-        object.insert(QStringLiteral("ids"), QJsonArray::fromStringList(group.ids));
-        if (!group.key.isEmpty()) object.insert(QStringLiteral("key"), group.key);
-        array << object;
+    if (source.groupsNow) {
+        KisSettingsRegistry::instance()->setValue(source.groupsKey, groupsText(kept));
+        return;
     }
     KisConfig cfg(false);
     cfg.writeEntry(source.groupsKey + QStringLiteral("Version"), 2);
     // through the registry, so Ctrl+Z takes back what was arranged; a picker reads its groups as it opens
-    KisSettingsRegistry::instance()->setValue(source.groupsKey, QString::fromUtf8(QJsonDocument(array).toJson(QJsonDocument::Compact)));
+    KisSettingsRegistry::instance()->setValue(source.groupsKey, groupsText(kept));
     if (!source.addedLater.isEmpty()) {
         QStringList placed = cfg.readEntry<QStringList>(source.groupsKey + QStringLiteral("Placed"), QStringList());
         placed << source.addedLater;
         placed.removeDuplicates();
         cfg.writeEntry(source.groupsKey + QStringLiteral("Placed"), placed);
     }
+}
+
+QString KisStudioPicker::groupsText(const QVector<Group> &groups)
+{
+    QJsonArray array;
+    Q_FOREACH (const Group &group, groups) {
+        QJsonObject object;
+        object.insert(QStringLiteral("title"), group.title);
+        object.insert(QStringLiteral("ids"), QJsonArray::fromStringList(group.ids));
+        if (!group.key.isEmpty()) object.insert(QStringLiteral("key"), group.key);
+        array << object;
+    }
+    return QString::fromUtf8(QJsonDocument(array).toJson(QJsonDocument::Compact));
+}
+
+QVector<KisStudioPicker::Group> KisStudioPicker::groupsOf(const QString &text)
+{
+    QVector<Group> groups;
+    const QJsonArray array = QJsonDocument::fromJson(text.toUtf8()).array();
+    for (const QJsonValue &value : array) {
+        const QJsonObject object = value.toObject();
+        Group group{object.value(QStringLiteral("title")).toString(), {}, object.value(QStringLiteral("key")).toString()};
+        for (const QJsonValue &id : object.value(QStringLiteral("ids")).toArray()) group.ids << id.toString();
+        if (!group.title.isEmpty()) groups << group;
+    }
+    return groups;
 }
 
 QStringList KisStudioPicker::scrollOrder(const Source &source)
@@ -1232,6 +1251,7 @@ KisStudioPicker::KisStudioPicker(const Source &source, const QString &current, c
     }
     d->original = current;
     d->available = available;
+    if (KisMainWindow *window = KisPart::instance()->currentMainwindow()) d->find = window->studioFind();
     d->pinned = pinnedIds(source);
     d->groups = userGroups(source);
     d->yoursTitle = source.yoursTitle;

@@ -312,26 +312,6 @@ QRectF shortcutCapRect(const QModelIndex &index, const QRect &row, const QFont &
                                       KisModernStyle::keyCapText(index.data(ShortcutRole).toString()), state);
 }
 
-/// Draws a push pin in \p rect, filled when pinned
-void paintPin(QPainter *painter, const QRectF &rect, const QColor &ink, bool pinned)
-{
-    painter->save();
-    painter->translate(rect.center());
-    if (!pinned) painter->rotate(45);
-    QPen pen(ink, 1.3);
-    pen.setJoinStyle(Qt::RoundJoin);
-    pen.setCapStyle(Qt::RoundCap);
-    painter->setPen(pen);
-    painter->setBrush(pinned ? ink : Qt::NoBrush);
-    // head, collar and needle
-    QPainterPath head;
-    head.addPath(KisModernStyle::squircle(QRectF(-3.2, -7.0, 6.4, 6.0), 1.2));
-    painter->drawPath(head);
-    painter->drawLine(QPointF(-5.5, -1.0), QPointF(5.5, -1.0));
-    painter->drawLine(QPointF(0, -1.0), QPointF(0, 6.5));
-    painter->restore();
-}
-
 struct Entry {
     QString key;       ///< stable id, also used for the usage statistics
     Kind kind;
@@ -679,7 +659,7 @@ public:
                     painter->setBrush(tileFill);
                     painter->drawPath(KisModernStyle::squircle(QRectF(pinRect(r)).adjusted(-4, -4, 4, 4), KisModernStyle::cornerRadius));
                 }
-                paintPin(painter, pinRect(r), ink, pinned);
+                KisStudioFind::paintPin(painter, pinRect(r), ink, pinned);
             }
             right = pinRect(r).left() - 8;
         }
@@ -914,6 +894,40 @@ void KisStudioFind::setTools(std::function<bool(const QString &key)> isOnTools, 
 {
     d->isOnTools = std::move(isOnTools);
     d->setOnTools = std::move(setOnTools);
+}
+
+bool KisStudioFind::canPin() const
+{
+    return d->isOnTools && d->setOnTools;
+}
+
+bool KisStudioFind::isPinned(const QString &key) const
+{
+    return d->isOnTools && d->isOnTools(key);
+}
+
+void KisStudioFind::setPinned(const QString &key, bool on)
+{
+    if (d->setOnTools) d->setOnTools(key, on);
+}
+
+void KisStudioFind::paintPin(QPainter *painter, const QRectF &rect, const QColor &ink, bool pinned)
+{
+    painter->save();
+    painter->translate(rect.center());
+    if (!pinned) painter->rotate(45);
+    QPen pen(ink, 1.3);
+    pen.setJoinStyle(Qt::RoundJoin);
+    pen.setCapStyle(Qt::RoundCap);
+    painter->setPen(pen);
+    painter->setBrush(pinned ? ink : Qt::NoBrush);
+    // head, collar and needle
+    QPainterPath head;
+    head.addPath(KisModernStyle::squircle(QRectF(-3.2, -7.0, 6.4, 6.0), 1.2));
+    painter->drawPath(head);
+    painter->drawLine(QPointF(-5.5, -1.0), QPointF(5.5, -1.0));
+    painter->drawLine(QPointF(0, -1.0), QPointF(0, 6.5));
+    painter->restore();
 }
 
 void KisStudioFind::pick(const QString &placeholder, std::function<void(const QString &key)> picked, const QString &keyPrefix)

@@ -204,7 +204,7 @@ KisStudioPicker::Source panelsSource(KisMainWindow *mainWindow, const KisStudioP
     };
     source.tiles = true;
     // the strip is the list: a panel picked joins it, one dragged off it leaves
-    source.stars = false;
+    source.tags = false;
     source.tileSize = tileSize;
     source.yoursTitle = i18nc("panels group: the ones with a button", "Your panels");
     source.searchPlaceholder = i18nc("@info:placeholder", "Search panels");
