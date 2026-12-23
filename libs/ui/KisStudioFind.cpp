@@ -1005,14 +1005,14 @@ void KisStudioFind::rebuildIndex()
                            KisStudioToolRail::toolName(factory), QString(),
                            factory->section(), shortcut, KisIconUtils::loadIcon(factory->iconName()),
                            [id, mainWindow]() {
-                               // a tool of a slot taken off the rail, or hidden in it, comes back
+                               // hidden in its slot, it comes back
                                if (auto *rail = mainWindow->findChild<KisStudioToolRail *>()) rail->bringBack(id);
                                KisStudioTools::switchTo(id);
                            }});
         d->entries.last().action = action;
     }
 
-    // the rail's slots, so one taken off can be found and comes back; a slot named like a tool is that tool's
+    // the rail's slots, on the strip or not; a slot named like a tool is that tool's
     if (auto *rail = mainWindow->findChild<KisStudioToolRail *>()) {
         QSet<QString> toolTitles;
         Q_FOREACH (const Entry &entry, d->entries) {

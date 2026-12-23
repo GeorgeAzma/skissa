@@ -53,18 +53,20 @@ public:
     static QStringList defaultItems();
     /// What the tool rail held, before it was a group
     static QStringList itemsBeforeGroups();
+    /// \p items as saved by an older version: the tools it came with, never changed, are those of now
+    static QStringList untouchedNow(const QStringList &items);
     /// The number keys, for the first nine buttons of the tools group
     QVector<QPointer<QAction>> numberKeys() const;
     /// The tools hidden from their slot's card come back
     void showEveryVariant();
 
-    /// What adding \p key puts in a group: a tool of a slot in no strip comes as that slot, with the tool picked in it
+    /// What adding \p key puts in a group: a slot's first tool is the slot, any other tool a button of its own
     QString itemOf(const QString &key);
     /// Appends the item with Find key \p key to the tools group, unless it is already there
     void addItem(const QString &key);
     bool hasItem(const QString &key) const;
     void removeItem(const QString &key);
-    /// Puts a slot's tool back within reach: its slot if that was taken off, the variant if it was hidden
+    /// Shows a variant again that was hidden from its slot's card
     void bringBack(const QString &toolId);
     struct SlotEntry {
         QString id;
@@ -73,7 +75,7 @@ public:
     };
     /// The tool slots this build has, for Find
     QVector<SlotEntry> slotEntries() const;
-    /// Picks the slot's tool, putting the slot back among the tools if it was taken off
+    /// Picks the slot's tool, on the strip or not
     void pickSlot(const QString &slotId);
     /// Whether \p key ("slot:…", "tool:…") is the tool in use, in a strip or not
     bool isInUse(const QString &key) const;

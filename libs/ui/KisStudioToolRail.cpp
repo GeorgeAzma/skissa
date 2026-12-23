@@ -137,19 +137,17 @@ QVector<ToolSlot> toolSlots()
     return {
         {brushSlotId, i18nc("@info:tooltip tool slot", "Brush"), QStringLiteral("studio_paint"), true, {brushToolId, multiBrushToolId}},
         {QStringLiteral("select"), i18nc("@info:tooltip tool slot", "Select"), QStringLiteral("studio_select"), false,
-         {QStringLiteral("KisToolSelectRectangular"), QStringLiteral("KisToolSelectElliptical"), lassoToolId,
-          // a lasso's clicked corners move, and its lines take new ones where dragged: no curve tool
-          areaToolId, sameColorToolId}},
+         // the lasso cleans up a rough rectangle or ellipse, its clicked corners move, and its lines take new ones where
+         // dragged: Krita's other selection tools are found by name and by key
+         {lassoToolId, areaToolId, sameColorToolId}},
         {QStringLiteral("move"), i18nc("@info:tooltip tool slot", "Move"), QStringLiteral("studio_move"), false,
-         {transformToolId, QStringLiteral("KisToolCrop"),
-          QStringLiteral("InteractionTool")}},
+         {transformToolId}},
         {QStringLiteral("fill"), i18nc("@info:tooltip tool slot", "Fill"), QStringLiteral("studio_fill"), false,
          {fillToolId, gradientToolId}},
         {QStringLiteral("shape"), i18nc("@info:tooltip tool slot", "Shape"), QStringLiteral("studio_shape"), false,
          // Line draws straight and bends (Krita's line, polyline and polygon are Line and Shape's Sides). Vector paths
-         // (Bezier, Edit shapes) and the colorize mask are found by name and by key
-         {QStringLiteral("KritaShape/KisToolSuperellipse"), QStringLiteral("KritaShape/KisToolCurveStroke"),
-          QStringLiteral("KritaShape/KisToolKnife")}},
+         // (Bezier, Edit shapes), the knife and the colorize mask are found by name and by key
+         {QStringLiteral("KritaShape/KisToolSuperellipse"), QStringLiteral("KritaShape/KisToolCurveStroke")}},
         {QStringLiteral("text"), i18nc("@info:tooltip tool slot", "Text"), QStringLiteral("studio_text"), false,
          {QStringLiteral("SvgTextTool")}},
         {QStringLiteral("guides"), i18nc("@info:tooltip tool slot", "Guides"), QStringLiteral("studio_guides"), false,
@@ -440,6 +438,7 @@ KisStudioToolRail::KisStudioToolRail(KisMainWindow *mainWindow, QObject *parent)
         }
         if (back.startsWith(brushPrefix)) activatePin(back);
         else if (back == pushItem) KisStudioItems::run(d->mainWindow, back);
+        else if (back.startsWith(toolPrefix)) KisStudioTools::switchTo(back.mid(toolPrefix.size()));
         else activateSlot(back);
         return eaten;
     };
@@ -573,8 +572,20 @@ QStringList KisStudioToolRail::defaultItems()
 {
     return {brushItem(), pushItem,
             slotPrefix + QStringLiteral("select"), slotPrefix + QStringLiteral("move"), slotPrefix + QStringLiteral("fill"),
-            slotPrefix + QStringLiteral("shape"), slotPrefix + QStringLiteral("text"), slotPrefix + QStringLiteral("guides"),
-            effectsItem};
+            slotPrefix + QStringLiteral("shape"), effectsItem};
+}
+
+QStringList KisStudioToolRail::untouchedNow(const QStringList &items)
+{
+    QStringList before = defaultItems();
+    before.insert(before.size() - 1, slotPrefix + QStringLiteral("text"));
+    before.insert(before.size() - 1, slotPrefix + QStringLiteral("guides"));
+    // Push stood after a gap for a while
+    QStringList tools;
+    for (const QString &item : items) {
+        if (!item.startsWith(spacePrefix)) tools << item;
+    }
+    return tools == before ? defaultItems() : items;
 }
 
 QStringList KisStudioToolRail::itemsBeforeGroups()
@@ -623,12 +634,8 @@ void KisStudioToolRail::refresh()
 QString KisStudioToolRail::itemOf(const QString &key)
 {
     if (!key.startsWith(toolPrefix)) return key;
-    const QString toolId = key.mid(toolPrefix.size());
-    Q_FOREACH (const ToolSlot &slot, toolSlots()) {
-        if (!d->slots.value(slot.id).tools.contains(toolId)) continue;
-        if (d->allItems().contains(slotPrefix + slot.id) || d->slots.value(slot.id).tools.size() < 2) break;
-        d->currentTool.insert(slot.id, toolId);
-        return slotPrefix + slot.id;
+    for (auto it = d->slots.constBegin(); it != d->slots.constEnd(); ++it) {
+        if (it->tools.first() == key.mid(toolPrefix.size())) return slotPrefix + it.key();
     }
     return key;
 }
@@ -642,20 +649,9 @@ void KisStudioToolRail::addItem(const QString &key)
 
 void KisStudioToolRail::bringBack(const QString &toolId)
 {
-    const QStringList all = d->allItems();
-    bool reachable = all.contains(toolPrefix + toolId);
-    bool inSlot = false;
-    for (auto it = d->slots.constBegin(); it != d->slots.constEnd(); ++it) {
-        if (!it->tools.contains(toolId)) continue;
-        inSlot = true;
-        reachable = reachable || all.contains(slotPrefix + it.key());
-    }
-    if (!inSlot) return;
-    if (d->hidden.remove(toolId)) {
-        KisSettingsRegistry::writeLater(hiddenKey, QStringList(d->hidden.values()));
-        if (reachable) refresh();
-    }
-    if (!reachable) addItem(toolPrefix + toolId);
+    if (!d->hidden.remove(toolId)) return;
+    KisSettingsRegistry::writeLater(hiddenKey, QStringList(d->hidden.values()));
+    refresh();
 }
 
 QVector<KisStudioToolRail::SlotEntry> KisStudioToolRail::slotEntries() const
@@ -671,12 +667,7 @@ void KisStudioToolRail::pickSlot(const QString &slotId)
 {
     if (!d->slots.contains(slotId)) return;
     const QString toolId = d->currentTool.value(slotId);
-    if (d->hidden.remove(toolId)) KisSettingsRegistry::writeLater(hiddenKey, QStringList(d->hidden.values()));
-    if (!d->allItems().contains(slotPrefix + slotId)) {
-        addItem(slotPrefix + slotId);
-    } else {
-        refresh();
-    }
+    bringBack(toolId);
     activateTool(slotId, toolId);
 }
 
@@ -799,7 +790,6 @@ bool KisStudioToolRail::dress(KisStudioItemButton *button, const QString &key, i
 
 void KisStudioToolRail::light(KisStudioItemButton *button, const QString &key)
 {
-    const QString toolId = KisStudioTools::activeToolId();
     if (key.startsWith(slotPrefix)) {
         const QString id = key.mid(slotPrefix.size());
         button->setChecked(id == d->activeSlot);
@@ -829,7 +819,7 @@ void KisStudioToolRail::light(KisStudioItemButton *button, const QString &key)
             // the brush editor's action is checkable, but it only opens the editor
             button->setChecked(key == d->activeSlot || (action && action->isCheckable() && action->isChecked() && key != brushEditorItem));
         } else {
-            button->setChecked(key == toolPrefix + toolId && !d->allItems().contains(slotPrefix + d->activeSlot));
+            button->setChecked(key == d->activeSlot);
         }
         button->setToolTip(button->accessibleName());
     }
@@ -1094,6 +1084,8 @@ void KisStudioToolRail::updateActiveSlot()
                 }
             }
         }
+        // a button of its own goes before the slot the tool is in
+        if (active.isEmpty() && all.contains(toolPrefix + toolId)) active = toolPrefix + toolId;
         // prefer a non-brush slot in a strip that has the tool, then fall back to the brush
         Q_FOREACH (const QString &key, all) {
             if (!active.isEmpty()) break;
@@ -1105,7 +1097,7 @@ void KisStudioToolRail::updateActiveSlot()
             }
         }
         if (active.isEmpty()) {
-            if (d->slots.value(brushSlotId).tools.contains(toolId)) active = brushSlotId;
+            active = d->slots.value(brushSlotId).tools.contains(toolId) ? brushSlotId : toolPrefix + toolId;
         }
     }
     // the multibrush is a toggle on the brush, not a variant to return to

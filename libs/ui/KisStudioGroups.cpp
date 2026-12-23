@@ -54,6 +54,8 @@ using namespace KisStudioLayoutParts;
 namespace
 {
 const QString floatingGroupsKey = QStringLiteral("StudioGroups");
+/// Written with every group since the tools come as few; without it, saved by an older version
+const QString leanKey = QStringLiteral("lean");
 const QString panelItemsKey = QStringLiteral("StudioPanelItems");
 constexpr int mostColumns = 12;
 constexpr int margin = KisModernStyle::space1;
@@ -97,7 +99,8 @@ struct Group {
                 {QStringLiteral("with"), with},
                 {QStringLiteral("folded"), folded},
                 {QStringLiteral("box"), box},
-                {QStringLiteral("flat"), flat}};
+                {QStringLiteral("flat"), flat},
+                {leanKey, true}};
     }
 
     static Group from(const QJsonObject &json)
@@ -109,6 +112,7 @@ struct Group {
             if (key == KisStudioItems::colorsKey() || (key == KisStudioToolRail::brushItem() && group.items.contains(key))) continue;
             group.items << key;
         }
+        if (!json[leanKey].toBool()) group.items = KisStudioToolRail::untouchedNow(group.items);
         group.columns = qBound(1, json[QStringLiteral("columns")].toInt(1), mostColumns);
         group.side = qBound(leastSide, json[QStringLiteral("side")].toInt(KisStudioToolRail::side), mostSide);
         group.spot = QPointF(qBound(0.0, json[QStringLiteral("x")].toDouble(), 1.0), qBound(0.0, json[QStringLiteral("y")].toDouble(), 1.0));
@@ -1487,7 +1491,7 @@ void KisStudioGroups::carryOver()
     // the tool rail: what it held, where it stood and how
     if (!cfg.readEntry(toolsMadeKey, false)) {
         Group tools = Group::tools();
-        tools.items = KisStudioToolRail::itemsBeforeGroups();
+        tools.items = KisStudioToolRail::untouchedNow(KisStudioToolRail::itemsBeforeGroups());
         tools.columns = qBound(1, cfg.readEntry<int>(QStringLiteral("StudioLayoutToolRailColumns"), 1), mostColumns);
         tools.side = qBound(leastSide, cfg.readEntry<int>(QStringLiteral("StudioLayoutToolRailToolSize"), KisStudioToolRail::side), mostSide);
         tools.flat = cfg.readEntry<bool>(QStringLiteral("StudioLayoutToolRailFlat"), false);
