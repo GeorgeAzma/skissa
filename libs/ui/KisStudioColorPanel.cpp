@@ -771,80 +771,6 @@ private:
     QImage m_plane;
 };
 
-/// A row of color chips; a click picks one, a drag takes it onto the canvas
-class Swatches : public QWidget
-{
-public:
-    std::function<void(int index)> picked;
-
-    Swatches(int chipSize, QWidget *parent) : QWidget(parent), m_chip(chipSize)
-    {
-        setFixedHeight(chipSize);
-        KisPopupCloser::markDragSource(this);
-    }
-
-    void setColors(const QVector<QColor> &colors)
-    {
-        m_colors = colors;
-        update();
-    }
-
-protected:
-    void paintEvent(QPaintEvent *) override
-    {
-        QPainter painter(this);
-        painter.setRenderHint(QPainter::Antialiasing, true);
-        QColor border = palette().color(QPalette::WindowText);
-        border.setAlphaF(0.18);
-        painter.setPen(QPen(border, 1));
-        for (int i = 0; i < shownCount(); i++) {
-            painter.setBrush(m_colors[i]);
-            painter.drawPath(KisModernStyle::squircle(chipRect(i).adjusted(0.5, 0.5, -0.5, -0.5), 4));
-        }
-    }
-
-    void mousePressEvent(QMouseEvent *event) override
-    {
-        m_pressed = event->button() == Qt::LeftButton ? chipAt(event->pos()) : -1;
-        m_pressAt = event->pos();
-    }
-
-    void mouseMoveEvent(QMouseEvent *event) override
-    {
-        if (m_pressed < 0 || (event->pos() - m_pressAt).manhattanLength() < KisModernStyle::dragDistance(event)) return;
-        const int index = m_pressed;
-        m_pressed = -1;
-        KisColorDrop::startDrag(this, m_colors[index]);
-    }
-
-    void mouseReleaseEvent(QMouseEvent *event) override
-    {
-        const int index = m_pressed;
-        m_pressed = -1;
-        if (index >= 0 && picked && chipAt(event->pos()) == index) picked(index);
-    }
-
-private:
-    int chipAt(const QPoint &pos) const
-    {
-        for (int i = 0; i < shownCount(); i++) {
-            if (chipRect(i).contains(pos)) return i;
-        }
-        return -1;
-    }
-
-    int m_pressed {-1};
-    QPoint m_pressAt;
-
-    int gap() const { return KisModernStyle::space1; }
-    QRectF chipRect(int i) const { return QRectF(i * (m_chip + gap()), 0, m_chip, m_chip); }
-    /// How many chips fit
-    int shownCount() const { return qMin(int(m_colors.size()), (width() + gap()) / (m_chip + gap())); }
-
-    int m_chip;
-    QVector<QColor> m_colors;
-};
-
 } // namespace
 
 /// A small picture of a picker: the hues around a ring or down a strip, and the shape inside or beside them
@@ -1650,13 +1576,12 @@ const KoColorSpace *linearSpace()
 struct KisStudioColorPanel::Private
 {
     QPointer<KoCanvasBase> canvas;
-    /// The image whose colors the recent row shows (saved in its .kra)
+    /// The image that keeps the colors painted with (saved in its .kra)
     QPointer<KisDocument> document;
     QList<QMetaObject::Connection> canvasConnections;
 
     ColorPicker *picker {nullptr};
     NowBar *nowBar {nullptr};
-    Swatches *recentRow {nullptr};
     KisStudioGradientStrip *gradient {nullptr};
     /// The strip's own edit going to the canvas, not to be shown back to it
     bool applyingGradient {false};
@@ -1909,23 +1834,29 @@ struct KisStudioColorPanel::Private
         if (current.isValid()) readCoordinates(current);
         refresh();
     }
-
-    void updateRecent()
-    {
-        QVector<QColor> colors;
-        if (KisUniqueColorSet *history = document ? document->colorHistoryModel() : nullptr) {
-            for (int i = 0; i < history->size() && colors.size() < 12; i++) {
-                colors << history->color(i).toQColor();
-            }
-        }
-        recentRow->setColors(colors);
-    }
 };
 
 namespace {
 /// The config values of each HueLayout and PickerShape, in enum order
 const QStringList layoutNames = {QStringLiteral("ring"), QStringLiteral("strip")};
 const QStringList shapeNames = {QStringLiteral("triangle"), QStringLiteral("square"), QStringLiteral("oklch")};
+
+/// Holds the row of colors and the palette, and says when what shows in it changed
+class PaletteSlot : public QWidget
+{
+public:
+    std::function<void()> changed;
+
+    using QWidget::QWidget;
+
+protected:
+    bool event(QEvent *event) override
+    {
+        const bool taken = QWidget::event(event);
+        if (event->type() == QEvent::LayoutRequest && changed) changed();
+        return taken;
+    }
+};
 }
 
 KisStudioColorPanel::KisStudioColorPanel()
@@ -2028,27 +1959,6 @@ KisStudioColorPanel::KisStudioColorPanel()
     });
     layout->addLayout(row);
 
-    {
-        // the image's colors, shown when chosen: a palette below has a row of its own
-        auto *recentLine = new QWidget(contents);
-        auto *recentLayout = new QHBoxLayout(recentLine);
-        recentLayout->setContentsMargins(ColorPicker::knobRoom, KisModernStyle::space1, ColorPicker::knobRoom, 0);
-        d->recentRow = new Swatches(16, recentLine);
-        d->recentRow->setToolTip(i18nc("@info:tooltip", "Colors in this image"));
-        recentLayout->addWidget(d->recentRow);
-        layout->addWidget(recentLine);
-        const bool shown = KisConfig(true).readEntry<bool>("StudioColorRecent", false);
-        recentLine->setVisible(shown);
-        styles->addSeparator();
-        QAction *recentAction = styles->addAction(i18nc("@item:inmenu color panel, the colors painted with in this image", "Colors in this image"));
-        recentAction->setCheckable(true);
-        recentAction->setChecked(shown);
-        connect(recentAction, &QAction::toggled, recentLine, [recentLine](bool on) {
-            recentLine->setVisible(on);
-            KisConfig(false).writeEntry("StudioColorRecent", on);
-        });
-    }
-
     // the gradient, out where the colors are, edited in place
     d->gradient = new KisStudioGradientStrip(contents);
     d->gradient->setToolTip(i18nc("@info:tooltip the gradient strip", "Gradient\nClick: add a color\nDrag a stop off: remove it\nDouble-click a stop: current color"));
@@ -2133,21 +2043,22 @@ KisStudioColorPanel::KisStudioColorPanel()
     }
 
     {
-        // the palette panel's swatches, put here by the Studio (KisStudioPanelPages)
-        auto *paletteSlot = new QWidget(contents);
+        // the colors painted with and the palette, put here by the Studio (KisStudioPanelPages); they share the height with
+        // the picker while a palette shows
+        auto *paletteSlot = new PaletteSlot(contents);
         paletteSlot->setObjectName(QStringLiteral("studioPaletteSlot"));
         auto *slotLayout = new QVBoxLayout(paletteSlot);
-        slotLayout->setContentsMargins(0, 0, 0, 0);
-        layout->addWidget(paletteSlot, 1);
-        const bool shown = KisConfig(true).readEntry<bool>("StudioColorPalette", false);
-        paletteSlot->setVisible(shown);
-        QAction *paletteAction = styles->addAction(i18nc("@item:inmenu color panel, the palette's swatches", "Palette"));
-        paletteAction->setCheckable(true);
-        paletteAction->setChecked(shown);
-        connect(paletteAction, &QAction::toggled, paletteSlot, [paletteSlot](bool on) {
-            paletteSlot->setVisible(on);
-            KisConfig(false).writeEntry("StudioColorPalette", on);
-        });
+        // as wide as the bar above
+        slotLayout->setContentsMargins(ColorPicker::knobRoom, KisModernStyle::space1, ColorPicker::knobRoom, 0);
+        paletteSlot->changed = [layout, paletteSlot]() {
+            const int share = paletteSlot->layout()->expandingDirections() & Qt::Vertical ? 1 : 0;
+            // half of the height at most, and no more than all its swatches take
+            QLayoutItem *held = paletteSlot->layout()->itemAt(0);
+            const int full = share && held && held->widget() ? held->widget()->property("fullHeight").toInt() : 0;
+            paletteSlot->setMaximumHeight(full > 0 ? full + paletteSlot->layout()->contentsMargins().top() : QWIDGETSIZE_MAX);
+            if (layout->stretch(layout->indexOf(paletteSlot)) != share) layout->setStretchFactor(paletteSlot, share);
+        };
+        layout->addWidget(paletteSlot);
     }
 
     setWidget(contents);
@@ -2190,12 +2101,6 @@ KisStudioColorPanel::KisStudioColorPanel()
         const KoColor left = d->currentColor;
         d->setColor(*d->previous);
         d->canvas->resourceManager()->setBackgroundColor(left);
-    };
-    d->recentRow->picked = [this](int index) {
-        KisUniqueColorSet *history = d->document ? d->document->colorHistoryModel() : nullptr;
-        if (history && index < history->size()) {
-            d->setColor(history->color(index));
-        }
     };
     connect(d->hex, &QLineEdit::editingFinished, this, [this]() {
         // focus leaving the field is not an edit
@@ -2432,11 +2337,6 @@ void KisStudioColorPanel::setCanvas(KoCanvasBase *canvas)
     d->document = kisCanvas && kisCanvas->imageView() ? kisCanvas->imageView()->document() : nullptr;
     KisUniqueColorSet *history = d->document ? d->document->colorHistoryModel() : nullptr;
     if (history && kisCanvas->viewManager()) {
-        auto changed = [this]() { d->updateRecent(); };
-        d->canvasConnections << connect(history, &KisUniqueColorSet::sigReset, this, changed);
-        d->canvasConnections << connect(history, &KisUniqueColorSet::sigColorAdded, this, changed);
-        d->canvasConnections << connect(history, &KisUniqueColorSet::sigColorMoved, this, changed);
-        d->canvasConnections << connect(history, &KisUniqueColorSet::sigColorRemoved, this, changed);
         KisCanvasResourceProvider *provider = kisCanvas->viewManager()->canvasResourceProvider();
         // the gradient in use, its colors that follow the current ones as they are now
         auto showGradient = [this, canvas](KoAbstractGradientSP gradient) {
@@ -2451,7 +2351,6 @@ void KisStudioColorPanel::setCanvas(KoCanvasBase *canvas)
             d->document->colorHistoryModel()->addColor(color);
         });
     }
-    d->updateRecent();
 }
 
 void KisStudioColorPanel::unsetCanvas()

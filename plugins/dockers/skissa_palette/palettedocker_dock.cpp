@@ -14,7 +14,6 @@
 #include <QDragEnterEvent>
 #include <QMessageBox>
 #include <QSaveFile>
-#include <QHBoxLayout>
 #include <QHelpEvent>
 #include <QLineEdit>
 #include <QScrollArea>
@@ -28,6 +27,7 @@
 #include <QVBoxLayout>
 #include <QWheelEvent>
 
+#include <algorithm>
 #include <functional>
 
 #include <kundo2magicstring.h>
@@ -41,7 +41,6 @@
 #include <kis_config.h>
 #include <KisSettingsRegistry.h>
 #include <kis_canvas_resource_provider.h>
-#include <kis_node_manager.h>
 #include <KisMainWindow.h>
 #include <KisViewManager.h>
 #include <kis_display_color_converter.h>
@@ -54,6 +53,8 @@
 #include <KisStudioItems.h>
 
 #include <KoColorSpaceRegistry.h>
+#include <KoCompositeOpRegistry.h>
+#include <KisUniqueColorSet.h>
 #include <kis_image.h>
 #include <kis_node.h>
 #include <KisPaletteModel.h>
@@ -74,6 +75,10 @@ const QString swatchMimeType = QStringLiteral("application/x-krita-palette-swatc
 const QString recentMimeType = QStringLiteral("application/x-krita-recent-color");
 const QString recentKey = QStringLiteral("StudioRecentColors");
 constexpr int recentKept = 24;
+/// More than a row holds
+constexpr int imageColorsShown = 64;
+/// Whether a palette is shown under the row
+const QString shownKey = QStringLiteral("StudioColorPalette");
 
 bool isOccupied(const QModelIndex &index)
 {
@@ -102,27 +107,33 @@ QPixmap swatchPixmap(const QColor &color, int size, qreal radius, qreal dpr)
     return pixmap;
 }
 
-/// A swatch's shape: a squircle, or round for a drop of paint (the colors painted with, as on the rail)
-QPainterPath swatchShape(const QRectF &rect, qreal radius, bool round)
+/// The room around a swatch in its place
+constexpr int swatchInset = 1;
+
+/// Where a swatch goes in a row of \p across swatches, their outer edges at the row's own; where the width doesn't
+/// divide, some are a pixel wider
+QRect swatchPlace(int column, int across, int width, int y, int height)
 {
-    if (!round) return KisModernStyle::squircle(rect, radius);
-    QPainterPath path;
-    const qreal side = qMin(rect.width(), rect.height());
-    path.addEllipse(QRectF(rect.center() - QPointF(side, side) / 2, QSizeF(side, side)));
-    return path;
+    const int span = width + 2 * swatchInset;
+    const int left = qRound(qreal(column) * span / across);
+    return QRect(left - swatchInset, y, qRound(qreal(column + 1) * span / across) - left, height);
+}
+
+qreal swatchRadius(int cell)
+{
+    return qMin<qreal>(KisModernStyle::tileRadius, cell / 4.0);
 }
 
 /// A swatch's color, edged faintly so white and pale colors keep their shape on light glass, with a ring that reads
 /// on any color when it is the one painted with, or an outline when pointed at
-void paintSwatch(QPainter &painter, const QRectF &rect, qreal radius, const QColor &color, bool current, bool hovered, const QColor &ink,
-                 bool round = false)
+void paintSwatch(QPainter &painter, const QRectF &rect, qreal radius, const QColor &color, bool current, bool hovered, const QColor &ink)
 {
     painter.setPen(Qt::NoPen);
     painter.setBrush(color);
-    painter.drawPath(swatchShape(rect, radius, round));
+    painter.drawPath(KisModernStyle::squircle(rect, radius));
     painter.setBrush(Qt::NoBrush);
     if (current) {
-        const QPainterPath ring = swatchShape(rect.adjusted(1.5, 1.5, -1.5, -1.5), radius, round);
+        const QPainterPath ring = KisModernStyle::squircle(rect.adjusted(1.5, 1.5, -1.5, -1.5), radius);
         painter.setPen(QPen(QColor(0, 0, 0, 170), 3));
         painter.drawPath(ring);
         painter.setPen(QPen(Qt::white, 1.5));
@@ -131,7 +142,7 @@ void paintSwatch(QPainter &painter, const QRectF &rect, qreal radius, const QCol
         QColor outline = ink;
         outline.setAlphaF(hovered ? 0.6 : 0.12);
         painter.setPen(QPen(outline, 1));
-        painter.drawPath(swatchShape(rect.adjusted(0.5, 0.5, -0.5, -0.5), radius, round));
+        painter.drawPath(KisModernStyle::squircle(rect.adjusted(0.5, 0.5, -0.5, -0.5), radius));
     }
 }
 
@@ -156,6 +167,8 @@ public:
     std::function<void(const QModelIndex &from, const QModelIndex &to)> moved;
     std::function<void(const QModelIndex &)> draggedOff;
     std::function<bool()> editable;
+    /// Other swatches side by side than before
+    std::function<void()> resized;
     /// A recent color (\p recent in \p source's row) dropped on an empty slot, or after the last swatch (an invalid slot: a new row)
     std::function<void(QObject *source, int recent, const QColor &color, const QModelIndex &slot)> recentDropped;
 
@@ -185,7 +198,40 @@ public:
         update();
     }
 
+    /// How many swatches go side by side: the palette's, or without one as many as last turned to
+    int across(int width) const
+    {
+        const int columns = isHidden() || !m_model->colorSet() ? 0 : m_model->columnCount();
+        if (columns > 0) return acrossFor(columns);
+        const int size = KisConfig(true).readEntry<int>(swatchSizeKey, defaultSwatch);
+        return qBound(1, qRound(qreal(width) / qMax(size, smallestSwatch)), qMax(1, width / smallestSwatch));
+    }
+
+    int fullHeight() const { return m_contentHeight; }
+
+    /// \p steps fewer side by side, larger
+    void resizeSwatches(int steps, int width)
+    {
+        const int now = across(width) - steps;
+        if (steps == 0 || now < 1 || width / now < smallestSwatch) return;
+        const bool palette = !isHidden() && m_model->colorSet();
+        KisSettingsRegistry::writeLater(palette ? sizeKey() : swatchSizeKey, qRound(qreal(width) / now));
+        if (palette) {
+            m_across = now;
+            m_acrossWidth = width;
+            relayout();
+        } else if (resized) {
+            resized();
+        }
+    }
+
     void relayout()
+    {
+        arrange();
+        if (resized) resized();
+    }
+
+    void arrange()
     {
         m_cells.clear();
         m_headers.clear();
@@ -198,12 +244,11 @@ public:
             update();
             return;
         }
-        // across the whole panel, edge to edge: where the width doesn't divide, some swatches are a pixel wider
+        // across the whole panel, edge to edge
         const int across = acrossFor(columns);
         m_cell = qMax(4, qRound(qreal(width()) / across));
         auto place = [this, across](int column, int y) {
-            const int left = qRound(qreal(column) * width() / across);
-            return QRect(left, y, qRound(qreal(column + 1) * width() / across) - left, m_cell);
+            return swatchPlace(column, across, width(), y, m_cell);
         };
         // the palette's own rows, whole and side by side, where they fit across; else its colors one after another
         const bool rows = across % columns == 0;
@@ -330,7 +375,7 @@ protected:
         // empty places are only outlined: a fill read as a pale color on glass
         QColor empty = ink;
         empty.setAlphaF(0.08);
-        const qreal radius = qMin<qreal>(KisModernStyle::tileRadius, m_cell / 4.0);
+        const qreal radius = swatchRadius(m_cell);
         Q_FOREACH (const Cell &cell, m_cells) {
             if (!cell.rect.intersects(exposed)) continue;
             const QRectF rect = QRectF(cell.rect).adjusted(1, 1, -1, -1);
@@ -374,15 +419,7 @@ protected:
     void wheelEvent(QWheelEvent *event) override
     {
         if (event->modifiers() & Qt::ControlModifier) {
-            const int columns = m_model->colorSet() ? m_model->columnCount() : 0;
-            const int steps = columns > 0 ? KisModernStyle::wheelSteps(event, this) : 0;
-            const int across = steps ? acrossFor(columns) - steps : 0;
-            if (across >= 1 && width() / across >= smallestSwatch) {
-                KisSettingsRegistry::writeLater(sizeKey(), qRound(qreal(width()) / across));
-                m_across = across;
-                m_acrossWidth = width();
-                relayout();
-            }
+            resizeSwatches(KisModernStyle::wheelSteps(event, this), width());
             event->accept();
             return;
         }
@@ -672,12 +709,41 @@ private:
     QColor m_dropColor;
 };
 
-/// The colors last painted with (or on the layer), newest first, as small drops beside the palette's name; dragged into the palette to keep one
+/// The colors painted with, newest first, in one row of swatches of the palette's size, with buttons at its end; dragged
+/// into the palette to keep one
 class RecentStrip : public QWidget
 {
 public:
     std::function<void(int index)> picked;
     std::function<void(int index, QWidget *anchor)> cardRequested;
+    /// How many go side by side in a width
+    std::function<int(int width)> across;
+    /// Ctrl and the wheel turned
+    std::function<void(int steps, int width)> turned;
+
+    /// The buttons at the row's end, first to last
+    void setButtons(const QVector<QToolButton *> &buttons)
+    {
+        m_buttons = buttons;
+        fit();
+    }
+
+    /// The swatches' size and the buttons' places, after either changed
+    void fit()
+    {
+        m_across = across ? qMax(1, across(width())) : 1;
+        // a palette of a few huge swatches leaves this a row
+        m_across = qMax(m_across, width() / largestCell);
+        m_cell = qMax(4, qRound(qreal(width()) / m_across));
+        setFixedHeight(qMax(m_cell, buttonSide));
+        m_room = width() + swatchInset;
+        for (int i = m_buttons.size() - 1; i >= 0; i--) {
+            if (m_buttons[i]->isHidden()) continue;
+            m_buttons[i]->setGeometry(m_room - buttonSide - swatchInset, (height() - buttonSide) / 2, buttonSide, buttonSide);
+            m_room -= buttonSide;
+        }
+        update();
+    }
 
     explicit RecentStrip(QWidget *parent) : QWidget(parent)
     {
@@ -699,23 +765,25 @@ public:
     }
 
 protected:
-    void fit()
+    QRect placeOf(int index) const
     {
-        setFixedHeight(m_cell);
-        update();
+        return swatchPlace(index, m_across, width(), (height() - m_cell) / 2, m_cell);
     }
 
-    /// As many as fit
+    /// As many as fit before the buttons
     int shown() const
     {
-        return qMin(int(m_colors.size()), width() / m_cell);
+        int count = 0;
+        while (count < m_colors.size() && placeOf(count).right() < m_room) count++;
+        return count;
     }
 
     int indexAt(const QPoint &pos) const
     {
-        if (pos.y() < 0 || pos.y() >= m_cell || pos.x() < 0) return -1;
-        const int i = pos.x() / m_cell;
-        return i < shown() ? i : -1;
+        for (int i = shown() - 1; i >= 0; i--) {
+            if (placeOf(i).contains(pos)) return i;
+        }
+        return -1;
     }
 
     void paintEvent(QPaintEvent *) override
@@ -723,16 +791,25 @@ protected:
         QPainter painter(this);
         painter.setRenderHint(QPainter::Antialiasing, true);
         const QColor ink = palette().color(QPalette::WindowText);
-        const qreal inset = KisModernStyle::hairline;
-        for (int i = 0; i < shown(); i++) {
-            const QRectF rect = QRectF(i * m_cell, 0, m_cell, m_cell).adjusted(inset, inset, -inset, -inset);
-            paintSwatch(painter, rect, 0, m_colors[i], m_colors[i].rgb() == m_current, i == m_hover, ink, true);
+        for (int i = 0, count = shown(); i < count; i++) {
+            const QRectF rect = QRectF(placeOf(i)).adjusted(swatchInset, swatchInset, -swatchInset, -swatchInset);
+            paintSwatch(painter, rect, swatchRadius(m_cell), m_colors[i], m_colors[i].rgb() == m_current, i == m_hover, ink);
         }
     }
 
     void resizeEvent(QResizeEvent *) override
     {
-        update();
+        fit();
+    }
+
+    void wheelEvent(QWheelEvent *event) override
+    {
+        if (!(event->modifiers() & Qt::ControlModifier)) {
+            event->ignore();
+            return;
+        }
+        if (turned) turned(KisModernStyle::wheelSteps(event, this), width());
+        event->accept();
     }
 
     void mousePressEvent(QMouseEvent *event) override
@@ -781,7 +858,7 @@ protected:
         const int index = indexAt(event->pos());
         if (index < 0 || !cardRequested) return;
         auto *anchor = new QWidget(this);
-        anchor->setGeometry(index * m_cell, 0, m_cell, m_cell);
+        anchor->setGeometry(placeOf(index));
         cardRequested(index, anchor);
         anchor->deleteLater();
     }
@@ -793,8 +870,15 @@ protected:
     }
 
 private:
+    static constexpr int buttonSide = 20;
+    static constexpr int largestCell = 40;
+
     QVector<QColor> m_colors;
-    int m_cell {KisModernStyle::space4};
+    QVector<QToolButton *> m_buttons;
+    int m_across {1};
+    int m_cell {defaultSwatch};
+    /// Where the buttons begin
+    int m_room {0};
     int m_hover {-1};
     int m_press {-1};
     QPoint m_pressPos;
@@ -916,7 +1000,7 @@ private:
             for (int i = 0; i < m_list->m_shown.size(); i++) {
                 const Entry &entry = m_list->m_shown[i];
                 const QRectF row(0, i * tall, width(), tall);
-                const bool current = m_list->m_current && samePalette(entry.set, m_list->m_current);
+                const bool current = entry.set ? samePalette(entry.set, m_list->m_current) : !m_list->m_current;
                 if (current || i == m_hover) {
                     // the ink at low alpha: on glass the base color selectedRow() mixes from is see-through
                     QColor ground = ink;
@@ -926,7 +1010,8 @@ private:
                 const QRectF inside = row.adjusted(KisModernStyle::space2, KisModernStyle::space2, -KisModernStyle::space2, -KisModernStyle::space2);
                 painter.setPen(ink);
                 const QRectF name(inside.left(), inside.top(), inside.width(), fontMetrics().height());
-                painter.drawText(name, Qt::AlignLeft | Qt::AlignVCenter, fontMetrics().elidedText(entry.set->name(), Qt::ElideMiddle, int(name.width())));
+                const QString text = entry.set ? entry.set->name() : i18nc("@item no palette is shown", "None");
+                painter.drawText(name, Qt::AlignLeft | Qt::AlignVCenter, fontMetrics().elidedText(text, Qt::ElideMiddle, int(name.width())));
                 paintStrip(painter, QRectF(inside.left(), inside.bottom() - stripHeight, inside.width(), stripHeight), entry.colors, ink);
             }
         }
@@ -962,7 +1047,7 @@ private:
         {
             event->accept();
             const int index = indexAt(mapFromGlobal(event->globalPos()));
-            if (index < 0 || !m_list->cardRequested) return;
+            if (index < 0 || !m_list->cardRequested || !m_list->m_shown[index].set) return;
             auto *anchor = new QWidget(this);
             anchor->setGeometry(0, index * rowHeight(), width(), rowHeight());
             m_list->cardRequested(m_list->m_shown[index].set, anchor);
@@ -1017,6 +1102,8 @@ private:
         m_actions->setChips(chips);
 
         m_all.clear();
+        // first of all, none
+        m_all << Entry();
         KisResourceModel model(ResourceType::Palettes);
         for (int row = 0; row < model.rowCount(); row++) {
             KoColorSetSP set = model.resourceForIndex(model.index(row, 0)).dynamicCast<KoColorSet>();
@@ -1038,7 +1125,7 @@ private:
         m_shown.clear();
         const QString words = m_filter->text().trimmed();
         Q_FOREACH (const Entry &entry, m_all) {
-            if (words.isEmpty() || entry.set->name().contains(words, Qt::CaseInsensitive)) m_shown << entry;
+            if (words.isEmpty() || (entry.set && entry.set->name().contains(words, Qt::CaseInsensitive))) m_shown << entry;
         }
         const int tall = m_rows->rowHeight();
         m_rows->setFixedHeight(tall * m_shown.size());
@@ -1069,23 +1156,19 @@ PaletteDockerDock::PaletteDockerDock( )
     layout->setContentsMargins(6, 0, 6, 4);
     layout->setSpacing(KisModernStyle::space1);
 
-    // one line: the name, which opens the other palettes; the colors last used; undo and redo while there is something to undo
-    auto *header = new QHBoxLayout();
-    header->setContentsMargins(0, 0, 0, 0);
-    header->setSpacing(2);
-    m_paletteButton = new KisPopupButton(mainWidget);
-    m_paletteButton->setToolButtonStyle(Qt::ToolButtonTextOnly);
+    // one row: the colors painted with; at its end undo and redo while there is something to undo, and the palettes
+    m_recentStrip = new RecentStrip(mainWidget);
+    m_paletteButton = new KisPopupButton(m_recentStrip);
     m_paletteButton->setAutoRaise(true);
+    m_paletteButton->setFocusPolicy(Qt::NoFocus);
+    m_paletteButton->setIcon(KisIconUtils::loadIcon(QStringLiteral("studio_palette")));
+    m_paletteButton->setIconSize(QSize(16, 16));
     m_paletteButton->setArrowVisible(false);
     m_paletteButton->setPopupWidget(m_paletteList);
     m_paletteButton->setContextMenuPolicy(Qt::CustomContextMenu);
     connect(m_paletteButton, &QWidget::customContextMenuRequested, this, [this]() { showPaletteCard(m_currentColorSet, m_paletteButton); });
-    header->addWidget(m_paletteButton);
-    header->addSpacing(KisModernStyle::space2);
-    m_recentStrip = new RecentStrip(mainWidget);
-    header->addWidget(m_recentStrip, 1, Qt::AlignVCenter);
-    auto smallButton = [mainWidget](const char *icon, const QString &toolTip) {
-        auto *button = new QToolButton(mainWidget);
+    auto smallButton = [this](const char *icon, const QString &toolTip) {
+        auto *button = new QToolButton(m_recentStrip);
         button->setAutoRaise(true);
         button->setFocusPolicy(Qt::NoFocus);
         button->setIcon(KisIconUtils::loadIcon(QLatin1String(icon)));
@@ -1104,14 +1187,24 @@ PaletteDockerDock::PaletteDockerDock( )
         if (m_currentColorSet) m_currentColorSet->undoStack()->redo();
         updateHeader();
     });
-    header->addWidget(m_undo);
-    header->addWidget(m_redo);
-    layout->addLayout(header);
+    layout->addWidget(m_recentStrip);
 
     m_recentStrip->picked = [this](int index) { pickRecent(index); };
     m_recentStrip->cardRequested = [this](int index, QWidget *anchor) { showRecentCard(index, anchor); };
 
     m_grid = new PaletteGrid(m_model, mainWidget);
+    m_grid->hide();
+    m_grid->resized = [this, mainWidget]() {
+        m_recentStrip->fit();
+        // for the color panel: what showing every swatch takes
+        const int full = m_recentStrip->height() + mainWidget->layout()->spacing() + m_grid->fullHeight();
+        if (mainWidget->property("fullHeight").toInt() == full) return;
+        mainWidget->setProperty("fullHeight", full);
+        mainWidget->updateGeometry();
+    };
+    m_recentStrip->across = [this](int width) { return m_grid->across(width); };
+    m_recentStrip->turned = [this](int steps, int width) { m_grid->resizeSwatches(steps, width); };
+    m_recentStrip->setButtons({m_undo, m_redo, m_paletteButton});
     m_grid->recentDropped = [this](QObject *source, int recent, const QColor &color, const QModelIndex &slot) {
         // from another window's row: the color the drag carries
         if (source == m_recentStrip && recent >= 0 && recent < m_shownRecent.size()) {
@@ -1135,7 +1228,7 @@ PaletteDockerDock::PaletteDockerDock( )
     // one picked: the list is done
     m_paletteList->picked = [this](KoColorSetSP palette) {
         m_paletteButton->hidePopupWidget();
-        slotSetColorSet(palette);
+        choosePalette(palette);
     };
     m_paletteList->cardRequested = [this](KoColorSetSP palette, QWidget *anchor) { showPaletteCard(palette, anchor); };
     m_paletteList->newRequested = [this]() {
@@ -1162,9 +1255,12 @@ PaletteDockerDock::PaletteDockerDock( )
     updateRecentStrip();
 
     KisConfig cfg(true);
-    KoColorSetSP defaultPalette = m_rServer->resource("", "", cfg.defaultPalette());
-    if (defaultPalette) {
-        slotSetColorSet(defaultPalette);
+    // in the Studio none shows until one is chosen
+    if (cfg.readEntry<bool>(shownKey, !cfg.readEntry<bool>("StudioLayoutActive", true))) {
+        KoColorSetSP defaultPalette = m_rServer->resource("", "", cfg.defaultPalette());
+        if (defaultPalette) {
+            slotSetColorSet(defaultPalette);
+        }
     }
     updateHeader();
 
@@ -1189,9 +1285,7 @@ void PaletteDockerDock::setViewManager(KisViewManager* kisview)
     m_resourceProvider = kisview->canvasResourceProvider();
     connect(m_resourceProvider, SIGNAL(sigFGColorChanged(KoColor)),
             this, SLOT(slotFGColorResourceChanged(KoColor)));
-    connect(m_resourceProvider, &KisCanvasResourceProvider::sigFGColorUsed, this, &PaletteDockerDock::slotColorUsed);
-    // another layer: its colors
-    connect(kisview->nodeManager(), &KisNodeManager::sigNodeActivated, this, [this]() { updateRecentStrip(); });
+    connect(m_resourceProvider, &KisCanvasResourceProvider::sigFGColorPainted, this, &PaletteDockerDock::slotColorUsed);
 }
 
 void PaletteDockerDock::unsetResourceServer()
@@ -1238,7 +1332,7 @@ void PaletteDockerDock::addPalette(const QVector<QColor> &colors)
     palette->undoStack()->clear();
     palette->setFilename(name.split(QLatin1Char(' ')).join(QLatin1Char('_')) + palette->defaultFileExtension());
     if (KisResourceUserOperations::addResourceWithUserInput(this, palette)) {
-        slotSetColorSet(palette);
+        choosePalette(palette);
     }
 }
 
@@ -1257,7 +1351,7 @@ void PaletteDockerDock::slotImportPalette()
 {
     KoColorSetSP palette = m_paletteEditor->importPalette();
     if (palette) {
-        slotSetColorSet(palette);
+        choosePalette(palette);
     }
 }
 
@@ -1291,6 +1385,15 @@ void PaletteDockerDock::setCanvas(KoCanvasBase *canvas)
 
     if (m_view && m_view->document()) {
         m_activeDocument = m_view->document();
+        Q_FOREACH (const QMetaObject::Connection &connection, m_historyConnections) disconnect(connection);
+        m_historyConnections.clear();
+        if (KisUniqueColorSet *history = m_activeDocument->colorHistoryModel()) {
+            auto changed = [this]() { updateRecentStrip(); };
+            m_historyConnections << connect(history, &KisUniqueColorSet::sigReset, this, changed);
+            m_historyConnections << connect(history, &KisUniqueColorSet::sigColorAdded, this, changed);
+            m_historyConnections << connect(history, &KisUniqueColorSet::sigColorMoved, this, changed);
+            m_historyConnections << connect(history, &KisUniqueColorSet::sigColorRemoved, this, changed);
+        }
         m_paletteEditor->setView(m_view);
     }
     if (m_resourceProvider) {
@@ -1314,6 +1417,12 @@ void PaletteDockerDock::unsetCanvas()
     if (!m_currentColorSet) {
         slotSetColorSet(0);
     }
+}
+
+void PaletteDockerDock::choosePalette(KoColorSetSP palette)
+{
+    KisConfig(false).writeEntry(shownKey, bool(palette));
+    slotSetColorSet(palette);
 }
 
 void PaletteDockerDock::slotSetColorSet(KoColorSetSP colorSet)
@@ -1375,14 +1484,13 @@ void PaletteDockerDock::updateHeader()
     if (m_currentColorSet) {
         // an unsaved palette is saved when Krita closes; a document's one with the document
         const bool unsaved = m_paletteEditor->isModified() && isGlobal();
-        const QString name = fontMetrics().elidedText(m_currentColorSet->name(), Qt::ElideMiddle, 120);
-        m_paletteButton->setText(unsaved ? name + QStringLiteral(" •") : name);
-        m_paletteButton->setToolTip(unsaved ? i18nc("@info:tooltip", "Unsaved changes") : QString());
+        const QString name = m_currentColorSet->name();
+        m_paletteButton->setToolTip(unsaved ? name + QLatin1Char('\n') + i18nc("@info:tooltip", "Unsaved changes") : name);
     } else {
-        m_paletteButton->setText(i18nc("@action:button choose a palette", "Palettes"));
-        m_paletteButton->setToolTip(i18nc("@info:tooltip", "Choose a palette"));
+        m_paletteButton->setToolTip(i18nc("@info:tooltip", "Palette"));
     }
 
+    m_grid->setVisible(m_currentColorSet);
     const bool editable = canEdit();
     KUndo2Stack *stack = m_currentColorSet ? m_currentColorSet->undoStack() : nullptr;
     m_undo->setVisible(editable && stack && stack->canUndo());
@@ -1562,6 +1670,8 @@ void PaletteDockerDock::slotFGColorResourceChanged(const KoColor &color)
 
 void PaletteDockerDock::slotColorUsed(const KoColor &color)
 {
+    // erasing doesn't use the color
+    if (m_resourceProvider && (m_resourceProvider->eraserMode() || m_resourceProvider->currentCompositeOp() == COMPOSITE_ERASE)) return;
     // newest first, each once
     const QRgb rgba = color.toQColor().rgba();
     for (int i = 0; i < m_recent.size(); i++) {
@@ -1589,8 +1699,17 @@ void PaletteDockerDock::updateRecentStrip()
 {
     m_shownRecent.clear();
     QVector<QColor> colors;
-    Q_FOREACH (const KoColor &color, m_recent) colors << color.toQColor();
-    m_shownRecent = m_recent;
+    auto add = [this, &colors](const KoColor &color) {
+        const QColor shown = color.toQColor();
+        if (colors.contains(shown)) return;
+        m_shownRecent << color;
+        colors << shown;
+    };
+    // the image's own first, kept in its file, then those painted with in others
+    if (KisUniqueColorSet *history = m_activeDocument ? m_activeDocument->colorHistoryModel() : nullptr) {
+        for (int i = 0; i < history->size() && colors.size() < imageColorsShown; i++) add(history->color(i));
+    }
+    Q_FOREACH (const KoColor &color, m_recent) add(color);
     m_recentStrip->setColors(colors);
 }
 
@@ -1616,11 +1735,13 @@ void PaletteDockerDock::showRecentCard(int index, QWidget *anchor)
                           [this, color]() { addColor(color, QModelIndex()); }});
     }
     card->addCommand({KisIconUtils::loadIcon(QStringLiteral("edit-delete")), i18nc("@info:tooltip", "Forget it"), [this, color]() {
-                          for (int i = 0; i < m_recent.size(); i++) {
-                              if (m_recent[i].toQColor().rgba() == color.toQColor().rgba()) {
-                                  m_recent.removeAt(i);
-                                  break;
-                              }
+                          const QRgb rgba = color.toQColor().rgba();
+                          auto same = [rgba](const KoColor &other) { return other.toQColor().rgba() == rgba; };
+                          m_recent.erase(std::remove_if(m_recent.begin(), m_recent.end(), same), m_recent.end());
+                          if (KisUniqueColorSet *history = m_activeDocument ? m_activeDocument->colorHistoryModel() : nullptr) {
+                              QList<KoColor> kept = history->colorList();
+                              kept.erase(std::remove_if(kept.begin(), kept.end(), same), kept.end());
+                              if (kept.size() < history->size()) history->setColorList(kept);
                           }
                           saveRecent();
                           updateRecentStrip();

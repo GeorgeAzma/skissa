@@ -33,7 +33,7 @@ class RecentStrip;
 class QToolButton;
 
 /**
- * The palette's swatches across the panel's width, under its name and the colors last painted with. A swatch is
+ * One row of the colors painted with, a button for the palettes at its end; the chosen palette's swatches under it. A swatch is
  * dragged to move it, off the panel to remove it; its card (right click) edits it; "+" adds the current color.
  */
 class PaletteDockerDock : public QDockWidget, public KisMainwindowObserver, public KoResourceServerObserver<KoColorSet>
@@ -77,6 +77,8 @@ private:
     void pickSwatch(const QModelIndex &index);
     /// In \p emptySlot, or a new row under the first group when it is invalid
     void addColor(const KoColor &color, const QModelIndex &emptySlot);
+    /// \p palette picked by the user, or none, which then stays so
+    void choosePalette(KoColorSetSP palette);
     void updateRecentStrip();
     void saveRecent();
     void pickRecent(int index);
@@ -94,7 +96,7 @@ private /* member variables */:
     RecentStrip *m_recentStrip {nullptr};
     /// The colors last painted with, newest first
     QVector<KoColor> m_recent;
-    /// What the row shows: the active layer's colors, or the recent ones
+    /// What the row shows: the image's colors, then the other recent ones
     QVector<KoColor> m_shownRecent;
     /// Not written to the config after every stroke
     QTimer m_recentSave;
@@ -112,6 +114,8 @@ private /* member variables */:
     QScopedPointer<KisPaletteEditor> m_paletteEditor;
     /// To the current palette's undo stack
     QList<QMetaObject::Connection> m_paletteConnections;
+    /// To the image's color history
+    QList<QMetaObject::Connection> m_historyConnections;
 
     bool m_colorSelfUpdate {false};
 };

@@ -2,18 +2,13 @@
 
 Only what is still open, grouped by area; finished items live in git history and the area docs. Tick an item when it is done and say what changed in its area doc; ticked items are cleared out from time to time. The owner has Clip Studio Paint EX until about March 2027: look at its features and UI when useful.
 
-## Colors: one pair, one row (owner, Dec 24; build, then release)
-
-- [ ] One pair of colors everywhere: the current and the last. The color bar and the rail's chip show different second colors now (last and background). Swapping by clicking "near the middle/intersection of the two colors" is asked for: a press on the last half already swaps, so make the whole meeting place do it too, if it stays clear of the hex field, the eyedropper and the menu. The swap key does the same. Krita's background color stays underneath for what needs it (gradients, brushes that mix the two), and files and presets keep working.
-- [ ] The two swatches leave the tool rail by default; they stay an item that can be added (for painting with the color panel closed), showing the same pair. An arrangement someone changed by hand is left alone.
-- [ ] Color panel, under the bar: one row, the color history. At its end a palette picker, with no palette chosen by default; choosing one adds its rows below, choosing none takes them away. No "Palette" text: "the palette text + colors do look a little ugly". It replaces the separate switches for the image's colors and the palette. History and palette swatches are one kind of swatch, one size, lined up with the picker's edges.
-
 ## Owner's list, Dec 24 (next; work top to bottom)
 
-- Color selector (Dec 24): only the picker and one bar of the color now and the last one; codes, eyedropper and the rest come with the pointer on the bar. The owner to say how it feels.
+- Color selector (Dec 24): only the picker and one bar of the color now and the last one; codes, eyedropper and the rest come with the pointer on the bar. One pair of colors everywhere and one row of the colors painted with, a palette under it when chosen (`small-systems.md`), tried by simulated input. The owner to say how it feels.
 - Groups (Dec 24): loose groups join at the side they touch, every item keeping its place, and go into a folded one. The owner to say whether it feels like lego now; tried by simulated drags only.
 - References: a real mouse drag of a file onto the panel is untested (the drop itself is, by a sent event).
 - [ ] One brush (owner's yes, Dec 24): no separate eraser and blending brush. Built: a brush's key held switches for that moment; the transparent color (`KisStudioClear.h`, `small-systems.md`) for brushes, shapes, Fill and gradients, on E as before. Left, once the owner says these two feel good: take the Paint, Blend and Erase buttons off the rail for one brush button (blenders are ordinary brushes in the list; a pinned brush then keeps the transparent color, as the list does), and the eraser off the top bar. Later: the transparent color dragged onto the picture to clear an area.
+- [ ] Erasing with Stay inside the lines on, begun on the layer's own paint, took nothing away (seen Dec 24 on a layer over a picture, by simulated pen): the area leaves the layer's own ink out, which is right for painting and wrong for erasing. Not looked into.
 - [ ] Fill, first click in an area whose outline has a small opening (a box, 3840 x 2400, nothing filled yet): it filled everything outside the lines, twice of two. With another area filled first, the same click kept to the box. Seen while testing Dec 24, not looked into.
 
 ## Owner's list, Dec 23 evening (work top to bottom; the owner's words kept)

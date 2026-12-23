@@ -464,7 +464,7 @@ std::function<void()> overviewPage(QDockWidget *dock, QWidget *content)
     };
 }
 
-/// The palette inside the color panel, under its picker
+/// The colors painted with and the palette inside the color panel, under its picker
 std::function<void()> colorPage(QDockWidget *dock)
 {
     QWidget *window = dock->window();
@@ -473,11 +473,16 @@ std::function<void()> colorPage(QDockWidget *dock)
     QWidget *slot = dock->findChild<QWidget *>(QStringLiteral("studioPaletteSlot"));
     if (!swatches || !slot || !slot->layout()) return {};
     slot->layout()->addWidget(swatches);
+    // the slot has the room around them
+    const QMargins own = swatches->layout() ? swatches->layout()->contentsMargins() : QMargins();
+    if (swatches->layout()) swatches->layout()->setContentsMargins(0, 0, 0, 0);
     swatches->show();
     QPointer<QDockWidget> theirs = palette;
     QPointer<QWidget> moved = swatches;
-    return [theirs, moved]() {
-        if (theirs && moved) theirs->setWidget(moved);
+    return [theirs, moved, own]() {
+        if (!theirs || !moved) return;
+        if (moved->layout()) moved->layout()->setContentsMargins(own);
+        theirs->setWidget(moved);
     };
 }
 
