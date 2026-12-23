@@ -5,6 +5,7 @@
  */
 
 #include "KisPasteActionFactories.h"
+#include "KisStudioTools.h"
 
 #include <kis_image_config.h>
 
@@ -247,6 +248,7 @@ void KisPasteActionFactory::run(Flags flags, KisViewManager *view)
         } else {
             view->nodeManager()->pasteLayersFromClipboard(preferredClipCenter);
         }
+        KisStudioTools::takeInHand(view);
 
         return;
     }

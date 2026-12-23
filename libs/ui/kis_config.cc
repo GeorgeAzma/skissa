@@ -2723,7 +2723,7 @@ void KisConfig::setAutoSmoothBezierCurves(bool value)
 
 bool KisConfig::activateTransformToolAfterPaste(bool defaultValue) const
 {
-    return defaultValue ? false : m_cfg.readEntry("activateTransformToolAfterPaste", false);
+    return defaultValue ? true : m_cfg.readEntry("activateTransformToolAfterPaste", true);
 }
 
 void KisConfig::setActivateTransformToolAfterPaste(bool value)

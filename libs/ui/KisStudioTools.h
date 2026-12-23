@@ -11,6 +11,7 @@
 #include "kritaui_export.h"
 
 class KisMainWindow;
+class KisViewManager;
 class KoToolManager;
 class QWidget;
 
@@ -25,6 +26,8 @@ KRITAUI_EXPORT QString activeToolId(KisMainWindow *window = nullptr);
 KRITAUI_EXPORT void switchTo(const QString &id, KisMainWindow *window = nullptr);
 /// Switches to the tool \p id in the middle of a stroke, which goes on in that tool
 KRITAUI_EXPORT void handOver(const QString &id);
+/// Opens Transform's box on the layers just pasted or dropped in
+KRITAUI_EXPORT void takeInHand(KisViewManager *manager);
 /// Whether a stroke is being handed over: the input keeps it running
 KRITAUI_EXPORT bool isHandingOver();
 /// A brush was picked to paint with: from a tool that doesn't paint (a selection, Move), to the brush tool

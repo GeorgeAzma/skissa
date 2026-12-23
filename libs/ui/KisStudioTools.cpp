@@ -5,6 +5,8 @@
  */
 #include "KisStudioTools.h"
 
+#include <QTimer>
+
 #include <KoToolManager.h>
 
 #include "KisMainWindow.h"
@@ -12,6 +14,10 @@
 #include "KisViewManager.h"
 #include "KisView.h"
 #include "kis_canvas2.h"
+#include "kis_config.h"
+#include "kis_image.h"
+#include "kis_selection.h"
+#include "kis_selection_manager.h"
 
 KoToolManager *KisStudioTools::manager(KisMainWindow *window)
 {
@@ -40,6 +46,15 @@ void KisStudioTools::handOver(const QString &id)
     handingOver = true;
     switchTo(id);
     handingOver = false;
+}
+
+void KisStudioTools::takeInHand(KisViewManager *manager)
+{
+    if (!manager || !manager->image() || !KisConfig(true).activateTransformToolAfterPaste()) return;
+    // the box goes round all of it, not round what is selected of it
+    if (manager->selection()) manager->selectionManager()->deselect();
+    manager->image()->waitForDone();
+    QTimer::singleShot(0, manager, &KisViewManager::slotActivateTransformTool);
 }
 
 bool KisStudioTools::isHandingOver()

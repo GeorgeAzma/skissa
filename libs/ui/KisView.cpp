@@ -15,6 +15,7 @@
 #include "KisStudioGroups.h"
 #include "KisStudioPatternDrag.h"
 #include "KisStudioSymbols.h"
+#include "KisStudioTools.h"
 #include <KisProfile.h>
 
 #include "KisView_p.h"
@@ -651,6 +652,7 @@ void KisView::dropEvent(QDropEvent *event)
                             ->viewManager()
                             ->imageManager()
                             ->importImage(localUrl);
+                        if (decided) KisStudioTools::takeInHand(viewManager());
                         this->activateWindow();
                         return;
                     }
@@ -680,6 +682,7 @@ void KisView::dropEvent(QDropEvent *event)
                     layer,
                     this->mainWindow()->viewManager()->activeNode()->parent(),
                     this->mainWindow()->viewManager()->activeNode());
+                if (decided) KisStudioTools::takeInHand(viewManager());
                 this->activateWindow();
                 return;
             }
