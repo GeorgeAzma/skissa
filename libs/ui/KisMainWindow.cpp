@@ -173,6 +173,7 @@
 #include "KisTouchMode.h"
 #include "KisStudioFind.h"
 #include "KisStudioHoldKeys.h"
+#include "KisStudioKeySets.h"
 #include "KisStudioRings.h"
 #include "KisStudioUndoPlace.h"
 #include "KisSettingsRegistry.h"
@@ -573,6 +574,7 @@ KisMainWindow::KisMainWindow(QUuid uuid)
     });
 
     createActions();
+    KisStudioKeySets::install(this);
 
     if (KisStudioLayout::isEnabledInConfig()) {
         d->studioLayout->setActive(true);

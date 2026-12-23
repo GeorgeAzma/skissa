@@ -701,6 +701,8 @@ QVector<Setting> describeAll()
         }
         // the ring the right button opens; empty: the main one
         all << text(KisStudioRings::rightClickKey(), QString(), i18nc("setting", "Right-click ring"), R::Fork | R::OwnNotice | R::Arranged);
+        // the keys of another program laid over the artist's own (KisStudioKeySets)
+        all << text(QStringLiteral("StudioKeySet"), QString(), i18nc("setting", "Keys like"), R::Fork | R::OwnNotice);
         // the colors given to tools, brushes and pins to find them at a glance (KisStudioTints), as JSON
         all << text(QStringLiteral("StudioItemTints"), QString(), i18nc("setting", "Item colors"), R::Fork | R::OwnNotice | R::Arranged);
         // the groups the pickers' items were arranged in (KisStudioPicker), as JSON; written here so Ctrl+Z takes them back

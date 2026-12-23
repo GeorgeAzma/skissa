@@ -36,6 +36,7 @@
 #include <KritaVersionWrapper.h>
 
 #include "KisSafeSave.h"
+#include "KisStudioKeySets.h"
 #include "KisSettingsRegistry.h"
 #include <KisResourceLocator.h>
 #include <KisResourceModel.h>
@@ -122,7 +123,22 @@ KSharedConfigPtr shortcutsFile()
     return KSharedConfig::openConfig(KisProfile::configFile(QStringLiteral("kritashortcutsrc")));
 }
 
-/// The arrangement here: {"kritarc": {group: {key: value}}, "shortcuts": {action: keys}}, the main group as "main"
+QJsonObject toObject(const QMap<QString, QString> &map)
+{
+    QJsonObject object;
+    for (auto it = map.constBegin(); it != map.constEnd(); ++it) object.insert(it.key(), it.value());
+    return object;
+}
+
+QMap<QString, QString> toMap(const QJsonObject &object)
+{
+    QMap<QString, QString> map;
+    for (auto it = object.constBegin(); it != object.constEnd(); ++it) map.insert(it.key(), it.value().toString());
+    return map;
+}
+
+/// The arrangement here: {"kritarc": {group: {key: value}}, "shortcuts": {action: keys}, "keySets": {set: {action: keys}}},
+/// the main group as "main"
 QJsonObject arrangement()
 {
     KSharedConfigPtr config = KSharedConfig::openConfig();
@@ -135,8 +151,14 @@ QJsonObject arrangement()
     }
     QJsonObject root;
     if (!kritarc.isEmpty()) root.insert(QStringLiteral("kritarc"), kritarc);
-    const QJsonObject shortcuts = entries(shortcutsFile()->group(QStringLiteral("Shortcuts")), true);
+    const QJsonObject shortcuts = toObject(KisStudioKeySets::ownKeys());
     if (!shortcuts.isEmpty()) root.insert(QStringLiteral("shortcuts"), shortcuts);
+    QJsonObject keySets;
+    Q_FOREACH (const QString &id, KisStudioKeySets::ids()) {
+        const QJsonObject changes = toObject(KisStudioKeySets::changes(id));
+        if (!changes.isEmpty()) keySets.insert(id, changes);
+    }
+    if (!keySets.isEmpty()) root.insert(QStringLiteral("keySets"), keySets);
     return root;
 }
 
@@ -286,12 +308,11 @@ bool applyArrangement(const QByteArray &data, QString *error)
     }
     if (!config->sync()) return fail(error, i18nc("@info", "The arrangement couldn't be saved."));
 
-    KSharedConfigPtr shortcuts = shortcutsFile();
-    shortcuts->deleteGroup(QStringLiteral("Shortcuts"));
-    KConfigGroup keyGroup = shortcuts->group(QStringLiteral("Shortcuts"));
-    const QJsonObject keyEntries = arranged.value(QStringLiteral("shortcuts")).toObject();
-    for (auto it = keyEntries.constBegin(); it != keyEntries.constEnd(); ++it) keyGroup.writeEntry(it.key(), it.value().toString());
-    if (!shortcuts->sync()) return fail(error, i18nc("@info", "The shortcuts couldn't be saved."));
+    QHash<QString, QMap<QString, QString>> keySets;
+    const QJsonObject changes = arranged.value(QStringLiteral("keySets")).toObject();
+    for (auto it = changes.constBegin(); it != changes.constEnd(); ++it) keySets.insert(it.key(), toMap(it.value().toObject()));
+    KisStudioKeySets::replace(toMap(arranged.value(QStringLiteral("shortcuts")).toObject()), keySets);
+    if (!shortcutsFile()->sync()) return fail(error, i18nc("@info", "The shortcuts couldn't be saved."));
     return true;
 }
 

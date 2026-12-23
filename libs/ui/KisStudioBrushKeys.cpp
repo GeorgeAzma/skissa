@@ -19,6 +19,7 @@
 #include "KisMainWindow.h"
 #include "KisSettingsRegistry.h"
 #include "KisStudioBrushPicker.h"
+#include "KisStudioKeySets.h"
 #include "widgets/KisStudioPopup.h"
 
 namespace
@@ -84,7 +85,7 @@ void KisStudioBrushKeys::install(KisMainWindow *window)
         const QJsonObject all = keys();
         for (auto it = all.constBegin(); it != all.constEnd(); ++it) {
             const QKeySequence sequence(it.value().toString(), QKeySequence::PortableText);
-            if (sequence.isEmpty()) continue;
+            if (sequence.isEmpty() || KisStudioKeySets::takes(sequence)) continue;
             auto *action = new QAction(KisStudioBrushPicker::title(it.key()), guarded);
             action->setObjectName(QStringLiteral("studio_brush_key"));
             action->setShortcut(sequence);
@@ -98,7 +99,7 @@ void KisStudioBrushKeys::install(KisMainWindow *window)
     };
     apply();
     QObject::connect(KisSettingsRegistry::instance(), &KisSettingsRegistry::valueChanged, window, [apply](const QString &id) {
-        if (id == key()) apply();
+        if (id == key() || id == KisStudioKeySets::settingKey()) apply();
     });
 }
 

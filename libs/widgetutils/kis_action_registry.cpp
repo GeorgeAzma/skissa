@@ -460,10 +460,7 @@ void KisActionRegistry::Private::loadCustomShortcuts(QString filename)
     const KConfigGroup localShortcuts(KSharedConfig::openConfig(filename),
                                       QStringLiteral("Shortcuts"));
 
-    if (!localShortcuts.exists()) {
-        return;
-    }
-
+    // without any, those there were are dropped
     // Distinguish between two "null" states for custom shortcuts.
     for (auto i = actionInfoList.begin(); i != actionInfoList.end(); ++i) {
         if (localShortcuts.hasKey(i.key())) {

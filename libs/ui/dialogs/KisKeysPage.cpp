@@ -52,6 +52,7 @@
 #include "KisPart.h"
 #include "KisStudioFind.h"
 #include "KisStudioItemCard.h"
+#include "KisStudioKeySets.h"
 #include "KisStudioMouseKeys.h"
 #include "KisStudioTips.h"
 #include "KisTouchMode.h"
@@ -602,16 +603,14 @@ struct KisKeysPage::Private
     QPointer<KisMainWindow> mainWindow;
     QVector<Command> commands;
     QVector<Hold> holds;
-    QString scheme;
-    QString savedScheme;
+    /// The input profile in use: the keys held on the canvas
     QString profile;
-    QString savedProfile;
-    QHash<QString, QHash<QString, QString>> schemeEntries;
 
     QLineEdit *search {nullptr};
     QToolButton *pressKeys {nullptr};
     QToolButton *changedOnly {nullptr};
-    QComboBox *startFrom {nullptr};
+    /// The keys of another program laid over the artist's own (KisStudioKeySets)
+    QComboBox *keysLike {nullptr};
     /// Which keys the keyboard shows: those that work everywhere, or while a tool is in use
     QComboBox *contextBox {nullptr};
     /// The tool shown (its id), or empty for everywhere
@@ -650,90 +649,30 @@ struct KisKeysPage::Private
         noteTimer.start();
     }
 
-    bool schemeDefines(const QString &id, const QString &forScheme)
-    {
-        defaultShortcutText(id, forScheme);
-        return schemeEntries.value(forScheme).contains(id);
-    }
-
-    QString defaultShortcutText(const QString &id, const QString &forScheme)
-    {
-        if (forScheme != QLatin1String("Default")) {
-            if (!schemeEntries.contains(forScheme)) {
-                QHash<QString, QString> entries;
-                const QString file = schemeFile(forScheme);
-                if (!file.isEmpty()) {
-                    KConfig config(file, KConfig::SimpleConfig);
-                    const QMap<QString, QString> map = config.group(QStringLiteral("Shortcuts")).entryMap();
-                    for (auto it = map.constBegin(); it != map.constEnd(); ++it) entries.insert(it.key(), it.value());
-                }
-                schemeEntries.insert(forScheme, entries);
-            }
-            const QHash<QString, QString> &entries = schemeEntries[forScheme];
-            if (entries.contains(id)) return entries.value(id);
-        }
-        return KisActionRegistry::instance()->getActionProperty(id, QStringLiteral("shortcut"));
-    }
-
-    QList<QKeySequence> defaultsOf(const Command &command, const QString &forScheme)
+    /// What the reset arrow goes back to: the keys of the set in use, else this app's own
+    QList<QKeySequence> defaultsOf(const Command &command)
     {
         if (!command.registered) return {};
+        QList<QKeySequence> fromSet;
+        if (KisStudioKeySets::gives(command.id, &fromSet)) return fromSet;
         // the registry's defaults are this app's own set, not the keys in Krita's action files
         const QVariant own = command.action ? command.action->property("defaultShortcuts") : QVariant();
-        if (own.isValid() && (forScheme == QLatin1String("Default") || !schemeDefines(command.id, forScheme))) {
-            return own.value<QList<QKeySequence>>();
+        if (own.isValid()) return own.value<QList<QKeySequence>>();
+        return QKeySequence::listFromString(KisActionRegistry::instance()->getActionProperty(command.id, QStringLiteral("shortcut")));
+    }
+
+    /// The keys as another set, or none, gives them
+    void reread()
+    {
+        for (Command &command : commands) {
+            if (command.action) command.current = command.action->shortcuts();
+            command.edited = false;
         }
-        const QString text = defaultShortcutText(command.id, forScheme);
-        if (text.isEmpty() || text == QLatin1String("none")) return {};
-        return QKeySequence::listFromString(text);
-    }
-
-    static QHash<QString, QString> schemeFiles()
-    {
-        QHash<QString, QString> files;
-        Q_FOREACH (const QString &file, KoResourcePaths::findAllAssets("kis_shortcuts", "*.shortcuts")) {
-            const QString name = QFileInfo(file).completeBaseName();
-            if (name != QLatin1String("Default") && !files.contains(name)) files.insert(name, QFileInfo(file).canonicalFilePath());
-        }
-        return files;
-    }
-
-    static QString schemeFile(const QString &name)
-    {
-        return schemeFiles().value(name);
-    }
-
-    static QString schemeTitle(const QString &name)
-    {
-        static const QHash<QString, QString> titles = {
-            {QStringLiteral("Default"), i18nc("shortcut set", "Krita")},
-            {QStringLiteral("krita_default"), i18nc("shortcut set", "Krita (file)")},
-            {QStringLiteral("photoshop_compatible"), i18nc("shortcut set", "Photoshop")},
-            {QStringLiteral("clip_studio_paint_compatible"), i18nc("shortcut set", "Clip Studio Paint")},
-            {QStringLiteral("paint_tool_sai_compatible"), i18nc("shortcut set", "Paint Tool SAI")},
-            {QStringLiteral("tablet_pro"), i18nc("shortcut set", "Tablet Pro")},
-        };
-        return titles.value(name, name);
-    }
-
-    /// The input profile (keys held on the canvas) that matches a shortcut scheme
-    QString profileFor(const QString &forScheme) const
-    {
-        if (forScheme == savedScheme) return savedProfile;
-        static const QHash<QString, QString> prefixes = {
-            {QStringLiteral("Default"), QStringLiteral("Krita Default")},
-            {QStringLiteral("krita_default"), QStringLiteral("Krita Default")},
-            {QStringLiteral("photoshop_compatible"), QStringLiteral("Photoshop")},
-            {QStringLiteral("clip_studio_paint_compatible"), QStringLiteral("Clip Studio")},
-            {QStringLiteral("paint_tool_sai_compatible"), QStringLiteral("Paint Tool Sai")},
-            {QStringLiteral("tablet_pro"), QStringLiteral("Tablet Pro")},
-        };
-        const QString prefix = prefixes.value(forScheme);
-        if (prefix.isEmpty()) return profile;
-        Q_FOREACH (const QString &name, KisInputProfileManager::instance()->profileNames()) {
-            if (name.startsWith(prefix, Qt::CaseInsensitive)) return name;
-        }
-        return profile;
+        KisInputProfile *held = KisInputProfileManager::instance()->currentProfile();
+        profile = held ? held->name() : QString();
+        collectHolds();
+        rebuildHoldItems();
+        filter();
     }
 
     void collectCommands()
@@ -1025,7 +964,7 @@ struct KisKeysPage::Private
 
     bool changed(const Command &command)
     {
-        return command.current != defaultsOf(command, scheme);
+        return command.current != defaultsOf(command);
     }
 
     QSet<int> chordsOfRow(int row) const
@@ -1344,16 +1283,18 @@ struct KisKeysPage::Private
     void loadShipped()
     {
         shipped.clear();
+        const QString set = KisStudioKeySets::ofProfile(profile);
+        const QString bundled = set.isEmpty() ? profile : QStringLiteral("Krita Default");
         const QString own = QDir(KoResourcePaths::saveLocation("data", "input/", false)).canonicalPath();
         Q_FOREACH (const QString &file, KoResourcePaths::findAllAssets("data", "input/*.profile", KoResourcePaths::Recursive)) {
             if (QFileInfo(file).dir().canonicalPath() == own) continue;
             KConfig config(file, KConfig::SimpleConfig);
-            if (config.group("General").readEntry("name") != profile) continue;
+            if (config.group("General").readEntry("name") != bundled) continue;
             Q_FOREACH (const QString &group, config.groupList()) {
                 if (group == QLatin1String("General")) continue;
                 Q_FOREACH (const QString &entry, config.group(group).entryMap()) {
                     KisShortcutConfiguration shortcut;
-                    if (shortcut.unserialize(entry)) shipped[group] << shortcut;
+                    if (shortcut.unserialize(entry) && KisStudioKeySets::adaptHeld(set, group, &shortcut)) shipped[group] << shortcut;
                 }
             }
             return;
@@ -1378,11 +1319,10 @@ struct KisKeysPage::Private
     {
         tree->viewport()->update();
         filter();
-        // not while another scheme is picked: its keys are saved with it, when the page is left
-        if (scheme == savedScheme) storeTimer.start();
+        storeTimer.start();
     }
 
-    /// Saves the shortcuts edited since the last save, those that differ from the scheme, and puts them on the commands
+    /// Saves the shortcuts edited since the last save, those that differ from the defaults, and puts them on the commands
     void storeEdited()
     {
         KConfigGroup custom(KSharedConfig::openConfig(KisProfile::configFile(QStringLiteral("kritashortcutsrc"))), QStringLiteral("Shortcuts"));
@@ -1391,7 +1331,8 @@ struct KisKeysPage::Private
             if (!command.edited) continue;
             command.edited = false;
             any = true;
-            if (command.registered && command.current == defaultsOf(command, scheme)) {
+            QList<QKeySequence> fromSet;
+            if (command.registered && command.current == defaultsOf(command) && !KisStudioKeySets::gives(command.id, &fromSet)) {
                 custom.deleteEntry(command.id);
             } else if (!command.registered && command.action && command.current == command.action->shortcuts()) {
                 continue;
@@ -1593,13 +1534,8 @@ KisKeysPage::KisKeysPage(QWidget *parent)
     , d(new Private)
 {
     d->mainWindow = KisPart::instance()->currentMainwindow();
-    KConfigGroup schemes = KSharedConfig::openConfig()->group("Shortcut Schemes");
-    d->savedScheme = schemes.readEntry("Current Scheme", "Default");
-    if (d->savedScheme != QLatin1String("Default") && d->schemeFile(d->savedScheme).isEmpty()) d->savedScheme = QStringLiteral("Default");
-    d->scheme = d->savedScheme;
     KisInputProfile *current = KisInputProfileManager::instance()->currentProfile();
-    d->savedProfile = current ? current->name() : QString();
-    d->profile = d->savedProfile;
+    d->profile = current ? current->name() : QString();
     // the profiles are made again when a window opens (or this page applies): what the holds point to is gone
     connect(KisInputProfileManager::instance(), &KisInputProfileManager::currentProfileChanged, this, [this]() {
         if (d->storingHolds) return;
@@ -1615,7 +1551,7 @@ KisKeysPage::KisKeysPage(QWidget *parent)
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(8);
 
-    // Search by text or keys, the changed-only filter, and the scheme to start from
+    // Search by text or keys, the changed-only filter, and the set of keys in use
     auto *bar = new QHBoxLayout;
     bar->setSpacing(6);
     d->search = new QLineEdit(this);
@@ -1635,20 +1571,13 @@ KisKeysPage::KisKeysPage(QWidget *parent)
     d->changedOnly->setProperty(KisModernStyle::tabButtonProperty, true);
     bar->addWidget(d->changedOnly);
     bar->addSpacing(KisModernStyle::space2);
-    bar->addWidget(new QLabel(i18nc("@label:listbox keys page", "Start from"), this));
-    d->startFrom = new QComboBox(this);
-    QStringList schemeNames = {QStringLiteral("Default")};
-    QStringList files = d->schemeFiles().keys();
-    files.sort();
-    Q_FOREACH (const QString &name, files) {
-        // krita_default duplicates the built-in set; list it only when it is in use
-        if (name == QLatin1String("krita_default") && d->savedScheme != name) continue;
-        schemeNames << name;
-    }
-    Q_FOREACH (const QString &name, schemeNames) d->startFrom->addItem(d->schemeTitle(name), name);
-    d->startFrom->setCurrentIndex(qMax(0, d->startFrom->findData(d->scheme)));
-    d->startFrom->setToolTip(i18nc("@info:tooltip", "A ready-made set of shortcuts to begin from"));
-    bar->addWidget(d->startFrom);
+    bar->addWidget(new QLabel(i18nc("@label:listbox keys page: before the name of a program", "Keys like"), this));
+    d->keysLike = new QComboBox(this);
+    d->keysLike->addItem(KisStudioKeySets::title(QString()), QString());
+    Q_FOREACH (const QString &id, KisStudioKeySets::ids()) d->keysLike->addItem(KisStudioKeySets::title(id), id);
+    d->keysLike->setCurrentIndex(qMax(0, d->keysLike->findData(KisStudioKeySets::active())));
+    d->keysLike->setToolTip(i18nc("@info:tooltip", "Your own keys come back with Skissa"));
+    bar->addWidget(d->keysLike);
     layout->addLayout(bar);
 
     // Modifier layer buttons
@@ -1847,24 +1776,19 @@ KisKeysPage::KisKeysPage(QWidget *parent)
     });
     d->search->installEventFilter(this);
     connect(d->tree, &QTreeWidget::currentItemChanged, this, [this]() { d->updateLit(); });
-    connect(d->startFrom, QOverload<int>::of(&QComboBox::activated), this, [this](int index) {
+    connect(d->keysLike, QOverload<int>::of(&QComboBox::activated), this, [this](int index) {
         d->stopRecording();
-        const QString name = d->startFrom->itemData(index).toString();
-        d->scheme = name;
-        d->profile = d->profileFor(name);
-        int changes = 0;
-        for (Private::Command &command : d->commands) {
-            const QList<QKeySequence> defaults = d->defaultsOf(command, name);
-            if (command.current != defaults) {
-                changes++;
-                command.edited = true;
-            }
-            command.current = defaults;
-        }
-        d->collectHolds();
-        d->rebuildHoldItems();
-        d->showNote(i18nc("@info keys page", "%2 changed from %1", d->schemeTitle(name), changes));
-        d->refresh();
+        d->storeTimer.stop();
+        d->storeEdited();
+        KisStudioKeySets::setActive(d->keysLike->itemData(index).toString());
+    });
+    // picked here, by its switch, or taken back
+    connect(KisSettingsRegistry::instance(), &KisSettingsRegistry::valueChanged, this, [this](const QString &key) {
+        if (key != KisStudioKeySets::settingKey()) return;
+        d->stopRecording();
+        d->storeTimer.stop();
+        d->keysLike->setCurrentIndex(qMax(0, d->keysLike->findData(KisStudioKeySets::active())));
+        d->reread();
     });
 }
 
@@ -2048,7 +1972,7 @@ bool KisKeysPage::eventFilter(QObject *watched, QEvent *event)
             if (isChanged && back.contains(mouse->pos()) && mouse->button() == Qt::LeftButton) {
                 d->stopRecording();
                 if (row >= 0) {
-                    d->commands[row].current = d->defaultsOf(d->commands[row], d->scheme);
+                    d->commands[row].current = d->defaultsOf(d->commands[row]);
                     d->commands[row].edited = true;
                     d->refresh();
                 } else {
@@ -2081,27 +2005,9 @@ bool KisKeysPage::eventFilter(QObject *watched, QEvent *event)
 void KisKeysPage::apply()
 {
     d->stopRecording();
-    KisActionRegistry *registry = KisActionRegistry::instance();
-
-    // The scheme started from
-    if (d->scheme != d->savedScheme) {
-        KConfigGroup schemes = KSharedConfig::openConfig()->group("Shortcut Schemes");
-        schemes.writeEntry("Current Scheme", d->scheme);
-        schemes.sync();
-        registry->loadShortcutScheme(d->scheme);
-        d->savedScheme = d->scheme;
-    }
-
-    // Store only the shortcuts that differ from the scheme
+    // Store only the shortcuts that differ from the defaults
     d->storeTimer.stop();
     d->storeEdited();
-    registry->settingsPageSaved();
-
-    // Keys held on the canvas, and the input profile of the scheme started from
+    KisActionRegistry::instance()->settingsPageSaved();
     d->storeHolds();
-    if (d->profile != d->savedProfile) {
-        d->savedProfile = d->profile;
-        KisConfig(false).setCurrentInputProfile(d->profile);
-        KisInputProfileManager::instance()->loadProfiles();
-    }
 }
