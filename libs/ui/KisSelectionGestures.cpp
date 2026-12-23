@@ -5,6 +5,8 @@
  */
 #include "KisSelectionGestures.h"
 
+#include <QPainter>
+#include <QImage>
 #include <QColor>
 #include <QPainterPath>
 #include <QPolygon>
@@ -25,8 +27,8 @@
 
 namespace
 {
-/// How far, on average, a rough shape may stray from the clean one, as a share of its size
-constexpr qreal fitShare = 0.08;
+/// The least a rough shape shares with the clean one, of the area the two cover together
+constexpr qreal fitShare = 0.86;
 /// The least lightness step, 0 to 1, that counts as an edge
 constexpr qreal leastEdge = 0.06;
 /// What a step sideways costs the outline from one point to the next, against an edge's lightness step
@@ -91,27 +93,40 @@ QVector<QPointF> KisSelectionGestures::cleanShape(const QVector<QPointF> &points
     // only a loop: a line that ends near where it began
     if (QLineF(points.first(), points.last()).length() > 0.3 * qMax(box.width(), box.height())) return {};
 
-    qreal offBox = 0;
-    qreal offEllipse = 0;
+    // by area, not by how near the line runs: a circle's line is never far from the box around it
+    constexpr int side = 96;
+    auto drawn = [](auto draw) {
+        QImage mask(side, side, QImage::Format_Grayscale8);
+        mask.fill(0);
+        QPainter painter(&mask);
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(Qt::white);
+        draw(painter);
+        return mask;
+    };
+    QPolygonF loop;
+    for (const QPointF &p : points) loop << QPointF((p.x() - box.left()) / box.width() * side, (p.y() - box.top()) / box.height() * side);
+    const QImage rough = drawn([&](QPainter &painter) { painter.drawPolygon(loop, Qt::WindingFill); });
+    const QImage round = drawn([](QPainter &painter) { painter.drawEllipse(QRectF(0, 0, side, side)); });
+    int inLoop = 0, inEllipse = 0, inBoth = 0;
+    for (int y = 0; y < side; y++) {
+        const uchar *l = rough.constScanLine(y);
+        const uchar *e = round.constScanLine(y);
+        for (int x = 0; x < side; x++) {
+            inLoop += l[x] > 0;
+            inEllipse += e[x] > 0;
+            inBoth += l[x] > 0 && e[x] > 0;
+        }
+    }
+    const qreal asBox = inLoop / qreal(side * side);
+    const qreal asEllipse = inBoth / qreal(qMax(1, inLoop + inEllipse - inBoth));
+    if (qMax(asBox, asEllipse) < fitShare) return {};
+
+    if (asBox >= asEllipse) return {box.topLeft(), box.topRight(), box.bottomRight(), box.bottomLeft()};
+    QVector<QPointF> shape;
     const QPointF center = box.center();
     const qreal a = box.width() / 2;
     const qreal b = box.height() / 2;
-    for (const QPointF &p : points) {
-        offBox += qMin(qMin(qAbs(p.x() - box.left()), qAbs(p.x() - box.right())), qMin(qAbs(p.y() - box.top()), qAbs(p.y() - box.bottom())));
-        const qreal r = std::hypot((p.x() - center.x()) / a, (p.y() - center.y()) / b);
-        offEllipse += qAbs(r - 1);
-    }
-    offBox /= points.size() * shorter;
-    offEllipse /= points.size();
-    // an ellipse's radius share is half its size's: the two errors compared as shares of the same size
-    offEllipse /= 2;
-    if (qMin(offBox, offEllipse) > fitShare) return {};
-
-    QVector<QPointF> shape;
-    if (offBox <= offEllipse) {
-        shape = {box.topLeft(), box.topRight(), box.bottomRight(), box.bottomLeft()};
-        return shape;
-    }
     // nearly round is meant round
     qreal rx = a;
     qreal ry = b;
