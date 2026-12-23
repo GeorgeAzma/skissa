@@ -1643,7 +1643,23 @@ void KisStudioToolRail::dragMoveEvent(QDragMoveEvent *event)
         d->indicator->hide();
         return;
     }
-    showIndicator(dropIndex(event->pos()), 2);
+    showDropMark(event->pos());
+}
+
+void KisStudioToolRail::showDropMark(const QPoint &pos)
+{
+    showIndicator(dropIndex(pos), 2);
+}
+
+void KisStudioToolRail::hideDropMark()
+{
+    d->indicator->hide();
+}
+
+void KisStudioToolRail::takeIn(const QStringList &items, const QPoint &pos)
+{
+    hideDropMark();
+    setItems(KisStudioItems::joined(d->items, items, dropIndex(pos)));
 }
 
 void KisStudioToolRail::dragLeaveEvent(QDragLeaveEvent *)

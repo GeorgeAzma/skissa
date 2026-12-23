@@ -61,6 +61,12 @@ public:
     /// guides); its owner deletes it, null takes it away
     void setLeading(QWidget *widget);
 
+    /// Marks where something held at \p pos would go
+    void showDropMark(const QPoint &pos);
+    void hideDropMark();
+    /// Takes in \p items (another group's) at \p pos
+    void takeIn(const QStringList &items, const QPoint &pos);
+
     /// The card to bring buttons back or add any command, at \p globalPos, with \p extra commands of the place's own
     void showRestoreCard(const QPoint &globalPos, const QList<std::function<void(KisStudioItemCard *)>> &extra = {});
 

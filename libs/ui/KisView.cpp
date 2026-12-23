@@ -474,7 +474,7 @@ void KisView::dragEnterEvent(QDragEnterEvent *event)
         event->accept();
         setFocus(); // activate view if it should accept the drop
     } else if (!KisStudioItems::keyOf(event->mimeData()).isEmpty()) {
-        // an item the canvas has no use for, until Alt makes a group of it
+        // an item the canvas has no use for floats over it
         event->accept();
     } else {
         event->ignore();
@@ -488,11 +488,10 @@ void KisView::dropEvent(QDropEvent *event)
     dbgUI << "\t Urls: " << event->mimeData()->urls();
     dbgUI << "\t Has images: " << event->mimeData()->hasImage();
 
-    // with Alt, a group of tools over the canvas
-    if (KisStudioGroups::takes(event)) {
-        KisStudioGroups::of(mainWindow())->make(KisStudioItems::keyOf(event->mimeData()), mapToGlobal(event->pos()));
-        event->setDropAction(Qt::CopyAction);
-        event->accept();
+    // what does nothing to the picture stays where it is put, a group of tools over the canvas
+    KisStudioGroups *groups = KisStudioGroups::of(mainWindow());
+    if (groups && KisStudioGroups::takes(event)) {
+        groups->drop(event, mapToGlobal(event->pos()));
         return;
     }
 
@@ -1152,8 +1151,7 @@ void KisView::dragMoveEvent(QDragMoveEvent *event)
 
     if (KisStudioGroups::takes(event)) {
         d->colorDrop->leave();
-        event->setDropAction(Qt::CopyAction);
-        event->accept();
+        event->acceptProposedAction();
     } else if (shouldAcceptDrag(event)) {
         KoColor color;
         if (image() && KisColorDrop::carriesColor(event->mimeData()) && KisColorDrop::colorOf(event->mimeData(), &color)) {

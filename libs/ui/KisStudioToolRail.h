@@ -81,6 +81,12 @@ public:
 
     /// Whether \p key is a tool, brush, shape, color, pattern or gradient, whose buttons the rail keeps in every strip
     static bool isTool(const QString &key);
+
+    /// Marks where something held at \p pos would go
+    void showDropMark(const QPoint &pos);
+    void hideDropMark();
+    /// Takes in \p items (a group's) at \p pos
+    void takeIn(const QStringList &items, const QPoint &pos);
     /// Gives \p button the look and state of item \p key, a picture of its own at \p pictureSide; false when it isn't there (yet)
     bool dress(KisStudioItemButton *button, const QString &key, int pictureSide);
     /// Lights \p button while \p key is in use

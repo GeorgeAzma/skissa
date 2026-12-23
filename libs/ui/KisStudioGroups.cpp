@@ -20,7 +20,9 @@
 #include <optional>
 
 #include <KisModernStyle.h>
+#include <KoToolFactoryBase.h>
 #include <KoToolManager.h>
+#include <KoToolRegistry.h>
 #include <kis_config.h>
 #include <kis_icon_utils.h>
 #include <klocalizedstring.h>
@@ -30,7 +32,9 @@
 #include "KisStudioBarButtons.h"
 #include "KisStudioGlass.h"
 #include "KisStudioGlide.h"
+#include "KisStudioItemButton.h"
 #include "KisStudioItemCard.h"
+#include "KisStudioItemDrop.h"
 #include "KisStudioItems.h"
 #include "KisStudioLayoutParts_p.h"
 #include "KisStudioReach.h"
@@ -47,12 +51,26 @@ constexpr int mostColumns = 12;
 constexpr int margin = KisModernStyle::space1;
 constexpr int step = KisStudioToolRail::side + KisModernStyle::space1;
 
+const QString brushKind = QStringLiteral("brush");
+const QString selectKind = QStringLiteral("select");
+
+/// What \p tool is for: painting, selecting, or a thing of its own
+QString kindOf(const QString &tool)
+{
+    if (KisStudioBarButtons::paintsWithBrush(tool)) return brushKind;
+    KoToolFactoryBase *factory = KoToolRegistry::instance()->value(tool);
+    return factory && factory->section() == ToolBoxSection::Select ? selectKind : tool;
+}
+
 struct Group {
     QStringList items;
     int columns {1};
     /// Shares of the room it can move in (see shareOf())
     QPointF spot;
-    bool brushTools {false};
+    /// The kind of tools it shows with (see kindOf()); empty: always
+    QString with;
+    /// Put away into one tile that pictures what it holds
+    bool folded {false};
 
     QJsonObject json() const
     {
@@ -60,7 +78,8 @@ struct Group {
                 {QStringLiteral("columns"), columns},
                 {QStringLiteral("x"), spot.x()},
                 {QStringLiteral("y"), spot.y()},
-                {QStringLiteral("brushTools"), brushTools}};
+                {QStringLiteral("with"), with},
+                {QStringLiteral("folded"), folded}};
     }
 
     static Group from(const QJsonObject &json)
@@ -69,7 +88,8 @@ struct Group {
         Q_FOREACH (const QJsonValue &item, json[QStringLiteral("items")].toArray()) group.items << item.toString();
         group.columns = qBound(1, json[QStringLiteral("columns")].toInt(1), mostColumns);
         group.spot = QPointF(qBound(0.0, json[QStringLiteral("x")].toDouble(), 1.0), qBound(0.0, json[QStringLiteral("y")].toDouble(), 1.0));
-        group.brushTools = json[QStringLiteral("brushTools")].toBool();
+        group.with = json[QStringLiteral("with")].toString(json[QStringLiteral("brushTools")].toBool() ? brushKind : QString());
+        group.folded = json[QStringLiteral("folded")].toBool();
         return group;
     }
 };
@@ -108,6 +128,7 @@ public:
             });
         };
         layout->addWidget(m_buttons);
+        setAcceptDrops(true);
         m_glide = new KisStudioGlide(this);
     }
 
@@ -117,7 +138,24 @@ public:
     {
         group = next;
         m_buttons->show(group.items, group.columns);
+        showFolded();
         fit();
+    }
+
+    void setFolded(bool folded)
+    {
+        const QRect before(m_glide->target(), size());
+        group.folded = folded;
+        showFolded();
+        keepCorner(before);
+        m_groups->save();
+    }
+
+    /// The tile of a folded group, or where its items are
+    QRect body() const
+    {
+        return group.folded ? QRect(margin, m_grip->height() + KisModernStyle::hairline, KisStudioToolRail::side, KisStudioToolRail::side)
+                            : m_buttons->geometry();
     }
 
     /// Its size is what it holds, at once
@@ -172,15 +210,22 @@ public:
     void showCard()
     {
         m_buttons->showRestoreCard(mapToGlobal(m_grip->geometry().bottomLeft()), {[this](KisStudioItemCard *card) {
-            KisStudioItemCard::Command brush {KisIconUtils::loadIcon(QStringLiteral("studio_brushes")),
-                                              i18nc("@option:check a group of tools shows only while painting", "With brush tools"),
-                                              [this]() {
-                                                  group.brushTools = !group.brushTools;
-                                                  m_groups->save();
-                                              }};
-            brush.checkable = true;
-            brush.checked = group.brushTools;
-            card->addCommand(brush);
+            const QString tool = KisStudioTools::activeToolId();
+            const QString kind = kindOf(tool);
+            KoToolFactoryBase *factory = KoToolRegistry::instance()->value(tool);
+            if (factory) {
+                const QString text = kind == brushKind ? i18nc("@option:check a group of tools shows only while painting", "Only with brushes")
+                    : kind == selectKind ? i18nc("@option:check a group of tools shows only while selecting", "Only with selection tools")
+                    : i18nc("@option:check a group of tools shows only with the tool %1", "Only with %1", KisStudioToolRail::toolName(factory));
+                KisStudioItemCard::Command only {KisIconUtils::loadIcon(kind == brushKind ? QStringLiteral("studio_brushes") : factory->iconName()), text,
+                                                 [this, kind]() {
+                                                     group.with = group.with == kind ? QString() : kind;
+                                                     m_groups->save();
+                                                 }};
+                only.checkable = true;
+                only.checked = group.with == kind;
+                card->addCommand(only);
+            }
             card->addHeaderCommand({KisIconUtils::loadIcon(QStringLiteral("edit-delete")), i18nc("@info:tooltip", "Remove"),
                                     [this]() { m_groups->remove(this); }});
         }});
@@ -195,7 +240,7 @@ protected:
         m_moving = false;
         m_grab = event->pos();
         m_pressPos = globalMousePos(event);
-        m_onGrip = m_grip->geometry().contains(event->pos());
+        m_onGrip = m_grip->geometry().contains(event->pos()) || (group.folded && body().contains(event->pos()));
         m_widening = !m_onGrip && onFreeEdge(event->pos());
         m_startColumns = qRound(qreal(m_buttons->width() + KisModernStyle::space1) / step);
     }
@@ -239,6 +284,33 @@ protected:
                           room.top() + offsetOf(group.spot.y(), room.height(), grown.height()));
         m_groups->placeAll();
         m_byPointer.reset();
+        aimAt(global);
+    }
+
+    void dragEnterEvent(QDragEnterEvent *event) override
+    {
+        if (!group.folded || KisStudioItems::keyOf(event->mimeData()).isEmpty()) {
+            event->ignore();
+            return;
+        }
+        event->acceptProposedAction();
+        m_filling = true;
+        update();
+    }
+
+    void dragLeaveEvent(QDragLeaveEvent *) override
+    {
+        m_filling = false;
+        update();
+    }
+
+    void dropEvent(QDropEvent *event) override
+    {
+        m_filling = false;
+        update();
+        const QStringList next = KisStudioItems::dropped(this, group.items, KisStudioItems::keyOf(event->mimeData()), group.items.size(), event);
+        // deferred: the dragged widget is still in use by its drag
+        QTimer::singleShot(0, m_buttons, [this, next]() { m_buttons->setItems(next); });
     }
 
     void mouseReleaseEvent(QMouseEvent *event) override
@@ -263,7 +335,10 @@ protected:
             KisStudioGlass::paintShadow(painter, rect, radius, margin, 40, 1);
             painter.fillPath(KisModernStyle::squircle(rect, radius), ground);
         };
-        for (QObject *child : m_buttons->children()) {
+        if (group.folded) {
+            tile(body());
+            paintFolded(painter);
+        } else for (QObject *child : m_buttons->children()) {
             auto *item = qobject_cast<QWidget *>(child);
             // the drop bar is the one frame among them
             if (item && !item->isHidden() && !item->property("dropMark").toBool()) tile(item->geometry().translated(m_buttons->pos()));
@@ -301,12 +376,78 @@ private:
 
     bool onFreeEdge(const QPoint &pos) const
     {
-        if (!rect().contains(pos) || pos.y() < m_buttons->y()) return false;
+        if (group.folded || !rect().contains(pos) || pos.y() < m_buttons->y()) return false;
         return inLeftHalf() ? pos.x() >= width() - margin : pos.x() < margin;
+    }
+
+    void showFolded()
+    {
+        const QRect tile = body();
+        m_buttons->setVisible(!group.folded);
+        layout()->setContentsMargins(margin, 0, margin, margin + KisModernStyle::hairline + (group.folded ? tile.height() : 0));
+        m_grip->setMinimumWidth(group.folded ? tile.width() : 0);
+        if (group.folded) m_grip->hide();
+        setCursor(group.folded ? Qt::PointingHandCursor : Qt::ArrowCursor);
+    }
+
+    /// Its first four items, small, as a folder shows what is in it
+    void paintFolded(QPainter &painter) const
+    {
+        const QRect tile = body();
+        if (underMouse() || m_filling) {
+            QColor light = palette().color(QPalette::WindowText);
+            light.setAlphaF(m_filling ? 0.2 : 0.08);
+            painter.fillPath(KisModernStyle::squircle(tile, KisModernStyle::tileRadius), light);
+        }
+        const int gap = KisModernStyle::hairline;
+        const int side = (tile.width() - 2 * KisModernStyle::space1 - gap) / 2;
+        const int inset = (tile.width() - 2 * side - gap) / 2;
+        int at = 0;
+        for (QObject *child : m_buttons->children()) {
+            const auto *item = dynamic_cast<const KisStudioItemButton *>(child);
+            if (!item || item->isHidden() || item->icon().isNull()) continue;
+            const QRect cell(tile.x() + inset + at % 2 * (side + gap), tile.y() + inset + at / 2 * (side + gap), side, side);
+            if (item->tint.isValid()) painter.fillPath(KisModernStyle::squircle(cell, KisModernStyle::cornerRadius), item->tint);
+            item->icon().paint(&painter, cell.adjusted(1, 1, -1, -1));
+            if (++at == 4) break;
+        }
+        // only values in it: three sliders
+        if (at) return;
+        QColor ink = palette().color(QPalette::WindowText);
+        for (int i = 0; i < 3; i++) {
+            const QRectF track(tile.x() + 9, tile.center().y() - 8 + 7 * i, tile.width() - 18, 3);
+            ink.setAlphaF(0.25);
+            painter.fillPath(KisModernStyle::squircle(track, 1.5), ink);
+            ink.setAlphaF(0.8);
+            painter.fillPath(KisModernStyle::squircle(QRectF(track.topLeft(), QSizeF(track.width() * (0.7 - 0.2 * i), 3)), 1.5), ink);
+        }
+    }
+
+    /// The strip or folded group at \p global takes this group in when it is let go there; its place is marked
+    void aimAt(const QPoint &global)
+    {
+        auto under = [&global](const QWidget *strip) { return strip->isVisible() && strip->rect().contains(strip->mapFromGlobal(global)); };
+        KisStudioBarButtons *bar = nullptr;
+        for (KisStudioBarButtons *strip : window()->findChildren<KisStudioBarButtons *>()) {
+            if (strip != m_buttons && under(strip)) bar = strip;
+        }
+        auto *rail = window()->findChild<KisStudioToolRail *>();
+        if (bar || (rail && !under(rail))) rail = nullptr;
+        if (m_overBar && m_overBar != bar) m_overBar->hideDropMark();
+        if (m_overRail && m_overRail != rail) m_overRail->hideDropMark();
+        m_overBar = bar;
+        m_overRail = rail;
+        if (bar) bar->showDropMark(m_overAt = bar->mapFromGlobal(global));
+        if (rail) rail->showDropMark(m_overAt = rail->mapFromGlobal(global));
     }
 
     void showGrip()
     {
+        // folded, its tile is what moves it
+        if (group.folded) {
+            update();
+            return;
+        }
         if (m_grip->isVisible()) return;
         m_grip->show();
         update();
@@ -317,7 +458,7 @@ private:
         if (lit == m_edgeLit) return;
         m_edgeLit = lit;
         if (lit) setCursor(Qt::SizeHorCursor);
-        else unsetCursor();
+        else setCursor(group.folded ? Qt::PointingHandCursor : Qt::ArrowCursor);
         update();
     }
 
@@ -328,11 +469,21 @@ private:
         m_pressed = false;
         m_moving = false;
         m_widening = false;
-        unsetCursor();
+        setCursor(group.folded ? Qt::PointingHandCursor : Qt::ArrowCursor);
         if (!underMouse()) m_grip->hide();
         update();
-        if (changed) m_groups->save();
-        else if (tapped) showCard();
+        if (m_overBar || m_overRail) {
+            const QStringList items = group.items;
+            if (m_overBar) m_overBar->takeIn(items, m_overAt);
+            else m_overRail->takeIn(items, m_overAt);
+            m_overBar = nullptr;
+            m_overRail = nullptr;
+            m_groups->remove(this);
+        } else if (changed) {
+            m_groups->save();
+        } else if (tapped) {
+            setFolded(!group.folded);
+        }
     }
 
     /// \p at, its edges in line with another group's or against it, when near enough
@@ -387,6 +538,12 @@ private:
     /// Where the pointer alone puts it, while dragged, and where the catches do
     std::optional<QPoint> m_byPointer;
     QPoint m_wanted;
+    /// The strip under the pointer while dragged, and where on it
+    QPointer<KisStudioBarButtons> m_overBar;
+    QPointer<KisStudioToolRail> m_overRail;
+    QPoint m_overAt;
+    /// An item is held over its folded tile
+    bool m_filling {false};
 };
 
 struct KisStudioGroups::Private {
@@ -427,7 +584,22 @@ KisStudioGroups *KisStudioGroups::of(KisMainWindow *mainWindow)
 
 bool KisStudioGroups::takes(const QDropEvent *event)
 {
-    return event->keyboardModifiers() & Qt::AltModifier && !KisStudioItems::keyOf(event->mimeData()).isEmpty();
+    const QString key = KisStudioItems::keyOf(event->mimeData());
+    if (key.isEmpty() || key.startsWith(KisStudioItems::gapPrefix())) return false;
+    if (event->keyboardModifiers() & Qt::AltModifier) return true;
+    // a color or a pattern fills, an effect applies, a brush from the brush list is picked
+    if (KisStudioItems::isPicked(key) || !KisStudioItemDrop::effectOf(event->mimeData()).isEmpty()) return false;
+    return KisStudioItems::carried().from || !KisStudioItemDrop::carries(event->mimeData());
+}
+
+void KisStudioGroups::drop(QDropEvent *event, const QPoint &globalPos)
+{
+    KisStudioItems::Carried &item = KisStudioItems::carried();
+    item.landed = d->mainWindow->centralWidget();
+    item.copied = event->keyboardModifiers() & (Qt::AltModifier | Qt::ControlModifier);
+    event->setDropAction(item.from && !item.copied ? Qt::MoveAction : Qt::CopyAction);
+    event->accept();
+    make(KisStudioItems::keyOf(event->mimeData()), globalPos);
 }
 
 void KisStudioGroups::addNewGroup(KisStudioItemCard *card, KisMainWindow *mainWindow, const QString &key, QWidget *strip)
@@ -470,9 +642,9 @@ void KisStudioGroups::setShown(bool shown)
 
 void KisStudioGroups::updateVisible()
 {
-    const bool brush = KisStudioBarButtons::paintsWithBrush(KisStudioTools::activeToolId());
+    const QString kind = kindOf(KisStudioTools::activeToolId());
     for (Overlay *overlay : qAsConst(d->overlays)) {
-        overlay->setVisible(d->shown && (brush || !overlay->group.brushTools));
+        overlay->setVisible(d->shown && (overlay->group.with.isEmpty() || overlay->group.with == kind));
     }
     placeAll();
 }

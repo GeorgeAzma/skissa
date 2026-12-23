@@ -136,6 +136,16 @@ QStringList KisStudioItems::dropped(const QWidget *strip, const QStringList &ite
     return next;
 }
 
+QStringList KisStudioItems::joined(const QStringList &items, const QStringList &more, int to)
+{
+    QStringList next = items;
+    int at = qBound(0, to, int(next.size()));
+    for (const QString &item : more) {
+        if (item.startsWith(gapPrefix()) || !next.contains(item)) next.insert(at++, item);
+    }
+    return next;
+}
+
 bool KisStudioItems::leaves(const QWidget *strip, Qt::DropAction done)
 {
     const Carried item = carried();

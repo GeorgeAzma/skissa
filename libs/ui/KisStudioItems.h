@@ -52,6 +52,8 @@ struct Carried {
 Carried &carried();
 /// The items of \p strip once \p event has dropped \p key before the item at \p to; notes where it landed
 QStringList dropped(const QWidget *strip, const QStringList &items, const QString &key, int to, QDropEvent *event);
+/// \p items with those of another strip, \p more, before the item at \p to; each is there once, gaps aside
+QStringList joined(const QStringList &items, const QStringList &more, int to);
 /// Whether \p strip lets go of the item carried from it, its drag having ended with \p done
 bool leaves(const QWidget *strip, Qt::DropAction done);
 

@@ -34,8 +34,10 @@ public:
 
     /// The groups of \p mainWindow, or null before its layout is made
     static KisStudioGroups *of(KisMainWindow *mainWindow);
-    /// Whether \p event over the canvas makes a group: it carries an item, with Alt held
+    /// Whether \p event over the canvas makes a group: it carries an item that does nothing to the picture, or any with Alt held
     static bool takes(const QDropEvent *event);
+    /// Floats what \p event drops at \p globalPos; with Alt or Ctrl held its strip keeps it too
+    void drop(QDropEvent *event, const QPoint &globalPos);
     /// Adds "New group" to the card of the item \p key, which floats it beside \p strip as well
     static void addNewGroup(KisStudioItemCard *card, KisMainWindow *mainWindow, const QString &key, QWidget *strip);
 

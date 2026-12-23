@@ -691,13 +691,18 @@ void KisStudioBarButtons::dragMoveEvent(QDragMoveEvent *event)
         d->indicator->hide();
         return;
     }
+    showDropMark(event->pos());
+}
+
+void KisStudioBarButtons::showDropMark(const QPoint &pos)
+{
     if (d->grid) {
-        d->indicator->setGeometry(d->grid->markBefore(d->grid->indexAt(event->pos()), KisModernStyle::hairline));
+        d->indicator->setGeometry(d->grid->markBefore(d->grid->indexAt(pos), KisModernStyle::hairline));
         d->indicator->show();
         d->indicator->raise();
         return;
     }
-    const int index = dropIndex(event->pos());
+    const int index = dropIndex(pos);
     int x = width() - KisModernStyle::space1;
     for (int w = 0; w < d->widgets.size(); w++) {
         if (d->widgets[w]->isVisible() && d->widgetItem[w] >= index) {
@@ -710,9 +715,20 @@ void KisStudioBarButtons::dragMoveEvent(QDragMoveEvent *event)
     d->indicator->raise();
 }
 
-void KisStudioBarButtons::dragLeaveEvent(QDragLeaveEvent *)
+void KisStudioBarButtons::hideDropMark()
 {
     d->indicator->hide();
+}
+
+void KisStudioBarButtons::takeIn(const QStringList &items, const QPoint &pos)
+{
+    hideDropMark();
+    setItems(KisStudioItems::joined(d->items, items, dropIndex(pos)));
+}
+
+void KisStudioBarButtons::dragLeaveEvent(QDragLeaveEvent *)
+{
+    hideDropMark();
 }
 
 void KisStudioBarButtons::dropEvent(QDropEvent *event)

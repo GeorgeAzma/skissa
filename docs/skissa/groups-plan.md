@@ -19,12 +19,14 @@ The rail, top bar, zoom pill and today's panels become **groups that ship with t
 ## Gestures (the same everywhere)
 
 - **Use**: click, drag a value, wheel, as today.
-- **Move an item**: drag it; the real control lifts and follows the pointer, and the items it passes make room (the brush list's drop bar, generalized). Drop into any group, or onto the canvas with Alt held to make a new floating group of one (without Alt a drop there acts: a color fills, an effect applies, anything else leaves its strip).
+- **Move an item**: drag it; the real control lifts and follows the pointer, and the items it passes make room (the brush list's drop bar, generalized). Drop into any group, or onto the canvas to make a new floating group of one: what is put somewhere stays there. Only what acts on the picture acts instead (a color fills, an effect applies), and Alt floats those too.
 - **Copy instead of move**: Alt while dropping.
 - **Take out**: drag it out of the window, or Remove on its card.
 - **Resize a group**: drag its edge; the layout follows the shape live.
 - **Move a group**: its grip, shown on hover (the hover rule).
-- **Show only with a tool**: on the group's card ("With brush tools"). Tool options are this.
+- **Fold a group**: tap its grip, as every pill; it becomes one tile picturing what is in it, and a click opens it.
+- **Join groups**: drop one on another by its grip.
+- **Show only with a tool**: on the group's card, for the kind of tool in hand ("Only with brushes"). Tool options are this.
 - **Undo**: every change is one Ctrl+Z step (arranged settings, as today).
 - **No edit mode.** Arranging is always possible and never in the way: an item is moved only by a drag past the drag distance from a press, which using it never does (sliders take sideways drags on their value, items move from their edge or icon).
 
