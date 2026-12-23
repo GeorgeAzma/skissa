@@ -226,7 +226,7 @@ void KisStudioEffectBrush::finish(bool pickLayer)
         KisCanvasResourceProvider *resources = view->canvasResourceProvider();
         if (resources && resources->fgColor().toQColor() == QColor(Qt::white)) resources->setFGColor(d->color);
         if (QAction *erase = d->mainWindow->actionCollection()->action(QStringLiteral("erase_action"))) {
-            if (d->erasing) erase->setChecked(true);
+            if (d->erasing && !erase->isChecked()) erase->trigger();
         }
         if (QAction *lock = d->mainWindow->actionCollection()->action(QStringLiteral("preserve_alpha"))) {
             if (d->alphaLocked) lock->setChecked(true);

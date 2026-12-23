@@ -278,6 +278,12 @@ void KisToolEncloseAndFill::slot_delegateTool_enclosingMaskProduced(KisPixelSele
     KisCanvas2 *kisCanvas = dynamic_cast<KisCanvas2 *>(canvas());
     const KisColorDrop::FillTarget target =
         KisColorDrop::fillTarget(image(), currentNode(), middle, kisCanvas ? kisCanvas->viewManager()->selection() : nullptr);
+    if (target.newLayer && isEraser()) {
+        // the transparent color on lines without a layer of colors yet: nothing there to clear
+        image()->cancelStroke(m_fillStrokeId);
+        m_fillStrokeId = nullptr;
+        return;
+    }
     KisColorDrop::addFillLayer(image(), m_fillStrokeId, target);
     KisNodeSP fillNode = target.filled() ? target.filled() : currentNode();
     // Auto: closing gaps as wide as the lines there are
@@ -362,7 +368,7 @@ void KisToolEncloseAndFill::slot_delegateTool_enclosingMaskProduced(KisPixelSele
                                                m_fillType == FillWithPattern,
                                                false,
                                                m_fillType == FillWithBackgroundColor,
-                                               m_useCustomBlendingOptions,
+                                               m_useCustomBlendingOptions && !isEraser(),
                                                m_customOpacity / 100.0,
                                                m_customCompositeOp,
                                                m_dirtyRect);

@@ -111,7 +111,7 @@ KisToolFill::~KisToolFill()
 
 void KisToolFill::resetCursorStyle()
 {
-    if (isEraser() && !m_useCustomBlendingOptions) {
+    if (isEraser()) {
         useCursor(KisCursor::loadWithSize("tool_fill_eraser_cursor.svg", 32, 32, 6, 6));
     } else {
         KisToolPaint::resetCursorStyle();
@@ -266,7 +266,7 @@ void KisToolFill::beginPrimaryAction(KoPointerEvent *event)
     beginFilling(lastImagePosition);
     m_isFilling = true;
 
-    slotUpdateFill();
+    if (m_fillStrokeId) slotUpdateFill();
 }
 
 void KisToolFill::continuePrimaryAction(KoPointerEvent *event)
@@ -305,7 +305,7 @@ void KisToolFill::endPrimaryAction(KoPointerEvent *event)
         selectDrawn(m_drawn, false, m_effectiveFillMode, m_selectAction);
     } else if (m_isFilling) {
         m_compressorFillUpdate.stop();
-        endFilling();
+        if (m_fillStrokeId) endFilling();
     }
 
     m_isFilling = false;
@@ -330,6 +330,7 @@ void KisToolFill::finishDrag(const QPoint &end)
         const QVector<QPoint> crossed = m_continuousFillMode == ContinuousFillMode_DoNotUse ? QVector<QPoint>{m_seedPoints.first()} : m_seedPoints;
         m_seedPoints = crossed;
         beginFilling(crossed.first());
+        if (!m_fillStrokeId) return;
         slotUpdateFill();
         endFilling();
         return;
@@ -413,7 +414,7 @@ void KisToolFill::fillLoop(const QVector<QPointF> &drawn, KisNodeWSP from)
                                                    m_threshold, m_opacitySpread, m_effectiveCloseGap, m_antiAlias, m_sizemod,
                                                    m_stopGrowingAtDarkestPixel, m_feather, m_useSelectionAsBoundary,
                                                    m_fillType == FillType_FillWithPattern, false, m_fillType == FillType_FillWithBackgroundColor,
-                                                   m_useCustomBlendingOptions, m_customOpacity / 100.0, m_customCompositeOp, m_dirtyRect);
+                                                   m_useCustomBlendingOptions && !isEraser(), m_customOpacity / 100.0, m_customCompositeOp, m_dirtyRect);
         visitor->setLineArt(true, m_speckSize);
         image()->addJob(m_fillStrokeId,
                         new KisStrokeStrategyUndoCommandBased::Data(KUndo2CommandSP(new KisProcessingCommand(KisProcessingVisitorSP(visitor), m_fillNode)),
@@ -592,6 +593,13 @@ void KisToolFill::beginFilling(const QPoint &seedPoint)
         KisCanvas2 *kisCanvas = dynamic_cast<KisCanvas2 *>(canvas());
         KisSelectionSP selection = kisCanvas ? kisCanvas->viewManager()->selection() : nullptr;
         const KisColorDrop::FillTarget target = KisColorDrop::fillTarget(image(), from, seedPoint, selection);
+        if (target.newLayer && isEraser()) {
+            // the transparent color on lines without a layer of colors yet: nothing there to clear, and the lines stay
+            image()->cancelStroke(m_fillStrokeId);
+            m_fillStrokeId = nullptr;
+            setMode(KisTool::HOVER_MODE);
+            return;
+        }
         KisColorDrop::addFillLayer(image(), m_fillStrokeId, target);
         if (target.filled()) m_fillNode = target.filled();
         // Auto: on line art the area the lines enclose, as a drop finds it; elsewhere, and in a picture too large for
@@ -705,7 +713,9 @@ void KisToolFill::addFillingOperation(const QVector<QPoint> &seedPoints)
                                                                     m_resourcesSnapshot->activeSelection(),
                                                                     m_resourcesSnapshot);
 
-        const bool blendingOptionsAreNoOp = m_useCustomBlendingOptions
+        // the transparent color clears whatever the fill's own blending
+        const bool ownBlending = m_useCustomBlendingOptions && !isEraser();
+        const bool blendingOptionsAreNoOp = ownBlending
                                             ? (qFuzzyCompare(customOpacity, OPACITY_OPAQUE_F) &&
                                                m_customCompositeOp == COMPOSITE_OVER)
                                             : (qFuzzyCompare(m_resourcesSnapshot->opacity(), OPACITY_OPAQUE_F) &&
@@ -727,8 +737,8 @@ void KisToolFill::addFillingOperation(const QVector<QPoint> &seedPoints)
         visitor->setSelectionOnly(m_effectiveFillMode == FillMode_FillSelection);
         visitor->setUseBgColor(m_fillType == FillType_FillWithBackgroundColor);
         visitor->setUsePattern(m_fillType == FillType_FillWithPattern);
-        visitor->setUseCustomBlendingOptions(m_useCustomBlendingOptions);
-        if (m_useCustomBlendingOptions) {
+        visitor->setUseCustomBlendingOptions(ownBlending);
+        if (ownBlending) {
             visitor->setCustomOpacity(customOpacity);
             visitor->setCustomCompositeOp(m_customCompositeOp);
         }
@@ -820,8 +830,8 @@ void KisToolFill::addMaskOperation(const QVector<QPoint> &seedPoints, QSharedPoi
     visitor->setSelectionOnly(true);
     visitor->setUseBgColor(m_fillType == FillType_FillWithBackgroundColor);
     visitor->setUsePattern(m_fillType == FillType_FillWithPattern);
-    visitor->setUseCustomBlendingOptions(m_useCustomBlendingOptions);
-    if (m_useCustomBlendingOptions) {
+    visitor->setUseCustomBlendingOptions(m_useCustomBlendingOptions && !isEraser());
+    if (m_useCustomBlendingOptions && !isEraser()) {
         visitor->setCustomOpacity(customOpacity);
         visitor->setCustomCompositeOp(m_customCompositeOp);
     }
@@ -884,8 +894,10 @@ void KisToolFill::fillAgain(const QPoint &seedPoint, FillMode mode, KisNodeWSP f
     m_seedPoints = {seedPoint};
     beginFilling(seedPoint);
     m_fillFrom = nullptr;
-    slotUpdateFill();
-    endFilling();
+    if (m_fillStrokeId) {
+        slotUpdateFill();
+        endFilling();
+    }
     m_seedPoints.clear();
 }
 

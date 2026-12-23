@@ -723,9 +723,8 @@ void KisStudioBarButtons::updateForTool()
     if (d->grid) return;
     // the brush's own buttons only with the tools they apply to; anything added stays
     const QString tool = KisStudioTools::activeToolId();
-    const QStringList brushOnly = {symmetryItem, QStringLiteral("action:stroke_shapes"), brushEditorItem, reloadItem};
-    const QStringList painting = {QStringLiteral("action:erase_action"), QStringLiteral("action:preserve_alpha"),
-                                  QStringLiteral("action:studio_clip_below")};
+    const QStringList brushOnly = {symmetryItem, QStringLiteral("action:erase_action"), QStringLiteral("action:stroke_shapes"), brushEditorItem, reloadItem};
+    const QStringList painting = {QStringLiteral("action:preserve_alpha"), QStringLiteral("action:studio_clip_below")};
     for (int w = 0; w < d->widgets.size(); w++) {
         const QString key = d->items.value(d->widgetItem[w]);
         const bool brush = brushOnly.contains(key) || key.startsWith(brushPrefix);

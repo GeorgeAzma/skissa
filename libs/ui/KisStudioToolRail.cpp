@@ -230,6 +230,8 @@ struct KisStudioToolRail::Private
     bool erasing {false};
     /// setErasing() is turning the eraser switch itself
     bool swappingEraser {false};
+    /// The tool in use before the one being switched to
+    QString settledTool;
     KisStudioToolRail *q {nullptr};
 
     KisStudioGroups *groups() const { return KisStudioGroups::of(mainWindow); }
@@ -479,7 +481,10 @@ KisStudioToolRail::KisStudioToolRail(KisMainWindow *mainWindow, QObject *parent)
 
     if (KoToolManager *tools = KisStudioTools::manager(d->mainWindow)) {
         connect(tools, &KoToolManager::changedTool, this, [this](KoCanvasController *controller) {
-            if (isOwnController(d->mainWindow, controller)) updateActiveSlot();
+            if (!isOwnController(d->mainWindow, controller)) return;
+            updateActiveSlot();
+            // once what switched it is through
+            QTimer::singleShot(0, this, [this]() { d->settledTool = KisStudioTools::activeToolId(); });
         });
     }
     if (QAction *erase = d->eraseAction()) {
@@ -496,10 +501,10 @@ KisStudioToolRail::KisStudioToolRail(KisMainWindow *mainWindow, QObject *parent)
             });
         });
     }
-    // the brush tool's key (B) while erasing: the brush tool is in use already, so it is back to painting
+    // the brush tool's key (B) while erasing with the brush: back to painting; from another tool the transparent color stays
     if (QAction *brush = d->toolAction(brushToolId)) {
         connect(brush, &QAction::triggered, this, [this]() {
-            if (!d->erasing) return;
+            if (!d->erasing || !isBrushTool(d->settledTool)) return;
             QAction *erase = d->eraseAction();
             if (erase && erase->isChecked()) erase->setChecked(false);
             setErasing(false);
@@ -507,6 +512,10 @@ KisStudioToolRail::KisStudioToolRail(KisMainWindow *mainWindow, QObject *parent)
     }
     if (KisCanvasResourceProvider *resources = d->resources()) {
         connect(resources, &KisCanvasResourceProvider::sigPaintOpPresetChanged, this, &KisStudioToolRail::rememberPreset);
+        // erasing is painting with the transparent color: any color picked, the one there was too, takes its place
+        connect(resources->resourceManager(), &KoCanvasResourceProvider::canvasResourceChangeAttempted, this, [this](int key) {
+            if (key == KoCanvasResource::ForegroundColor && d->erasing) setErasing(false);
+        });
     }
 
     // the current brush decides between Paint and Blend, see rememberPreset()
@@ -983,8 +992,9 @@ void KisStudioToolRail::activateTool(const QString &slotId, const QString &toolI
         }
         setErasing(true);
     } else if (s.brush == BrushMode::Paint || s.brush == BrushMode::Blend) {
-        // the pen's brush back first, so the slot left remembers its own and not the eraser's
-        if (d->erasing) {
+        // from another tool the transparent color stays, as any color does; from the brush this is back to painting
+        const bool erasingOn = d->erasing && !isBrushTool(KisStudioTools::activeToolId());
+        if (d->erasing && !erasingOn) {
             if (erase && erase->isChecked()) erase->setChecked(false);
             setErasing(false);
         }
@@ -995,7 +1005,7 @@ void KisStudioToolRail::activateTool(const QString &slotId, const QString &toolI
             KisSettingsRegistry::writeLater(QStringLiteral("StudioBrushPreset_") + d->brushSlot, resources->currentPreset()->name());
         }
         d->brushSlot = slotId;
-        if (erase && erase->isChecked()) {
+        if (erase && erase->isChecked() && !erasingOn) {
             erase->setChecked(false);
         }
         KisStudioTools::switchTo(toolId);

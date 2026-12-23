@@ -18,6 +18,7 @@
 
 #include "KisMainWindow.h"
 #include "KisStudioColorPanel.h"
+#include "KisStudioClear.h"
 #include "KisStudioFind.h"
 #include "KisViewManager.h"
 #include "kis_canvas_resource_provider.h"
@@ -45,6 +46,7 @@ public:
         if (!resources) return;
         connect(resources, &KisCanvasResourceProvider::sigFGColorChanged, this, [this]() { update(); });
         connect(resources, &KisCanvasResourceProvider::sigBGColorChanged, this, [this]() { update(); });
+        if (QAction *clear = KisStudioClear::action(mainWindow)) connect(clear, &QAction::toggled, this, [this]() { update(); });
         // the colors are only known once there is a canvas
         connect(mainWindow, &KisMainWindow::activeViewChanged, this, [this]() { update(); });
     }
@@ -61,7 +63,7 @@ protected:
         painter.drawEllipse(circle(true));
         // a ring in the window color separates the two even when they are similar
         painter.setPen(QPen(palette().color(QPalette::Window), 3));
-        painter.setBrush(color(false));
+        painter.setBrush(clear() ? KisStudioClear::brush(this) : QBrush(color(false)));
         painter.drawEllipse(circle(false));
         painter.setPen(QPen(border, 1));
         painter.setBrush(Qt::NoBrush);
@@ -79,6 +81,8 @@ protected:
     {
         if (!m_pressed || (event->pos() - m_pressAt).manhattanLength() < KisModernStyle::dragDistance(event)) return;
         m_pressed = false;
+        // the transparent color is painted with, not dropped
+        if (clear() && !onBackground(m_pressAt)) return;
         if (onDrag) onDrag(color(onBackground(m_pressAt)));
     }
 
@@ -123,6 +127,8 @@ private:
     {
         return m_window->viewManager() ? m_window->viewManager()->canvasResourceProvider() : nullptr;
     }
+
+    bool clear() const { return KisStudioClear::isOn(m_window); }
 
     QColor color(bool background) const
     {

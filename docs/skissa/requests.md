@@ -7,8 +7,8 @@ Only what is still open, grouped by area; finished items live in git history and
 - Color selector (Dec 24): only the picker and one bar of the color now and the last one; codes, eyedropper and the rest come with the pointer on the bar. The owner to say how it feels.
 - Groups (Dec 24): loose groups join at the side they touch, every item keeping its place, and go into a folded one. The owner to say whether it feels like lego now; tried by simulated drags only.
 - References: a real mouse drag of a file onto the panel is untested (the drop itself is, by a sent event).
-- [ ] "you know how we have blending brush, eraser brush and regular brush? should they be just one brush? or should they be some kind of customizable subgroup or something like in CSP? I want a system that is most convenient and minimal." A design question: answer with a proposal first (`tools-plan.md`), build on the owner's yes.
-  - Talked through Dec 24: the owner likes erasing as a transparent color, as in Clip Studio ("maybe erase mode should be a color selector thing"), in place of the eraser brush. "Water" (any brush blends) is dropped: not every brush can blend, so blenders stay ordinary brushes. No special hand gestures: keys that can be put on anything, held to switch for a moment, do that. Missing for it: a brush's own key (`KisStudioBrushKeys`) held does not go back to the brush before (`KisStudioHoldKeys::revert` knows only tools and switches). Build on the owner's yes.
+- [ ] One brush (owner's yes, Dec 24): no separate eraser and blending brush. Built: a brush's key held switches for that moment; the transparent color (`KisStudioClear.h`, `small-systems.md`) for brushes, shapes, Fill and gradients, on E as before. Left, once the owner says these two feel good: take the Paint, Blend and Erase buttons off the rail for one brush button (blenders are ordinary brushes in the list; a pinned brush then keeps the transparent color, as the list does), and the eraser off the top bar. Later: the transparent color dragged onto the picture to clear an area.
+- [ ] Fill, first click in an area whose outline has a small opening (a box, 3840 x 2400, nothing filled yet): it filled everything outside the lines, twice of two. With another area filled first, the same click kept to the box. Seen while testing Dec 24, not looked into.
 
 ## Owner's list, Dec 23 evening (work top to bottom; the owner's words kept)
 
@@ -41,7 +41,6 @@ Waits for the owner:
 - Keys defaults seen in an apart twin (Dec 22): wheel and Ctrl+wheel zoom, a smooth wheel pans, digits pick the rail, F fits and straightens, Z drags flow, N opacity, S squints. Alt+click stays with the tool system.
 - Right button held erases (Dec 23): a mouse's ring now opens as the button is let go, so press, move and let go on an item in one motion is only the pen's. The owner to say how it feels. A key with a command of its own (Q) still runs it on its press when it is held for the wheel: pick a free one.
 - Keys like Clip Studio (Dec 23): read from the owner's own Clip Studio; the owner to say what still differs. Not there: ruler, frame and select-layer tools, Shift+Del, merge visible. Bringing settings in from a file with a set on is not tried in the app.
-- Side buttons (Dec 23): once, a test copy driven with posted mouse messages (the real cursor elsewhere) stopped painting with the pen after a few taps; a replay of the same steps on three builds didn't. Look at `KisShortcutMatcher`'s `buttons` and `cursorEntered` first if it is ever seen by hand. Not tried with a real mouse and pen together.
 
 ## Panels (`layout.md`)
 - Dragging reworked (Dec 22): a group stays in the hand, a box or bar shows where it lands, one 3 mm snap. The owner to say how it feels.

@@ -202,6 +202,8 @@ void KisToolGradient::paintGradientStep()
         && KisColorDrop::linesAt(image, m_area->seed, from)) {
         area = m_area;
         target = KisColorDrop::fillTarget(image, from, area->seed, selection);
+        // the transparent color, and no layer of colors to clear yet
+        if (target.newLayer && isEraser()) return;
     }
     const KisNodeSP node = target.filled() ? target.filled() : from;
 

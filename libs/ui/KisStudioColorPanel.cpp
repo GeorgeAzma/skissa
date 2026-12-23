@@ -5,6 +5,7 @@
  */
 #include "widgets/KisPopupCloser.h"
 #include "KisStudioColorPanel.h"
+#include "KisStudioClear.h"
 
 #include <limits>
 #include <KisValueSteps.h>
@@ -1179,13 +1180,15 @@ private:
 
 /**
  * The color now and the one before, side by side under the picker as one bar: a small difference shows best where two
- * colors touch. A press on the one before goes back to it; either is dragged onto the canvas. Under the pointer it
+ * colors touch. Before them the transparent one: on, it takes the current color's place. A press on the one before goes back to it; either is dragged onto the canvas. Under the pointer it
  * also has the color written out (a double click types another), the eyedropper and what else the panel can show.
  */
 class NowBar : public QWidget
 {
 public:
     std::function<void()> back;
+    /// The transparent color, on or off
+    std::function<void()> clear;
     std::function<void()> sample;
     std::function<void(const QPoint &globalPos)> menu;
 
@@ -1209,6 +1212,12 @@ public:
         update();
     }
 
+    void setClear(bool on)
+    {
+        m_clear = on;
+        update();
+    }
+
 protected:
     bool eventFilter(QObject *watched, QEvent *event) override
     {
@@ -1225,7 +1234,8 @@ protected:
         if (event->type() == QEvent::ToolTip) {
             const QPoint pos = static_cast<QHelpEvent *>(event)->pos();
             const Part part = partAt(pos);
-            const QString tip = part == Sample ? i18nc("@info:tooltip", "Sample a color")
+            const QString tip = part == Clear ? i18nc("@info:tooltip the transparent color, which erases", "Transparent")
+                : part == Sample ? i18nc("@info:tooltip", "Sample a color")
                 : part == Before ? i18nc("@info:tooltip the color painted with before the current one", "Last color")
                                  : QString();
             if (tip.isEmpty()) QToolTip::hideText();
@@ -1251,16 +1261,18 @@ protected:
         painter.setRenderHint(QPainter::Antialiasing, true);
         const QPainterPath whole = KisModernStyle::squircle(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), KisModernStyle::tileRadius);
         painter.save();
-        painter.setClipRect(QRect(0, 0, width() / 2, height()));
-        painter.fillPath(whole, m_hex->isVisible() ? palette().color(QPalette::Window) : m_now);
-        painter.setClipRect(QRect(width() / 2, 0, width() - width() / 2, height()));
+        painter.setClipRect(partRect(Clear));
+        painter.fillPath(whole, KisStudioClear::brush(this));
+        painter.setClipRect(partRect(Now));
+        painter.fillPath(whole, m_hex->isVisible() ? QBrush(palette().color(QPalette::Window)) : m_clear ? KisStudioClear::brush(this) : QBrush(m_now));
+        painter.setClipRect(partRect(Before));
         painter.fillPath(whole, m_before);
         painter.restore();
         QColor border = palette().color(QPalette::WindowText);
         border.setAlphaF(0.18);
         painter.strokePath(whole, QPen(border, 1));
         if (!underMouse()) return;
-        if (!m_hex->isVisible()) {
+        if (!m_hex->isVisible() && !m_clear) {
             painter.setPen(inkOn(m_now, 0.75));
             painter.drawText(partRect(Now), Qt::AlignCenter, m_now.name().mid(1).toUpper());
         }
@@ -1295,6 +1307,8 @@ protected:
         if (m_pressed == None || (event->pos() - m_pressAt).manhattanLength() < KisModernStyle::dragDistance(event)) return;
         const Part dragged = m_pressed;
         m_pressed = None;
+        // the transparent color is painted with, not dropped
+        if (dragged == Clear || (dragged == Now && m_clear)) return;
         KisColorDrop::startDrag(this, dragged == Now ? m_now : m_before);
     }
 
@@ -1304,13 +1318,14 @@ protected:
         m_pressed = None;
         if (part == None || part != partAt(event->pos())) return;
         if (part == Before && back) back();
+        else if ((part == Clear || (part == Now && m_clear)) && clear) clear();
         else if (part == Sample && sample) sample();
         else if (part == More && menu) menu(mapToGlobal(QPoint(partRect(More).left(), height())));
     }
 
     void mouseDoubleClickEvent(QMouseEvent *event) override
     {
-        if (event->button() != Qt::LeftButton || partAt(event->pos()) != Now) {
+        if (event->button() != Qt::LeftButton || partAt(event->pos()) != Now || m_clear) {
             // a quick second press on the one before goes back again
             mousePressEvent(event);
             return;
@@ -1329,14 +1344,16 @@ protected:
     }
 
 private:
-    enum Part { None, Now, Before, Sample, More };
+    enum Part { None, Clear, Now, Before, Sample, More };
 
     QRect partRect(Part part) const
     {
-        const int half = width() / 2;
+        const int first = height();
+        const int half = first + (width() - first) / 2;
         const int button = height() + KisModernStyle::hairline;
         switch (part) {
-        case Now: return QRect(0, 0, half, height());
+        case Clear: return QRect(0, 0, first, height());
+        case Now: return QRect(first, 0, half - first, height());
         case Before: return QRect(half, 0, width() - half, height());
         case Sample: return QRect(width() - 2 * button - KisModernStyle::hairline, 0, button, height());
         case More: return QRect(width() - button - KisModernStyle::hairline, 0, button, height());
@@ -1347,7 +1364,7 @@ private:
 
     Part partAt(const QPoint &pos) const
     {
-        for (Part part : {More, Sample, Now, Before}) {
+        for (Part part : {More, Sample, Clear, Now, Before}) {
             if (partRect(part).contains(pos)) return part;
         }
         return None;
@@ -1364,6 +1381,7 @@ private:
     HexField *m_hex;
     QColor m_now;
     QColor m_before;
+    bool m_clear {false};
     Part m_hover {None};
     Part m_pressed {None};
     QPoint m_pressAt;
@@ -2400,6 +2418,12 @@ void KisStudioColorPanel::setCanvas(KoCanvasBase *canvas)
     d->showColor(canvas->resourceManager()->foregroundColor());
 
     auto *kisCanvas = dynamic_cast<KisCanvas2 *>(canvas);
+    KisMainWindow *mainWindow = kisCanvas && kisCanvas->viewManager() ? kisCanvas->viewManager()->mainWindow() : nullptr;
+    d->nowBar->setClear(KisStudioClear::isOn(mainWindow));
+    if (QAction *clear = KisStudioClear::action(mainWindow)) {
+        d->canvasConnections << connect(clear, &QAction::toggled, d->nowBar, [this](bool on) { d->nowBar->setClear(on); });
+        d->nowBar->clear = [mainWindow = QPointer<KisMainWindow>(mainWindow)]() { KisStudioClear::toggle(mainWindow); };
+    }
     d->updateIntensityShown();
     if (kisCanvas && kisCanvas->image()) {
         d->canvasConnections << connect(kisCanvas->image().data(), &KisImage::sigColorSpaceChanged, this, [this]() { d->updateIntensityShown(); });
