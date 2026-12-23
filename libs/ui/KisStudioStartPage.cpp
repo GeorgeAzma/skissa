@@ -2112,7 +2112,7 @@ protected:
 class FootLink : public QAbstractButton
 {
 public:
-    enum Mark { Heart, Home, Issue, Update, Gesture };
+    enum Mark { Heart, Home, Issue, Gesture };
 
     FootLink(const QString &text, Mark mark, const QUrl &url, QWidget *parent)
         : FootLink(text, mark, [url]() { QDesktopServices::openUrl(url); }, parent)
@@ -2139,40 +2139,10 @@ public:
         update();
     }
 
-    /// How far something under way is, 0 to 1, filling the link as a bar; below 0 none
-    void setProgress(qreal progress)
-    {
-        if (qFuzzyCompare(progress + 2, m_progress + 2)) return;
-        const bool sized = (progress >= 0) != (m_progress >= 0);
-        m_progress = progress;
-        if (sized) updateGeometry();
-        // the filling glides to each new amount rather than stepping
-        if (!m_glide) {
-            m_glide = new QVariantAnimation(this);
-            m_glide->setEasingCurve(KisModernStyle::motionCurve());
-            m_glide->setDuration(KisModernStyle::changeDuration * 2);
-            connect(m_glide, &QVariantAnimation::valueChanged, this, [this](const QVariant &value) {
-                m_shown = value.toReal();
-                update();
-            });
-        }
-        m_glide->stop();
-        if (progress < 0 || sized) {
-            m_shown = qMax(progress, 0.0);
-            update();
-            return;
-        }
-        m_glide->setStartValue(m_shown);
-        m_glide->setEndValue(qMin(progress, 1.0));
-        m_glide->start();
-    }
-
     QSize sizeHint() const override
     {
         const int value = m_value.isEmpty() ? 0 : fontMetrics().horizontalAdvance(QLatin1Char(' ') + m_value);
-        // a bar long enough that its filling reads as movement
-        const int least = m_progress >= 0 ? 16 * KisModernStyle::space4 : 0;
-        return QSize(qMax(least, fontMetrics().horizontalAdvance(text()) + value + 14 + 2 * KisModernStyle::space2 + KisModernStyle::space1),
+        return QSize(fontMetrics().horizontalAdvance(text()) + value + 14 + 2 * KisModernStyle::space2 + KisModernStyle::space1,
                      fontMetrics().height() + 2 * KisModernStyle::space1);
     }
 
@@ -2182,20 +2152,7 @@ protected:
         QPainter painter(this);
         painter.setRenderHint(QPainter::Antialiasing, true);
         const QColor ink = palette().color(QPalette::WindowText);
-        if (m_progress >= 0) {
-            // a round track, the part done a round pill in it, and the words centered over both
-            const QRectF track = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
-            const qreal round = track.height() / 2;
-            painter.setPen(Qt::NoPen);
-            painter.setBrush(withAlpha(ink, 0.06));
-            painter.drawPath(KisModernStyle::squircle(track, round));
-            const QRectF done(track.left(), track.top(), qMax(track.height(), track.width() * m_shown), track.height());
-            painter.setBrush(withAlpha(ink, 0.16));
-            if (m_shown > 0) painter.drawPath(KisModernStyle::squircle(done, round));
-            painter.setPen(ink);
-            painter.drawText(track, Qt::AlignCenter, text());
-            return;
-        } else if (underMouse()) {
+        if (underMouse()) {
             painter.setPen(Qt::NoPen);
             painter.setBrush(withAlpha(ink, 0.08));
             painter.drawPath(KisModernStyle::squircle(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), KisModernStyle::cornerRadius));
@@ -2223,16 +2180,6 @@ protected:
                 painter.drawEllipse(mark.adjusted(1, 1, -1, -1));
                 painter.setBrush(shown);
                 painter.drawEllipse(mark.center(), 1.8, 1.8);
-            } else if (m_mark == Update) {
-                // an arrow coming round
-                const QRectF ring = mark.adjusted(1.5, 1.5, -1.5, -1.5);
-                QPainterPath path;
-                path.arcMoveTo(ring, 60);
-                path.arcTo(ring, 60, 300);
-                const QPointF end = path.currentPosition();
-                painter.drawPath(path);
-                painter.drawLine(end, end + QPointF(0, -3.2));
-                painter.drawLine(end, end + QPointF(-3.2, 0.4));
             } else {
                 // a speech bubble
                 const QRectF bubble = mark.adjusted(0.5, 1, -0.5, -3);
@@ -2255,9 +2202,126 @@ protected:
 private:
     Mark m_mark;
     QString m_value;
+};
+
+/// An update from its download to the restart, in one place: a pill that fills, breathes while unpacking, then is the button
+class UpdateBar : public QAbstractButton
+{
+public:
+    UpdateBar(QAction *check, QAction *ready, QWidget *parent)
+        : QAbstractButton(parent)
+        , m_check(check)
+        , m_ready(ready)
+    {
+        setObjectName(QStringLiteral("studioUpdateBar"));
+        setAttribute(Qt::WA_Hover);
+        setFocusPolicy(Qt::NoFocus);
+        m_glide.setEasingCurve(KisModernStyle::motionCurve());
+        m_glide.setDuration(KisModernStyle::changeDuration * 2);
+        connect(&m_glide, &QVariantAnimation::valueChanged, this, [this](const QVariant &value) {
+            m_shown = value.toReal();
+            update();
+        });
+        m_breath.setDuration(1600);
+        m_breath.setLoopCount(-1);
+        m_breath.setStartValue(0.0);
+        m_breath.setEndValue(1.0);
+        connect(&m_breath, &QVariantAnimation::valueChanged, this, QOverload<>::of(&QWidget::update));
+        connect(check, &QAction::changed, this, [this]() { follow(); });
+        connect(ready, &QAction::changed, this, [this]() { follow(); });
+        connect(this, &QAbstractButton::clicked, ready, &QAction::trigger);
+        follow();
+    }
+
+    QSize sizeHint() const override
+    {
+        return QSize(20 * KisModernStyle::space4, fontMetrics().height() + 2 * KisModernStyle::space2);
+    }
+
+protected:
+    void showEvent(QShowEvent *event) override
+    {
+        QAbstractButton::showEvent(event);
+        follow();
+    }
+
+    void hideEvent(QHideEvent *event) override
+    {
+        QAbstractButton::hideEvent(event);
+        m_breath.stop();
+    }
+
+    void paintEvent(QPaintEvent *) override
+    {
+        QPainter painter(this);
+        painter.setRenderHint(QPainter::Antialiasing, true);
+        // disabled only as a button: its words and filling are as clear as the rest
+        const QColor ink = palette().color(QPalette::Active, QPalette::WindowText);
+        const QColor paper = palette().color(QPalette::Active, QPalette::Window);
+        const QRectF track = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
+        const QPainterPath pill = KisModernStyle::squircle(track, track.height() / 2);
+        const QRectF words = track.adjusted(KisModernStyle::space4, 0, -KisModernStyle::space4, 0);
+        painter.setPen(Qt::NoPen);
+
+        if (isEnabled()) {
+            painter.fillPath(pill, withAlpha(ink, isDown() ? 0.75 : underMouse() ? 1.0 : 0.88));
+            painter.setPen(paper);
+            painter.drawText(words, Qt::AlignCenter, text());
+            return;
+        }
+
+        painter.fillPath(pill, withAlpha(paper, 0.55));
+        painter.fillPath(pill, withAlpha(ink, 0.06));
+        const bool filling = m_progress >= 0;
+        // cut out of the pill, so a filling just begun keeps its round end
+        painter.setClipPath(pill);
+        const qreal breath = filling ? 0 : 0.5 - 0.5 * std::cos(2 * M_PI * m_breath.currentValue().toReal());
+        painter.fillRect(QRectF(track.left(), track.top(), track.width() * (filling ? m_shown : 1.0), track.height()),
+                         withAlpha(ink, 0.26 - 0.12 * breath));
+        painter.setClipping(false);
+        painter.setPen(ink);
+        painter.drawText(words, (filling ? Qt::AlignLeft : Qt::AlignHCenter) | Qt::AlignVCenter, text());
+        if (filling) painter.drawText(words, Qt::AlignRight | Qt::AlignVCenter, i18nc("how much is done, %1 a percentage", "%1%", int(m_progress * 100)));
+    }
+
+private:
+    void follow()
+    {
+        if (!m_check || !m_ready) return;
+        const bool ready = m_ready->isVisible();
+        const bool busy = !ready && m_check->property("skissaBusy").toBool();
+        const QString version = m_check->property("skissaVersion").toString();
+        const qreal progress = busy ? m_check->property("skissaProgress").toReal() : -1;
+        setText(ready ? m_ready->text()
+                      : progress >= 0 ? i18nc("@info a new version on its way, %1 a version", "Downloading %1", version)
+                                      : i18nc("@info a new version on its way, %1 a version", "Unpacking %1", version));
+        setEnabled(ready);
+        setCursor(ready ? Qt::PointingHandCursor : Qt::ArrowCursor);
+        setVisible(ready || busy);
+
+        // the filling glides to each new amount rather than stepping
+        if (progress != m_progress) {
+            m_glide.stop();
+            if (m_progress >= 0 && progress >= 0 && isVisible()) {
+                m_glide.setStartValue(m_shown);
+                m_glide.setEndValue(progress);
+                m_glide.start();
+            } else {
+                m_shown = qMax(progress, 0.0);
+            }
+            m_progress = progress;
+        }
+        const bool breathing = busy && progress < 0 && isVisible();
+        if (breathing != (m_breath.state() == QAbstractAnimation::Running)) breathing ? m_breath.start() : m_breath.stop();
+        update();
+    }
+
+    QPointer<QAction> m_check;
+    QPointer<QAction> m_ready;
     qreal m_progress {-1};
     qreal m_shown {0};
-    QVariantAnimation *m_glide {nullptr};
+    QVariantAnimation m_glide;
+    QVariantAnimation m_breath;
 };
 
 /// A new image of \p pixels at \p pixelsPerPoint, one layer, otherwise as the last image made
@@ -2328,23 +2392,9 @@ KisStudioStartPage::KisStudioStartPage(KisMainWindow *mainWindow)
         QAction *check = window->actionCollection()->action(QStringLiteral("skissa_check_updates"));
         QAction *ready = window->actionCollection()->action(QStringLiteral("skissa_restart_to_update"));
         if (check && ready) {
-            auto *update = new FootLink(QString(), FootLink::Update, [ready]() { ready->trigger(); }, this);
-            auto show = [update, check, ready]() {
-                const bool busy = check->property("skissaBusy").toBool();
-                update->setText(ready->isVisible() ? ready->text() : check->text());
-                update->setEnabled(ready->isVisible());
-                update->setCursor(ready->isVisible() ? Qt::PointingHandCursor : Qt::ArrowCursor);
-                update->setVisible(ready->isVisible() || busy);
-                const QVariant progress = check->property("skissaProgress");
-                update->setProgress(busy && !ready->isVisible() && progress.isValid() ? progress.toReal() : -1);
-                update->updateGeometry();
-            };
-            connect(check, &QAction::changed, update, show);
-            connect(ready, &QAction::changed, update, show);
-            show();
             auto *updateRow = new QHBoxLayout();
             updateRow->addStretch(1);
-            updateRow->addWidget(update);
+            updateRow->addWidget(new UpdateBar(check, ready, this));
             updateRow->addStretch(1);
             head->addLayout(updateRow);
         }

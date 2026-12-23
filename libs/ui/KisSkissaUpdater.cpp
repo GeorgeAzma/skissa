@@ -48,8 +48,9 @@
 namespace
 {
 
-constexpr int firstLook = 30 * 1000;
+constexpr int firstLook = 5 * 1000;
 constexpr int lookEvery = 4 * 60 * 60 * 1000;
+constexpr int retryAfter = 5 * 60 * 1000;
 /// Written by the release script: "Skissa <version>", then every file of the release
 const QString fileList = QStringLiteral("skissa-files.txt");
 
@@ -449,13 +450,14 @@ private:
         if (telling && window && window->activeView()) tell(text);
     }
 
-    /// Update Skissa as \p text, and \p progress (0 to 1) for what shows it as a bar
+    /// Update Skissa as \p text, and \p progress (0 to 1, below 0 while it can't be told) for what shows it as a bar
     void showBusy(const QString &text, qreal progress)
     {
         Q_FOREACH (QPointer<QAction> action, checkActions) {
             if (!action) continue;
             action->setProperty("skissaBusy", true);
             action->setProperty("skissaProgress", progress);
+            action->setProperty("skissaVersion", found);
             action->setText(text);
         }
     }
@@ -539,8 +541,9 @@ private:
             const bool written = download.error() == QFileDevice::NoError && download.size() == size;
             download.close();
             if (reply->error() != QNetworkReply::NoError || !written) {
-                // what came stays, for the next run to carry on from
+                // what came stays, to carry on from once the connection may be back
                 failed();
+                QTimer::singleShot(retryAfter, this, [this]() { look(false); });
                 return;
             }
             verify(digest);
@@ -551,7 +554,7 @@ private:
     void verify(const QString &digest)
     {
         state = Unpacking;
-        showBusy(i18nc("@action, %1 a version", "Getting Skissa %1 ready…", found), 1.0);
+        showBusy(i18nc("@action, %1 a version", "Getting Skissa %1 ready…", found), -1);
         const QString path = download.fileName();
         auto *done = new QFutureWatcher<QByteArray>(this);
         connect(done, &QFutureWatcher<QByteArray>::finished, this, [this, done, digest, path]() {
