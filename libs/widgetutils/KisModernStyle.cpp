@@ -579,9 +579,14 @@ QString KisModernStyle::keyCapText(const QString &nativeText)
         }
         return key;
     };
+    const auto isMouse = [](const QString &key) {
+        return std::any_of(mouse.cbegin(), mouse.cend(), [&key](const auto &each) { return !each.first.isEmpty() && key.endsWith(each.first); });
+    };
+    QString then = nativeText.section(QLatin1String(", "), 1, 1);
+    // a key held for the wheel or a click is written after it (KisStudioMouseKeys), and shown first
+    if (!then.isEmpty() && isMouse(text) && !isMouse(then)) std::swap(text, then);
     text = drawn(text);
-    const QString held = nativeText.section(QLatin1String(", "), 1, 1);
-    if (!held.isEmpty()) text += QLatin1Char(' ') + drawn(held);
+    if (!then.isEmpty()) text += QLatin1Char(' ') + drawn(then);
     text.replace(QStringLiteral("Shift+"), QStringLiteral("⇧"));
     text.replace(QStringLiteral("Ctrl+"), QStringLiteral("Ctrl "));
     text.replace(QStringLiteral("Alt+"), QStringLiteral("Alt "));

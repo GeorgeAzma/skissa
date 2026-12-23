@@ -1979,11 +1979,15 @@ bool KisKeysPage::eventFilter(QObject *watched, QEvent *event)
         QKeySequence sequence;
         const KisStudioShortcuts::KeyPress press = KisStudioShortcuts::recordKey(key, &sequence);
         if (press == KisStudioShortcuts::KeyPress::Modifier) return true;
+        if (press == KisStudioShortcuts::KeyPress::Shortcut) {
+            d->mouse.hold(sequence);
+            return true;
+        }
         const int row = d->recordRow;
         const int index = d->recordIndex;
         d->stopRecording();
         if (press == KisStudioShortcuts::KeyPress::Cancel) return true;
-        if (press == KisStudioShortcuts::KeyPress::Shortcut || index >= 0) d->assignCommand(row, index, sequence);
+        if (index >= 0) d->assignCommand(row, index, sequence);
         return true;
     }
 

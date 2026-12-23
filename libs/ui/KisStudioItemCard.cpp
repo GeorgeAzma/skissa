@@ -873,8 +873,10 @@ void KisStudioItemCard::keyPressEvent(QKeyEvent *event)
         finishRecording(false);
         break;
     case KisStudioShortcuts::KeyPress::Clear:
-    case KisStudioShortcuts::KeyPress::Shortcut:
         finishRecording(true, sequence);
+        break;
+    case KisStudioShortcuts::KeyPress::Shortcut:
+        if (!event->isAutoRepeat()) d->mouse.hold(sequence);
         break;
     }
 }

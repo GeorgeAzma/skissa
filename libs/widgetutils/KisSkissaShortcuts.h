@@ -16,7 +16,7 @@
  * the rail's numbers; Ctrl is for the file and the selection. N, R, V, W and Y are held on the canvas
  * to drag a value, pick a layer or draw a ruler (the input profile), so they have no tap of their own.
  * A mouse's side buttons are Back and Forward; a second key is what is done while one is held: Channel Up and
- * Down are the wheel, Context1 a middle click (KisStudioMouseKeys).
+ * Down are the wheel, Context1 the middle button and Context2 the right one (KisStudioMouseKeys).
  */
 inline const QHash<QString, QString> &skissaDefaultShortcuts()
 {
@@ -31,11 +31,11 @@ inline const QHash<QString, QString> &skissaDefaultShortcuts()
         {QStringLiteral("studio_rail_8"), QStringLiteral("8")},
         {QStringLiteral("studio_rail_9"), QStringLiteral("9")},
 
-        {QStringLiteral("erase_action"), QStringLiteral("E")},
+        {QStringLiteral("erase_action"), QStringLiteral("E; Context2")},
         {QStringLiteral("toggle_fg_bg"), QStringLiteral("X")},
         {QStringLiteral("previous_preset"), QStringLiteral("Q")},
-        {QStringLiteral("decrease_brush_size"), QStringLiteral("[; Back, Channel Down")},
-        {QStringLiteral("increase_brush_size"), QStringLiteral("]; Back, Channel Up")},
+        {QStringLiteral("decrease_brush_size"), QStringLiteral("[; Back, Channel Down; Shift+Channel Down")},
+        {QStringLiteral("increase_brush_size"), QStringLiteral("]; Back, Channel Up; Shift+Channel Up")},
         {QStringLiteral("studio_color_picker"), QStringLiteral("Shift+I")},
         {QStringLiteral("studio_squint"), QStringLiteral("S")},
         {QStringLiteral("toggle_assistant"), QStringLiteral("Ctrl+Shift+L")},

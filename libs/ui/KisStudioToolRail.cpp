@@ -55,6 +55,7 @@
 #include "KisStudioGlass.h"
 #include "KisStudioBrushMemory.h"
 #include "KisStudioItemCard.h"
+#include "KisStudioMouseKeys.h"
 #include "KisStudioMotion.h"
 #include "KisTouchMode.h"
 #include "KisView.h"
@@ -569,6 +570,7 @@ KisStudioToolRail::KisStudioToolRail(KisMainWindow *mainWindow, QWidget *parent)
         if (eaten) d->eatenKey = 0;
         if (key->key() != d->springKey) return eaten;
         d->springKey = 0;
+        if (KisStudioMouseKeys::keyUsed()) return eaten;
         const QString back = d->springFrom;
         if (d->springHeld.elapsed() < springHoldMs || back.isEmpty() || back == d->activeSlot) return eaten;
         if (back.startsWith(brushPrefix)) activatePin(back);

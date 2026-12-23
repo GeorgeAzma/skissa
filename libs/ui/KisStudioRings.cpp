@@ -4,6 +4,7 @@
  *  SPDX-License-Identifier: GPL-2.0-or-later
  */
 #include "KisStudioRings.h"
+#include "KisStudioMouseKeys.h"
 #include <KisProfile.h>
 
 #include <QAction>
@@ -257,6 +258,8 @@ bool KisStudioRings::rightClick(QObject *watched, QEvent *event)
             && KisSettingsRegistry::instance()->value(QStringLiteral("PenOnlyPaints")).toBool()) {
             return false;
         }
+        // held for something else: the ring comes with a tap (rightTap)
+        if (KisStudioMouseKeys::takes(canvasWidget, mouse)) return false;
         global = mouse->globalPos();
         button = mouse->button();
         buttons = mouse->buttons();
@@ -276,6 +279,11 @@ bool KisStudioRings::rightClick(QObject *watched, QEvent *event)
         if (!pen) d->eatRelease = Qt::NoButton;
     };
     return true;
+}
+
+void KisStudioRings::rightTap(const QPoint &global)
+{
+    show(rightClickRing(), global, here(global));
 }
 
 KisStudioRing::Here KisStudioRings::here(const QPoint &global) const

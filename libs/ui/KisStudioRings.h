@@ -58,6 +58,8 @@ public:
 
     /// Opens ring \p id at the pointer, or closes it if it is already open
     void open(const QString &id);
+    /// Opens the right click's ring at \p global, for a tap of a button that does something else while held
+    void rightTap(const QPoint &global);
     /// Opens ring \p id again where it was, with what was under the pointer then
     void reopen(const QString &id, const QPoint &global, const KisStudioRing::Here &here);
 
