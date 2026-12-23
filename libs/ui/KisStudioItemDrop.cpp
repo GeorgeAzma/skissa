@@ -11,12 +11,13 @@
 
 #include "KisMainWindow.h"
 #include "KisPart.h"
+#include "KisStudioAimedLayer.h"
 #include "KisStudioFind.h"
 #include "KisStudioItemCard.h"
 #include "KisView.h"
 #include "KisViewManager.h"
-#include "input/kis_select_layer_action.h"
 #include "kis_canvas2.h"
+#include "kis_coordinates_converter.h"
 #include "kis_node.h"
 #include "kis_node_manager.h"
 
@@ -65,15 +66,12 @@ void KisStudioItemDrop::dropOnCanvas(KisView *view, const QMimeData *data, const
         runLater(keyOf(data));
         return;
     }
-    KisNodeSP target;
-    Q_FOREACH (KisNodeSP node, KisSelectLayerAction::layersAt(view->canvasBase(), canvasPos)) {
-        if (takesEffect(node)) {
-            target = node;
-            break;
-        }
-    }
-    // on bare canvas the layer in use, which says why when it can't take one
-    if (target) applyEffect(target, effect);
+    KisCanvas2 *canvas = view->canvasBase();
+    const KisNodeSP current = view->viewManager() ? view->viewManager()->activeNode() : nullptr;
+    const QPointF spot = canvas->coordinatesConverter()->widgetToImage(canvasPos);
+    const KisNodeSP target = KisStudioAimedLayer::at(canvas, current, QPoint(qFloor(spot.x()), qFloor(spot.y())), 1, takesEffect);
+    // the layer in use says why when it can't take one
+    if (takesEffect(target)) applyEffect(target, effect);
     else runLater(effectPrefix + effect);
 }
 

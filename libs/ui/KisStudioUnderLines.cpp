@@ -17,6 +17,7 @@
 #include "commands/kis_image_layer_add_command.h"
 #include "kis_image.h"
 #include "kis_node.h"
+#include "kis_paint_layer.h"
 #include "kis_selection.h"
 #include "kis_paintop_preset.h"
 #include "kis_processing_applicator.h"
@@ -70,7 +71,8 @@ void prepareAreas(KisImageSP image)
 
 void KisStudioUnderLines::prepare(KisImageSP image, KisPaintOpPresetSP preset, KisNodeSP current, const QPoint &point)
 {
-    if (!image || !current || !KisStudioBrushMemory::insideLines(preset)) return;
+    // a mask or a filter layer holds no line art: strokes on it are its own
+    if (!image || !qobject_cast<KisPaintLayer *>(current.data()) || !KisStudioBrushMemory::insideLines(preset)) return;
     prepareAreas(image);
     Decision &d = decision();
     if (d.layer.toStrongRef() == current && d.brush == preset.data()) return;
@@ -92,7 +94,7 @@ void KisStudioUnderLines::prepare(KisImageSP image, KisPaintOpPresetSP preset, K
 
 KisNodeSP KisStudioUnderLines::target(KisImageSP image, KisPaintOpPresetSP preset, KisNodeSP current, const QPoint &point)
 {
-    if (!image || !current || !KisStudioBrushMemory::insideLines(preset)) return nullptr;
+    if (!image || !qobject_cast<KisPaintLayer *>(current.data()) || !KisStudioBrushMemory::insideLines(preset)) return nullptr;
     prepare(image, preset, current, point);
     Decision &d = decision();
     if (d.added) {

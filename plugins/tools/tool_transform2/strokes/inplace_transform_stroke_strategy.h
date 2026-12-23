@@ -164,7 +164,7 @@ private:
     void undoAllCommands();
     void undoTransformCommands(int levelOfDetail);
 
-    void fetchAllUpdateRequests(int levelOfDetail, KisBatchNodeUpdateSP updateData);
+    void fetchAllUpdateRequests(int levelOfDetail, KisBatchNodeUpdateSP updateData, bool inPlace);
 
     void transformNode(KisNodeSP node, const ToolTransformArgs &config, int levelOfDetail, bool inPlace = false);
     KisPaintDeviceSP transformedPixels(const QRect &rect) const;

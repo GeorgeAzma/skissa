@@ -51,6 +51,7 @@
 #include "kis_input_manager_p.h"
 #include "kis_algebra_2d.h"
 #include "KisSettingsRegistry.h"
+#include "KisStudioTools.h"
 #include <KoCanvasController.h>
 #include "config-qt-patches-present.h"
 
@@ -881,6 +882,8 @@ KisToolInvocationAction *KisInputManager::defaultInputAction() const
 
 void KisInputManager::slotAboutToChangeTool()
 {
+    // the stroke under way goes on in the next tool
+    if (KisStudioTools::isHandingOver()) return;
     QPointF currentLocalPos;
     if (canvas() && canvas()->canvasWidget()) {
         currentLocalPos = canvas()->canvasWidget()->mapFromGlobal(QCursor::pos());
@@ -909,7 +912,8 @@ void KisInputManager::slotToolChanged()
         }
 
         d->matcher.suppressConflictingKeyActions(toolProxy()->toolPriorityShortcuts());
-        d->matcher.toolHasBeenActivated();
+        // it would drop the stroke under way
+        if (!KisStudioTools::isHandingOver()) d->matcher.toolHasBeenActivated();
     }
 }
 

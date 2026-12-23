@@ -50,8 +50,12 @@ enum StrokeFunction {
     PERSPECTIVEEDGE,
     VANISHINGPOINT,
     FLATTENCORNER,
-    BENDEDGE
+    BENDEDGE,
+    AWAY
 };
+
+/// How far outside a corner the box is still turned, in grab radii; farther off is away from it
+constexpr qreal turningReach = 4.0;
 
 bool isPerspective(StrokeFunction function)
 {
@@ -406,6 +410,10 @@ void KisFreeTransformStrategy::setTransformFunction(const QPointF &mousePos, boo
     StrokeFunction defaultFunction;
     if (transformedPolygon.containsPoint(mousePos, Qt::OddEvenFill))
         defaultFunction = MOVE;
+    else if (std::none_of(transformedPolygon.cbegin(), transformedPolygon.cend(), [&](const QPointF &corner) {
+                 return kisDistance(mousePos, corner) < turningReach * handleRadius;
+             }))
+        defaultFunction = AWAY;
     else if (m_d->transaction.boundsRotationAllowed() && altModifierActive)
         defaultFunction = ROTATEBOUNDS;
     else
@@ -435,7 +443,7 @@ void KisFreeTransformStrategy::setTransformFunction(const QPointF &mousePos, boo
 
     m_d->function = handleChooser.function();
 
-    if (m_d->function == ROTATE || m_d->function == MOVE) {
+    if (m_d->function == ROTATE || m_d->function == MOVE || m_d->function == AWAY) {
         QRectF bounds = m_d->bounds;
         QPointF t = boundsFullTransform.inverted().map(mousePos);
 
@@ -452,6 +460,18 @@ void KisFreeTransformStrategy::setTransformFunction(const QPointF &mousePos, boo
                 m_d->function = RIGHTSHEAR;
         }
     }
+}
+
+bool KisFreeTransformStrategy::isAway(const QPointF &point)
+{
+    setTransformFunction(point, false, false, false);
+    return m_d->function == AWAY;
+}
+
+bool KisFreeTransformStrategy::beginMove(const QPointF &from)
+{
+    m_d->function = MOVE;
+    return beginPrimaryAction(from);
 }
 
 bool KisFreeTransformStrategy::shiftModifierIsUsed() const
@@ -487,6 +507,9 @@ QCursor KisFreeTransformStrategy::getCurrentCursor() const
     QCursor cursor;
 
     switch (m_d->function) {
+    case AWAY:
+        cursor = KisCursor::arrowCursor();
+        break;
     case MOVE:
         cursor = KisCursor::moveCursor();
         break;
@@ -824,7 +847,14 @@ void KisFreeTransformStrategy::continuePrimaryAction(const QPointF &mousePos,
             diff = t.map(originalDiff);
 
         }
-        m_d->currentArgs.setTransformedCenter(m_d->clickArgs.transformedCenter() + diff);
+        QPointF center = m_d->clickArgs.transformedCenter() + diff;
+        // only moved, the picture goes by whole pixels and stays as sharp as it was
+        const ToolTransformArgs &args = m_d->clickArgs;
+        if (args.scaleX() == 1.0 && args.scaleY() == 1.0 && args.shearX() == 0.0 && args.shearY() == 0.0
+            && args.aX() == 0.0 && args.aY() == 0.0 && args.aZ() == 0.0) {
+            center = args.originalCenter() + QPointF((center - args.originalCenter()).toPoint());
+        }
+        m_d->currentArgs.setTransformedCenter(center);
 
         break;
     }

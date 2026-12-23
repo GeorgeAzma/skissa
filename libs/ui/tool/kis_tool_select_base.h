@@ -8,6 +8,9 @@
 #ifndef KISTOOLSELECTBASE_H
 #define KISTOOLSELECTBASE_H
 
+#include "KisStudioAimedLayer.h"
+#include "KisStudioTools.h"
+#include <KoToolManager.h>
 #include "KoPointerEvent.h"
 #include "kis_tool.h"
 #include "kis_canvas2.h"
@@ -18,7 +21,6 @@
 #include "kis_selection_manager.h"
 #include "kis_selection_modifier_mapper.h"
 #include "strokes/move_stroke_strategy.h"
-#include "move_selection_stroke_strategy.h"
 #include "kis_image.h"
 #include "kis_cursor.h"
 #include "kis_action_manager.h"
@@ -27,7 +29,6 @@
 #include "kis_selection_tool_helper.h"
 #include "kis_assert.h"
 #include "kis_node_manager.h"
-#include "kis_layer_utils.h"
 #include "kis_paint_layer.h"
 #include "kis_sequential_iterator.h"
 #include <KoColorSpace.h>
@@ -322,35 +323,6 @@ public:
         return layer;
     }
 
-    /// The layer a drag inside \p selection moves: the current one where it is painted there, else the topmost shown
-    /// layer painted there, so what the artist selected moves whichever layer it is on
-    KisPaintLayerSP layerToMove(KisSelectionSP selection) const {
-        KisPaintLayerSP current = dynamic_cast<KisPaintLayer *>(this->currentNode().data());
-        KisImageSP image = this->image();
-        if (!selection || !image) return current;
-        const QRect selected = selection->selectedExactRect();
-        auto paintedIn = [&](KisPaintLayerSP layer) {
-            KisPaintDeviceSP device = layer ? layer->paintDevice() : nullptr;
-            if (!device || !layer->isEditable()) return false;
-            const QRect area = device->exactBounds() & selected;
-            if (area.isEmpty()) return false;
-            const KoColorSpace *space = device->colorSpace();
-            KisSequentialConstIterator pixel(device, area);
-            KisSequentialConstIterator chosen(selection->projection(), area);
-            while (pixel.nextPixel() && chosen.nextPixel()) {
-                if (*chosen.rawDataConst() > MIN_SELECTED && space->opacityU8(pixel.rawDataConst()) > OPACITY_TRANSPARENT_U8) return true;
-            }
-            return false;
-        };
-        if (paintedIn(current)) return current;
-        KisPaintLayerSP topmost;
-        KisLayerUtils::recursiveApplyNodes(image->root(), [&](KisNodeSP node) {
-            KisPaintLayerSP layer = dynamic_cast<KisPaintLayer *>(node.data());
-            if (layer && layer != current && layer->visible(true) && paintedIn(layer)) topmost = layer;
-        });
-        return topmost ? topmost : current;
-    }
-
     void keyPressEvent(QKeyEvent *event) override
     {
         const Qt::Key key = KisExtendedModifiersMapper::workaroundShiftAltMetaHell(event);
@@ -495,14 +467,16 @@ public:
             if (QLineF(pos, m_dragStartPos).length() * zoom < 4) return;
             m_pixelsPending = false;
             KisSelectionSP selection = canvas ? canvas->viewManager()->selection() : nullptr;
-            KisPaintLayerSP layer = pixelsUnderCursor(m_dragStartPos, Qt::NoModifier) ? layerToMove(selection) : nullptr;
-            if (!layer || !selection || !layer->isEditable() || !this->beginMoveSelectionInteraction()) return;
-            if (KisNodeSP(layer) != this->currentNode() && canvas->viewManager()->nodeManager()) {
-                canvas->viewManager()->nodeManager()->slotNonUiActivatedNode(layer);
-            }
-            m_moveStrokeId = this->image()->startStroke(
-                new MoveSelectionStrokeStrategy(layer, selection, this->image().data(), this->image().data()));
-            m_didMove = true;
+            KisPaintLayerSP layer = pixelsUnderCursor(m_dragStartPos, Qt::NoModifier) ? KisStudioAimedLayer::in(this->image(), this->currentNode(), selection) : nullptr;
+            KoToolManager *tools = KisStudioTools::manager();
+            KoToolBase *transform = tools ? tools->toolById(canvas, QStringLiteral("KisToolTransform")) : nullptr;
+            if (!layer || !selection || !layer->isEditable() || !transform) return;
+            KisStudioAimedLayer::makeCurrent(canvas, layer);
+            // taken in hand: the drag goes on in the transform's box, whose tool comes back here
+            transform->setProperty("skissaGrabFrom", m_dragStartPos);
+            KisStudioTools::handOver(QStringLiteral("KisToolTransform"));
+            transform->setProperty("skissaGrabFrom", QVariant());
+            return;
         }
         if (isMovingSelection()) {
             const QPointF pos = this->convertToPixelCoord(event->point);

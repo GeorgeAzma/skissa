@@ -465,6 +465,8 @@ void KisStudioLayout::createToolRail()
 
     auto *toolRail = new KisStudioToolRail(mainWindow, mainWindow);
     d->toolRail = toolRail;
+    // Push and Transform are one tool of Krita's, told apart by its mode
+    connect(toolRail, &KisStudioToolRail::toolInUseChanged, this, &KisStudioLayout::updateToolChip);
     if (KisStudioFind *find = mainWindow->studioFind()) {
         QPointer<KisStudioToolRail> target = toolRail;
         find->setTools([target](const QString &key) { return target && target->hasItem(key); },
@@ -822,7 +824,8 @@ void KisStudioLayout::updateToolChip()
     if (!factory) {
         return;
     }
-    d->toolChip->setIcon(KisIconUtils::loadIcon(factory->iconName()));
+    const bool pushing = d->toolRail && d->toolRail->pushing();
+    d->toolChip->setIcon(KisIconUtils::loadIcon(pushing ? QStringLiteral("studio_push") : factory->iconName()));
     // brush tools show the brush's name; the tool shows as its icon, with its name on hover
     const bool brushTool = tool == QLatin1String("KritaShape/KisToolBrush") || tool == QLatin1String("KritaShape/KisToolDyna")
         || tool == QLatin1String("KritaShape/KisToolMultiBrush");
@@ -865,7 +868,7 @@ void KisStudioLayout::updateToolChip()
         {QStringLiteral("KisToolSelectPath"), i18nc("the bezier curve selection tool, short", "Curve")},
         {QStringLiteral("KisToolSelectMagnetic"), i18nc("the magnetic selection tool, short", "Magnetic")},
     };
-    const QString toolName = shortNames.value(tool, KisStudioToolRail::toolName(factory));
+    const QString toolName = pushing ? i18nc("@action the transform tool's liquify mode", "Push") : shortNames.value(tool, KisStudioToolRail::toolName(factory));
     d->toolChip->setText(brush.isEmpty() ? toolName : brush);
     // a right click resets the smoothing, instead of showing the chip's card
     d->toolChip->setProperty("ownContextMenu", bool(KisStudioSmoothing::options(d->mainWindow)));

@@ -19,6 +19,7 @@ set(skissa_ui_SRCS
     KisSettingsTransfer.cpp
     KisSettingsUndo.cpp
     KisSkissaUpdater.cpp
+    KisStudioAimedLayer.cpp
     KisStudioBarButtons.cpp
     KisStudioBrushEditor.cpp
     KisStudioBrushMemory.cpp
@@ -54,6 +55,7 @@ set(skissa_ui_SRCS
     KisStudioMixing.cpp
     KisStudioUnderLines.cpp
     KisBrushKinds.cpp
+    KisStudioMaskColors.cpp
     KisStudioMotion.cpp
     KisClipStudioKeys.cpp
     KisStudioKeySets.cpp

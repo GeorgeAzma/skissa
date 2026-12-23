@@ -30,6 +30,23 @@ void KisStudioTools::switchTo(const QString &id, KisMainWindow *window)
     if (KoToolManager *tools = manager(window)) tools->switchToolRequested(id);
 }
 
+namespace
+{
+bool handingOver = false;
+}
+
+void KisStudioTools::handOver(const QString &id)
+{
+    handingOver = true;
+    switchTo(id);
+    handingOver = false;
+}
+
+bool KisStudioTools::isHandingOver()
+{
+    return handingOver;
+}
+
 void KisStudioTools::focusCanvas(QWidget *from)
 {
     KisMainWindow *window = from ? qobject_cast<KisMainWindow *>(from->window()) : nullptr;

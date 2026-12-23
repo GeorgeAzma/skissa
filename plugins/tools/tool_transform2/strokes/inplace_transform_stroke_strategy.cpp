@@ -798,13 +798,16 @@ void InplaceTransformStrokeStrategy::undoTransformCommands(int levelOfDetail)
     }
 }
 
-void InplaceTransformStrokeStrategy::fetchAllUpdateRequests(int levelOfDetail, KisBatchNodeUpdateSP updateData)
+void InplaceTransformStrokeStrategy::fetchAllUpdateRequests(int levelOfDetail, KisBatchNodeUpdateSP updateData, bool inPlace)
 {
     KisBatchNodeUpdate &dirtyRects = m_d->effectiveDirtyRects(levelOfDetail);
     KisBatchNodeUpdate &prevDirtyRects = m_d->effectivePrevDirtyRects(levelOfDetail);
 
-    *updateData = (prevDirtyRects | dirtyRects).compressed();
+    const KisBatchNodeUpdate both = (prevDirtyRects | dirtyRects).compressed();
+    *updateData = inPlace ? dirtyRects.compressed() : both;
 
+    // a change in place adds to what is shown already, so undoing repaints all of it
+    if (inPlace) dirtyRects = both;
     KisBatchNodeUpdate savedUndoRects = dirtyRects;
 
     if (levelOfDetail > 0) {
@@ -1088,9 +1091,9 @@ void InplaceTransformStrokeStrategy::reapplyTransform(ToolTransformArgs args,
     }
 
     KritaUtils::addJobBarrier(mutatedJobs, levelOfDetail,
-                              [this, levelOfDetail, updateData, useHoldUI, commandGroup]() {
+                              [this, levelOfDetail, updateData, useHoldUI, commandGroup, inPlace]() {
 
-        fetchAllUpdateRequests(levelOfDetail, updateData);
+        fetchAllUpdateRequests(levelOfDetail, updateData, *inPlace);
 
         executeAndAddCommand(new KisDisableDirtyRequestsCommand(m_d->updatesFacade, KisUpdateCommandEx::FINALIZING), commandGroup, KisStrokeJobData::BARRIER);
         executeAndAddCommand(new KisUpdateCommandEx(m_d->updateDataForUndo, m_d->updatesFacade, KisUpdateCommandEx::FINALIZING, m_d->commandUpdatesBlockerCookie), commandGroup, KisStrokeJobData::BARRIER);

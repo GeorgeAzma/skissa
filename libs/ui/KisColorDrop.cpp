@@ -5,7 +5,9 @@
  */
 
 #include "KisColorDrop.h"
+#include "KisStudioAimedLayer.h"
 #include "KisStudioCanvasHandles.h"
+#include "KisStudioMaskColors.h"
 #include <KisLanczos.h>
 #include "KisColorAreas.h"
 #include "widgets/KisStudioValueRow.h"
@@ -340,14 +342,12 @@ KisNodeSP seenLayer(KisCanvas2 *canvas, KisImageSP image, KisNodeSP active, cons
 {
     if (!canvas || !image || !active || !qobject_cast<KisPaintLayer *>(active.data())) return active;
     const KisPaintDeviceSP own = active->paintDevice();
-    if (!own || own->extent().isEmpty() || own->pixel(point).opacityU8() >= 128) return active;
-    const QPointF at = canvas->coordinatesConverter()->imageToWidget(QPointF(point) + QPointF(0.5, 0.5));
-    Q_FOREACH (KisNodeSP node, KisSelectLayerAction::layersAt(canvas, at)) {
-        if (node == active || !node->paintDevice() || node->paintDevice()->pixel(point).opacityU8() < 128) continue;
+    if (!own || own->extent().isEmpty()) return active;
+    return KisStudioAimedLayer::at(canvas, active, point, 128, [&](KisNodeSP node) {
+        if (!node->paintDevice()) return false;
         const ByColor way = byColorAt(image, node, point);
-        if (way && way.inPlace && way.node == node) return node;
-    }
-    return active;
+        return way && way.inPlace && way.node == node;
+    });
 }
 
 /// Spread as the smallest color step that is an edge, in Oklab distance: 8 about the least difference the eye notices
@@ -1430,9 +1430,15 @@ struct KisColorDrop::Private {
     }
 
     /// A color picked while the fill is still open recolors it
+    bool paintsMask() const
+    {
+        const KisStudioMaskColors *mask = view && view->viewManager() ? KisStudioMaskColors::of(view->viewManager()->mainWindow()) : nullptr;
+        return mask && (mask->isOn() || mask->isSwapping());
+    }
+
     void colorPicked(const KoColor &color)
     {
-        if (!panel || !panel->isVisible() || lastPattern || color.toQColor() == lastColor.toQColor()) return;
+        if (!panel || !panel->isVisible() || lastPattern || paintsMask() || color.toQColor() == lastColor.toQColor()) return;
         lastColor = color;
         this->color = color;
         if (lastWay) coverInBackground(true);
@@ -1758,7 +1764,7 @@ KisSelectionSP KisColorDrop::insideLines(KisImageSP image, KisNodeSP node, const
         // only ink counts as a wall, so the regions stay the same while colors are painted and are found again at once
         const QSharedPointer<const KisLineArtRegions> regions = regionsIn(image);
         if (!regions || regions->regionAt(point) < 0) return nullptr;
-        KisPaintDeviceSP target = node && node->paintDevice() ? node->paintDevice() : nullptr;
+        KisPaintDeviceSP target = qobject_cast<KisPaintLayer *>(node.data()) ? node->paintDevice() : nullptr;
         // erasing begun on the layer's own paint is about that paint, not about what is under it
         if (erasing && target) {
             const QImage under = target->convertToQImage(nullptr, point.x(), point.y(), 1, 1);

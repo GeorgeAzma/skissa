@@ -116,43 +116,15 @@ QPen line(const QColor &ink, qreal width)
     return pen;
 }
 
-/// Two layers, the front one filled; with \p pointer, both outlined and an arrow over them
-QIcon layersIcon(const QColor &ink, bool pointer)
-{
-    return drawnIcon([ink, pointer](QPainter &p, qreal s) {
-        p.setPen(line(ink, 1.4 * s));
-        p.setBrush(Qt::NoBrush);
-        p.drawPath(KisModernStyle::squircle(QRectF(6 * s, 3 * s, 10 * s, 10 * s), 2.5 * s));
-        p.setBrush(pointer ? QBrush(Qt::NoBrush) : QBrush(ink));
-        p.drawPath(KisModernStyle::squircle(QRectF(3 * s, 6 * s, 10 * s, 10 * s), 2.5 * s));
-        if (pointer) {
-            QPainterPath arrow;
-            arrow.moveTo(10 * s, 9 * s);
-            arrow.lineTo(10 * s, 18.5 * s);
-            arrow.lineTo(12.5 * s, 16 * s);
-            arrow.lineTo(14.5 * s, 19.5 * s);
-            arrow.lineTo(16 * s, 18.7 * s);
-            arrow.lineTo(14 * s, 15.3 * s);
-            arrow.lineTo(17.5 * s, 15.3 * s);
-            arrow.closeSubpath();
-            p.setPen(line(ink, 1.0 * s));
-            p.setBrush(ink);
-            p.drawPath(arrow);
-        }
-    });
-}
-
-/// Two layers inside their group's frame: the whole group moves
-QIcon groupIcon(const QColor &ink)
+/// Two layers, the front one filled
+QIcon layersIcon(const QColor &ink)
 {
     return drawnIcon([ink](QPainter &p, qreal s) {
         p.setPen(line(ink, 1.4 * s));
         p.setBrush(Qt::NoBrush);
-        p.drawPath(KisModernStyle::squircle(QRectF(2 * s, 2 * s, 16 * s, 16 * s), 3.5 * s));
-        p.setPen(Qt::NoPen);
+        p.drawPath(KisModernStyle::squircle(QRectF(6 * s, 3 * s, 10 * s, 10 * s), 2.5 * s));
         p.setBrush(ink);
-        p.drawPath(KisModernStyle::squircle(QRectF(5 * s, 5 * s, 6 * s, 6 * s), 1.5 * s));
-        p.drawPath(KisModernStyle::squircle(QRectF(9 * s, 9 * s, 6 * s, 6 * s), 1.5 * s));
+        p.drawPath(KisModernStyle::squircle(QRectF(3 * s, 6 * s, 10 * s, 10 * s), 2.5 * s));
     });
 }
 
@@ -895,16 +867,17 @@ QToolButton *KisStudioToolStrip::mirror(QAbstractButton *source, const QIcon &ic
 
 void KisStudioToolStrip::addTransformModes(QWidget *options)
 {
-    // named by what they do: move, bend, push; Krita's other modes are found by name
+    // named by what they do: move and bend (Push is a tool of its own); Krita's other modes are found by name
     addGap();
+    QList<QPointer<QWidget>> moves;
     const QList<QPair<const char *, QString>> shown = {
         {"freeTransformButton", i18nc("@info:tooltip transform mode", "Move")},
         {"bendButton", i18nc("@info:tooltip transform mode: pins bend the picture", "Bend")},
-        {"liquifyButton", i18nc("@info:tooltip transform mode: a brush pushes the picture", "Push")},
     };
     for (const auto &mode : shown) {
         if (QToolButton *button = mirror(options->findChild<QAbstractButton *>(QLatin1String(mode.first)))) {
             button->setToolTip(mode.second);
+            moves << button;
         }
     }
 
@@ -1016,10 +989,10 @@ void KisStudioToolStrip::addTransformModes(QWidget *options)
     }
     showMode();
 
-    addPushModes(options, menu);
+    addPushModes(options, menu, moves);
 }
 
-void KisStudioToolStrip::addPushModes(QWidget *options, QMenu *menu)
+void KisStudioToolStrip::addPushModes(QWidget *options, QMenu *menu, const QList<QPointer<QWidget>> &moves)
 {
     QPointer<QAbstractButton> push = options->findChild<QAbstractButton *>(QStringLiteral("liquifyButton"));
     QPointer<KisDoubleSliderSpinBox> size = options->findChild<KisDoubleSliderSpinBox *>(QStringLiteral("liquifySizeSlider"));
@@ -1193,8 +1166,11 @@ void KisStudioToolStrip::addPushModes(QWidget *options, QMenu *menu)
     showMode();
 
     // only while Push is the mode
-    auto showOwn = [own, extras, push, likeABrush]() {
+    auto showOwn = [own, moves, extras, push, likeABrush]() {
         const bool pushing = push && push->isChecked();
+        for (const QPointer<QWidget> &widget : moves) {
+            if (widget) widget->setVisible(!pushing);
+        }
         for (const QPointer<QWidget> &widget : own) {
             if (widget) widget->setVisible(pushing);
         }
@@ -1721,7 +1697,7 @@ void KisStudioToolStrip::setOptionWidgets(const QList<QPointer<QWidget>> &widget
         // the color sampler: from the whole image or the layer, and how wide a patch it averages
         if (QComboBox *sources = widget->findChild<QComboBox *>(QStringLiteral("cmbSources"))) {
             addGap();
-            mirrorCombo(sources, {0, 1}, {imageIcon(ink), layersIcon(ink, false)});
+            mirrorCombo(sources, {0, 1}, {imageIcon(ink), layersIcon(ink)});
             tuckRow(sources);
             const QStringList names = {i18nc("@info:tooltip the color sampler takes the color as seen", "Image"),
                                        i18nc("@info:tooltip the color sampler takes the current layer's color", "Layer")};
@@ -1743,21 +1719,10 @@ void KisStudioToolStrip::setOptionWidgets(const QList<QPointer<QWidget>> &widget
             for (const char *line : {"line1", "line2"}) tuck(widget->findChild<QWidget *>(QLatin1String(line)));
         }
 
-        // what Move moves: the layer under the pointer, or the current one
-        if (widget->objectName() == QLatin1String("WdgMoveTool") || widget->findChild<QAbstractButton *>(QStringLiteral("radioFirstLayer"))) {
-            QAbstractButton *underPointer = widget->findChild<QAbstractButton *>(QStringLiteral("radioFirstLayer"));
-            QAbstractButton *current = widget->findChild<QAbstractButton *>(QStringLiteral("radioSelectedLayer"));
-            QAbstractButton *group = widget->findChild<QAbstractButton *>(QStringLiteral("radioGroup"));
-            if (underPointer && current) {
-                addGap();
-                mirror(underPointer, layersIcon(ink, true));
-                mirror(current, layersIcon(ink, false));
-                // all three on the bar, the form's box of them goes
-                if (group) {
-                    mirror(group, groupIcon(ink));
-                    tuck(widget->findChild<QWidget *>(QStringLiteral("grpSelectionMethod")));
-                }
-            }
+        // Move takes what is grabbed (KisStudioAimedLayer): no choice of layers to make
+        if (QAbstractButton *current = widget->findChild<QAbstractButton *>(QStringLiteral("radioSelectedLayer"))) {
+            if (!current->isChecked()) current->click();
+            tuck(widget->findChild<QWidget *>(QStringLiteral("grpSelectionMethod")));
         }
 
         // the crop: its shape, what it crops, and doing it
@@ -1765,7 +1730,7 @@ void KisStudioToolStrip::setOptionWidgets(const QList<QPointer<QWidget>> &widget
             addCropAspects(widget);
             if (QComboBox *type = widget->findChild<QComboBox *>(QStringLiteral("cmbType"))) {
                 addGap();
-                mirrorCombo(type, {0, 2}, {imageIcon(ink), layersIcon(ink, false)});
+                mirrorCombo(type, {0, 2}, {imageIcon(ink), layersIcon(ink)});
             }
             addGap();
             mirror(widget->findChild<QAbstractButton *>(QStringLiteral("bnCrop")), checkIcon(ink));

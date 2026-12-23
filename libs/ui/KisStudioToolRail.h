@@ -87,6 +87,8 @@ public:
 
     /// Whether \p key is a tool, brush, shape, color, pattern or gradient, whose buttons are dressed here in every strip
     static bool isTool(const QString &key);
+    /// Whether Push is in use: Krita's transform tool in its liquify mode
+    bool pushing() const;
 
     /// Gives \p button the look and state of item \p key, a picture of its own at \p pictureSide; false when it isn't there (yet)
     bool dress(KisStudioItemButton *button, const QString &key, int pictureSide);
@@ -112,12 +114,14 @@ Q_SIGNALS:
     /// The buttons are to be made again: a slot's tools were hidden or shown
     void looksChanged();
 
+private Q_SLOTS:
+    void updateActiveSlot();
+
 private:
     /// Opens a color picker beside \p anchor that gives item \p key its color
     void pickTint(const QString &key, QWidget *anchor, const QColor &now);
     void activateSlot(const QString &slotId);
     void activateTool(const QString &slotId, const QString &toolId);
-    void updateActiveSlot();
     void rememberPreset();
     void loadPresetForSlot(const QString &slotId);
     /// Into or out of erasing: the eraser and the brush slot each have their brush (the same one at first), and the

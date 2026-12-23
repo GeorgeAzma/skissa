@@ -9,6 +9,7 @@
  */
 
 #include "kis_tool_move.h"
+#include <KisStudioAimedLayer.h>
 
 #include <QPoint>
 
@@ -485,6 +486,16 @@ void KisToolMove::requestRedoDuringStroke()
 
 void KisToolMove::beginPrimaryAction(KoPointerEvent *event)
 {
+    // what is grabbed is what moves, unless several layers were picked to move together
+    if (moveToolMode() == MoveSelectedLayer && this->selectedNodes().size() < 2) {
+        KisCanvas2 *kisCanvas = qobject_cast<KisCanvas2 *>(canvas());
+        KisSelectionSP selection = kisCanvas && kisCanvas->viewManager() ? kisCanvas->viewManager()->selection() : nullptr;
+        KisNodeSP aimed = currentNode();
+        if (selection) aimed = KisStudioAimedLayer::in(currentImage(), currentNode(), selection);
+        else aimed = KisStudioAimedLayer::at(kisCanvas, currentNode(), convertToPixelCoord(event).toPoint(), 1,
+                                             [](KisNodeSP node) { return node->isEditable(); });
+        KisStudioAimedLayer::makeCurrent(kisCanvas, aimed);
+    }
     startAction(event, moveToolMode());
 }
 

@@ -69,6 +69,9 @@
 #include "kis_cage_transform_strategy.h"
 #include "kis_liquify_transform_strategy.h"
 #include "KisBendTransformStrategy.h"
+#include <KisStudioAimedLayer.h>
+#include <kis_paint_layer.h>
+#include <KisStudioTools.h>
 #include <KisResampling.h>
 #include "kis_free_transform_strategy.h"
 #include "kis_perspective_transform_strategy.h"
@@ -358,8 +361,100 @@ void KisToolTransform::cursorOutlineUpdateRequested(const QPointF &imagePos)
     }
 }
 
+QString KisToolTransform::selectingTool() const
+{
+    // told by the tools rail, which sees the tools change
+    const bool selected = m_canvas && m_canvas->viewManager() && m_canvas->viewManager()->selection();
+    return selected ? property("skissaSelectingTool").toString() : QString();
+}
+
+void KisToolTransform::backToSelecting()
+{
+    const QString tool = selectingTool();
+    if (tool.isEmpty()) return;
+    // once what ended the transform is through
+    QTimer::singleShot(0, this, [this, tool]() {
+        if (isActive() && !m_strokeId && KisStudioTools::activeToolId() == toolId()) KisStudioTools::switchTo(tool);
+    });
+}
+
+bool KisToolTransform::pressAway(KoPointerEvent *event)
+{
+    const bool bent = m_meshStrategy->isBentBox();
+    if (m_currentArgs.mode() != ToolTransformArgs::FREE_TRANSFORM && !bent) return false;
+    const QPointF pos = m_canvas->coordinatesConverter()->documentToImage(event->point);
+    if (m_strokeId) {
+        // still opening: there is no box yet to be on or away from
+        if (m_transaction.rootNodes().isEmpty()) return true;
+        if (bent) {
+            const qreal reach = 2 * KisTransformUtils::effectiveHandleGrabRadius(m_canvas->coordinatesConverter());
+            if (m_currentArgs.meshTransform()->dstBoundingRect().adjusted(-reach, -reach, reach, reach).contains(pos)) return false;
+        } else if (!m_freeStrategy->isAway(pos)) {
+            return false;
+        }
+        {
+            KisCursorOverrideLock cursorLock(KisCursor::waitCursor());
+            endStroke();
+        }
+        const QString selecting = selectingTool();
+        if (!selecting.isEmpty()) {
+            KisStudioTools::handOver(selecting);
+            KoToolManager *tools = KisStudioTools::manager();
+            KisTool *next = tools ? dynamic_cast<KisTool *>(tools->toolById(canvas(), selecting)) : nullptr;
+            if (next && KisStudioTools::activeToolId() == selecting) next->beginPrimaryAction(event);
+            return true;
+        }
+        m_grab = {Grab::Pressed, false, pos, pos};
+        return true;
+    }
+    m_grab = {Grab::Pressed, false, pos, pos};
+    openGrab();
+    return true;
+}
+
+void KisToolTransform::openGrab()
+{
+    KisSelectionSP selection = m_canvas->viewManager() ? m_canvas->viewManager()->selection() : nullptr;
+    const QPoint point = m_grab.from.toPoint();
+    // several layers picked in the list go together
+    if (selectedNodes().size() < 2) {
+        KisNodeSP layer = selection ? KisNodeSP(KisStudioAimedLayer::in(image(), currentNode(), selection))
+                                    : KisStudioAimedLayer::at(m_canvas, currentNode(), point);
+        KisStudioAimedLayer::makeCurrent(m_canvas, layer);
+    }
+    if (!nodeEditable()) {
+        m_grab = Grab();
+        return;
+    }
+    m_grab.state = Grab::Opening;
+    if (!m_strokeId) startStroke(ToolTransformArgs::FREE_TRANSFORM, false);
+    if (!m_strokeId) m_grab = Grab();
+}
+
+void KisToolTransform::moveGrab()
+{
+    const Grab grab = m_grab;
+    m_grab = Grab();
+    if (m_currentArgs.mode() != ToolTransformArgs::FREE_TRANSFORM) return;
+    // a click takes it in hand where it is
+    if (grab.released && grab.from == grab.to) return;
+    if (!m_freeStrategy->beginMove(grab.from)) return;
+    m_freeStrategy->continuePrimaryAction(grab.to, false, false, true);
+    m_actuallyMoveWhileSelected = true;
+    if (!grab.released) {
+        setMode(KisTool::PAINT_MODE);
+    } else if (m_freeStrategy->endPrimaryAction()) {
+        commitChanges();
+    }
+    setFunctionalCursor();
+    updateOptionWidget();
+    outlineChanged();
+}
+
 void KisToolTransform::beginActionImpl(KoPointerEvent *event, bool usePrimaryAction, KisTool::AlternateAction action)
 {
+    if (usePrimaryAction && pressAway(event)) return;
+
     if (!nodeEditable()) {
         event->ignore();
         return;
@@ -393,6 +488,13 @@ void KisToolTransform::beginActionImpl(KoPointerEvent *event, bool usePrimaryAct
 
 void KisToolTransform::continueActionImpl(KoPointerEvent *event, bool usePrimaryAction, KisTool::AlternateAction action)
 {
+    if (usePrimaryAction && m_grab.state != Grab::None) {
+        m_grab.to = m_canvas->coordinatesConverter()->documentToImage(event->point);
+        // the press that put the last one down takes the next only when it drags
+        const qreal zoom = m_canvas->coordinatesConverter()->effectiveZoom();
+        if (m_grab.state == Grab::Pressed && kisDistance(m_grab.from, m_grab.to) * zoom >= 4) openGrab();
+        return;
+    }
     if (m_pushWaitsForStroke && usePrimaryAction && mode() != KisTool::PAINT_MODE &&
         !m_transaction.rootNodes().isEmpty() && currentStrategy() == m_liquifyStrategy.data()) {
 
@@ -420,6 +522,11 @@ void KisToolTransform::continueActionImpl(KoPointerEvent *event, bool usePrimary
 
 void KisToolTransform::endActionImpl(KoPointerEvent *event, bool usePrimaryAction, KisTool::AlternateAction action)
 {
+    if (usePrimaryAction && m_grab.state != Grab::None) {
+        if (m_grab.state == Grab::Opening) m_grab.released = true;
+        else m_grab = Grab();
+        return;
+    }
     m_pushWaitsForStroke = false;
     if (mode() != KisTool::PAINT_MODE) return;
 
@@ -742,6 +849,9 @@ ToolTransformArgs::TransformMode KisToolTransform::toArgsMode(KisToolTransform::
 void KisToolTransform::setTransformMode(KisToolTransform::TransformToolMode newMode)
 {
     if (newMode != transformMode()) {
+        // pushing is a tool of its own to the artist: what was done with the other is applied, as when changing tools
+        if (newMode == LiquifyTransformMode || transformMode() == LiquifyTransformMode) endStroke();
+
         if( newMode == FreeTransformMode ) {
             m_optionsWidget->slotSetFreeTransformModeButtonClicked( true );
         } else if( newMode == WarpTransformMode ) {
@@ -758,6 +868,10 @@ void KisToolTransform::setTransformMode(KisToolTransform::TransformToolMode newM
             m_optionsWidget->slotSetBendModeButtonClicked(true);
         }
 
+        // between two pushes no transform is open: the mode chosen opens one, as picking the tool does
+        if (!m_strokeId && currentNode() && isActive()) startStroke(toArgsMode(newMode), false);
+        m_toldMode = newMode;
+        updateOptionWidget();
         Q_EMIT transformModeChanged();
     }
 }
@@ -914,6 +1028,12 @@ void KisToolTransform::activate(const QSet<KoShape*> &shapes)
 
     startStroke(toArgsMode(nextActivationTransformMode), false);
     nextActivationTransformMode = KisToolTransform::FreeTransformMode;
+    // dragged off a selection: the drag goes on here
+    const QVariant from = property("skissaGrabFrom");
+    if (from.isValid()) {
+        setProperty("skissaGrabFrom", QVariant());
+        if (m_strokeId) m_grab = {Grab::Opening, false, from.toPointF(), from.toPointF()};
+    }
 }
 
 void KisToolTransform::deactivate()
@@ -923,6 +1043,7 @@ void KisToolTransform::deactivate()
     QTimer::singleShot(0, this, [this]() { nextActivationTransformMode = FreeTransformMode; });
 
     endStroke();
+    m_grab = Grab();
     m_canvas->updateCanvas();
     m_actionConnections.clear();
     KisTool::deactivate();
@@ -934,6 +1055,7 @@ void KisToolTransform::requestUndoDuringStroke()
 
     if (!m_changesTracker.canUndo()) {
         cancelStroke();
+        backToSelecting();
     } else {
         m_changesTracker.requestUndo();
     }
@@ -950,13 +1072,17 @@ void KisToolTransform::requestRedoDuringStroke()
 
 void KisToolTransform::requestStrokeEnd()
 {
+    if (!m_strokeId) return;
     endStroke();
+    backToSelecting();
 }
 
 void KisToolTransform::requestStrokeCancellation()
 {
-    if (m_transaction.rootNodes().isEmpty() || m_currentArgs.isIdentity()) {
+    const bool selecting = !selectingTool().isEmpty() && m_currentArgs.mode() == ToolTransformArgs::FREE_TRANSFORM;
+    if (m_transaction.rootNodes().isEmpty() || m_currentArgs.isIdentity() || selecting) {
         cancelStroke();
+        backToSelecting();
     } else {
         slotCancelTransform();
     }
@@ -1189,6 +1315,8 @@ void KisToolTransform::slotTransactionGenerated(TransformTransactionProperties t
 
     initGuiAfterTransformMode();
 
+    if (m_grab.state == Grab::Opening) moveGrab();
+
     if (m_transaction.hasInvisibleNodes()) {
         KisCanvas2 *kisCanvas = dynamic_cast<KisCanvas2*>(canvas());
         KIS_ASSERT(kisCanvas);
@@ -1334,6 +1462,10 @@ void KisToolTransform::updateOptionWidget()
         m_optionsWidget->updateConfig(shown);
         m_optionsWidget->setValuesEnabled(!bent);
     }
+    if (transformMode() != m_toldMode) {
+        m_toldMode = transformMode();
+        Q_EMIT transformModeChanged();
+    }
 }
 
 void KisToolTransform::updateApplyResetAvailability()
@@ -1363,6 +1495,7 @@ void KisToolTransform::slotApplyTransform()
 {
     KisCursorOverrideLock cursorLock(KisCursor::waitCursor());
     endStroke();
+    backToSelecting();
 }
 
 void KisToolTransform::slotResetTransform(ToolTransformArgs::TransformMode mode)

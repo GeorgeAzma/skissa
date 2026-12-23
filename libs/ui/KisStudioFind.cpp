@@ -369,7 +369,7 @@ QHash<QString, QStringList> aliasTable()
         {"tool:KritaSelected/KisToolColorSampler", i18nc("@info find aliases, comma separated", "eyedropper, color picker, pipette, picker")},
         {"tool:KritaFill/KisToolFill", i18nc("@info find aliases, comma separated", "paint bucket, bucket, flood fill, fill tool, reference fill")},
         {"tool:KritaShape/KisToolSuperellipse", i18nc("@info find aliases, comma separated", "rectangle, ellipse, circle, square, rounded rectangle, squircle, superellipse, diamond, star, pill, oval, box")},
-        {"tool:KisToolTransform", i18nc("@info find aliases, comma separated", "free transform, scale, rotate, warp, liquify, perspective, distort")},
+        {"tool:KisToolTransform", i18nc("@info find aliases, comma separated", "transform tool, free transform, scale, rotate, warp, liquify, perspective, distort, nudge, drag layer, arrange")},
         {"tool:KritaShape/KisToolSmartPatch", i18nc("@info find aliases, comma separated", "healing brush, spot healing, content aware fill")},
         {"tool:KritaShape/KisToolBrush", i18nc("@info find aliases, comma separated", "paintbrush, pencil, pen, airbrush, inking, quickshape, quick shape")},
         {"tool:KritaShape/KisToolLazyBrush", i18nc("@info find aliases, comma separated", "flatting, flats")},
@@ -415,7 +415,6 @@ QHash<QString, QStringList> aliasTable()
         {"action:hmirror_action", i18nc("@info find aliases, comma separated", "symmetry")},
         {"action:fill_selection_foreground_color", i18nc("@info find aliases, comma separated", "fill")},
         {"tool:KritaFill/KisToolGradient", i18nc("@info find aliases, comma separated", "gradient tool, blend tool, gradient fill, linear gradient, radial gradient")},
-        {"tool:KritaTransform/KisToolMove", i18nc("@info find aliases, comma separated", "move tool, nudge, drag layer, arrange")},
         {"tool:KisToolCrop", i18nc("@info find aliases, comma separated", "crop tool, trim, cut to size")},
         {"tool:ZoomTool", i18nc("@info find aliases, comma separated", "magnifier, magnifying glass, zoom tool")},
         {"tool:PanTool", i18nc("@info find aliases, comma separated", "hand tool, hand, pan, scroll")},
@@ -996,7 +995,9 @@ void KisStudioFind::rebuildIndex()
         static const QSet<QString> covered = {QStringLiteral("KritaShape/KisToolRectangle"), QStringLiteral("KritaShape/KisToolEllipse"),
                                               QStringLiteral("KritaShape/KisToolLine"), QStringLiteral("KisToolPolygon"),
                                               QStringLiteral("KisToolPolyline"), QStringLiteral("KisToolPencil"),
-                                              QStringLiteral("KarbonCalligraphyTool")};
+                                              QStringLiteral("KarbonCalligraphyTool"),
+                                              // Transform moves too, and is named Move
+                                              QStringLiteral("KritaTransform/KisToolMove")};
         if (covered.contains(id)) continue;
         QAction *action = mainWindow->actionCollection()->action(id);
         const QString shortcut = action ? action->shortcut().toString(QKeySequence::NativeText) : QString();

@@ -23,6 +23,10 @@ KRITAUI_EXPORT KoToolManager *manager(KisMainWindow *window = nullptr);
 KRITAUI_EXPORT QString activeToolId(KisMainWindow *window = nullptr);
 /// Switches that window to the tool \p id
 KRITAUI_EXPORT void switchTo(const QString &id, KisMainWindow *window = nullptr);
+/// Switches to the tool \p id in the middle of a stroke, which goes on in that tool
+KRITAUI_EXPORT void handOver(const QString &id);
+/// Whether a stroke is being handed over: the input keeps it running
+KRITAUI_EXPORT bool isHandingOver();
 /// A brush was picked to paint with: from a tool that doesn't paint (a selection, Move), to the brush tool
 KRITAUI_EXPORT void brushPicked(KisMainWindow *window = nullptr);
 /**

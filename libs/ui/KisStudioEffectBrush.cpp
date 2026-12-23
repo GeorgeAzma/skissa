@@ -16,7 +16,6 @@
 #include <QTimer>
 #include <QToolButton>
 
-#include <KoColorSpaceRegistry.h>
 #include <filter/kis_filter.h>
 #include <filter/kis_filter_configuration.h>
 #include <filter/kis_filter_registry.h>
@@ -43,7 +42,6 @@
 #include "KisStudioLayout.h"
 #include "KisStudioTools.h"
 #include "KisViewManager.h"
-#include "kis_canvas_resource_provider.h"
 #include "kis_node_commands_adapter.h"
 #include "kis_node_manager.h"
 
@@ -51,9 +49,7 @@ struct KisStudioEffectBrush::Private {
     QPointer<KisMainWindow> mainWindow;
     KisLayerSP layer;
     KisFilterMaskSP mask;
-    /// The paint color, the eraser and alpha lock before painting the effect, given back after
-    KoColor color;
-    KoColor lastColor;
+    /// The eraser and alpha lock before painting the effect, given back after
     bool erasing {false};
     bool alphaLocked {false};
     bool finished {false};
@@ -118,7 +114,7 @@ KisStudioEffectBrush::KisStudioEffectBrush(KisMainWindow *mainWindow, KisLayerSP
     // only a paint layer has pixels to take it
     apply->setEnabled(qobject_cast<KisPaintLayer *>(layer.data()));
 
-    // painting with the brush, white: where the effect shows (alpha lock would keep the empty mask empty)
+    // painting with the brush, in the mask's white (KisStudioMaskColors): where the effect shows (alpha lock would keep the empty mask empty)
     KisViewManager *view = mainWindow->viewManager();
     KisStudioTools::switchTo(QStringLiteral("KritaShape/KisToolBrush"));
     if (QAction *erase = mainWindow->actionCollection()->action(QStringLiteral("erase_action"))) {
@@ -128,11 +124,6 @@ KisStudioEffectBrush::KisStudioEffectBrush(KisMainWindow *mainWindow, KisLayerSP
     if (QAction *lock = mainWindow->actionCollection()->action(QStringLiteral("preserve_alpha"))) {
         d->alphaLocked = lock->isChecked();
         lock->setChecked(false);
-    }
-    if (KisCanvasResourceProvider *resources = view->canvasResourceProvider()) {
-        d->color = resources->fgColor();
-        d->lastColor = resources->bgColor();
-        resources->setFGColor(KoColor(Qt::white, KoColorSpaceRegistry::instance()->rgb8()));
     }
     // another layer picked (or the mask taken back by an undo): it is kept as it is
     connect(view->nodeManager(), &KisNodeManager::sigNodeActivated, this, [this](KisNodeSP node) {
@@ -224,13 +215,6 @@ void KisStudioEffectBrush::finish(bool pickLayer)
     d->finished = true;
     KisViewManager *view = d->mainWindow ? d->mainWindow->viewManager() : nullptr;
     if (view) {
-        // the color back, unless one was picked meanwhile
-        KisCanvasResourceProvider *resources = view->canvasResourceProvider();
-        if (resources && resources->fgColor().toQColor() == QColor(Qt::white)) {
-            resources->setFGColor(d->color);
-            // the white was the mask's, not a color painted with
-            resources->setBGColor(d->lastColor);
-        }
         if (QAction *erase = d->mainWindow->actionCollection()->action(QStringLiteral("erase_action"))) {
             if (d->erasing && !erase->isChecked()) erase->trigger();
         }

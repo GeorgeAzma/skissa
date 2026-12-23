@@ -6,6 +6,7 @@
 #include "widgets/KisPopupCloser.h"
 #include "KisStudioColorPanel.h"
 #include "KisStudioClear.h"
+#include "KisStudioMaskColors.h"
 
 #include <limits>
 #include <KisValueSteps.h>
@@ -24,6 +25,7 @@
 #include <QClipboard>
 #include <QKeyEvent>
 #include <QElapsedTimer>
+#include <QGraphicsOpacityEffect>
 #include <QGuiApplication>
 #include <QHBoxLayout>
 #include <QLineEdit>
@@ -358,6 +360,9 @@ enum class HueLayout { Ring, Strip };
 /// The shape the hue's colors are picked in: HSV's triangle or square, or OKLCH's lightness by chroma
 enum class PickerShape { Triangle, Square, Oklch };
 
+/// What a mask has no use for, while one is painted on
+constexpr qreal stillOpacity = 0.35;
+
 /**
  * The picker: the hues around a ring (clockwise from red at the top) or down a strip beside the shape, and the shape
  * the hue's colors are picked in. HSV's triangle has black at the top and white and the pure hue at the bottom
@@ -407,6 +412,16 @@ public:
         update();
     }
 
+    /// Drawn in gray, the hues still: a mask has no colors
+    void setGray(bool gray)
+    {
+        if (gray == m_gray) return;
+        m_gray = gray;
+        m_hues = QImage();
+        m_plane = QImage();
+        update();
+    }
+
     /// The color as HSV's hue, saturation and value, 0..1
     void setHsv(qreal hue, qreal s, qreal v, const QColor &rgb)
     {
@@ -434,10 +449,14 @@ protected:
         const qreal dpr = devicePixelRatioF();
         QPainter painter(this);
         painter.setRenderHint(QPainter::Antialiasing, true);
+        if (m_gray) painter.setOpacity(stillOpacity);
         paintHues(painter, dpr);
+        painter.setOpacity(1.0);
         paintShape(painter, dpr);
-        const QColor pure = QColor::fromHsvF(std::fmod(m_hue, 1.0), 1.0, 1.0);
-        drawKnob(painter, huePoint(), (m_layout == HueLayout::Ring ? ringWidth() : stripWidth) / 2 + 2, pure);
+        if (!m_gray) {
+            const QColor pure = QColor::fromHsvF(std::fmod(m_hue, 1.0), 1.0, 1.0);
+            drawKnob(painter, huePoint(), (m_layout == HueLayout::Ring ? ringWidth() : stripWidth) / 2 + 2, pure);
+        }
         drawKnob(painter, shapePoint(), 8, m_rgb);
     }
 
@@ -453,6 +472,7 @@ protected:
     {
         if (event->button() != Qt::LeftButton) return;
         m_part = partAt(event->pos());
+        if (m_gray && m_part == Hues) m_part = None;
         if (m_part == None) return;
         pick(m_part, event->pos());
     }
@@ -617,7 +637,10 @@ private:
             // close stops: between them the pure colors run straight in RGB
             const QRectF strip = stripRect();
             QLinearGradient hues(strip.topLeft(), strip.bottomLeft());
-            for (int i = 0; i <= 72; i++) hues.setColorAt(i / 72.0, QColor::fromHsvF(hsvOfTrack(i / 72.0), 1.0, 1.0));
+            for (int i = 0; i <= 72; i++) {
+                const QColor hue = QColor::fromHsvF(hsvOfTrack(i / 72.0), 1.0, 1.0);
+                hues.setColorAt(i / 72.0, m_gray ? KisStudioMaskColors::grayOf(hue) : hue);
+            }
             painter.fillPath(KisModernStyle::squircle(strip, stripWidth / 2), hues);
             return;
         }
@@ -640,6 +663,7 @@ private:
             ring.addEllipse(c, outer, outer);
             ring.addEllipse(c, inner, inner);
             clipTo(m_hues, ring);
+            if (m_gray) makeGray(m_hues);
             m_hues.setDevicePixelRatio(dpr);
         }
         painter.drawImage(0, 0, m_hues);
@@ -649,16 +673,35 @@ private:
     {
         const QRectF plane = planeRect();
         if (m_shape == PickerShape::Triangle) {
-            if (m_plane.size() != size() * dpr) m_plane = renderTriangle(size() * dpr, dpr);
+            if (m_plane.size() != size() * dpr) {
+                m_plane = renderTriangle(size() * dpr, dpr);
+                if (m_gray) makeGray(m_plane);
+            }
             painter.drawImage(0, 0, m_plane);
             return;
         }
         const QSize pixels = (plane.size() * dpr).toSize();
-        if (m_plane.size() != pixels) m_plane = m_shape == PickerShape::Square ? renderSquare(pixels, dpr) : renderOklch(pixels, dpr);
+        if (m_plane.size() != pixels) {
+            m_plane = m_shape == PickerShape::Square ? renderSquare(pixels, dpr) : renderOklch(pixels, dpr);
+            if (m_gray) makeGray(m_plane);
+        }
         painter.save();
         painter.setClipPath(KisModernStyle::squircle(plane, KisModernStyle::tileRadius));
         painter.drawImage(plane.topLeft(), m_plane);
         painter.restore();
+    }
+
+    static void makeGray(QImage &image)
+    {
+        for (int y = 0; y < image.height(); y++) {
+            QRgb *line = reinterpret_cast<QRgb *>(image.scanLine(y));
+            for (int x = 0; x < image.width(); x++) {
+                const int alpha = qAlpha(line[x]);
+                if (!alpha) continue;
+                const int level = KisStudioMaskColors::grayOf(QColor(qUnpremultiply(line[x]))).red();
+                line[x] = qPremultiply(qRgba(level, level, level, alpha));
+            }
+        }
     }
 
     QImage renderTriangle(const QSize &pixels, qreal dpr) const
@@ -769,6 +812,7 @@ private:
     Part m_part {None};
     QImage m_hues;
     QImage m_plane;
+    bool m_gray {false};
 };
 
 } // namespace
@@ -1586,6 +1630,8 @@ struct KisStudioColorPanel::Private
     qreal heldLightness {0.0}, heldSaturation {0.0};
     /// The color shown, in 8 bits
     QColor current;
+    /// A mask is painted on, which has only grays
+    bool gray {false};
     /// The color at full precision, as the canvas has it
     KoColor currentColor;
     /// The one painted with before it: Krita's background color, which the Studio keeps so (KisStudioToolRail)
@@ -1770,13 +1816,16 @@ struct KisStudioColorPanel::Private
         return std::round(std::log2(brightest) * 10.0) / 10.0;
     }
 
+    /// \p rgb as the layer takes it: a mask in gray
+    QColor asPainted(const QColor &rgb) const { return gray ? KisStudioMaskColors::grayOf(rgb) : QColor::fromRgb(rgb.rgb()); }
+
     /// A new color at white, keeping the intensity
     void setBase(const QColor &rgb)
     {
-        current = QColor::fromRgb(rgb.rgb());
-        readCoordinates(rgb);
+        current = asPainted(rgb);
+        readCoordinates(current);
         refresh();
-        applyColor(brightened(koColorFromRgb(rgb)));
+        applyColor(brightened(koColorFromRgb(current)));
     }
 
     /// Shows the color and sends it to the canvas
@@ -1791,9 +1840,9 @@ struct KisStudioColorPanel::Private
     {
         // keep the picked coordinates instead of deriving them from the color, so that the marker
         // follows the pointer even where the color doesn't change (e.g. along black)
-        current = QColor::fromRgb(rgb.rgb());
+        current = asPainted(rgb);
         refresh();
-        applyColor(brightened(koColorFromRgb(rgb)));
+        applyColor(brightened(koColorFromRgb(current)));
     }
 
     void setStyle(HueLayout pickedLayout, PickerShape pickedShape)
@@ -2309,6 +2358,24 @@ void KisStudioColorPanel::setCanvas(KoCanvasBase *canvas)
     if (QAction *clear = KisStudioClear::action(mainWindow)) {
         d->canvasConnections << connect(clear, &QAction::toggled, d->nowBar, [this](bool on) { d->nowBar->setClear(on); });
         d->nowBar->clear = [mainWindow = QPointer<KisMainWindow>(mainWindow)]() { KisStudioClear::toggle(mainWindow); };
+    }
+    if (KisStudioMaskColors *mask = KisStudioMaskColors::of(mainWindow)) {
+        auto showGray = [this](bool on) {
+            d->gray = on;
+            d->picker->setGray(on);
+            // the colors painted with and the palette, still while they can't be used
+            QWidget *colors = findChild<QWidget *>(QStringLiteral("studioPaletteSlot"));
+            if (!colors) return;
+            colors->setEnabled(!on);
+            QGraphicsOpacityEffect *dim = nullptr;
+            if (on) {
+                dim = new QGraphicsOpacityEffect(colors);
+                dim->setOpacity(stillOpacity);
+            }
+            colors->setGraphicsEffect(dim);
+        };
+        showGray(mask->isOn());
+        d->canvasConnections << connect(mask, &KisStudioMaskColors::changed, this, showGray);
     }
     d->updateIntensityShown();
     if (kisCanvas && kisCanvas->image()) {

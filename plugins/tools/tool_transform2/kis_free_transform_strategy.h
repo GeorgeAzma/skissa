@@ -45,6 +45,10 @@ public:
     void continuePrimaryAction(const QPointF &pt, bool shiftModifierActive, bool altModifierActive) override;
     void continuePrimaryAction(const QPointF &pt, bool shiftModifierActive, bool altModifierActive, bool hasOriginalModifiersSet) override;
     bool endPrimaryAction() override;
+    /// Whether \p point is away from the box: neither on it nor just outside a corner, where it turns
+    bool isAway(const QPointF &point);
+    /// Takes the box in hand at \p from, wherever that is, to be moved
+    bool beginMove(const QPointF &from);
     /// An edge is being bent: the arguments are a mesh already, still shaped by this strategy
     bool isBendingEdge() const;
 

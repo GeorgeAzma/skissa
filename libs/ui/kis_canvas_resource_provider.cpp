@@ -30,6 +30,7 @@
 #include "kis_favorite_resource_manager.h"
 
 #include "kis_config.h"
+#include "KisStudioMaskColors.h"
 #include "KisViewManager.h"
 #include "canvas/kis_canvas2.h"
 #include <KoUnit.h>
@@ -369,6 +370,9 @@ void KisCanvasResourceProvider::setEraserMode(bool value)
 
 void KisCanvasResourceProvider::slotPainting()
 {
+    // the grays a mask is painted in aren't colors of the picture
+    const KisStudioMaskColors *mask = m_view ? KisStudioMaskColors::of(m_view->mainWindow()) : nullptr;
+    if (mask && mask->isOn()) return;
     if (m_fGChanged) {
         Q_EMIT sigFGColorUsed(fgColor());
         m_fGChanged = false;

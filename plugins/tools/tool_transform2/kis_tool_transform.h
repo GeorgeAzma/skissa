@@ -254,6 +254,17 @@ private:
     /// The transform with a bent box is over, or reset: the next one is Move again
     void leaveBentBox();
 
+    /// A press away from the box puts it down and is already the next one: the lasso's, or what it takes in hand
+    bool pressAway(KoPointerEvent *event);
+    /// Opens the transform of what was pressed (m_grab)
+    void openGrab();
+    /// Moves what was pressed, now that its transform is open
+    void moveGrab();
+    /// The selection tool the pixels were taken in hand from; empty when there was none
+    QString selectingTool() const;
+    /// Put down or given up: back to selecting, where it came from there
+    void backToSelecting();
+
     void initTransformMode(ToolTransformArgs::TransformMode mode);
     void initGuiAfterTransformMode();
 
@@ -271,6 +282,16 @@ private:
     // a Push pressed while its stroke was still being set up: it begins once the stroke is ready
     bool m_pushWaitsForStroke {false};
 
+    /// A press that takes what is under it in hand: it moves once the transform has opened
+    struct Grab {
+        enum State { None, Pressed, Opening };
+        State state {None};
+        bool released {false};
+        QPointF from;
+        QPointF to;
+    };
+    Grab m_grab;
+
     KisPaintDeviceSP m_selectedPortionCache;
     KisStrokeId m_strokeId;
     void *m_strokeStrategyCookie {0};
@@ -282,6 +303,8 @@ private:
     QPainterPath m_selectionPath; // original (unscaled) selection outline, used for painting decorations
 
     KisToolTransformConfigWidget *m_optionsWidget {0};
+    /// The mode last told by transformModeChanged()
+    TransformToolMode m_toldMode {FreeTransformMode};
     QPointer<KisCanvas2> m_canvas;
 
     TransformTransactionProperties m_transaction;

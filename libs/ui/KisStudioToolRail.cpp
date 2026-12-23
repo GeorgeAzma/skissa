@@ -27,6 +27,7 @@
 #include <QTimer>
 
 #include <KoCanvasController.h>
+#include <KoToolBase.h>
 #include <KoToolFactoryBase.h>
 #include <KoToolManager.h>
 #include <KoToolRegistry.h>
@@ -59,6 +60,7 @@
 #include <KoCompositeOpRegistry.h>
 #include "KisSettingsRegistry.h"
 #include "KisStudioItems.h"
+#include "KisStudioMaskColors.h"
 #include "KisStudioItemButton.h"
 #include "KisStudioGroups.h"
 #include "KisStudioBarButtons.h"
@@ -117,6 +119,7 @@ const QString shapeToolId = QStringLiteral("KritaShape/KisToolSuperellipse");
 const QString effectsOfferedKey = QStringLiteral("StudioRailEffectsOffered");
 /// The transform tool's Push (liquify), one tap away
 const QString pushItem = QStringLiteral("action:KisToolTransformLiquify");
+const QString transformToolId = QStringLiteral("KisToolTransform");
 const QString pushOfferedKey = QStringLiteral("StudioRailPushOffered");
 /// The brush; named so since it was one of three, with Blend and Erase
 const QString brushSlotId = QStringLiteral("paint");
@@ -137,8 +140,8 @@ QVector<ToolSlot> toolSlots()
          {QStringLiteral("KisToolSelectRectangular"), QStringLiteral("KisToolSelectElliptical"), lassoToolId,
           // a lasso's clicked corners move, and its lines take new ones where dragged: no curve tool
           areaToolId, sameColorToolId}},
-        {QStringLiteral("move"), i18nc("@info:tooltip tool slot", "Transform"), QStringLiteral("studio_move"), false,
-         {QStringLiteral("KritaTransform/KisToolMove"), QStringLiteral("KisToolTransform"), QStringLiteral("KisToolCrop"),
+        {QStringLiteral("move"), i18nc("@info:tooltip tool slot", "Move"), QStringLiteral("studio_move"), false,
+         {transformToolId, QStringLiteral("KisToolCrop"),
           QStringLiteral("InteractionTool")}},
         {QStringLiteral("fill"), i18nc("@info:tooltip tool slot", "Fill"), QStringLiteral("studio_fill"), false,
          {fillToolId, gradientToolId}},
@@ -203,6 +206,8 @@ struct KisStudioToolRail::Private
     /// The current color, and the last one a stroke was made with
     KoColor color;
     std::optional<KoColor> painted;
+    /// A mask has two colors of its own, which leave these as they are
+    QPointer<KisStudioMaskColors> maskColors;
     /// Whether the eraser is in use, as chosen (its key, the transparent color), not as the brush in use says
     bool erasing {false};
     /// setErasing() is turning the eraser switch itself
@@ -215,6 +220,22 @@ struct KisStudioToolRail::Private
 
     /// Whether the tools can be reached by their keys: not on the start page, nor with only the canvas
     bool keysWork() const { return groups() && groups()->isShown(); }
+
+    /// Whether Push is the tool in use: Krita's transform tool in its liquify mode
+    bool pushing() const
+    {
+        if (KisStudioTools::activeToolId(mainWindow) != transformToolId) return false;
+        const QObject *tool = transformTool();
+        // KisToolTransform::LiquifyTransformMode
+        return tool && tool->property("transformMode").toInt() == 3;
+    }
+
+    QObject *transformTool() const
+    {
+        KoToolManager *tools = KisStudioTools::manager(mainWindow);
+        KoCanvasController *controller = tools ? tools->activeCanvasController() : nullptr;
+        return controller && controller->canvas() ? tools->toolById(controller->canvas(), transformToolId) : nullptr;
+    }
 
     QAction *eraseAction() const
     {
@@ -332,6 +353,8 @@ QString KisStudioToolRail::toolName(KoToolFactoryBase *factory)
 {
     // the name painters know it by
     if (factory->id() == QLatin1String("KisToolSelectOutline")) return i18nc("the freehand selection tool", "Lasso");
+    // it moves, sizes, turns and bends what is under the pen
+    if (factory->id() == transformToolId) return i18nc("the tool that moves, sizes and turns the picture", "Move");
     // the action's text is a short name, the tooltip may be a sentence
     QString name;
     if (KisActionRegistry::instance()->hasAction(factory->id())) {
@@ -416,6 +439,7 @@ KisStudioToolRail::KisStudioToolRail(KisMainWindow *mainWindow, QObject *parent)
             return eaten;
         }
         if (back.startsWith(brushPrefix)) activatePin(back);
+        else if (back == pushItem) KisStudioItems::run(d->mainWindow, back);
         else activateSlot(back);
         return eaten;
     };
@@ -451,6 +475,13 @@ KisStudioToolRail::KisStudioToolRail(KisMainWindow *mainWindow, QObject *parent)
     if (KoToolManager *tools = KisStudioTools::manager(d->mainWindow)) {
         connect(tools, &KoToolManager::changedTool, this, [this](KoCanvasController *controller) {
             if (!isOwnController(d->mainWindow, controller)) return;
+            if (QObject *transform = KisStudioTools::activeToolId(d->mainWindow) == transformToolId ? d->transformTool() : nullptr) {
+                connect(transform, SIGNAL(transformModeChanged()), this, SLOT(updateActiveSlot()), Qt::UniqueConnection);
+                // pixels taken in hand while selecting: put down, the selection tool comes back
+                if (d->settledTool != transformToolId) {
+                    transform->setProperty("skissaSelectingTool", d->settledTool.startsWith(QLatin1String("KisToolSelect")) ? d->settledTool : QString());
+                }
+            }
             updateActiveSlot();
             // once what switched it is through
             QTimer::singleShot(0, this, [this]() { d->settledTool = KisStudioTools::activeToolId(); });
@@ -481,11 +512,16 @@ KisStudioToolRail::KisStudioToolRail(KisMainWindow *mainWindow, QObject *parent)
             setErasing(false);
         });
     }
+    // Krita's Move tool is a part of Transform here: its key takes that one (held, it still moves for the while)
+    if (QAction *move = d->toolAction(QStringLiteral("KritaTransform/KisToolMove"))) {
+        connect(move, &QAction::triggered, this, [this]() { activateTool(QStringLiteral("move"), transformToolId); });
+    }
     if (KisCanvasResourceProvider *resources = d->resources()) {
+        d->maskColors = KisStudioMaskColors::of(mainWindow);
         connect(resources, &KisCanvasResourceProvider::sigPaintOpPresetChanged, this, &KisStudioToolRail::rememberPreset);
         // erasing is painting with the transparent color: any color picked, the one there was too, takes its place
         connect(resources->resourceManager(), &KoCanvasResourceProvider::canvasResourceChangeAttempted, this, [this](int key) {
-            if (key == KoCanvasResource::ForegroundColor && d->erasing) setErasing(false);
+            if (key == KoCanvasResource::ForegroundColor && d->erasing && !d->maskColors->isSwapping()) setErasing(false);
         });
         // one pair of colors: Krita's background color is the one last painted with before the current. A color only
         // looked at on the way to another doesn't push it out.
@@ -497,6 +533,7 @@ KisStudioToolRail::KisStudioToolRail(KisMainWindow *mainWindow, QObject *parent)
         connect(resources, &KisCanvasResourceProvider::sigFGColorChanged, this, [this, resources](const KoColor &color) {
             const KoColor left = d->color;
             d->color = color;
+            if (d->maskColors->isOn() || d->maskColors->isSwapping()) return;
             const QRgb leftRgb = left.toQColor().rgb();
             if (leftRgb != color.toQColor().rgb() && d->painted && d->painted->toQColor().rgb() == leftRgb) resources->setBGColor(left);
         });
@@ -522,6 +559,8 @@ QString KisStudioToolRail::brushItem()
 
 QString KisStudioToolRail::slotNow(const QString &key)
 {
+    // Transform moves too
+    if (key == toolPrefix + QLatin1String("KritaTransform/KisToolMove")) return toolPrefix + transformToolId;
     return key == slotPrefix + QLatin1String("blend") || key == slotPrefix + QLatin1String("erase") ? brushItem() : key;
 }
 
@@ -788,7 +827,7 @@ void KisStudioToolRail::light(KisStudioItemButton *button, const QString &key)
             button->setChecked(key == d->activeSlot);
         } else if (key.startsWith(QLatin1String("action:"))) {
             // the brush editor's action is checkable, but it only opens the editor
-            button->setChecked(action && action->isCheckable() && action->isChecked() && key != brushEditorItem);
+            button->setChecked(key == d->activeSlot || (action && action->isCheckable() && action->isChecked() && key != brushEditorItem));
         } else {
             button->setChecked(key == toolPrefix + toolId && !d->allItems().contains(slotPrefix + d->activeSlot));
         }
@@ -1006,10 +1045,18 @@ void KisStudioToolRail::activateTool(const QString &slotId, const QString &toolI
         if (switchingBrush) {
             loadPresetForSlot(slotId);
         }
+    } else if (toolId == transformToolId && d->pushing()) {
+        // the same tool of Krita's: back from Push to its box
+        KisStudioItems::run(d->mainWindow, QStringLiteral("action:KisToolTransformFree"));
     } else {
         KisStudioTools::switchTo(toolId);
     }
     updateActiveSlot();
+}
+
+bool KisStudioToolRail::pushing() const
+{
+    return d->pushing();
 }
 
 bool KisStudioToolRail::isInUse(const QString &key) const
@@ -1033,6 +1080,8 @@ void KisStudioToolRail::updateActiveSlot()
     QString active;
     if (isBrushTool(toolId)) {
         active = d->brushSlot;
+    } else if (d->pushing()) {
+        active = pushItem;
     } else {
         // a shape pinned with the look the shape tool draws now is lit in place of its slot
         if (toolId == shapeToolId) {
