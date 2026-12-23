@@ -201,6 +201,7 @@ public:
             auto *stack = new PanelStack(this);
             stack->wantsHeight = [this]() { place(); };
             stack->room = [this, stack]() { return roomToGrow(stack); };
+            stack->tallest = [this]() { return tallestStack(); };
             if (stackMade) stackMade(stack);
             stack->setVisible(m_shownPanels);
             m_stacks << stack;
@@ -644,8 +645,8 @@ private:
 
     /// The top and bottom it can reach: the whole height, the bars along the edges kept off as obstacles (clearOfOthers),
     /// so a group can sit beside the top bar
-    /// How much taller \p stack can get with the group's far edge staying: to the canvas's edge, or what is in between
-    int roomToGrow(PanelStack *stack) const
+    /// How much taller the group can get with the group's far edge staying: to the canvas's edge, or what is in between
+    int growth() const
     {
         const QPair<int, int> span = spanY();
         const bool upward = m_spot.y() >= 1;
@@ -677,8 +678,21 @@ private:
                 (isClear(middle) ? fits : blocked) = middle;
             }
         }
+        return fits;
+    }
+
+    int roomToGrow(PanelStack *stack) const
+    {
         // a lane shorter than the others grows beside them first
-        return fits + qMax(0, stack->height() - stack->sizeHint().height());
+        return growth() + qMax(0, stack->height() - stack->sizeHint().height());
+    }
+
+    /// The height a stack can have where the group is, whatever it has now
+    int tallestStack() const
+    {
+        const QMargins margins = m_layout->contentsMargins();
+        const int strip = m_strip && !m_strip->isHidden() ? qMax(m_strip->sizeHint().height(), m_strip->minimumHeight()) : 0;
+        return m_placed.height() - margins.top() - margins.bottom() - strip + growth();
     }
 
     QPair<int, int> spanY() const

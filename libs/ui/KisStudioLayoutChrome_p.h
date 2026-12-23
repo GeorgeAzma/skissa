@@ -40,6 +40,8 @@ public:
     std::function<void()> wantsHeight;
     /// How much taller the stack can get with the group's other edge staying where it is, clear of what is beside it
     std::function<int()> room;
+    /// The tallest the stack can be where it is, for a panel that takes the room left (takesRoom())
+    std::function<int()> tallest;
     /// One of its panels was shown or hidden
     std::function<void()> shownChanged;
     /// The items the artist put at the foot of \p dock, or null
@@ -203,6 +205,29 @@ private:
         return found && !isFolded(found) ? found : nullptr;
     }
 
+    /// Whether \p dock takes the room its column leaves: a page of the web has no height of its own
+    static bool takesRoom(const QDockWidget *dock) { return dock->property("studioTakesRoom").toBool(); }
+
+    QDockWidget *firstTaker() const
+    {
+        for (QDockWidget *dock : panels()) {
+            if (!dock->isHidden() && !isFolded(dock) && takesRoom(dock)) return dock;
+        }
+        return nullptr;
+    }
+
+    /// The height left in the group by the panels beside \p dock
+    int roomLeftFor(const QDockWidget *dock)
+    {
+        int left = tallest() - gap();
+        for (QDockWidget *other : panels()) {
+            if (other == dock || other->isHidden()) continue;
+            // of several, each gets no more than it needs but the first
+            left -= gap() + itemsHeight(other) + (takesRoom(other) && !isFolded(other) ? other->minimumSizeHint().height() : measure(other).want);
+        }
+        return left - itemsHeight(dock);
+    }
+
     /// The height of the items at the foot of \p dock, laid out for the stack's width
     int itemsHeight(const QDockWidget *dock) const
     {
@@ -250,6 +275,7 @@ private:
         } else {
             natural = dock->hasHeightForWidth() ? dock->heightForWidth(width()) : dock->sizeHint().height();
             m.minimum = dock->minimumSizeHint().height();
+            if (byHand <= 0 && !m_filling && tallest && takesRoom(dock) && firstTaker() == dock) natural = qMax(natural, roomLeftFor(dock));
         }
         // a panel that scrolls keeps the height it first fitted, so what grows in it (layers, brushes) scrolls
         // instead of pushing the panels below it down; its handle sets another, a right click fits it again
@@ -318,7 +344,9 @@ private:
         }
         if (m_filling && deficit < 0) {
             int last = -1;
-            for (int i = 0; i < shown.size(); i++) {
+            const int taker = shown.indexOf(firstTaker());
+            if (taker >= 0 && !sizes[taker].byHand) last = taker;
+            for (int i = 0; i < shown.size() && (taker < 0 || last != taker); i++) {
                 if (!isFolded(shown[i]) && (last < 0 || shown[i]->maximumHeight() >= sizes[i].want - deficit)) last = i;
             }
             if (last >= 0) sizes[last].want -= deficit;

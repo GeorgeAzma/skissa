@@ -591,6 +591,13 @@ private:
     {
         const QString path = onPage() ? m_paths[m_current] : QString();
         if (m_page && path != m_pagePath) closePage();
+        // a page has no size of its own: its panel takes the room its column leaves, a picture's doesn't
+        QWidget *dock = parentWidget() ? parentWidget()->parentWidget() : nullptr;
+        if (dock && dock->property("studioTakesRoom").toBool() == path.isEmpty()) {
+            dock->setProperty("studioTakesRoom", !path.isEmpty());
+            setMinimumHeight(path.isEmpty() ? 120 : 280);
+            updateGeometry();
+        }
         if (path.isEmpty()) return;
         const bool seen = isVisible();
         if (!m_page) {
