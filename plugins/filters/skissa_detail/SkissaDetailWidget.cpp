@@ -303,7 +303,6 @@ struct SkissaDetailWidget::Private {
     void makePresets()
     {
         presets = {
-            {i18nc("detail effect preset", "Original"), flatCurve(), 0},
             {i18nc("detail effect preset", "Soften"), curveOf({{0, 0.3f}, {1.5, 0.3f}, {6, 1}, {1024, 1}}), 0},
             {i18nc("detail effect preset", "Smooth"), curveOf({{0, 0}, {3, 0}, {12, 1}, {1024, 1}}), 0.4},
             {i18nc("detail effect preset", "Crisp"), curveOf({{0, 2}, {1.4, 2}, {6, 1}, {1024, 1}}), 0},
@@ -786,7 +785,6 @@ struct SkissaLensWidget::Private {
     {
         using S = SkissaLens::Settings;
         presets = {
-            {i18nc("lens effect preset", "Original"), S()},
             {i18nc("lens effect preset", "Vintage"), SkissaLens::vintage()},
             {i18nc("lens effect preset", "Vignette"), lensOf({{&S::vignette, 0.45f}})},
             {i18nc("lens effect preset: colored fringes at the edges", "Fringe"), lensOf({{&S::fringes, 0.008f}, {&S::halo, 0.002f}})},
@@ -1039,7 +1037,6 @@ struct SkissaRadialWidget::Private {
     void makePresets()
     {
         presets = {
-            {i18nc("radial blur preset", "Original"), radialOf(0, 0)},
             {i18nc("radial blur preset", "Zoom"), SkissaRadial::zoomed()},
             {i18nc("radial blur preset", "Spin"), radialOf(0, 16)},
             {i18nc("radial blur preset", "Twist"), radialOf(0.2f, 24)},

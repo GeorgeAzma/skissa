@@ -34,13 +34,13 @@ Speed (as fast as physically possible, independent of canvas size):
 
 Effects:
 - [x] Smart patch is "very stupid": remove it, or make it really good, fast and intuitive. (Rewritten: `SkissaHeal`.)
-- [ ] Some effects feel too complex because of presets and such: simpler at a glance, if it costs neither speed nor ease; else leave them.
+- [x] Some effects feel too complex because of presets and such: simpler at a glance, if it costs neither speed nor ease; else leave them. (The looks that did nothing, "Original", are gone from Detail, Lens and Radial blur, so each row shows whole; the rest stays: Drawing is the densest, but folding its rows would cost a click.)
 
 Selection, Push, line art:
 - [x] Contiguous, lasso and similar color don't feel like separate tools: one intuitive, fast tool. Question whether the selection system is the best one.
 - [x] The lasso very powerful: along edges when wanted. (Follow edges on its bar; a tap takes the area, holding still starts corners.)
-- [ ] Reacting to line art in brushes as well, done in a good way.
-- [ ] Push as a brush with another engine and its own parameters (check that it is), perhaps the lasso too.
+- [x] Reacting to line art in brushes as well, done in a good way. (Stay inside the lines: the stroke keeps to the area it starts in and its color goes under the lines.)
+- [x] Push as a brush with another engine and its own parameters (checked: it shares the brush's size and smoothing, and has Push, Grow, Shrink and Twirl of its own; the lasso shares the smoothing).
 
 Docs:
 - [ ] Update what is outdated.
