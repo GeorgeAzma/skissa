@@ -211,6 +211,8 @@ inline const QString panelsHiddenKey = QStringLiteral("StudioLayoutPanelsTucked"
 inline const QString toolRailHiddenKey = QStringLiteral("StudioLayoutToolRailTucked");
 /// How many tools wide the rail was dragged
 inline const QString toolRailColumnsKey = QStringLiteral("StudioLayoutToolRailColumns");
+/// How large its tools are
+inline const QString toolRailToolSizeKey = QStringLiteral("StudioLayoutToolRailToolSize");
 /// The tool rail lies flat along the top or bottom edge
 inline const QString toolRailFlatKey = QStringLiteral("StudioLayoutToolRailFlat");
 inline const QString topBarHiddenKey = QStringLiteral("StudioLayoutTopBarTucked");
@@ -638,6 +640,17 @@ private:
     static constexpr int padding = 8;
     static constexpr int gap = 6;
 };
+
+/// The arc in a corner of \p box that can be pulled, on its \p right and \p below or the other sides
+inline void paintCornerMark(QPainter &painter, const QRectF &box, qreal round, bool right, bool below, QColor ink)
+{
+    ink.setAlphaF(0.4);
+    painter.setRenderHint(QPainter::Antialiasing, true);
+    painter.setPen(QPen(ink, 2, Qt::SolidLine, Qt::RoundCap));
+    painter.setBrush(Qt::NoBrush);
+    const QRectF circle(right ? box.right() - 2 * round : box.left(), below ? box.bottom() - 2 * round : box.top(), 2 * round, 2 * round);
+    painter.drawArc(circle, (below ? (right ? 270 : 180) : (right ? 0 : 90)) * 16, 90 * 16);
+}
 
 /// The foreground color over the background color: a click opens the color panel, a click on the background swaps them
 class ColorChip : public QWidget

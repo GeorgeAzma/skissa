@@ -550,8 +550,11 @@ public:
     std::function<void()> gripRightClicked;
     /// Its free edge is pulled so its tools have \p thickness; whether that changed them
     std::function<bool(int thickness)> widened;
-    /// The edge was let go
+    /// The edge or the corner was let go
     std::function<void()> widenedTo;
+    /// How large its tools are, and its corner pulled so they are \p side
+    std::function<int()> toolSide;
+    std::function<void(int side)> sized;
     /// Makes the tools fit a rail with \p room for its height, which \p height tells
     std::function<void(int room, const std::function<int()> &height)> fit;
 
@@ -664,13 +667,25 @@ protected:
             m_grab = event->pos();
             m_pressPos = globalMousePos(event);
             m_onGrip = m_grip->geometry().contains(event->pos());
-            m_widening = !m_onGrip && onFreeEdge(event->pos());
+            m_sizing = !m_onGrip && onFreeCorner(event->pos());
+            m_widening = !m_onGrip && !m_sizing && onFreeEdge(event->pos());
+            if (m_sizing) {
+                m_startSide = toolSide();
+                const int step = m_startSide + KisModernStyle::space1;
+                m_startAcross = qMax(1, width() / step);
+                m_startDown = qMax(1, height() / step);
+            }
             m_startThickness = thicknessInside();
             event->accept();
             return;
         }
         // the rail's own: passed on, the canvas under it took a right drag as turning the view
         event->accept();
+        if (event->button() == Qt::RightButton && onFreeCorner(event->pos())) {
+            // back to the size it comes with
+            setToolSide(KisStudioToolRail::side);
+            if (widenedTo) widenedTo();
+        }
     }
 
     void contextMenuEvent(QContextMenuEvent *event) override
@@ -681,7 +696,17 @@ protected:
     void mouseMoveEvent(QMouseEvent *event) override
     {
         if (!m_pressed) {
-            showEdge(onFreeEdge(event->pos()));
+            const bool corner = onFreeCorner(event->pos());
+            showEdge(corner || onFreeEdge(event->pos()), corner);
+            return;
+        }
+        if (m_sizing && event->buttons() & Qt::LeftButton) {
+            // each tool grows by what keeps the corner nearest the pointer
+            const QPoint by = globalMousePos(event) - m_pressPos;
+            const int across = m_left ? by.x() : -by.x();
+            const int down = growsDown() ? by.y() : -by.y();
+            const qreal more = qreal(m_startAcross * across + m_startDown * down) / (m_startAcross * m_startAcross + m_startDown * m_startDown);
+            setToolSide(m_startSide + qRound(more));
             return;
         }
         if (m_widening && event->buttons() & Qt::LeftButton) {
@@ -750,8 +775,9 @@ protected:
             return;
         }
         m_pressed = false;
-        if (m_widening) {
+        if (m_widening || m_sizing) {
             m_widening = false;
+            m_sizing = false;
             fitSoon();
             if (widenedTo) widenedTo();
             if (reachChanged) reachChanged();
@@ -772,7 +798,11 @@ protected:
     {
         QPainter painter(this);
         paintGlass(painter, this, 14, m_moving ? 0.3 : 0.12);
-        if (m_edgeLit || m_widening) {
+        if (m_sizing || (m_edgeLit && m_cornerLit)) {
+            // the corner that can be pulled
+            paintCornerMark(painter, QRectF(rect()).adjusted(2.5, 2.5, -2.5, -2.5), KisModernStyle::panelRadius, m_left, growsDown(),
+                            palette().color(QPalette::WindowText));
+        } else if (m_edgeLit || m_widening) {
             // the edge that can be pulled
             QColor ink = palette().color(QPalette::WindowText);
             ink.setAlphaF(0.4);
@@ -811,6 +841,39 @@ protected:
 private:
     bool inTopHalf() const { return geometry().center().y() < parentWidget()->height() / 2; }
 
+    /// Whether its foot is what moves as it grows; one against the bottom grows up
+    bool growsDown() const { return m_flat ? inTopHalf() : m_spot.y() < 1; }
+
+    /// Whether \p pos is on the corner facing the open canvas, which sizes its tools
+    bool onFreeCorner(const QPoint &pos) const
+    {
+        if (m_tucked || !sized || !toolSide || !rect().contains(pos)) return false;
+        const int x = m_left ? width() - pos.x() : pos.x();
+        const int y = growsDown() ? height() - pos.y() : pos.y();
+        return x < KisModernStyle::space3 && y < KisModernStyle::space3;
+    }
+
+    /// Sizes its tools, the corner across from the one pulled staying where it is
+    void setToolSide(int side)
+    {
+        const QRect before(m_glide->target(), size());
+        sized(side);
+        layout()->activate();
+        adjustSize();
+        const QRect room = this->room();
+        const QSize grown = roomGrowth(this);
+        // against an edge or in the middle it stays so
+        auto keep = [](qreal &share, int offset, int room, int grown) {
+            if (share > 0 && share < 1 && share != 0.5) share = shareAt(offset, room, grown);
+        };
+        qreal across = m_spot.x();
+        qreal down = m_spot.y();
+        keep(across, m_left ? before.left() - room.left() : room.left() + room.width() - (before.right() + 1 - width()), room.width(), grown.width());
+        keep(down, before.top() - room.top(), room.height(), grown.height());
+        m_spot = QPointF(across, down);
+        place();
+    }
+
     /// Whether \p pos is on the edge facing the open canvas, which pulls the rail wider
     bool onFreeEdge(const QPoint &pos) const
     {
@@ -820,11 +883,13 @@ private:
         return m_left ? pos.x() >= width() - reach : pos.x() < reach;
     }
 
-    void showEdge(bool lit)
+    void showEdge(bool lit, bool corner = false)
     {
-        if (lit == m_edgeLit) return;
+        if (lit == m_edgeLit && corner == m_cornerLit) return;
         m_edgeLit = lit;
-        if (lit) setCursor(m_flat ? Qt::SizeVerCursor : Qt::SizeHorCursor);
+        m_cornerLit = corner;
+        if (corner) setCursor(m_left == growsDown() ? Qt::SizeFDiagCursor : Qt::SizeBDiagCursor);
+        else if (lit) setCursor(m_flat ? Qt::SizeVerCursor : Qt::SizeHorCursor);
         else unsetCursor();
         update();
     }
@@ -839,7 +904,7 @@ private:
     /// After the events under way, as folding the tools changes its size
     void fitSoon()
     {
-        if (m_fitting || !fit || m_flat || m_tucked || m_moving || m_widening) return;
+        if (m_fitting || !fit || m_flat || m_tucked || m_moving || m_widening || m_sizing) return;
         m_fitting = true;
         QTimer::singleShot(0, this, [this]() {
             if (!m_flat && !m_tucked && !m_moving && !m_widening) {
@@ -894,6 +959,12 @@ private:
     bool m_edgeLit {false};
     bool m_widening {false};
     int m_startThickness {0};
+    /// The same for its corner: the size its tools had, and how many of them it was across and down
+    bool m_cornerLit {false};
+    bool m_sizing {false};
+    int m_startSide {0};
+    int m_startAcross {1};
+    int m_startDown {1};
     bool m_fitting {false};
 };
 

@@ -122,8 +122,6 @@ const QString colorPrefix = KisStudioItems::colorPrefix();
 const QString brushEditorItem = QStringLiteral("action:show_brush_editor");
 /// A brush's setting pinned as a value
 const QString brushSettingPrefix = QStringLiteral("brushsetting:");
-/// A tool's side, and how thick a rail of one column is
-constexpr int railSide = KisStudioToolRail::side;
 
 QColor pinnedColor(const QString &key)
 {
@@ -292,6 +290,8 @@ struct KisStudioToolRail::Private
     /// Lying along the top or bottom of the canvas, its tools in a row
     bool flat {false};
     int columns {1};
+    /// A tool's side, and how thick a rail of one column is
+    int side {KisStudioToolRail::side};
     /// The columns shown: more than set while the rail has too little height
     int folded {1};
     /// How tall the rail is at each number of columns, as far as known since its items changed
@@ -744,9 +744,24 @@ void KisStudioToolRail::takeSize()
     updatePlus();
 }
 
-int KisStudioToolRail::columnsFor(int thickness)
+int KisStudioToolRail::columnsFor(int thickness) const
 {
-    return qBound(1, qRound(qreal(thickness + KisModernStyle::space1) / (railSide + KisModernStyle::space1)), mostColumns);
+    return qBound(1, qRound(qreal(thickness + KisModernStyle::space1) / (d->side + KisModernStyle::space1)), mostColumns);
+}
+
+int KisStudioToolRail::toolSide() const
+{
+    return d->side;
+}
+
+void KisStudioToolRail::setToolSide(int side)
+{
+    side = qBound(leastSide, side, mostSide);
+    if (d->side == side) return;
+    d->side = side;
+    rebuild();
+    updateActiveSlot();
+    takeSize();
 }
 
 void KisStudioToolRail::makeSmallDrop(KisStudioItemButton *button, int side)
@@ -1145,7 +1160,7 @@ void KisStudioToolRail::rebuild()
     d->heightAt.clear();
 
     d->dropUnusedKeys();
-    const int thickness = d->folded * (railSide + KisModernStyle::space1) - KisModernStyle::space1;
+    const int thickness = d->folded * (d->side + KisModernStyle::space1) - KisModernStyle::space1;
     d->itemsLayout->setThickness(thickness);
 
     d->missing = false;
@@ -1174,10 +1189,10 @@ void KisStudioToolRail::rebuild()
             if (!value) continue;
             if (d->flat || d->folded >= sliderColumns) {
                 value->setCompact(true);
-                value->setFixedSize(d->flat ? qMax(132, value->sizeHint().width() + 24) : thickness, d->flat ? railSide : value->sizeHint().height());
+                value->setFixedSize(d->flat ? qMax(132, value->sizeHint().width() + 24) : thickness, d->flat ? d->side : value->sizeHint().height() * qMax(d->side, side) / side);
             } else {
                 value->setUpright(true);
-                value->setFixedSize(railSide, railSide);
+                value->setFixedSize(d->side, d->side);
             }
             value->setPinnable(true, true);
             value->setPinOnHoverOnly(true);
@@ -1194,16 +1209,18 @@ void KisStudioToolRail::rebuild()
         }
 
         auto *button = new KisStudioItemButton(this);
-        button->setFixedSize(railSide, railSide);
-        button->setIconSize(QSize(22, 22));
-        if (!dress(button, key, 28)) {
+        button->setFixedSize(d->side, d->side);
+        // too small a tile has no room for its key
+        if (d->side < side) button->showsKey = false;
+        button->setIconSize(QSize(22, 22) * d->side / side);
+        if (!dress(button, key, 28 * d->side / side)) {
             d->missing = true;
             delete button;
             continue;
         }
         if (key.startsWith(colorPrefix)) {
             if (KisStudioItems::inPalette(d->items, i)) {
-                makeSmallDrop(button);
+                makeSmallDrop(button, d->side);
             }
         }
         const int place = int(std::count_if(d->widgets.begin(), d->widgets.end(), [](QWidget *w) { return dynamic_cast<KisStudioItemButton *>(w); })) + 1;
@@ -1646,7 +1663,7 @@ void KisStudioToolRail::showDropMark(const QPoint &pos)
     int before = 0;
     const int index = dropIndex(pos);
     while (before < d->widgets.size() && d->widgetItem[before] < index) before++;
-    d->itemsLayout->open(before, QSize(railSide, railSide), d->itemsLayout->thickness());
+    d->itemsLayout->open(before, QSize(d->side, d->side), d->itemsLayout->thickness());
     updateGeometry();
     d->itemsLayout->activate();
 }

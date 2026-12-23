@@ -43,10 +43,15 @@ public:
     /// Folds the tools into more columns than set while the rail, \p height tall as it is, has only \p room for its height
     void fitTo(int room, const std::function<int()> &height);
     /// The columns that fit a rail this thick
-    static int columnsFor(int thickness);
+    int columnsFor(int thickness) const;
+    /// How large its tools are
+    int toolSide() const;
+    void setToolSide(int side);
     static constexpr int mostColumns = 6;
-    /// A tool's button, square
+    /// A tool's button, square: its usual side, and how small and large one can be made
     static constexpr int side = 40;
+    static constexpr int leastSide = 24;
+    static constexpr int mostSide = 96;
     /// A strip this many tools wide has room for a value as a slider
     static constexpr int sliderColumns = 3;
     /// A color of a palette: a small drop, two in the width of a tool \p side wide

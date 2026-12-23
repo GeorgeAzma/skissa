@@ -523,14 +523,18 @@ void KisStudioLayout::createBrushRail()
     // its free edge pulled: more tools side by side
     rail->widened = [toolRail](int thickness) {
         const int before = toolRail->columns();
-        toolRail->setColumns(KisStudioToolRail::columnsFor(thickness));
+        toolRail->setColumns(toolRail->columnsFor(thickness));
         return toolRail->columns() != before;
     };
     rail->fit = [toolRail](int room, const std::function<int()> &height) { toolRail->fitTo(room, height); };
     rail->widenedTo = [this, toolRail]() {
         KisSettingsRegistry::writeLater(toolRailColumnsKey, toolRail->columns());
+        KisSettingsRegistry::writeLater(toolRailToolSizeKey, toolRail->toolSide());
         commitArrangement();
     };
+    rail->toolSide = [toolRail]() { return toolRail->toolSide(); };
+    rail->sized = [toolRail](int side) { toolRail->setToolSide(side); };
+    toolRail->setToolSide(KisConfig(true).readEntry<int>(toolRailToolSizeKey, KisStudioToolRail::side));
     toolRail->setColumns(KisConfig(true).readEntry<int>(toolRailColumnsKey, 1));
     rail->moved = [this, rail](bool left, const QPointF &spot) {
         d->toolRailSpot = spot;
@@ -550,6 +554,8 @@ void KisStudioLayout::createBrushRail()
         rail->setFlat(false);
         toolRail->setColumns(1);
         KisSettingsRegistry::writeLater(toolRailColumnsKey, 1);
+        toolRail->setToolSide(KisStudioToolRail::side);
+        KisSettingsRegistry::writeLater(toolRailToolSizeKey, KisStudioToolRail::side);
         if (d->toolRailFlat) {
             d->toolRailFlat = false;
             KisSettingsRegistry::writeLater(toolRailFlatKey, false);

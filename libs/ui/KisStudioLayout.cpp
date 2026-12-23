@@ -128,7 +128,10 @@ void KisStudioLayout::reloadArrangement()
     // the rail first: the groups keep clear of it where it is now, not where it was
     if (auto *rail = static_cast<RailOverlay *>(d->brushRail.data())) {
         rail->setFlat(d->toolRailFlat);
-        if (d->toolRail) d->toolRail->setColumns(KisConfig(true).readEntry<int>(toolRailColumnsKey, 1));
+        if (d->toolRail) {
+            d->toolRail->setColumns(KisConfig(true).readEntry<int>(toolRailColumnsKey, 1));
+            d->toolRail->setToolSide(KisConfig(true).readEntry<int>(toolRailToolSizeKey, KisStudioToolRail::side));
+        }
         rail->setTucked(d->toolRailTucked);
         rail->setPlace(d->toolRailLeft, d->toolRailSpot);
     }
@@ -195,7 +198,8 @@ int levelOf(const QObject *sibling)
     return widget->property(levelProperty).toInt();
 }
 
-/// Moves \p widget the least that puts it over every lower level and under every higher one
+/// Moves \p widget the least that puts it under every higher level and over every lower one beneath those. A lower one
+/// lying over a higher one (a plain widget someone raised) can't be satisfied too: going over it and back never ends.
 void settleLevel(QWidget *widget)
 {
     QWidget *parent = widget->parentWidget();
@@ -208,8 +212,11 @@ void settleLevel(QWidget *widget)
     for (int i = 0; i < siblings.size(); i++) {
         const int other = levelOf(siblings[i]);
         if (i == own || other < 0) continue;
+        if (other > level) {
+            firstHigher = static_cast<QWidget *>(siblings[i]);
+            break;
+        }
         if (other < level) lastLower = i;
-        else if (other > level && !firstHigher) firstHigher = static_cast<QWidget *>(siblings[i]);
     }
     if (firstHigher && siblings.indexOf(firstHigher) < own) {
         widget->stackUnder(firstHigher);
