@@ -331,6 +331,17 @@ bool KisInputManager::eventFilterImpl(QEvent * event)
 {
     bool retval = false;
 
+#ifndef Q_OS_ANDROID
+    // A press here is the pointer being here, whatever was last heard: when the interface changes under the pointer
+    // the canvas may hear it leave and not come back, and would ignore every press from then on
+    if (event->type() == QEvent::MouseButtonPress || event->type() == QEvent::MouseButtonDblClick || event->type() == QEvent::TabletPress) {
+        if (!d->matcher.isCursorEntered()) {
+            KisAbstractInputAction::setInputManager(this);
+            d->matcher.enterEvent();
+        }
+    }
+#endif
+
     // Try closing any open popup widget and
     // consume input if possible.
     if (d->popupWidget) {

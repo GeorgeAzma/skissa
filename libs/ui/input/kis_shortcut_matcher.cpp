@@ -442,6 +442,11 @@ bool KisShortcutMatcher::pointerMoved(QEvent *event)
     return retval;
 }
 
+bool KisShortcutMatcher::isCursorEntered() const
+{
+    return m_d->cursorEntered;
+}
+
 void KisShortcutMatcher::enterEvent()
 {
     Private::RecursionNotifier notifier(this);

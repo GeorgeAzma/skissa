@@ -173,6 +173,9 @@ public:
      */
     void enterEvent();
 
+    /// Whether the cursor is over the canvas, as last heard
+    bool isCursorEntered() const;
+
     /**
      * Handle cursor's Leave event.
      * We never eat it because it might be used by someone else
