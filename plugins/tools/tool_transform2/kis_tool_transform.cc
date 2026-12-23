@@ -309,7 +309,9 @@ void KisToolTransform::paint(QPainter& gc, const KoViewConverter &converter)
         currentStrategy()->externalConfigChanged();
     }
     currentStrategy()->setDecorationThickness(decorationThickness());
-    currentStrategy()->paint(gc, m_canvas->displayRendererInterface());
+    if (m_grab.state != Grab::Opening && !(m_takingInHand && mode() == KisTool::PAINT_MODE)) {
+        currentStrategy()->paint(gc, m_canvas->displayRendererInterface());
+    }
 
 
     if (!m_cursorOutline.isEmpty()) {
@@ -441,6 +443,7 @@ void KisToolTransform::moveGrab()
     if (!m_freeStrategy->beginMove(grab.from)) return;
     m_freeStrategy->continuePrimaryAction(grab.to, false, false, true);
     m_actuallyMoveWhileSelected = true;
+    m_takingInHand = !grab.released;
     if (!grab.released) {
         setMode(KisTool::PAINT_MODE);
     } else if (m_freeStrategy->endPrimaryAction()) {
@@ -531,6 +534,7 @@ void KisToolTransform::endActionImpl(KoPointerEvent *event, bool usePrimaryActio
     if (mode() != KisTool::PAINT_MODE) return;
 
     setMode(KisTool::HOVER_MODE);
+    m_takingInHand = false;
 
     if (m_actuallyMoveWhileSelected ||
         currentStrategy()->acceptsClicks()) {

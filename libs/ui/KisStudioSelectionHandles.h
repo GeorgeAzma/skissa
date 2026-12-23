@@ -10,8 +10,8 @@ class QObject;
 class KisViewManager;
 class KisStudioSelectionAdjust;
 
-/// While a selection tool is in use, nothing lies on the picture; Ctrl held shows a grip at the selection's corner that
-/// sizes the outline alone. Gone with \p owner.
+/// Two grips on the selection's edge while a selection tool is in use: the one on its right grows it (drag out) or
+/// shrinks it (drag in), the one at its bottom softens its edge (drag down). Gone with \p owner.
 namespace KisStudioSelectionHandles
 {
 void attach(QObject *owner, KisViewManager *viewManager, KisStudioSelectionAdjust *adjust);

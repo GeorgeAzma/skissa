@@ -291,6 +291,8 @@ private:
         QPointF to;
     };
     Grab m_grab;
+    /// The drag that took the pixels in hand is still going: the box shows once it is let go
+    bool m_takingInHand {false};
 
     KisPaintDeviceSP m_selectedPortionCache;
     KisStrokeId m_strokeId;
