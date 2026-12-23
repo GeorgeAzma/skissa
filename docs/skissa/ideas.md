@@ -27,6 +27,13 @@ The owner asked for a look at everything with full freedom. The large shapes (gr
 3. **Names only where a picture doesn't say it.** The palette's name over its colors, "Background" beside a white sheet: quiet until pointed at, unless the artist typed the name.
 4. **One arrow for "it's over there".** Built for undo, the paint of a layer picked and a selection a stroke missed (`tools.md`). Left: a guide just made. One arrow, one press, never a message.
 
+## Sleeker (Dec 23, for the owner to pick)
+
+1. **A setting's row is its value.** Settings' thin line sliders become rows that fill with their value, as in the brush editor: drag anywhere on the row, fewer lines, one kind of slider in the whole app.
+2. **Panels without boxes.** Between sections of a panel only space, no lines or grips until pointed at; the rim light stays on the outer edge alone. The picture shows through more, and the eye finds content instead of frames.
+3. **Quiet at rest.** Bar buttons that are off fade to a third while the pen paints and come back as it leaves the picture; what is on stays lit, so state is still read at a glance.
+4. **Each blend mode once.** A favorite is a star on its tile in its own row, not a second copy above; the first rows then hold twice as many different modes.
+
 ## Looked at and left
 
 - **Saving by itself into the file:** the owner dropped versions, and overwriting without them can lose a picture. Autosave at a pause is enough.

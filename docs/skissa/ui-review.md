@@ -17,10 +17,6 @@ November's list is done: shape and selection sizes, the line tool's help and "Sn
 - A tool's card showed titles with nothing to tell apart, or nothing under them, and lines at its ends (`tidySections` in `KisStudioToolStrip.cpp`); "Close Gap" in values, the Snap menu, "Stroke Ending", Qt's "Select All".
 - A language's name lost its capital ("American english"): "keepCase" on the button.
 
-Left:
-
-- Two clicks where one would do: the grid on and off wants the zoom pill.
-
 What only looks wrong in the photos: dialogs on black with white fields (glass without its canvas), retired panels and empty tool cards (the tour opens what the Studio never does), earlier panels through glass, the text tool's card as noise.
 
 ## Plans weighed

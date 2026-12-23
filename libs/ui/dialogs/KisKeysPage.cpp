@@ -54,6 +54,7 @@
 #include "KisStudioItemCard.h"
 #include "KisStudioMouseKeys.h"
 #include "KisStudioTips.h"
+#include "KisTouchMode.h"
 #include "input/kis_abstract_input_action.h"
 #include "input/kis_input_profile.h"
 #include "input/kis_input_profile_manager.h"
@@ -1712,12 +1713,15 @@ KisKeysPage::KisKeysPage(QWidget *parent)
     delegate->paintCaps = [this](QPainter *painter, const QStyleOptionViewItem &option, int row) {
         const QFont font = KisModernStyle::keyCapFont(option.font);
         const QPoint pointer = d->tree->viewport()->mapFromGlobal(QCursor::pos());
+        const bool rowPointed = KisTouchMode::isActive()
+            || option.state.testFlag(QStyle::State_MouseOver);
         Q_FOREACH (const Private::Cap &cap, d->capsOf(option, row)) {
             KisModernStyle::KeyCap state = KisModernStyle::KeyCap::Shown;
             const bool recordingThis = d->recording && d->recordRow == row && (row < 0 || d->recordIndex == cap.index);
             if (recordingThis) state = KisModernStyle::KeyCap::Recording;
             else if (cap.index == -1 || cap.text.isEmpty()) state = KisModernStyle::KeyCap::Add;
             else if (cap.rect.contains(pointer)) state = KisModernStyle::KeyCap::Pointed;
+            if (state == KisModernStyle::KeyCap::Add && !rowPointed) continue;
             QPalette pal = option.palette;
             if (row < 0 && !d->holds[-1 - row].editable) {
                 // Wheels and gestures are shown but can't be edited here
