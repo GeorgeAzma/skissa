@@ -7,7 +7,7 @@
 
 #include <QAction>
 #include <QApplication>
-#include <QElapsedTimer>
+#include <QDateTime>
 #include <QMouseEvent>
 #include <QPointer>
 #include <QTimer>
@@ -20,6 +20,10 @@
 #include "KisStudioItemCard.h"
 #include "KisViewManager.h"
 #include "kis_canvas2.h"
+
+#ifdef Q_OS_WIN
+#include <windows.h>
+#endif
 
 namespace
 {
@@ -122,7 +126,7 @@ private:
         m_held = button;
         m_lead = leadOf(event);
         m_pressedAt = event->timestamp();
-        m_since.start();
+        m_since = inputTime();
         m_used = false;
         m_turned = 0;
         // the canvas may have a tool on it for as long as it is held
@@ -138,7 +142,7 @@ private:
         }
         if (!m_held || button != m_held) return false;
         m_held = Qt::NoButton;
-        if (!m_used && m_since.elapsed() < KisModernStyle::holdInterval()) run(actionFor(QKeySequence(m_lead)));
+        if (!m_used && inputTime() - m_since < KisModernStyle::holdInterval()) run(actionFor(QKeySequence(m_lead)));
         return false;
     }
 
@@ -170,6 +174,16 @@ private:
         if (action) QTimer::singleShot(0, action, &QAction::trigger);
     }
 
+    /// When the button itself moved, in ms: a busy moment before the program gets to it must not make a tap a hold
+    static qint64 inputTime()
+    {
+#ifdef Q_OS_WIN
+        return qint64(quint32(GetMessageTime()));
+#else
+        return QDateTime::currentMSecsSinceEpoch();
+#endif
+    }
+
     static bool isCanvas(QWidget *widget)
     {
         KisMainWindow *window = KisPart::instance()->currentMainwindow();
@@ -181,7 +195,7 @@ private:
     /// The key it is written as, with the modifiers it was pressed with
     int m_lead {0};
     ulong m_pressedAt {0};
-    QElapsedTimer m_since;
+    qint64 m_since {0};
     /// Something was done with it held, so letting it go isn't a tap
     bool m_used {false};
     /// A button whose press ran a command: its release is no one else's

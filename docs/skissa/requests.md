@@ -22,6 +22,7 @@ Waits for the owner:
 
 ## Keys (`KisKeysPage.cpp`, `small-systems.md` shortcuts)
 - Keys defaults seen in an apart twin (Dec 22): wheel and Ctrl+wheel zoom, a smooth wheel pans, digits pick the rail, F fits and straightens, Z drags flow, N opacity, S squints. Left: an old profile tidied at its first load (`tidyProfiles`); Alt+click stays with the tool system.
+- Side buttons (Dec 23): once, a test copy driven with posted mouse messages (the real cursor elsewhere) stopped painting with the pen after a few taps; a replay of the same steps on three builds didn't. Look at `KisShortcutMatcher`'s `buttons` and `cursorEntered` first if it is ever seen by hand. Not tried with a real mouse and pen together.
 
 ## Panels (`layout.md`)
 - Dragging reworked (Dec 22): a group stays in the hand, a box or bar shows where it lands, one 3 mm snap. The owner to say how it feels.
