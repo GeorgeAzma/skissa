@@ -222,6 +222,16 @@
       <isCheckable>false</isCheckable>
       <statusTip/>
     </Action>
+    <Action name="studio_color_picker">
+      <icon>studio_color</icon>
+      <text>Color picker</text>
+      <whatsThis/>
+      <toolTip>Color picker</toolTip>
+      <iconText>Color picker</iconText>
+      <shortcut>Shift+I</shortcut>
+      <isCheckable>false</isCheckable>
+      <statusTip/>
+    </Action>
     <Action name="studio_squint">
       <icon/>
       <text>Squint</text>

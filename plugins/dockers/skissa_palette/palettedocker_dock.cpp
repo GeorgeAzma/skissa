@@ -758,6 +758,7 @@ public:
     std::function<void(KoColorSetSP, QWidget *anchor)> cardRequested;
     std::function<void()> newRequested;
     std::function<void()> importRequested;
+    std::function<void()> pinnedRequested;
 
     explicit PaletteList(QWidget *parent)
         : QWidget(parent)
@@ -785,17 +786,13 @@ public:
         m_rows->setAutoFillBackground(false);
         layout->addWidget(m_scroll);
 
-        auto *actions = new KisStudioChips(this);
-        KisStudioChips::Chip add;
-        add.text = QStringLiteral("+ ") + i18nc("@action:button a new palette", "New");
-        KisStudioChips::Chip import;
-        import.text = i18nc("@action:button a palette from a file", "Import");
-        actions->setChips({add, import});
-        connect(actions, &KisStudioChips::clicked, this, [this](int index) {
+        m_actions = new KisStudioChips(this);
+        connect(m_actions, &KisStudioChips::clicked, this, [this](int index) {
             if (index == 0 && newRequested) newRequested();
             if (index == 1 && importRequested) importRequested();
+            if (index == 2 && pinnedRequested) pinnedRequested();
         });
-        layout->addWidget(actions);
+        layout->addWidget(m_actions);
 
         setFixedWidth(listWidth);
     }
@@ -941,6 +938,18 @@ private:
     /// Every palette, read again at each opening: palettes come and go with documents and bundles
     void reload()
     {
+        KisStudioChips::Chip add;
+        add.text = QStringLiteral("+ ") + i18nc("@action:button a new palette", "New");
+        KisStudioChips::Chip import;
+        import.text = i18nc("@action:button a palette from a file", "Import");
+        QVector<KisStudioChips::Chip> chips {add, import};
+        if (!KisStudioItems::pinnedColors().isEmpty()) {
+            KisStudioChips::Chip pinned;
+            pinned.text = i18nc("@action:button a palette of the colors pinned to the tool rail", "From pinned");
+            chips << pinned;
+        }
+        m_actions->setChips(chips);
+
         m_all.clear();
         KisResourceModel model(ResourceType::Palettes);
         for (int row = 0; row < model.rowCount(); row++) {
@@ -973,6 +982,7 @@ private:
     }
 
     QLineEdit *m_filter {nullptr};
+    KisStudioChips *m_actions {nullptr};
     QScrollArea *m_scroll {nullptr};
     Rows *m_rows {nullptr};
     QVector<Entry> m_all;
@@ -1070,6 +1080,10 @@ PaletteDockerDock::PaletteDockerDock( )
         m_paletteButton->hidePopupWidget();
         slotImportPalette();
     };
+    m_paletteList->pinnedRequested = [this]() {
+        m_paletteButton->hidePopupWidget();
+        addPalette(KisStudioItems::pinnedColors());
+    };
 
     // the colors last painted with, kept between sessions; saved once a run of strokes is over
     Q_FOREACH (const QString &name, KisConfig(true).readEntry<QStringList>(recentKey, QStringList())) {
@@ -1137,7 +1151,12 @@ void PaletteDockerDock::resourceChanged(QSharedPointer<KoColorSet> resource)
 
 void PaletteDockerDock::slotAddPalette()
 {
-    // nothing to ask: an empty palette, named, shown at once for colors to be dropped in
+    addPalette({});
+}
+
+void PaletteDockerDock::addPalette(const QVector<QColor> &colors)
+{
+    // nothing to ask: a palette, named, shown at once for colors to be dropped in
     QString name = i18nc("Default name for a new palette", "Palette");
     for (int number = 2; m_rServer->resource(QString(), QString(), name); number++) {
         name = i18nc("Default name for a new palette: %1 a number", "Palette %1", number);
@@ -1146,6 +1165,11 @@ void PaletteDockerDock::slotAddPalette()
     palette->setPaletteType(KoColorSet::KPL);
     palette->setValid(true);
     palette->setName(name);
+    Q_FOREACH (const QColor &color, colors) {
+        palette->addSwatch(KisSwatch(KoColor(color, KoColorSpaceRegistry::instance()->rgb8()), color.name()));
+    }
+    // the palette starts with them: nothing to undo yet
+    palette->undoStack()->clear();
     palette->setFilename(name.split(QLatin1Char(' ')).join(QLatin1Char('_')) + palette->defaultFileExtension());
     if (KisResourceUserOperations::addResourceWithUserInput(this, palette)) {
         slotSetColorSet(palette);

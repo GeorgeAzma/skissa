@@ -1260,9 +1260,7 @@ private:
         KisStudioTools::switchTo(QStringLiteral("KritaShape/KisToolBrush"));
         wait(400);
         static const char *const popups[] = {"show_brush_editor", "show_brush_presets", "find_anything", "studio_brush_picker", "studio_effects",
-                                             "show_snap_options_popup", "show_color_selector", "show_mypaint_shade_selector", "show_minimal_shade_selector",
-                                             "show_color_history", "show_common_colors", "show_wg_color_selector", "show_wg_shade_selector",
-                                             "show_wg_mypaint_selector", "show_wg_color_history"};
+                                             "show_snap_options_popup", "studio_color_picker"};
         for (const char *name : popups) {
             QAction *a = action(name);
             if (!a) {

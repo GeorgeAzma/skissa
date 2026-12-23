@@ -1190,7 +1190,7 @@ void KisStudioLayout::tidyCommand(QAction *action)
 {
     if (!action || action->isSeparator() || action->objectName().isEmpty()) return;
     // what only the classic layout has goes, also when Krita makes it again (the toolbars' menu, About KDE)
-    if (classicOnlyActions().contains(action->objectName())) {
+    if (classicOnlyActions().contains(action->objectName()) || retiredColorPopups().contains(action->objectName())) {
         if (action->isVisible()) {
             action->setVisible(false);
             d->hiddenToolbarActions << action;

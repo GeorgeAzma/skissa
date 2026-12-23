@@ -9,6 +9,7 @@
 #include "KisStudioLayout_p.h"
 #include "KisStudioTimelineHolder.h"
 
+#include <kis_action_registry.h>
 #include <kis_selection.h>
 
 KisStudioLayout::KisStudioLayout(KisMainWindow *mainWindow)
@@ -557,6 +558,31 @@ void KisStudioLayout::enter()
     addPicker(QStringLiteral("studio_brush_picker"), QStringLiteral("paintop_settings_01"), i18nc("@action", "Brushes"), [mainWindow]() {
         (new KisStudioBrushPicker(mainWindow))->popupNear(QCursor::pos());
     });
+    // the paint color's picker under the pen
+    addPicker(QStringLiteral("studio_color_picker"), QStringLiteral("studio_color"), i18nc("@action", "Color picker"), [mainWindow]() {
+        static const QString fieldName = QStringLiteral("studioColorPickerField");
+        KisCanvasResourceProvider *resources = mainWindow->viewManager() ? mainWindow->viewManager()->canvasResourceProvider() : nullptr;
+        if (!resources || !mainWindow->activeView() || mainWindow->findChild<QWidget *>(fieldName)) return;
+        auto *field = new KisStudioColorField(mainWindow);
+        field->setObjectName(fieldName);
+        field->hide();
+        field->setColor(resources->fgColor().toQColor());
+        connect(field, &KisStudioColorField::colorChanged, resources, [resources](const QColor &color) {
+            resources->setFGColor(KoColor(color, resources->fgColor().colorSpace()));
+        });
+        field->openPickerAt(QCursor::pos());
+        if (auto *popup = field->findChild<KisStudioPopup *>()) connect(popup, &QObject::destroyed, field, &QObject::deleteLater);
+        else field->deleteLater();
+    });
+    // its key is in the action files, read before the layout made it
+    if (QAction *picker = mainWindow->actionCollection()->action(QStringLiteral("studio_color_picker"))) {
+        KisActionRegistry::instance()->updateShortcut(picker->objectName(), picker);
+        picker->setToolTip(picker->text());
+    }
+    // Krita's color panels add their popups' commands again with each canvas
+    d->connections << connect(mainWindow, &KisMainWindow::activeViewChanged, this, [this]() {
+        Q_FOREACH (const QString &name, retiredColorPopups()) tidyCommand(d->mainWindow->actionCollection()->action(name));
+    }, Qt::QueuedConnection);
     if (KisStudioRings *rings = mainWindow->studioRings()) rings->setOnCanvas(true);
     // preload the brushes (about a tenth of a second) ahead of the first right press or brush chip scroll
     QTimer::singleShot(3000, this, []() { KisStudioBrushPicker::yourBrushes(); });

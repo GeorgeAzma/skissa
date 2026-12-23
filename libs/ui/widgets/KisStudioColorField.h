@@ -39,6 +39,8 @@ public:
     void setSampler(Sampler sampler);
     /// Opens the picker beside it, as a click does
     void openPicker();
+    /// Opens the picker with its middle at \p globalPos
+    void openPickerAt(const QPoint &globalPos);
 
     QSize sizeHint() const override;
     QSize minimumSizeHint() const override;

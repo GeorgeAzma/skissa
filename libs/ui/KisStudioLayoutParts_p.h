@@ -156,6 +156,17 @@ inline const QStringList &classicOnlyActions()
     return names;
 }
 
+/// Krita's color popups, bare squares of the retired color panels: the Studio's color picker does what they did
+inline const QStringList &retiredColorPopups()
+{
+    static const QStringList names = {QStringLiteral("show_color_selector"), QStringLiteral("show_mypaint_shade_selector"),
+                                      QStringLiteral("show_minimal_shade_selector"), QStringLiteral("show_color_history"),
+                                      QStringLiteral("show_common_colors"), QStringLiteral("show_wg_color_selector"),
+                                      QStringLiteral("show_wg_shade_selector"), QStringLiteral("show_wg_mypaint_selector"),
+                                      QStringLiteral("show_wg_color_history")};
+    return names;
+}
+
 /// Whether \p menu shows anything: a menu whose submenus are all empty (Scripts without scripts) leads nowhere
 inline bool hasContent(const QMenu *menu)
 {

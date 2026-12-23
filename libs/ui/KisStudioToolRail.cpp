@@ -900,6 +900,17 @@ void KisStudioItems::pinColors(const QVector<QColor> &colors)
     KisSettingsRegistry::writeItems(itemsKey, items);
 }
 
+QVector<QColor> KisStudioItems::pinnedColors()
+{
+    QVector<QColor> colors;
+    for (const QString &item : KisConfig(true).readEntry<QStringList>(itemsKey, defaultItems())) {
+        if (!item.startsWith(colorPrefix())) continue;
+        const QColor color = pinnedColor(item);
+        if (color.isValid()) colors << color;
+    }
+    return colors;
+}
+
 void KisStudioToolRail::barsChanged()
 {
     d->dropUnusedKeys();

@@ -496,6 +496,7 @@ QHash<QString, QStringList> aliasTable()
         {"action:save_incremental_version", i18nc("@info find aliases, comma separated", "save version, save iteration, incremental save")},
         {"action:paste_new", i18nc("@info find aliases, comma separated", "new from clipboard, paste as new image, paste as new document")},
         {"action:studio_home", i18nc("@info find aliases, comma separated", "start page, home screen, welcome, recent files, gallery")},
+        {"action:studio_color_picker", i18nc("@info find aliases, comma separated", "color selector, color wheel, color popup, choose color, colour picker")},
         {"action:studio_effects", i18nc("@info find aliases, comma separated", "filters, adjustments, image adjustments")},
         {"action:filter_apply_again", i18nc("@info find aliases, comma separated", "repeat filter, last filter, apply again, reapply effect")},
         {"action:show_brush_editor", i18nc("@info find aliases, comma separated", "brush settings, brush studio, brush options, brush engine, edit brush")},

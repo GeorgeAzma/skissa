@@ -9,7 +9,7 @@ The owner's December list is in `requests.md` (work it first). Below: older appr
 - **Pre-5.0 brush engine paths were removed** (legacy smudge, spray center bias, hard flow). Old presets that used them paint slightly differently.
 - **The owner asked to be reminded** of shader filters and custom blend modes written as shader-like code (Shadertoy-style GLSL in the effect panel, sliders from uniforms); they liked the idea.
 - **Pen pressure:** a tablet driver can refuse WinTab to every program (seen with an XP-Pen, cause unknown). Skissa defaults to Windows Ink (`useWin8PointerInput`) and falls back to it for the session when WinTab is refused (`KisWinTab::refused()`, `krita/KisWinTab.cpp`). Test the app side with `pen.ps1`; for a real pen, log whether the canvas gets tablet or mouse presses.
-- **Left from the November 2026 review:** Light's and Radial blur's light isn't reclipped (a white plateau near white lamps; a look the owner tuned); the picker can only make sRGB colors; Krita's Feather (and so the Fill tool's) is a gaussian of sigma N cut at one sigma, unlike Soft (changing it changes Krita's selection tests); a Find of a group or vector layer's effect does nothing silently (the picker says why).
+- **Left from the November 2026 review:** Light's and Radial blur's light isn't reclipped (a white plateau near white lamps; a look the owner tuned); the picker can only make sRGB colors; Krita's Feather (and so the Fill tool's) is a gaussian of sigma N cut at one sigma, unlike Soft (changing it changes Krita's selection tests).
 - **Ideas weighed and left:** handles to nudge a snapped shape, time-lapse trimming, a theme taken from the image, a canvas flip gesture, lasso fill (Krita's Freehand Path brush does it).
 
 ## Backlog
@@ -23,6 +23,6 @@ Proposed and not built yet; build from the top when there is nothing else, remov
   9. Cut text nobody needs: "… options" group titles are cut (`groupTitle`); left: a sweep of a fresh UI tour for headers in small popups and labels repeated in tooltips.
 - **Selections:** the one lasso, rough shapes snapping clean, following edges, the edge flash and a still soft edge (`StudioSelectionSoft`, a shadow fading outside; the owner is trying it against the ants and may want it more visible) are done; left: handles to reshape it (Grow and Soft grips are done), "Snap to edges" on any selection. A tap can't pick similar color: a click starts the lasso's corners.
 - **Groups** (approved as a direction, plan first): build `docs/skissa/groups-plan.md` step by step, one release per step, starting with one item widget for rail, bar and pill.
-- **Old UI to retire or restyle** (the owner said all of it may go): what `docs/skissa/ui-review.md` lists as left, mostly Krita's color selector popups.
+- **Old UI to retire or restyle** (the owner said all of it may go): what `docs/skissa/ui-review.md` lists as left.
 - **Fewer settings:** only cuts that lose no function (the owner's rule). Done: the eraser's cursor rows show only with its own switch on, the tooltip delay under Tooltips. Rare rows fold under each card's More (EXR profile, memory, fonts, the color sampler).
 - **Vector layers (low):** the owner never uses them. Quick wins only: vector choices out of new-layer menus and Find until a file has a vector layer; Convert to paint layer on a vector layer's card.

@@ -479,6 +479,15 @@ void KisStudioColorField::openPicker()
     popup->popupBeside(this, Qt::BottomEdge);
 }
 
+void KisStudioColorField::openPickerAt(const QPoint &globalPos)
+{
+    if (d->popup) return;
+    auto *popup = new KisStudioColorFieldPopup(this);
+    d->popup = popup;
+    popup->adjustSize();
+    popup->popupAt(globalPos - popup->rect().center() + QPoint(popup->shadowMargin(), popup->shadowMargin()));
+}
+
 void KisStudioColorField::contextMenuEvent(QContextMenuEvent *event)
 {
     event->accept();

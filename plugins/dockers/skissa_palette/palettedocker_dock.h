@@ -71,6 +71,8 @@ private Q_SLOTS:
 private:
     bool canEdit() const;
     bool isGlobal() const;
+    /// A new palette of \p colors, shown at once
+    void addPalette(const QVector<QColor> &colors);
     KisSwatch newSwatch(const KoColor &color) const;
     void pickSwatch(const QModelIndex &index);
     /// In \p emptySlot, or a new row under the first group when it is invalid

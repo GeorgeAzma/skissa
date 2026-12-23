@@ -19,7 +19,6 @@ November's list is done: shape and selection sizes, the line tool's help and "Sn
 
 Left:
 
-- Krita's color selector popups (`show_color_selector`, `show_mypaint_shade_selector`, `show_minimal_shade_selector`, their wide-gamut twins, color history, common colors) are bare squares of the retired selector panels, still in Find and on their keys. The Studio's color picker at the pointer could answer all of them.
 - Two clicks where one would do: the grid on and off wants the zoom pill.
 
 What only looks wrong in the photos: dialogs on black with white fields (glass without its canvas), retired panels and empty tool cards (the tour opens what the Studio never does), earlier panels through glass, the text tool's card as noise.

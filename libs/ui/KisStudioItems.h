@@ -74,6 +74,8 @@ void paintDrop(QPainter &painter, const QPainterPath &shape, const QColor &color
 
 /// The colors pinned to the tool rail become \p colors (a dozen of them at most, taken evenly), where the first pinned one was
 KRITAUI_EXPORT void pinColors(const QVector<QColor> &colors);
+/// The colors pinned to the tool rail, in their order
+KRITAUI_EXPORT QVector<QColor> pinnedColors();
 }
 
 #endif // KISSTUDIOITEMS_H

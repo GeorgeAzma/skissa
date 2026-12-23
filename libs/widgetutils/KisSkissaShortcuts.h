@@ -34,6 +34,7 @@ inline const QHash<QString, QString> &skissaDefaultShortcuts()
         {QStringLiteral("previous_preset"), QStringLiteral("Q")},
         {QStringLiteral("decrease_brush_size"), QStringLiteral("[")},
         {QStringLiteral("increase_brush_size"), QStringLiteral("]")},
+        {QStringLiteral("studio_color_picker"), QStringLiteral("Shift+I")},
         {QStringLiteral("studio_squint"), QStringLiteral("S")},
         {QStringLiteral("toggle_assistant"), QStringLiteral("Ctrl+Shift+L")},
 

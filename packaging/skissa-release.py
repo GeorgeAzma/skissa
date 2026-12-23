@@ -111,7 +111,7 @@ def main():
             text.write(version + '\n')
         if not args.no_publish:
             git('add', VERSION_FILE)
-            git('commit', '-m', 'Skissa %s' % version, '-m', 'Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>')
+            git('commit', '-m', 'Skissa %s' % version, '-m', 'Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>')
 
     try:
         run(args.build, 'build')
