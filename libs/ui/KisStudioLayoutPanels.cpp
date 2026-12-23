@@ -377,7 +377,7 @@ bool KisStudioLayout::joinAt(KisStudioPanelColumn *column, bool dropped)
         if (other == column || other->isHidden() || (!bare && (!other->panelsShown() || other->panels().isEmpty()))) continue;
         const QRect them = other->targetGeometry();
         const bool over = them.contains(pointer);
-        if (!over && !column->snapping()) continue;
+        if (!over && (!column->snapping() || column->isDocking())) continue;
         if (over) {
             to = nullptr;
             nearest = std::numeric_limits<int>::max();
@@ -495,9 +495,14 @@ void KisStudioLayout::joinGroups(KisStudioPanelColumn *from, KisStudioPanelColum
     // the joined pill where the two were
     const QRect box = placed | to->targetGeometry();
     QPointer<KisStudioPanelColumn> stays = kept;
+    // joined to a docked group, it stays docked
+    const bool docked = to->isFilling();
+    const bool dockedLeft = to->isLeft();
     d->arrangement.clear();
     setRailPanels(panels, true);
-    if (stays) stays->placeAt(box);
+    if (!stays) return;
+    if (docked) stays->dock(dockedLeft);
+    else stays->placeAt(box);
 }
 
 void KisStudioLayout::separateLanes(KisStudioPanelColumn *column, int lane)
@@ -619,7 +624,7 @@ KisStudioPanelColumn *KisStudioLayout::groupColumn(int group)
     return column;
 }
 
-int KisStudioLayout::newPanelGroup(const QRect &place)
+int KisStudioLayout::newPanelGroup(const QRect &place, bool docked)
 {
     const int group = freeGroup();
     QMdiArea *mdi = mdiArea();
@@ -628,6 +633,7 @@ int KisStudioLayout::newPanelGroup(const QRect &place)
     d->laneWidths.insert(group, {place.width()});
     saveWidths(group);
     writeGroupPlace(group, place, area);
+    if (docked) writeSpot(groupKey(group, "Spot"), QPointF(), fillsSide);
     return group;
 }
 
@@ -1076,7 +1082,7 @@ bool KisStudioLayout::dropPanel(const QString &id, const QPoint &globalPos, bool
 
     d->pinned.insert(id);
     d->hiddenPinned.remove(id);
-    const int group = drop.fresh ? newPanelGroup(drop.place) : drop.group;
+    const int group = drop.fresh ? newPanelGroup(drop.place, drop.fills) : drop.group;
     if (group > 0) d->groups.insert(id, group);
     else d->groups.remove(id);
     const int lane = drop.fresh ? 0 : drop.lane;

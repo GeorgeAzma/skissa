@@ -91,13 +91,21 @@ public:
         later();
     }
 
+    /// The group fills its side of the window: the last open panel takes what the others leave, and only the lines between move
+    void setFilling(bool filling)
+    {
+        if (m_filling == filling) return;
+        m_filling = filling;
+        later();
+    }
+
     /// A line between its panels, or its edge, is in the hand
     bool isDragging() const { return m_dragging; }
 
     /// The group's corner dragged: as its bottom edge would be. \p dy from the press; \p done once let go
     void dragLast(int dy, bool started, bool done)
     {
-        if (m_fromBottom) return;
+        if (m_fromBottom || m_filling) return;
         if (started) startDrag();
         else dragLine(m_start.size() - 1, dy, done);
     }
@@ -308,6 +316,13 @@ private:
             }
             deficit -= taken;
         }
+        if (m_filling && deficit < 0) {
+            int last = -1;
+            for (int i = 0; i < shown.size(); i++) {
+                if (!isFolded(shown[i]) && (last < 0 || shown[i]->maximumHeight() >= sizes[i].want - deficit)) last = i;
+            }
+            if (last >= 0) sizes[last].want -= deficit;
+        }
 
         while (m_handles.size() < shown.size()) {
             auto *handle = new PanelHandle(this);
@@ -338,7 +353,7 @@ private:
                 if (target && resizedByUser) resizedByUser(target, 0, true);
                 relayout(true);
             };
-            handle->setVisible(!m_fromBottom || i < shown.size() - 1);
+            handle->setVisible((!m_fromBottom && !m_filling) || i < shown.size() - 1);
             y += gap();
         }
         for (int i = shown.size(); i < m_handles.size(); i++) m_handles[i]->hide();
@@ -385,7 +400,7 @@ private:
             start.squeezed = start.height < m.want;
             m_start << start;
         }
-        m_room = room ? room() : 0;
+        m_room = room && !m_filling ? room() : 0;
         m_dragging = true;
     }
 
@@ -527,6 +542,7 @@ private:
     /// How much taller the stack could get as the drag began
     int m_room {0};
     bool m_fromBottom {false};
+    bool m_filling {false};
     PanelHandle *m_topHandle {nullptr};
     QTimer m_timer;
     int m_wanted {0};

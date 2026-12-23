@@ -23,7 +23,7 @@ Overview:
 Dragging, groups, panels:
 - [ ] Every drag fluid, responsive, visual and clear (ghosts, physics if useful): exactly the user's intent, never snapping where the pointer isn't aiming, never teleporting, never ignoring them.
 - [x] Changing the heights of panels in a group against each other is weird, the bottom panel above all.
-- [ ] Docking as in Clip Studio is missed: fixed to the side, easily adjusted, nothing weird.
+- [x] Docking as in Clip Studio is missed: a group or panel taken to the window's side fills it from top to bottom (`layout.md` Placement). The owner to say how it feels.
 - [ ] Groups are still very buggy: drag them around for real and fix what shows (tests cheap in tokens).
 
 Speed (as fast as physically possible, independent of canvas size):
@@ -51,15 +51,15 @@ Docs:
 - [x] Top bar not overly complicated: "Clip to layers below" makes no sense there with the brush; less used buttons (snap to shapes) live in the brush settings by default.
 - [ ] Groups "are not very polished or powerful": they hold anything (button, widget, brush, tool), and everything in them can be customized, at least resized.
   - Built: a group's corner, and the tool strip's, pulled makes its tiles larger or smaller (24 to 96 px, right click: back); the edge still sets how many side by side.
-- [ ] No side bar as an idea of its own: a group that works pretty much the same way (step 6 of `groups-plan.md`; the owner has now asked for it).
-  - What still sets the strip apart from a group: the current colors at its foot are no item (`ColorChip`), it has a glass box, it can't show with one kind of tool only, and there is one of it. Order: the colors as an item (`bar:colors`, as `bar:symmetry` is; a drag of it fills the picture and moves it only onto a strip or group, as a pinned color does), then the strip as the first group of a new profile and of an old one (its items, columns, size and place carried over), then `RailOverlay` goes. `KisStudioToolRail` stays as what knows the tools.
+- [x] No side bar as an idea of its own: the tools are the first group (step 6 of `groups-plan.md`).
+  - Left: `KisSettingsRegistry` still lists `StudioRailItems`, read only once to carry an old strip over.
 - [ ] The color selector could take on choosing what to fill with, "and should it?" (owner; answered yes). A color, a pattern and a gradient are all what one paints with: the color selector picks any of them, the current one shows on the color chip, and Fill uses whatever is current. That takes the colors, pattern and gradient buttons off Fill's bar. "As a selection" is no paint: it stays on the bar as a switch. Picking a plain color stays as quick as it is. Settle first what a brush does while a pattern or gradient is current.
 - [x] Fill feels very slow, possibly a bug: it was the first click, which worked out the areas of the line art (1.4 s on 3840 × 2160, 5.7 s on 6000 × 4500). Now done ahead, in the background.
   - [ ] A brush kept inside the lines finds the same areas at the start of a stroke, on the window's thread (`KisToolFreehandHelper`): it needs them ahead too (`KisColorDrop::prepareRegions`).
 - [x] Search shows "References" and "References 2": one References panel there, a second one still possible when wanted, without it being listed.
 
 ## Next, by importance (Dec 23)
-1. Groups (`groups-plan.md`): steps 1 to 5 are built. The zoom pill is a group since Dec 23 (step 6's first part). Left of step 6: the rail and the top bar, with tool bars as item groups; the owner finds them slightly unprincipled too. To watch: a button dragged with a real mouse or pen (tests start the drag from a real press but carry it by messages).
+1. Groups (`groups-plan.md`): steps 1 to 5 are built. The zoom pill is a group since Dec 23 (step 6's first part). The tool strip is one too. Left of step 6: the top bar, with tool bars as item groups; the owner finds them slightly unprincipled too. To watch: a button dragged with a real mouse or pen (tests start the drag from a real press but carry it by messages).
 
 Waits for the owner:
 - Whether Crop should stay a tool of its own (it does for now, why is in `tools-plan.md`).

@@ -467,6 +467,8 @@ struct PanelDrop {
     /// Into a new floating group at \c place (canvas area coordinates)
     bool fresh {false};
     QRect place;
+    /// Docked there: at the window's side, which it fills
+    bool fills {false};
     /// The lane it goes into, left to right; a new one there if \c newLane
     int lane {0};
     bool newLane {false};
@@ -750,18 +752,21 @@ inline QPointF readSpot(const QString &key)
     return QPointF(qBound(0.0, parts[0].toDouble(), 1.0), qBound(0.0, parts[1].toDouble(), 1.0));
 }
 
+/// In place of that height: docked, it fills its side of the window from top to bottom
+constexpr int fillsSide = -1;
+
 /// The height a group of panels had when its place was taken, written after its spot; 0 if not
 inline int readSpotHeight(const QString &key)
 {
     const QStringList parts = KisConfig(true).readEntry<QString>(key, QString()).split(QLatin1Char(','));
-    return parts.size() >= 3 ? qMax(0, parts[2].toInt()) : 0;
+    return parts.size() >= 3 ? qMax(fillsSide, parts[2].toInt()) : 0;
 }
 
 /// \p height: the height of a group of panels when its place was taken, so a folded one keeps its top
 inline void writeSpot(const QString &key, const QPointF &spot, int height = 0)
 {
     QString value = QString::number(spot.x()) + QLatin1Char(',') + QString::number(spot.y());
-    if (height > 0) value += QLatin1Char(',') + QString::number(height);
+    if (height != 0) value += QLatin1Char(',') + QString::number(height);
     KisSettingsRegistry::writeLater(key, value);
 }
 

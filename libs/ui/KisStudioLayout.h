@@ -138,8 +138,8 @@ private:
     /// The column of a group of pinned panels: 0 the one with the panel buttons, 1 across the canvas from it,
     /// then floating groups
     KisStudioPanelColumn *groupColumn(int group);
-    /// A new floating group, dropped at \p windowPos: its number, with its place written
-    int newPanelGroup(const QRect &place);
+    /// A new group at \p place, or docked at that side: its number, with its place written
+    int newPanelGroup(const QRect &place, bool docked = false);
     KisStudioPanelColumn *createColumn(int group, bool left);
     void setPanelsSide(bool left);
     /// Tucked away by tapping their grip: the pinned panels (but not their strip), the top bar

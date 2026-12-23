@@ -42,7 +42,9 @@ public:
     std::function<bool(KisStudioPanelColumn *column, bool dropped)> joining;
     /// While dragged: its box in the hand (as if open), where it would go let go there, and the pointer, over the canvas area
     QRect heldBox() const { return m_held; }
-    QRect landingBox() const { return m_placed; }
+    QRect landingBox() const { return m_docking ? sidePlace(m_dockLeft, m_movingSize.width(), this) : m_placed; }
+    /// While dragged: the pointer is at the window's side, where the group would dock
+    bool isDocking() const { return m_docking; }
     QPoint pointer() const { return m_pointer; }
     /// Whether the drag snaps: a slow approach places it exactly where it is let go
     bool snapping() const { return !m_slow; }
@@ -91,7 +93,9 @@ public:
     QVector<int> laneWidths() const { return m_widths; }
     bool isLeft() const { return m_left; }
     /// Against its side's edge, rather than floating over the canvas
-    bool isDocked() const { return m_spot.x() <= 0; }
+    bool isDocked() const { return isFilling() || m_spot.x() <= 0; }
+    /// Docked: it fills its side of the window from top to bottom
+    bool isFilling() const { return m_refHeight == fillsSide; }
     /// Where it is going, or is when it isn't gliding
     QRect targetGeometry() const { return m_target.isNull() ? geometry() : m_target; }
 
@@ -102,13 +106,18 @@ public:
         m_refHeight = refHeight;
         place();
     }
-    /// Its height when its place was taken (see place()), 0 if not known
+    /// Its height when its place was taken (see place()), 0 if not known, or fillsSide
     int refHeight() const { return m_refHeight; }
 
     /// Takes the place of \p box (canvas area coordinates) from its top and its side's edge, as if dropped there
     void placeAt(const QRect &box)
     {
         const bool left = box.center().x() < parentWidget()->width() / 2;
+        if (isFilling() && left == m_left) {
+            dock(left);
+            return;
+        }
+        m_refHeight = 0;
         setSide(left);
         const QSize size = placedSize(sizeNow());
         m_spot = spotOf(QRect(QPoint(left ? box.left() : box.right() + 1 - size.width(), box.top()), size), left, false);
@@ -117,6 +126,24 @@ public:
         m_chosen.start();
         place();
         if (moved) moved(m_left, m_spot);
+    }
+
+    /// Fills the window's left or right side
+    void dock(bool left)
+    {
+        setSide(left);
+        m_spot = QPointF();
+        m_refHeight = fillsSide;
+        m_settled = ++settledCount();
+        m_chosen.start();
+        place();
+        if (moved) moved(m_left, m_spot);
+    }
+
+    /// Where a group \p width wide would stand docked at a side, beside the groups there but \p leaving
+    QRect sidePlace(bool left, int width, const KisStudioPanelColumn *leaving) const
+    {
+        return clearOfOthers(sideBox(left, width), spanY(), std::numeric_limits<quint64>::max(), leaving);
     }
 
     /// Where a new group dropped at \p box would go: caught by the edges and the middle, clear of the other groups but \p leaving
@@ -223,11 +250,12 @@ public:
         const int across = offsetOf(m_spot.x(), area->width() - 2 * margin - placed.width(), grown.width());
         // the height its place was taken at: as it grows or folds it keeps its top, or against the bottom its bottom
         // a place saved without it gets the height it settled at, kept with it from then on
-        const bool learnt = m_refHeight <= 0 && isVisible() && m_shown.isValid() && m_shown.elapsed() >= 500;
+        const bool learnt = m_refHeight == 0 && isVisible() && m_shown.isValid() && m_shown.elapsed() >= 500;
         if (learnt) m_refHeight = placed.height();
         const int refHeight = m_refHeight > 0 ? m_refHeight : placed.height();
         int y = span.first + offsetOf(m_spot.y(), span.second - span.first - refHeight, grown.height());
         if (m_spot.y() >= 1) y = span.second - placed.height();
+        if (isFilling()) y = sideBox(m_left, placed.width()).top();
         y = qMax(span.first, qMin(y, span.second - placed.height()));
         const QRect wanted(QPoint(m_left ? margin + across : area->width() - margin - placed.width() - across, y), placed);
         // while dragged it stays in the hand, over the others; once dropped it makes way for them all
@@ -236,13 +264,15 @@ public:
         // while one of its lines is in the hand too: it was let grow only as far as it is clear
         const bool resizing = std::any_of(m_stacks.cbegin(), m_stacks.cend(), [](PanelStack *stack) { return stack->isDragging(); });
         for (PanelStack *stack : qAsConst(m_stacks)) {
-            if (!resizing) stack->setFromBottom(m_spot.y() >= 1);
+            if (resizing) continue;
+            stack->setFilling(isFilling());
+            stack->setFromBottom(m_spot.y() >= 1);
         }
         const QRect at = m_moving || resizing ? wanted : m_placed;
         // the group placed last made way by choice: where it went is its place, so the next start agrees; made
         // to make way later (the window smaller), it goes back once there is room
         bool madeWay = false;
-        if (!m_moving && !resizing && at != wanted && m_settled == settledCount() && isVisible() && m_shown.isValid() && m_shown.elapsed() >= 500
+        if (!m_moving && !resizing && !isFilling() && at != wanted && m_settled == settledCount() && isVisible() && m_shown.isValid() && m_shown.elapsed() >= 500
             && m_chosen.isValid() && m_chosen.elapsed() < 1500) {
             m_spot = spotOf(at, m_left, false);
             m_refHeight = at.height();
@@ -337,7 +367,7 @@ protected:
         place();
         placeGrip();
         // settled in: the height its place is kept with (see place())
-        if (m_refHeight <= 0) QTimer::singleShot(600, this, [this]() { place(); });
+        if (m_refHeight == 0) QTimer::singleShot(600, this, [this]() { place(); });
     }
 
     void resizeEvent(QResizeEvent *event) override
@@ -389,6 +419,7 @@ protected:
         if (!m_moving) {
             if ((global - m_pressPos).manhattanLength() < KisModernStyle::dragDistance(event)) return;
             m_moving = true;
+            m_undocking = isFilling();
             m_movingSize = QSize();
             // what is carried goes over the other overlays
             raise();
@@ -399,9 +430,20 @@ protected:
         // caught by the edges and the middle as it goes, so it shows where it will stay
         const QWidget *area = parentWidget();
         m_pointer = area->mapFromGlobal(global);
+        if (m_undocking) {
+            // docked, it comes off once pulled, at its own height
+            if ((global - m_pressPos).manhattanLength() < snapReach(area)) return;
+            m_undocking = false;
+            m_refHeight = 0;
+            m_movingSize = sizeNow();
+        }
+        const int reach = snapReach(area);
+        m_dockLeft = m_pointer.x() < reach;
+        m_docking = panelsShown() && (m_dockLeft || m_pointer.x() >= area->width() - reach);
         const QPoint at = m_pointer - m_grab;
-        const QSize placed = placedSize(size());
-        const QRect rect(QPoint(m_left ? at.x() : at.x() + width() - placed.width(), at.y()), placed);
+        const QSize now = m_movingSize.isEmpty() ? size() : m_movingSize;
+        const QSize placed = placedSize(now);
+        const QRect rect(QPoint(m_left ? at.x() : at.x() + now.width() - placed.width(), at.y()), placed);
         setSide(rect.center().x() < area->width() / 2);
         m_spot = spotOf(rect, m_left, !m_slow);
         m_refHeight = rect.height();
@@ -423,10 +465,23 @@ protected:
         m_moving = false;
         unsetCursor();
         update();
+        if (m_undocking) {
+            m_undocking = false;
+            return;
+        }
         // the group moved last makes way for the others
         m_settled = ++settledCount();
         m_chosen.start();
-        if (joining && joining(this, true)) return;
+        const QPointer<QWidget> self(this);
+        const bool joined = joining && joining(this, true);
+        if (!self) return;
+        const bool docks = m_docking && !joined;
+        m_docking = false;
+        if (joined) return;
+        if (docks) {
+            dock(m_dockLeft);
+            return;
+        }
         place();
         if (moved) moved(m_left, m_spot);
     }
@@ -581,7 +636,7 @@ private:
         int tallest = 0;
         for (PanelStack *stack : qAsConst(m_stacks)) tallest = qMax(tallest, stack->wantedHeight());
         const int wanted = margins.top() + margins.bottom() + strip + tallest;
-        m_openSize = QSize(totalWidth(), qBound(0, wanted, qMax(0, span.second - span.first)));
+        m_openSize = QSize(totalWidth(), isFilling() ? sideBox(m_left, totalWidth()).height() : qBound(0, wanted, qMax(0, span.second - span.first)));
         return m_openSize;
     }
 
@@ -630,6 +685,21 @@ private:
     {
         // the timeline along the bottom is the canvas's edge for them
         return {margin, parentWidget()->height() - margin - parentWidget()->property("studioTimelineReach").toInt()};
+    }
+
+    /// A docked group's place \p width wide: between the bars along the top and bottom, and the groups lying along them
+    QRect sideBox(bool left, int width) const
+    {
+        const QWidget *area = parentWidget();
+        const int top = area->property(topInsetProperty).toInt() + margin;
+        const int bottom = area->height() - area->property(bottomInsetProperty).toInt() - margin;
+        QRect box(left ? margin : area->width() - margin - width, top, width, qMax(0, bottom - top));
+        for (const QRect &lying : KisStudioGroups::boxRects(area)) {
+            if (lying.width() <= lying.height() || !lying.intersects(box)) continue;
+            if (lying.center().y() < area->height() / 2) box.setTop(qMax(box.top(), lying.bottom() + 1 + margin));
+            else box.setBottom(qMin(box.bottom(), lying.top() - 1 - margin));
+        }
+        return box;
     }
 
     /// The pills along the canvas's edges and the window's handle, which the groups keep off
@@ -787,6 +857,11 @@ private:
     int m_outer {0};
     bool m_pressed {false};
     bool m_moving {false};
+    /// Dragged while docked, not pulled off yet
+    bool m_undocking {false};
+    /// Let go here, it docks, at the left or the right
+    bool m_docking {false};
+    bool m_dockLeft {false};
     QPoint m_grab;
     QPoint m_pressPos;
     QElapsedTimer m_clock;

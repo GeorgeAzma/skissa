@@ -292,7 +292,11 @@ struct KisStudioLayout::Private
             if (from > 0 && column(moving, from).isEmpty()) leaving = groupColumns.value(from).data();
             drop.column = true;
             drop.fresh = true;
-            drop.place = panelColumn ? panelColumn->freshPlace(box, leaving) : box;
+            // taken to the window's side it docks there
+            const int x = over->mapFrom(mainWindow, pos).x();
+            const int side = snapReach(over);
+            drop.fills = panelColumn && (x < side || x >= over->width() - side);
+            drop.place = !panelColumn ? box : drop.fills ? panelColumn->sidePlace(x < side, width, leaving) : panelColumn->freshPlace(box, leaving);
             drop.indicator = QRect(over->mapTo(mainWindow, drop.place.topLeft()), drop.place.size());
         }
         return drop;

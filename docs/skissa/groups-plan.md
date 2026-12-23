@@ -56,6 +56,6 @@ No box behind a floating group: items float on the canvas with the glass shadow,
 3. *(built for the rail)* **Shape-driven layout.** A strip laid out from its size: drag the rail wider and it becomes a grid of tiles (Moko's quick tools).
 4. *(built)* **Floating groups.** Drop an item on the canvas to make a group there; grip on hover; snap to edges and other groups; per-tool visibility on the group's card.
 5. *(built)* **Panels as groups.** A panel is a group holding its big item (layers) plus any small items around it, so "the layers with opacity and the blend mode I use" is one place.
-6. **Retire the special cases.** *(the pill is done, Dec 23: a group with Zoom as an item)* The rail and bar become ordinary shipped groups; their own code goes. Waits until the owner has used groups for a while: nothing is torn out before. The tool bars as item groups (decision 6 in `requests.md`) go with it.
+6. **Retire the special cases.** *(the pill and the rail are done, Dec 23: groups with Zoom, the tools and the current colors as items; `RailOverlay` is gone, `KisStudioToolRail` only knows the tools)* The rail and bar become ordinary shipped groups; their own code goes. Waits until the owner has used groups for a while: nothing is torn out before. The tool bars as item groups (decision 6 in `requests.md`) go with it.
 
 Each step is a release. Stop after any step if it doesn't feel right.
