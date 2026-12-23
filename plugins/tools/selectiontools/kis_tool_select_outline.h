@@ -38,6 +38,8 @@ public:
     void resetCursorStyle() override;
 
 private:
+    /// With something selected, a click lets go of it
+    bool clickEnds() const override;
     void finishOutline(const QVector<QPointF>& points) override;
     void beginShape() override;
     void endShape() override;

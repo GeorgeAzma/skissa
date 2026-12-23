@@ -55,6 +55,8 @@ public Q_SLOTS:
     void undoLastPoint();
 
 protected:
+    /// Whether a click does all it means by itself rather than starting corners
+    virtual bool clickEnds() const { return false; }
     virtual void finishOutline(const QVector<QPointF>& points) = 0;
 
 private:

@@ -51,6 +51,12 @@ KisToolSelectOutline::KisToolSelectOutline(KoCanvasBase * canvas)
     : KisToolSelectBase<__KisToolSelectOutlineLocal>(canvas, i18n("Freehand Selection"))
 {}
 
+bool KisToolSelectOutline::clickEnds() const
+{
+    KisCanvas2 *kisCanvas = dynamic_cast<KisCanvas2 *>(canvas());
+    return kisCanvas && selectionAction() == SELECTION_REPLACE && kisCanvas->viewManager()->selection();
+}
+
 void KisToolSelectOutline::finishOutline(const QVector<QPointF>& points)
 {
     KisCanvas2 * kisCanvas = dynamic_cast<KisCanvas2*>(canvas());

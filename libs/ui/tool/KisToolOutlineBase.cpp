@@ -321,6 +321,19 @@ void KisToolOutlineBase::endPrimaryAction(KoPointerEvent *event)
         event->accept();
         return;
     }
+    if (m_clickMode && m_strokeStart == 1 && m_points.size() > 2 && event->spontaneous()) {
+        // a whole loop drawn after a single click is the lasso; the click was a stray one
+        QPolygonF loop;
+        for (int i = 1; i < m_points.size(); i++) loop << pixelToView(m_points[i]);
+        const QRectF box = loop.boundingRect();
+        const qreal across = qMax(box.width(), box.height());
+        if (across > 24 && QLineF(loop.first(), loop.last()).length() < 0.3 * across) {
+            m_points.removeFirst();
+            endStroke();
+            event->accept();
+            return;
+        }
+    }
     if (m_type == SELECT && !m_continuedMode && event->spontaneous()) {
         // a click, not a drag: the selection goes on as corners
         bool still = !m_strayed;
@@ -329,6 +342,12 @@ void KisToolOutlineBase::endPrimaryAction(KoPointerEvent *event)
         }
         if (still && !m_points.isEmpty()) {
             m_hold.stop();
+            if (clickEnds()) {
+                m_points = {m_points.first()};
+                endStroke();
+                event->accept();
+                return;
+            }
             m_points = {m_points.first()};
             m_clickMode = true;
             m_continuedMode = true;

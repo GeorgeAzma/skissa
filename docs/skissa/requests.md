@@ -19,6 +19,7 @@ Waits for the owner:
 ## Keys (`KisKeysPage.cpp`, `small-systems.md` shortcuts)
 - Keys defaults seen in an apart twin (Dec 22): wheel and Ctrl+wheel zoom, a smooth wheel pans, digits pick the rail, F fits and straightens, Z drags flow, N opacity, S squints. Alt+click stays with the tool system.
 - Right button held erases (Dec 23): a mouse's ring now opens as the button is let go, so press, move and let go on an item in one motion is only the pen's. The owner to say how it feels. A key with a command of its own (Q) still runs it on its press when it is held for the wheel: pick a free one.
+- Keys like Clip Studio, Photoshop or SAI (Dec 23, `KisStudioKeySets`): the owner to say which keys are missing or wrong in the Clip Studio set. Bringing settings in from a file with a set on is not tried in the app.
 - Side buttons (Dec 23): once, a test copy driven with posted mouse messages (the real cursor elsewhere) stopped painting with the pen after a few taps; a replay of the same steps on three builds didn't. Look at `KisShortcutMatcher`'s `buttons` and `cursorEntered` first if it is ever seen by hand. Not tried with a real mouse and pen together.
 
 ## Panels (`layout.md`)
@@ -26,8 +27,7 @@ Waits for the owner:
 
 ## One tool system: brushes, selection, fill (owner's top priority, Dec 13)
 Owner's words, in short: unify every tool that can be unified without losing function or ease. Brushes, selection, fill (and Push, eraser) become one system of "engines", each exposing its own parameters: shown on the top bar now, later perhaps as a widget/UI group. Designed from first principles as if Skissa had it from the start: minimal UI, same working patterns everywhere, nothing new to learn unless necessary; as intuitive and fast as the effects system (in principle).
-- Selections feel badly bugged, not working as they should: find and fix first. A selection stroke is drawn with minimal latency and the exact same smoothing as brushes.
-- Select everything inside line art (same system as fill).
+- Selections (Dec 23): two causes found and fixed in the lasso (a tap kept the old selection and hid a corner that the next loop was added to; a round loop held still became a box). Drawing, adding, taking away, moving, inverting and undo worked in a test copy, by simulated pen; the line trails as the brush does. The owner to say what still feels wrong.
 - Fill on rough line art with big gaps: two bugs found and fixed (Dec 22, `fills.md`): a loop filled nothing where the lines had openings, and coloring one area opened the areas beside it. The owner to say whether it still feels limited.
 - Brush or eraser coloring along the line art without crossing it (or under it: decide from the artist's view; "Stay inside the lines" exists since `8cef671ff8`, check it is that). Selections get the same option, the same system, fast and intuitive; Krita's own along-the-edge selection need not be reused.
 - Brush presets stop being the only kind of item: the list becomes more like a shortcut list or a UI group/widget holding brushes, selection, fill and others, rendering brushes' icons or strokes nicely. Tags then matter mostly for brushes: work out how tags fit with no regressions.
