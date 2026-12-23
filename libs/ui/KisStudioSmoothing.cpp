@@ -835,11 +835,6 @@ void KisStudioStrokePage::rebuild()
         addSwitch(i18nc("strokes become clean shapes", "Shapes"), shapes->toolTip(), shapes->isChecked(),
                   [shapes](bool on) { shapes->setChecked(on); }, shapes);
     }
-    if (QAction *inside = d->mainWindow ? d->mainWindow->actionCollection()->action(QStringLiteral("stroke_inside_lines")) : nullptr) {
-        addSwitch(i18nc("a stroke keeps to the area of the line art it starts in", "Stay inside the lines"), inside->toolTip(),
-                  inside->isChecked(), [inside](bool on) { inside->setChecked(on); }, inside);
-    }
-
     if (guides) {
         // snapping to the image's guides: off, or how strongly
         auto *line = new QWidget(this);

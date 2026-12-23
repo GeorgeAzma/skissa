@@ -29,6 +29,7 @@ set(skissa_ui_SRCS
     KisStudioCanvasHud.cpp
     KisStudioItemButton.cpp
     KisStudioItems.cpp
+    KisStudioStayInside.cpp
     KisStudioSymmetryMenu.cpp
     KisStudioStripLayout.cpp
     KisStudioZoomButton.cpp
@@ -60,7 +61,6 @@ set(skissa_ui_SRCS
     KisStudioPanelPicker.cpp
     KisStudioHistoryPage.cpp
     KisStudioPanelPages.cpp
-    KisStudioRecipes.cpp
     KisStudioSymbols.cpp
     KisStudioPenPopup.cpp
     KisStudioRings.cpp

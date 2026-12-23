@@ -11,8 +11,8 @@
 class QDockWidget;
 
 /**
- * Skissa's History panel over Krita's: a line to drag through the steps above the list, snapshots as marks on both
- * (Krita's snapshot panel driven through its own buttons), and recipes, the steps a command made kept to run again.
+ * Skissa's History panel over Krita's: a line to drag through the steps above the list, and snapshots as marks on
+ * both (Krita's snapshot panel driven through its own buttons).
  */
 namespace KisStudioHistoryPage
 {

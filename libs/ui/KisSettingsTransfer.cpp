@@ -53,8 +53,6 @@ namespace KisSettingsTransfer
 namespace {
 
 const QString formatName = QStringLiteral("krita-settings");
-/// The user's own sections and Quick (see KisStudioSettings), transferred along with the settings
-const QString sectionsKey = QStringLiteral("StudioSettingsSections");
 
 using Setting = KisSettingsRegistry::Setting;
 using Kind = KisSettingsRegistry::Kind;
@@ -213,9 +211,6 @@ QByteArray exportSettings()
     root.insert(QStringLiteral("krita"), KritaVersionWrapper::versionString());
     root.insert(QStringLiteral("saved"), QDateTime::currentDateTimeUtc().toString(Qt::ISODate));
     root.insert(QStringLiteral("settings"), settings);
-    const QString sections = KSharedConfig::openConfig()->group(QString()).readEntry(sectionsKey, QString());
-    const QJsonDocument sectionsDocument = QJsonDocument::fromJson(sections.toUtf8());
-    if (sectionsDocument.isObject()) root.insert(QStringLiteral("sections"), sectionsDocument.object());
     const QJsonObject arranged = arrangement();
     if (!arranged.isEmpty()) root.insert(QStringLiteral("arrangement"), arranged);
     return QJsonDocument(root).toJson(QJsonDocument::Indented);
@@ -265,9 +260,6 @@ Plan planImport(const QByteArray &data)
         if (!registry->sameValue(*s, from, to)) plan.changes << Change{s->id, from, to};
     }
     // Settings missing from the file were at their default there; they are left as they are here
-    if (root.value(QStringLiteral("sections")).isObject()) {
-        plan.sections = QJsonDocument(root.value(QStringLiteral("sections")).toObject()).toJson(QJsonDocument::Compact);
-    }
     const QJsonObject arranged = root.value(QStringLiteral("arrangement")).toObject();
     if (!arranged.isEmpty() && arranged != arrangement()) plan.arrangement = QJsonDocument(arranged).toJson(QJsonDocument::Compact);
     return plan;

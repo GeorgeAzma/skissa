@@ -35,14 +35,12 @@ struct Plan {
     /// What is not transferred and why, one line each
     QStringList skipped;
     QString error;
-    /// The user's sections and Quick from an imported file, empty if it has none
-    QByteArray sections;
     /// What the user arranged from an imported file (panels, buttons, pinned items, curves, shortcuts), empty if it has
     /// none or it is the same here
     QByteArray arrangement;
 };
 
-/// The non-default, non-machine settings and the user's sections, as JSON
+/// The non-default, non-machine settings, as JSON
 KRITAUI_EXPORT QByteArray exportSettings();
 /// Writes \p data to \p path atomically
 KRITAUI_EXPORT bool writeFile(const QString &path, const QByteArray &data, QString *error);

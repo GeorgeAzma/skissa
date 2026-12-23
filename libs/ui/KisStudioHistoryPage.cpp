@@ -7,7 +7,6 @@
 
 #include <QAbstractItemView>
 #include <QBoxLayout>
-#include <QContextMenuEvent>
 #include <QDir>
 #include <QDockWidget>
 #include <QFileInfo>
@@ -37,28 +36,22 @@
 #include "KisDocument.h"
 #include "KisMainWindow.h"
 #include "KisPart.h"
-#include "KisStudioFind.h"
-#include "KisStudioRecipes.h"
 #include "KisView.h"
 #include "widgets/KisStudioHistoryScrubber.h"
-#include "widgets/KisStudioInlineEdit.h"
 
 namespace
 {
 
-/// The history's rows as Krita draws them, with the steps chosen for a recipe marked: a dot for a step that will be
-/// done again, a ring for one that can't (a stroke)
-class RecipeMarks : public QStyledItemDelegate
+/// The history's rows as Krita draws them, with a bar at a step a snapshot was kept at
+class SnapshotMarks : public QStyledItemDelegate
 {
 public:
-    RecipeMarks(QAbstractItemDelegate *theirs, QObject *parent)
+    SnapshotMarks(QAbstractItemDelegate *theirs, QObject *parent)
         : QStyledItemDelegate(parent)
         , m_theirs(theirs)
     {
     }
 
-    /// 0: not chosen, 1: chosen, 2: chosen but can't be replayed
-    std::function<int(int row)> state;
     /// Whether a snapshot was kept at the step
     std::function<bool(int row)> snapshot;
 
@@ -77,19 +70,6 @@ public:
             painter->drawRoundedRect(QRectF(option.rect.left() + 1, option.rect.top() + 6, 3, option.rect.height() - 12), 1.5, 1.5);
             painter->restore();
         }
-        const int marked = state ? state(index.row()) : 0;
-        if (!marked) return;
-        painter->save();
-        painter->setRenderHint(QPainter::Antialiasing, true);
-        QColor ink = option.palette.color(QPalette::Text);
-        ink.setAlphaF(0.10);
-        painter->fillPath(KisModernStyle::squircle(QRectF(option.rect).adjusted(2, 1, -2, -1), KisModernStyle::cornerRadius), ink);
-        ink.setAlphaF(0.85);
-        const QPointF dot(option.rect.right() - KisModernStyle::space3, option.rect.center().y() + 0.5);
-        painter->setPen(marked == 1 ? Qt::NoPen : QPen(ink, 1.3));
-        painter->setBrush(marked == 1 ? QBrush(ink) : Qt::NoBrush);
-        painter->drawEllipse(dot, 3.5, 3.5);
-        painter->restore();
     }
 
     QSize sizeHint(const QStyleOptionViewItem &option, const QModelIndex &index) const override
@@ -99,37 +79,6 @@ public:
 
 private:
     QPointer<QAbstractItemDelegate> m_theirs;
-};
-
-/// A recipe's row: its name cut short to the panel's width rather than widening the panel
-class RecipeButton : public QToolButton
-{
-public:
-    RecipeButton(const QString &name, QWidget *parent)
-        : QToolButton(parent)
-        , m_name(name)
-    {
-        setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
-        setText(name);
-    }
-
-    QSize sizeHint() const override
-    {
-        return QToolButton::sizeHint().boundedTo(QSize(parentWidget() ? parentWidget()->width() : 200, QWIDGETSIZE_MAX));
-    }
-
-protected:
-    void resizeEvent(QResizeEvent *event) override
-    {
-        QToolButton::resizeEvent(event);
-        const int room = width() - iconSize().width() - 3 * KisModernStyle::space2;
-        const QString shown = fontMetrics().elidedText(m_name, Qt::ElideRight, qMax(0, room));
-        if (shown != text()) setText(shown);
-        setToolTip(shown == m_name ? QString() : m_name);
-    }
-
-private:
-    QString m_name;
 };
 
 /// Hands a widget's events to a function
@@ -249,205 +198,20 @@ std::function<void()> KisStudioHistoryPage::apply(QDockWidget *history)
     box->addLayout(row);
     box->addWidget(steps, 1);
 
-    // recipes: steps chosen with Ctrl or Shift, or from a step on with its right click, kept to be done again
-    auto chosen = QSharedPointer<QSet<int>>::create();
-    auto anchor = QSharedPointer<int>::create(-1);
     QPointer<QAbstractItemView> stepsView = steps;
-    auto commandAt = [](int row) {
-        KUndo2Stack *stack = currentHistory();
-        return stack && row >= 1 && row <= stack->count() ? KisStudioRecipes::commandOf(stack->command(row - 1)) : QString();
-    };
     QPointer<QAbstractItemDelegate> theirDelegate = steps->itemDelegate();
-    auto *marks = new RecipeMarks(theirDelegate, steps);
-    marks->state = [chosen, commandAt](int row) { return !chosen->contains(row) ? 0 : commandAt(row).isEmpty() ? 2 : 1; };
+    auto *marks = new SnapshotMarks(theirDelegate, steps);
     // the steps snapshots were kept at, set with the line's marks below
     auto snapshotSteps = QSharedPointer<QSet<int>>::create();
     marks->snapshot = [snapshotSteps](int row) { return snapshotSteps->contains(row); };
     steps->setItemDelegate(marks);
 
-    auto *keep = new QToolButton(merged);
-    keep->setAutoRaise(true);
-    keep->setFocusPolicy(Qt::NoFocus);
-    keep->setIcon(KisIconUtils::loadIcon(QStringLiteral("studio_add")));
-    keep->setIconSize(QSize(18, 18));
-    keep->setText(i18nc("@action:button history panel: the chosen steps become a button that does them again", "Save as a button"));
-    keep->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-    keep->hide();
-    box->addWidget(keep, 0, Qt::AlignLeft);
-
-    auto *recipesList = new QWidget(merged);
-    auto *keptRows = new QVBoxLayout(recipesList);
-    keptRows->setContentsMargins(0, 0, 0, 0);
-    keptRows->setSpacing(0);
-    // the recipes apart from the steps by a line
-    auto *divider = new QWidget(merged);
-    divider->setFixedHeight(1);
-    divider->installEventFilter(new EventHook(divider, [divider](QEvent *event) {
-        if (event->type() != QEvent::Paint) return false;
-        QPainter painter(divider);
-        QColor ink = divider->palette().color(QPalette::Text);
-        ink.setAlphaF(0.12);
-        painter.fillRect(divider->rect(), ink);
-        return true;
-    }));
-    box->addWidget(divider);
-    box->addWidget(recipesList);
-
-    QPointer<QToolButton> keepButton = keep;
-    auto showChosen = [chosen, commandAt, keepButton, stepsView]() {
-        if (!keepButton || !stepsView) return;
-        bool any = false;
-        for (int row : *chosen) any = any || !commandAt(row).isEmpty();
-        keepButton->setVisible(!chosen->isEmpty());
-        keepButton->setEnabled(any);
-        keepButton->setToolTip(any ? QString() : i18nc("@info:tooltip history panel", "Strokes can't be done again"));
-        stepsView->viewport()->update();
-    };
-    auto keepChosen = [chosen, commandAt, showChosen]() {
-        QList<int> rows = chosen->values();
-        std::sort(rows.begin(), rows.end());
-        QStringList commands;
-        for (int row : rows) {
-            const QString command = commandAt(row);
-            if (!command.isEmpty()) commands << command;
-        }
-        if (commands.isEmpty()) return;
-        KisStudioRecipes::add(commands);
-        chosen->clear();
-        showChosen();
-    };
-    QObject::connect(keep, &QToolButton::clicked, merged, keepChosen);
-
-    auto *choosing = new EventHook(steps->viewport(), [chosen, anchor, stepsView, showChosen, keepChosen, commandAt](QEvent *event) {
-        if (!stepsView) return false;
-        if (event->type() == QEvent::ContextMenu) {
-            auto *menuEvent = static_cast<QContextMenuEvent *>(event);
-            const int row = stepsView->indexAt(menuEvent->pos()).row();
-            if (row < 1 && chosen->isEmpty()) return false;
-            QMenu menu;
-            // what is saved becomes a button under the steps that does them again, on any image
-            QAction *keepThem = nullptr;
-            QAction *thisOne = nullptr;
-            QAction *fromHere = nullptr;
-            const int last = stepsView->model()->rowCount() - 1;
-            auto repeatable = [commandAt](int from, int to) {
-                for (int r = from; r <= to; r++) {
-                    if (!commandAt(r).isEmpty()) return true;
-                }
-                return false;
-            };
-            if (!chosen->isEmpty()) {
-                keepThem = menu.addAction(i18nc("@action history panel", "Save chosen steps as a button"));
-            } else if (repeatable(row, last)) {
-                if (repeatable(row, row)) thisOne = menu.addAction(i18nc("@action history panel", "Save this step as a button"));
-                if (row < last) fromHere = menu.addAction(i18nc("@action history panel: this step and the ones below it", "Save this and later steps as a button"));
-            } else {
-                menu.addAction(i18nc("@action history panel", "Strokes can't be done again"))->setEnabled(false);
-            }
-            QAction *picked = menu.exec(menuEvent->globalPos());
-            if (picked && (picked == fromHere || picked == thisOne)) {
-                for (int r = row; r <= (picked == thisOne ? row : last); r++) chosen->insert(r);
-                keepChosen();
-            } else if (picked && picked == keepThem) {
-                keepChosen();
-            }
-            return true;
-        }
-        if (event->type() != QEvent::MouseButtonPress && event->type() != QEvent::MouseButtonRelease
-            && event->type() != QEvent::MouseButtonDblClick) {
-            return false;
-        }
-        auto *mouse = static_cast<QMouseEvent *>(event);
-        // a right click opens the menu; it doesn't go to that step
-        if (mouse->button() == Qt::RightButton) return true;
-        if (mouse->button() != Qt::LeftButton) return false;
-        const bool picking = mouse->modifiers() & (Qt::ControlModifier | Qt::ShiftModifier);
-        if (!picking) {
-            // a plain click goes to that step, as ever, and lets the choice go
-            if (event->type() == QEvent::MouseButtonPress && !chosen->isEmpty()) {
-                chosen->clear();
-                showChosen();
-            }
-            return false;
-        }
-        if (event->type() != QEvent::MouseButtonPress) return true;
-        const int row = stepsView->indexAt(mouse->pos()).row();
-        if (row < 1) return true;
-        if (mouse->modifiers() & Qt::ShiftModifier) {
-            const int from = *anchor >= 1 ? *anchor : qMax(1, stepsView->currentIndex().row());
-            for (int r = qMin(from, row); r <= qMax(from, row); r++) chosen->insert(r);
-        } else if (chosen->contains(row)) {
-            chosen->remove(row);
-        } else {
-            chosen->insert(row);
-        }
-        *anchor = row;
-        showChosen();
-        return true;
+    // a right click doesn't go to that step
+    auto *rightClicks = new EventHook(steps->viewport(), [](QEvent *event) {
+        return (event->type() == QEvent::MouseButtonPress || event->type() == QEvent::MouseButtonRelease)
+            && static_cast<QMouseEvent *>(event)->button() == Qt::RightButton;
     });
-    steps->viewport()->installEventFilter(choosing);
-    // a new step or another image: the rows chosen mean other steps now
-    QObject::connect(steps->model(), &QAbstractItemModel::modelReset, merged, [chosen, anchor, showChosen]() {
-        chosen->clear();
-        *anchor = -1;
-        showChosen();
-    });
-
-    // the recipes, each a command: a click runs it; its right click renames, deletes, or opens its card (shortcut, tools)
-    QPointer<QWidget> keptList = recipesList;
-    QPointer<KisMainWindow> mainWindow = qobject_cast<KisMainWindow *>(window);
-    QPointer<QWidget> recipesLine = divider;
-    auto listRecipes = [keptList, keptRows, mainWindow, recipesLine]() {
-        if (!keptList || !mainWindow) return;
-        while (QLayoutItem *item = keptRows->takeAt(0)) {
-            if (item->widget()) item->widget()->deleteLater();
-            delete item;
-        }
-        for (const KisStudioRecipes::Recipe &recipe : KisStudioRecipes::recipes()) {
-            QAction *action = mainWindow->actionCollection()->action(recipe.id);
-            if (!action) continue;
-            auto *button = new RecipeButton(recipe.name, keptList);
-            button->setIcon(action->icon());
-            button->setProperty("runsAction", recipe.id);
-            QPointer<QAction> runs = action;
-            QObject::connect(button, &QToolButton::clicked, button, [runs]() {
-                if (runs) runs->trigger();
-            });
-            button->setAutoRaise(true);
-            button->setFocusPolicy(Qt::NoFocus);
-            button->setIconSize(QSize(18, 18));
-            button->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-            button->setProperty("ownContextMenu", true);
-            button->setContextMenuPolicy(Qt::CustomContextMenu);
-            const QString id = recipe.id;
-            const QString name = recipe.name;
-            QPointer<QToolButton> guarded = button;
-            QObject::connect(button, &QToolButton::customContextMenuRequested, button, [guarded, id, name, mainWindow](const QPoint &pos) {
-                if (!guarded) return;
-                QMenu menu;
-                QAction *rename = menu.addAction(i18nc("@action", "Rename"));
-                QAction *card = menu.addAction(i18nc("@action a recipe's shortcut and place on the tools", "Shortcut and tools…"));
-                menu.addSeparator();
-                QAction *forget = menu.addAction(KisIconUtils::loadIcon(QStringLiteral("studio_delete")), i18nc("@action", "Delete"));
-                QAction *picked = menu.exec(guarded->mapToGlobal(pos));
-                if (!guarded) return;
-                if (picked == rename) {
-                    const int left = guarded->iconSize().width() + KisModernStyle::space3;
-                    KisStudioInlineEdit::open(guarded, guarded->rect().adjusted(left, 0, 0, 0), name, Qt::AlignLeft | Qt::AlignVCenter,
-                                              guarded->font(), [id](const QString &typed) { KisStudioRecipes::rename(id, typed); });
-                } else if (picked == card && mainWindow && mainWindow->studioFind()) {
-                    mainWindow->studioFind()->showCard(QStringLiteral("action:") + id, guarded);
-                } else if (picked == forget) {
-                    KisStudioRecipes::remove(id);
-                }
-            });
-            keptRows->addWidget(button);
-        }
-        keptList->setVisible(keptRows->count() > 0);
-        if (recipesLine) recipesLine->setVisible(keptRows->count() > 0);
-    };
-    QObject::connect(KisStudioRecipes::instance(), &KisStudioRecipes::changed, merged, listRecipes);
-    listRecipes();
+    steps->viewport()->installEventFilter(rightClicks);
 
     auto places = QSharedPointer<QHash<QString, KeptAt>>::create();
     QPointer<KisStudioHistoryScrubber> line = scrubber;
@@ -550,10 +314,10 @@ std::function<void()> KisStudioHistoryPage::apply(QDockWidget *history)
     QPointer<QDockWidget> historyDock = history;
     QPointer<QWidget> stepsList = steps;
     QPointer<QWidget> mergedPage = merged;
-    QPointer<EventHook> choosingHook = choosing;
-    QPointer<RecipeMarks> marked = marks;
-    return [historyDock, stepsList, mergedPage, choosingHook, marked, theirDelegate]() {
-        if (choosingHook) choosingHook->deleteLater();
+    QPointer<EventHook> clicksHook = rightClicks;
+    QPointer<SnapshotMarks> marked = marks;
+    return [historyDock, stepsList, mergedPage, clicksHook, marked, theirDelegate]() {
+        if (clicksHook) clicksHook->deleteLater();
         if (stepsList && marked) {
             static_cast<QAbstractItemView *>(stepsList.data())->setItemDelegate(theirDelegate);
             marked->deleteLater();

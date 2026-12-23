@@ -609,13 +609,9 @@ void KisStudioLayout::createTopBar()
     d->buttonsBar = buttonsBar;
 
 
-    auto *settingsButton = new PillButton(QStringLiteral("studio_settings"), i18nc("@info:tooltip", "Settings\nRight-click: Quick"), mainWindow);
+    auto *settingsButton = new PillButton(QStringLiteral("studio_settings"), i18nc("@info:tooltip", "Settings"), mainWindow);
     settingsButton->hide();
-    settingsButton->setProperty("ownContextMenu", true);
     connect(settingsButton, &QAbstractButton::clicked, this, [this]() { openSettings(QString(), true); });
-    settingsButton->contextClicked = [this, settingsButton]() {
-        if (d->settings && d->active) d->settings->showQuick(settingsButton);
-    };
     d->settingsButton = settingsButton;
 
     auto *field = new PillButton(QStringLiteral("studio_find"), QString(), mainWindow);

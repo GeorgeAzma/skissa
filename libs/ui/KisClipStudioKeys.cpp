@@ -88,7 +88,7 @@ constexpr int pickLayerTool = 211;
 const Tool toolList[] = {
     {20, "KritaShape/KisToolBrush", 'P'},   {21, "KritaShape/KisToolBrush", 'P'},
     {22, "KritaShape/KisToolBrush", 'B'},   {23, "KritaShape/KisToolBrush", 'B'},
-    {25, "erase_action", 'E'},              {26, "studio_slot_blend", 'J'},
+    {25, "erase_action", 'E'},
     {30, "KritaFill/KisToolFill", 'G'},     {31, "KritaFill/KisToolGradient", 'G'},
     {14, "KisToolSelectOutline", 'M'},      {231, "KisToolSelectOutline", 0},
     {15, "KisToolSelectContiguous", 'W'},   {16, "KritaSelected/KisToolColorSampler", 'I'},

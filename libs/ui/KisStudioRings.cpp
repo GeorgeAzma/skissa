@@ -3,6 +3,7 @@
  *
  *  SPDX-License-Identifier: GPL-2.0-or-later
  */
+#include "KisStudioToolRail.h"
 #include "KisStudioRings.h"
 #include "KisStudioMouseKeys.h"
 
@@ -60,7 +61,7 @@ QStringList defaults()
             recentPrefix + QStringLiteral("3"),
             recentPrefix + QStringLiteral("4"),
             recentPrefix + QStringLiteral("5"),
-            QStringLiteral("slot:erase"),
+            QStringLiteral("action:erase_action"),
             QStringLiteral("action:edit_undo"),
             QStringLiteral("action:invert_selection"),
             QStringLiteral("action:deselect"),
@@ -296,7 +297,7 @@ QStringList KisStudioRings::items() const
     QStringList items = defaults();
     const QStringList saved = KSharedConfig::openConfig()->group(QString()).readEntry(mainKey, QStringList());
     for (int i = 0; i < qMin(saved.size(), items.size()); i++) {
-        if (!saved[i].isEmpty()) items[i] = saved[i] == freePlace ? QString() : saved[i];
+        if (!saved[i].isEmpty()) items[i] = saved[i] == freePlace ? QString() : KisStudioToolRail::keyNow(saved[i]);
     }
     return items;
 }

@@ -60,8 +60,9 @@ public:
     /**
      * The area of the picture's line art a stroke from \p point keeps to, as a fill there would find it, limited to
      * \p selection when there is one; null where the picture has no areas (empty or too large).
+     * Ink of the layer's own is left out, except when \p erasing from it.
      */
-    static KisSelectionSP insideLines(KisImageSP image, KisNodeSP node, const QPoint &point, KisSelectionSP selection);
+    static KisSelectionSP insideLines(KisImageSP image, KisNodeSP node, const QPoint &point, KisSelectionSP selection, bool erasing = false);
     /// The areas of the image's line art, whose layers of fills count as no lines; null where there are none to find
     static QSharedPointer<const KisLineArtRegions> lineArtRegions(KisImageSP image);
     /// Works those areas out in the background (those of \p layer alone when given), so the next fill finds them ready.

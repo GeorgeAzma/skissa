@@ -89,7 +89,6 @@ const QVector<KeySet> &sets()
         {QStringLiteral("sai"), QStringLiteral("SAI"),
          {
              {QStringLiteral("KritaShape/KisToolBrush"), QStringLiteral("B; N")},
-             {QStringLiteral("studio_slot_blend"), QStringLiteral("C")},
              {QStringLiteral("mirror_canvas"), QStringLiteral("H")},
              {QStringLiteral("clear"), QStringLiteral("D")},
              {QStringLiteral("studio_fit_view"), QStringLiteral("Home")},

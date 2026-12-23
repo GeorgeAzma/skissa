@@ -1751,7 +1751,7 @@ bool KisColorDrop::prepareRegions(KisImageSP image, KisPaintDeviceSP layer)
     return true;
 }
 
-KisSelectionSP KisColorDrop::insideLines(KisImageSP image, KisNodeSP node, const QPoint &point, KisSelectionSP selection)
+KisSelectionSP KisColorDrop::insideLines(KisImageSP image, KisNodeSP node, const QPoint &point, KisSelectionSP selection, bool erasing)
 {
     if (!image || !image->bounds().contains(point)) return nullptr;
     try {
@@ -1759,6 +1759,11 @@ KisSelectionSP KisColorDrop::insideLines(KisImageSP image, KisNodeSP node, const
         const QSharedPointer<const KisLineArtRegions> regions = regionsIn(image);
         if (!regions || regions->regionAt(point) < 0) return nullptr;
         KisPaintDeviceSP target = node && node->paintDevice() ? node->paintDevice() : nullptr;
+        // erasing begun on the layer's own paint is about that paint, not about what is under it
+        if (erasing && target) {
+            const QImage under = target->convertToQImage(nullptr, point.x(), point.y(), 1, 1);
+            if (!under.isNull() && KisLineArtFill::inkOf(under.pixel(0, 0)) >= KisLineArtFill::lineInk) target = nullptr;
+        }
         KisPixelSelectionSP area = regions->selectionAt(point, true, target);
         if (!area) return nullptr;
         if (selection) area->applySelection(selection->projection(), SELECTION_INTERSECT);

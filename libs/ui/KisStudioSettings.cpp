@@ -21,7 +21,6 @@
 #include <QDialogButtonBox>
 #include <QDesktopServices>
 #include <QDir>
-#include <QDrag>
 #include <QElapsedTimer>
 #include <QFile>
 #include <QFileInfo>
@@ -37,7 +36,6 @@
 #include <QLineEdit>
 #include <QMenu>
 #include <QMenuBar>
-#include <QMimeData>
 #include <QPainter>
 #include <QPointer>
 #include <QProcess>
@@ -114,10 +112,6 @@ using R = KisSettingsRegistry;
 using Setting = KisSettingsRegistry::Setting;
 using Kind = KisSettingsRegistry::Kind;
 
-const QString cardMime = QStringLiteral("application/x-krita-settings-card");
-/// kritarc key of the user's sections and Quick, as JSON; see UserSections
-const QString sectionsKey = QStringLiteral("StudioSettingsSections");
-const QString quickId = QStringLiteral("quick");
 const QString searchId = QStringLiteral("search");
 const QString changedId = QStringLiteral("changed");
 const QString keysSection = QStringLiteral("keys");
@@ -144,7 +138,6 @@ bool cardDialogOpen()
 
 constexpr int railWidth = 150;
 constexpr int bodyWidth = 470;
-constexpr int quickWidth = 430;
 constexpr int controlWidth = 220;
 
 QColor ink(const QWidget *widget, qreal alpha)
@@ -1292,7 +1285,7 @@ QVector<SectionDef> builtinSections()
     };
 }
 
-/// Cards folded into others, by their old ids, so Quick, the user's sections and links still find them
+/// Cards folded into others, by their old ids, so links still find them
 QString currentCardId(const QString &id)
 {
     static const QHash<QString, QString> moved {
@@ -2513,87 +2506,11 @@ private:
     QAction *m_reset {nullptr};
 };
 
-/// The index of a user section ("user:<n>"), or -1 for any other section
-int userIndex(const QString &sectionId)
-{
-    return sectionId.startsWith(QLatin1String("user:")) ? sectionId.mid(5).toInt() : -1;
-}
-
-/// The user's own sections and Quick, stored in kritarc
-struct UserSections {
-    QStringList quick;
-    struct Section {
-        QString name;
-        QStringList cards;
-    };
-    QVector<Section> sections;
-
-    static UserSections load()
-    {
-        UserSections us;
-        const KConfigGroup group = KSharedConfig::openConfig()->group(QString());
-        if (!group.hasKey(sectionsKey)) {
-            // Default Quick: the most commonly used cards
-            us.quick = QStringList{QStringLiteral("pen.pressure"), QStringLiteral("canvas.cursor"), QStringLiteral("appearance.glass"), QStringLiteral("canvas.pixelgrid")};
-            return us;
-        }
-        const QJsonObject root = QJsonDocument::fromJson(group.readEntry(sectionsKey, QString()).toUtf8()).object();
-        auto known = [](const QJsonArray &array) {
-            QStringList ids;
-            Q_FOREACH (const QJsonValue &value, array) {
-                const QString id = currentCardId(value.toString());
-                if (cardDef(id) && !ids.contains(id)) ids << id;
-            }
-            return ids;
-        };
-        us.quick = known(root.value(QStringLiteral("quick")).toArray());
-        Q_FOREACH (const QJsonValue &value, root.value(QStringLiteral("sections")).toArray()) {
-            const QJsonObject section = value.toObject();
-            const QString name = section.value(QStringLiteral("name")).toString().trimmed();
-            if (!name.isEmpty()) us.sections << Section{name.left(40), known(section.value(QStringLiteral("cards")).toArray())};
-        }
-        return us;
-    }
-
-    void save() const
-    {
-        QJsonObject root;
-        root.insert(QStringLiteral("quick"), QJsonArray::fromStringList(quick));
-        QJsonArray list;
-        Q_FOREACH (const Section &section, sections) {
-            QJsonObject object;
-            object.insert(QStringLiteral("name"), section.name);
-            object.insert(QStringLiteral("cards"), QJsonArray::fromStringList(section.cards));
-            list.append(object);
-        }
-        root.insert(QStringLiteral("sections"), list);
-        KisConfig(false).writeEntry(sectionsKey, QString::fromUtf8(QJsonDocument(root).toJson(QJsonDocument::Compact)));
-    }
-
-    /// The cards of a user section or Quick; null for built-in sections
-    QStringList *cardsOf(const QString &sectionId)
-    {
-        if (sectionId == quickId) return &quick;
-        const int i = userIndex(sectionId);
-        return i >= 0 && i < sections.size() ? &sections[i].cards : nullptr;
-    }
-
-    /// Saves a new user section and returns its id
-    static QString add(const QString &name, const QStringList &cards)
-    {
-        UserSections us = load();
-        us.sections << Section{name, cards};
-        us.save();
-        return QStringLiteral("user:%1").arg(us.sections.size() - 1);
-    }
-};
-
 /// A card: its title, its rows, and a mark while any of its settings differs from the default
 class Card : public QFrame
 {
 public:
     std::function<void(const QPoint &globalPos)> menuRequested;
-    bool draggable {false};
 
     Card(const CardDef &def, KisMainWindow *window, QWidget *parent, bool changedOnly = false, bool unfolded = false)
         : QFrame(parent)
@@ -2628,7 +2545,7 @@ public:
         header->addStretch(1);
         // A single-switch card shows its switch next to the title
         if (!def.toggleId.isEmpty()) header->addWidget(m_builder.boundSwitch(def.toggleId));
-        // its menu (reset, pin to Quick, add to a section) is its right click
+        // its menu (reset) is its right click
         m_title->setToolTip(i18nc("@info:tooltip a gesture on a settings card's title", "Right-click: reset or pin"));
         m_builder.header = header;
         layout->addLayout(header);
@@ -2724,37 +2641,6 @@ protected:
         event->accept();
     }
 
-    /// Cards are dragged by their title, onto a user section or within one
-    void mousePressEvent(QMouseEvent *event) override
-    {
-        m_pressed = event->button() == Qt::LeftButton && event->pos().y() < m_title->geometry().bottom() + 6 ? event->pos() : QPoint(-1, -1);
-        QFrame::mousePressEvent(event);
-    }
-
-    void mouseMoveEvent(QMouseEvent *event) override
-    {
-        if (!draggable || m_pressed.x() < 0 || !(event->buttons() & Qt::LeftButton)
-            || (event->pos() - m_pressed).manhattanLength() < KisModernStyle::dragDistance(event)) {
-            QFrame::mouseMoveEvent(event);
-            return;
-        }
-        m_pressed = QPoint(-1, -1);
-        // dropping the card rebuilds the page it came from: the drag isn't its child
-        auto *drag = new QDrag(qApp);
-        auto *mime = new QMimeData();
-        mime->setData(cardMime, m_def.id.toUtf8());
-        drag->setMimeData(mime);
-        QPixmap picture = grab(QRect(0, 0, width(), qMin(height(), 120)));
-        if (picture.width() > 240) picture = QPixmap::fromImage(KisLanczos::scaledToWidth(picture.toImage(), 240));
-        drag->setPixmap(picture);
-        drag->setHotSpot(QPoint(16, 12));
-        const Busy busy;
-        drag->exec(Qt::CopyAction | Qt::MoveAction);
-        drag->deleteLater();
-    }
-
-    void enterEvent(QEvent *) override { m_title->setCursor(draggable ? Qt::OpenHandCursor : Qt::ArrowCursor); }
-
 private:
     CardDef m_def;
     Builder m_builder;
@@ -2763,17 +2649,13 @@ private:
     /// A change came that it doesn't show yet
     bool m_stale {false};
     QTimer m_soon;
-    QPoint m_pressed {-1, -1};
     qreal m_flash {0};
 };
 
-/// A section's cards in a column; in user sections, cards can be dropped in or reordered
+/// A section's cards in a column
 class Page : public QWidget
 {
 public:
-    /// Called when \p cardId is dropped at \p index (user sections only)
-    std::function<void(const QString &cardId, int index)> dropped;
-
     explicit Page(QWidget *parent)
         : QWidget(parent)
     {
@@ -2799,101 +2681,21 @@ public:
         m_layout->addWidget(label);
     }
 
-protected:
-    int dropIndex(const QPoint &pos) const
-    {
-        const QVector<Card *> list = cards();
-        for (int i = 0; i < list.size(); i++) {
-            if (pos.y() < list[i]->geometry().center().y()) return i;
-        }
-        return list.size();
-    }
-
-    void dragEnterEvent(QDragEnterEvent *event) override
-    {
-        if (dropped && event->mimeData()->hasFormat(cardMime)) event->acceptProposedAction();
-    }
-
-    void dragMoveEvent(QDragMoveEvent *event) override
-    {
-        if (!dropped || !event->mimeData()->hasFormat(cardMime)) return;
-        event->acceptProposedAction();
-        const int index = dropIndex(event->pos());
-        if (index != m_dropAt) {
-            m_dropAt = index;
-            update();
-        }
-    }
-
-    void dragLeaveEvent(QDragLeaveEvent *) override
-    {
-        m_dropAt = -1;
-        update();
-    }
-
-    void dropEvent(QDropEvent *event) override
-    {
-        const int index = dropIndex(event->pos());
-        m_dropAt = -1;
-        update();
-        if (!dropped || !event->mimeData()->hasFormat(cardMime)) return;
-        event->acceptProposedAction();
-        const QString id = QString::fromUtf8(event->mimeData()->data(cardMime));
-        // Wait until the drag is over, since the dragged card may be rebuilt
-        QTimer::singleShot(0, this, [this, id, index]() { dropped(id, index); });
-    }
-
-    void paintEvent(QPaintEvent *) override
-    {
-        if (m_dropAt < 0) return;
-        const QVector<Card *> list = cards();
-        int y = 2;
-        if (!list.isEmpty()) y = m_dropAt < list.size() ? list[m_dropAt]->geometry().top() - 4 : list.last()->geometry().bottom() + 4;
-        QPainter painter(this);
-        painter.setRenderHint(QPainter::Antialiasing, true);
-        painter.setPen(Qt::NoPen);
-        painter.setBrush(palette().color(QPalette::Link));
-        painter.drawRoundedRect(QRectF(6, y - 1.5, width() - 16, 3), 1.5, 1.5);
-    }
-
 private:
     QVBoxLayout *m_layout {nullptr};
-    int m_dropAt {-1};
 };
 
-/// In-place editor for a section's name: Enter keeps the new name, Escape the old one
-class RenameEdit : public QLineEdit
-{
-public:
-    using QLineEdit::QLineEdit;
-    std::function<void()> cancelled;
-    bool finished {false};
-
-protected:
-    void keyPressEvent(QKeyEvent *event) override
-    {
-        if (event->key() == Qt::Key_Escape) {
-            event->accept();
-            if (cancelled) cancelled();
-            return;
-        }
-        QLineEdit::keyPressEvent(event);
-    }
-};
-
-/// The section list down the panel's side: Quick, the user's sections, then the built-in ones
+/// The section list down the panel's side
 class Rail : public QWidget
 {
 public:
     struct Item {
-        QString id; ///< quickId, "user:<n>", a section's id, or "add"
+        QString id;
         QString title;
         QString icon;
         QRect rect;
     };
     std::function<void(const QString &id)> chosen;
-    std::function<void(const QString &id, const QString &cardId)> dropped;
-    std::function<void(const QString &id, const QPoint &globalPos)> menuRequested;
 
     explicit Rail(QWidget *parent)
         : QWidget(parent)
@@ -2901,7 +2703,6 @@ public:
         setFixedWidth(railWidth);
         setFocusPolicy(Qt::StrongFocus);
         setMouseTracking(true);
-        setAcceptDrops(true);
         setCursor(Qt::PointingHandCursor);
     }
 
@@ -2911,10 +2712,7 @@ public:
         setFixedWidth(m_compact ? compactWidth : fullWidth());
         int y = 4;
         for (int i = 0; i < m_items.size(); i++) {
-            // A gap before the built-in sections
-            if (i > 0 && !isOwn(m_items[i].id) && isOwn(m_items[i - 1].id)) y += 12;
-            // "New section" is a way to add one, not a place: a short, quiet line
-            const int height = m_items[i].id == QLatin1String("add") ? qMax(22, fontMetrics().height() + 4) : qMax(30, fontMetrics().height() + 10);
+            const int height = qMax(30, fontMetrics().height() + 10);
             m_items[i].rect = QRect(6, y, width() - 12, height);
             y += height + 2;
         }
@@ -2953,8 +2751,6 @@ public:
         return QRect();
     }
 
-    static bool isOwn(const QString &id) { return id == quickId || userIndex(id) >= 0 || id == QLatin1String("add"); }
-
 protected:
     int at(const QPoint &pos) const
     {
@@ -2970,46 +2766,15 @@ protected:
         painter.setRenderHint(QPainter::Antialiasing, true);
         for (int i = 0; i < m_items.size(); i++) {
             const Item &item = m_items[i];
-            if (item.id == QLatin1String("add")) {
-                const bool hovered = i == m_hovered;
-                QColor quiet = palette().color(QPalette::WindowText);
-                quiet.setAlphaF(hovered ? 0.75 : 0.38);
-                QPen pen(quiet, 1.2);
-                pen.setCapStyle(Qt::RoundCap);
-                painter.setPen(pen);
-                const QPointF plus(item.rect.left() + 16, item.rect.center().y() + 0.5);
-                painter.drawLine(plus - QPointF(4, 0), plus + QPointF(4, 0));
-                painter.drawLine(plus - QPointF(0, 4), plus + QPointF(0, 4));
-                if (m_compact) continue;
-                QFont small = font();
-                small.setPointSizeF(small.pointSizeF() * 0.9);
-                painter.setFont(small);
-                const QRect text = item.rect.adjusted(32, 0, -6, 0);
-                painter.drawText(text, Qt::AlignVCenter | Qt::AlignLeft, QFontMetrics(small).elidedText(item.title, Qt::ElideRight, text.width()));
-                painter.setFont(font());
-                continue;
-            }
             const bool current = item.id == m_current;
-            const bool target = i == m_dropTarget;
-            if (current || i == m_hovered || target) {
-                painter.setPen(target ? QPen(palette().color(QPalette::Link), 1.5) : Qt::NoPen);
+            if (current || i == m_hovered) {
+                painter.setPen(Qt::NoPen);
                 painter.setBrush(ink(this, current ? 0.13 : 0.06));
                 painter.drawPath(KisModernStyle::squircle(QRectF(item.rect).adjusted(0.5, 0.5, -0.5, -0.5), KisModernStyle::tileRadius));
             }
             const QRect iconRect(item.rect.left() + 8, item.rect.center().y() - 8, 16, 16);
             painter.setOpacity(current ? 1.0 : 0.8);
-            if (item.id == quickId) {
-                // Quick's icon: a star
-                QPolygonF star;
-                for (int k = 0; k < 10; k++) {
-                    const qreal radius = (k % 2 ? 0.42 : 1.0) * 7;
-                    const qreal angle = M_PI / 2 + k * M_PI / 5;
-                    star << QPointF(iconRect.center()) + QPointF(radius * std::cos(angle), -radius * std::sin(angle));
-                }
-                painter.setPen(QPen(palette().color(QPalette::WindowText), 1.1));
-                painter.setBrush(Qt::NoBrush);
-                painter.drawPolygon(star);
-            } else if (!item.icon.isEmpty()) {
+            if (!item.icon.isEmpty()) {
                 KisIconUtils::loadIcon(item.icon).paint(&painter, iconRect);
             }
             painter.setOpacity(1.0);
@@ -3042,12 +2807,6 @@ protected:
         if (event->button() == Qt::LeftButton && chosen) chosen(m_items[i].id);
     }
 
-    void contextMenuEvent(QContextMenuEvent *event) override
-    {
-        const int i = at(event->pos());
-        if (i >= 0 && menuRequested) menuRequested(m_items[i].id, event->globalPos());
-    }
-
     bool event(QEvent *event) override
     {
         // In compact mode, show the name on hover
@@ -3070,56 +2829,13 @@ protected:
         int i = 0;
         for (; i < m_items.size() && m_items[i].id != m_current; i++) {}
         i = qBound(0, i + (event->key() == Qt::Key_Down ? 1 : -1), int(m_items.size()) - 1);
-        // Skip "New section", which would create one
-        if (m_items[i].id == QLatin1String("add")) i = qBound(0, i + (event->key() == Qt::Key_Down ? 1 : -1), int(m_items.size()) - 1);
-        if (chosen && m_items[i].id != QLatin1String("add")) chosen(m_items[i].id);
-    }
-
-    int dropTargetAt(const QPoint &pos) const
-    {
-        const int i = at(pos);
-        return i >= 0 && isOwn(m_items[i].id) ? i : -1;
-    }
-
-    void dragEnterEvent(QDragEnterEvent *event) override
-    {
-        if (event->mimeData()->hasFormat(cardMime)) event->acceptProposedAction();
-    }
-
-    void dragMoveEvent(QDragMoveEvent *event) override
-    {
-        const int target = dropTargetAt(event->pos());
-        if (target != m_dropTarget) {
-            m_dropTarget = target;
-            update();
-        }
-        if (target >= 0) event->acceptProposedAction();
-        else event->ignore();
-    }
-
-    void dragLeaveEvent(QDragLeaveEvent *) override
-    {
-        m_dropTarget = -1;
-        update();
-    }
-
-    void dropEvent(QDropEvent *event) override
-    {
-        const int target = dropTargetAt(event->pos());
-        m_dropTarget = -1;
-        update();
-        if (target < 0 || !dropped) return;
-        event->acceptProposedAction();
-        const QString id = m_items[target].id;
-        const QString card = QString::fromUtf8(event->mimeData()->data(cardMime));
-        QTimer::singleShot(0, this, [this, id, card]() { dropped(id, card); });
+        if (chosen) chosen(m_items[i].id);
     }
 
 private:
     QVector<Item> m_items;
     QString m_current;
     int m_hovered {-1};
-    int m_dropTarget {-1};
     bool m_compact {false};
 };
 
@@ -3153,163 +2869,6 @@ int cardScore(const CardDef &card, const QString &query)
     return score;
 }
 
-/// The small Quick popup, shown by the Settings button
-class QuickWindow : public QFrame
-{
-public:
-    std::function<void()> openAll;
-    std::function<void(const QString &cardId, const QPoint &globalPos)> cardMenu;
-
-    QuickWindow(KisMainWindow *window)
-        : QFrame(window, KisStudioGlass::popupWindowType() | Qt::FramelessWindowHint | Qt::NoDropShadowWindowHint)
-        , m_window(window)
-    {
-        setAttribute(Qt::WA_TranslucentBackground, KisStudioGlass::seeThroughWindows());
-        const int margin = shadowMargin();
-        auto *layout = new QVBoxLayout(this);
-        layout->setContentsMargins(margin + 10, margin + 8, margin + 10, margin + 10);
-        layout->setSpacing(KisModernStyle::space2);
-        auto *header = new QHBoxLayout();
-        header->addWidget(titleLabel(i18nc("settings section", "Quick"), this), 1);
-        auto *all = new QPushButton(i18nc("@action:button", "All settings"), this);
-        all->setFlat(true);
-        all->setCursor(Qt::PointingHandCursor);
-        connect(all, &QPushButton::clicked, this, [this]() {
-            hide();
-            if (openAll) openAll();
-        });
-        header->addWidget(all);
-        layout->addLayout(header);
-        m_scroll = new QScrollArea(this);
-        m_scroll->setFrameShape(QFrame::NoFrame);
-        m_scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-        m_scroll->setWidgetResizable(true);
-        m_scroll->viewport()->setAutoFillBackground(false);
-        layout->addWidget(m_scroll);
-        KisStudioGlass::setSeeThrough(this, true);
-        qApp->installEventFilter(this);
-    }
-
-    void popupBy(QWidget *anchor)
-    {
-        rebuild();
-        const int margin = shadowMargin();
-        QScreen *screen = anchor->screen();
-        const QRect available = screen ? screen->availableGeometry() : QRect(0, 0, 1920, 1080);
-        const int contents = m_page ? m_page->sizeHint().height() : 60;
-        const int height = qMin(contents + 90 + 2 * margin, int(available.height() * 0.75));
-        resize(quickWidth + 2 * margin, height);
-        QPoint pos = anchor->mapToGlobal(QPoint(anchor->width(), anchor->height())) - QPoint(width() - margin, margin - 6);
-        pos.setX(qBound(available.left(), pos.x(), available.right() - width()));
-        pos.setY(qBound(available.top(), pos.y(), available.bottom() - height));
-        move(pos);
-        m_anchor = anchor;
-        KisStudioMotion::showFaded(this);
-        raise();
-        activateWindow();
-    }
-
-    /// One retry waiting at a time, however often a rebuild is asked for meanwhile
-    bool m_rebuildPending {false};
-
-    void rebuild()
-    {
-        if (cardsBusy || cardDialogOpen()) {
-            if (!m_rebuildPending) {
-                m_rebuildPending = true;
-                QTimer::singleShot(50, this, [this]() {
-                    m_rebuildPending = false;
-                    rebuild();
-                });
-            }
-            return;
-        }
-        auto *page = new Page(m_scroll);
-        page->setAutoFillBackground(false);
-        const UserSections sections = UserSections::load();
-        Q_FOREACH (const QString &id, sections.quick) {
-            const CardDef *def = cardDef(id);
-            if (!def) continue;
-            auto *card = new Card(*def, m_window, page);
-            const QString cardId = def->id;
-            card->menuRequested = [this, cardId](const QPoint &pos) {
-                if (cardMenu) cardMenu(cardId, pos);
-            };
-            page->box()->addWidget(card);
-        }
-        if (sections.quick.isEmpty()) {
-            page->box()->addWidget(dimLabel(i18nc("@info", "Pin settings here with a right click in Settings, or drag them onto Quick."), page));
-        }
-        page->box()->addStretch(1);
-        m_scroll->setWidget(page);
-        m_page = page;
-    }
-
-protected:
-    int shadowMargin() const { return testAttribute(Qt::WA_TranslucentBackground) ? 16 : 0; }
-
-    bool isInside(QWidget *widget) const
-    {
-        for (QWidget *window = widget ? widget->window() : nullptr; window; window = window->parentWidget() ? window->parentWidget()->window() : nullptr) {
-            if (window == this) return true;
-        }
-        return false;
-    }
-
-    bool eventFilter(QObject *watched, QEvent *event) override
-    {
-        if (!isVisible()) return false;
-        if (event->type() == QEvent::MouseButtonPress || event->type() == QEvent::TabletPress) {
-            QWidget *widget = qobject_cast<QWidget *>(watched);
-            if (widget && !isInside(widget)) {
-                hide();
-                // A press on the button that opened it only closes it; swallow it so it doesn't reopen
-                const bool onAnchor = m_anchor && (widget == m_anchor || m_anchor->isAncestorOf(widget));
-                if (onAnchor) m_closedByAnchor.start();
-                return onAnchor;
-            }
-        } else if (event->type() == QEvent::WindowDeactivate && watched == this) {
-            // Hide when another app or unrelated window activates, but not for our own dialogs
-            QTimer::singleShot(0, this, [this]() {
-                QWidget *active = QApplication::activeWindow();
-                if (isVisible() && !isInside(active) && !isInside(QApplication::activeModalWidget()) && !isInside(QApplication::activePopupWidget())) hide();
-            });
-        }
-        return false;
-    }
-
-    void keyPressEvent(QKeyEvent *event) override
-    {
-        if (event->key() == Qt::Key_Escape) {
-            hide();
-            return;
-        }
-        QFrame::keyPressEvent(event);
-    }
-
-    void paintEvent(QPaintEvent *) override
-    {
-        QPainter painter(this);
-        painter.setRenderHint(QPainter::Antialiasing, true);
-        const int margin = shadowMargin();
-        const QRectF panel = QRectF(rect()).adjusted(margin, margin, -margin, -margin);
-        if (margin) KisStudioGlass::paintShadow(painter, panel, 12, margin, 34, 4);
-        const QPainterPath shape = KisStudioGlass::paint(painter, this, panel.adjusted(0.5, 0.5, -0.5, -0.5), 12);
-        KisStudioGlass::paintBorder(painter, this, shape, ink(this, 0.08));
-    }
-
-public:
-    /// Whether a press on its button just closed it, so that press's right click doesn't reopen it
-    bool closedByAnchorJustNow() const { return m_closedByAnchor.isValid() && m_closedByAnchor.elapsed() < 800; }
-
-private:
-    QElapsedTimer m_closedByAnchor;
-    KisMainWindow *m_window {nullptr};
-    QScrollArea *m_scroll {nullptr};
-    QPointer<Page> m_page;
-    QPointer<QWidget> m_anchor;
-};
-
 } // namespace
 
 struct KisStudioSettings::Private
@@ -3342,7 +2901,6 @@ struct KisStudioSettings::Private
     QPushButton *undo {nullptr};
     QLabel *status {nullptr};
     QTimer statusTimer;
-    QPointer<QuickWindow> quick;
 
     QString section {QStringLiteral("appearance")};
     /// The focus before opening, restored on close (falls back to the canvas)
@@ -3382,12 +2940,6 @@ struct KisStudioSettings::Private
     void updateRail()
     {
         QVector<Rail::Item> items;
-        items << Rail::Item{quickId, i18nc("settings section", "Quick"), QString(), QRect()};
-        const UserSections sections = UserSections::load();
-        for (int i = 0; i < sections.sections.size(); i++) {
-            items << Rail::Item{QStringLiteral("user:%1").arg(i), sections.sections[i].name, QStringLiteral("studio_layers"), QRect()};
-        }
-        items << Rail::Item{QStringLiteral("add"), i18nc("@action new settings section", "New section"), QStringLiteral("list-add"), QRect()};
         Q_FOREACH (const SectionDef &s, builtinSections()) items << Rail::Item{s.id, s.title, s.icon, QRect()};
         rail->setItems(items);
         rail->setCurrent(shownSection() == section ? section : QString());
@@ -3426,145 +2978,21 @@ struct KisStudioSettings::Private
         updateChangedCount();
     }
 
-    Card *makeCard(const CardDef &def, Page *on, const QString &inSection, bool changedOnly = false, bool unfolded = false)
+    Card *makeCard(const CardDef &def, Page *on, bool changedOnly = false, bool unfolded = false)
     {
         auto *card = new Card(def, mainWindow, on, changedOnly, unfolded);
-        card->draggable = true;
         const QString id = def.id;
-        card->menuRequested = [this, id, inSection](const QPoint &pos) { cardMenu(id, inSection, pos); };
+        card->menuRequested = [this, id](const QPoint &pos) { cardMenu(id, pos); };
         return card;
     }
 
-    void cardMenu(const QString &cardId, const QString &inSection, const QPoint &pos)
+    void cardMenu(const QString &cardId, const QPoint &pos)
     {
-        const CardDef *def = cardDef(cardId);
-        if (!def) return;
-        CardMenu menu(*def, q);
-        UserSections sections = UserSections::load();
-        const bool pinned = sections.quick.contains(cardId);
-        QAction *pin = menu.addAction(pinned ? i18nc("@action:inmenu", "Unpin from Quick") : i18nc("@action:inmenu", "Pin to Quick"));
-        QMenu *addTo = menu.addMenu(i18nc("@action:inmenu", "Add to"));
-        QVector<QPair<QAction *, int>> targets;
-        for (int i = 0; i < sections.sections.size(); i++) {
-            QAction *target = addTo->addAction(sections.sections[i].name);
-            target->setEnabled(!sections.sections[i].cards.contains(cardId));
-            targets << qMakePair(target, i);
-        }
-        if (!sections.sections.isEmpty()) addTo->addSeparator();
-        QAction *addNew = addTo->addAction(i18nc("@action:inmenu", "New section"));
-        QAction *remove = userIndex(inSection) >= 0 ? menu.addAction(i18nc("@action:inmenu", "Remove from this section")) : nullptr;
-        QAction *chosen = menu.run(pos);
-        if (!chosen) return;
-        if (chosen == pin) {
-            if (pinned) sections.quick.removeAll(cardId);
-            else sections.quick << cardId;
-        } else if (chosen == addNew) {
-            const QString id = UserSections::add(def->title, {cardId});
-            updateRail();
-            renameSection(id);
-            return;
-        } else if (chosen == remove) {
-            if (QStringList *cards = sections.cardsOf(inSection)) cards->removeAll(cardId);
-        } else {
-            for (const auto &target : targets) {
-                if (chosen == target.first) sections.sections[target.second].cards << cardId;
-            }
-        }
-        sections.save();
-        updateRail();
-        // Deferred: this runs inside the card's button click, so the card must outlive it
-        if (shownSection() == quickId || userIndex(shownSection()) >= 0) QTimer::singleShot(0, q, [this]() { rebuild(); });
-    }
-
-    void renameSection(const QString &id)
-    {
-        const QRect r = rail->rectOf(id);
-        if (r.isNull()) return;
-        auto *edit = new RenameEdit(rail);
-        edit->setGeometry(r.width() < 60 ? QRect(r.left(), r.top() + 3, railWidth - 12, r.height() - 6) : r.adjusted(28, 3, -4, -3));
-        UserSections sections = UserSections::load();
-        const int index = userIndex(id);
-        if (index < 0 || index >= sections.sections.size()) return;
-        edit->setText(sections.sections[index].name);
-        edit->selectAll();
-        edit->show();
-        edit->setFocus();
-        QPointer<RenameEdit> guard = edit;
-        edit->cancelled = [this, guard]() {
-            if (!guard || guard->finished) return;
-            guard->finished = true;
-            guard->hide();
-            guard->deleteLater();
-            updateRail();
-        };
-        auto done = [this, guard, index]() {
-            if (!guard || guard->finished) return;
-            guard->finished = true;
-            const QString name = guard->text().trimmed().left(40);
-            guard->hide();
-            guard->deleteLater();
-            UserSections sections = UserSections::load();
-            if (!name.isEmpty() && index < sections.sections.size()) {
-                sections.sections[index].name = name;
-                sections.save();
-            }
-            updateRail();
-        };
-        QObject::connect(edit, &QLineEdit::editingFinished, edit, done);
-    }
-
-    void railMenu(const QString &id, const QPoint &pos)
-    {
-        const int index = userIndex(id);
-        if (index < 0) return;
-        QMenu menu(q);
-        QAction *rename = menu.addAction(i18nc("@action:inmenu", "Rename"));
-        QAction *remove = menu.addAction(i18nc("@action:inmenu", "Delete section"));
-        QAction *chosen = menu.exec(pos);
-        if (chosen == rename) {
-            renameSection(id);
-        } else if (chosen == remove) {
-            UserSections sections = UserSections::load();
-            if (index < sections.sections.size()) {
-                sections.sections.remove(index);
-                sections.save();
-            }
-            if (userIndex(section) >= 0) section = QStringLiteral("appearance");
-            updateRail();
-            rebuild();
-        }
-    }
-
-    void dropOnRail(const QString &id, const QString &cardId)
-    {
-        const CardDef *def = cardDef(cardId);
-        if (!def) return;
-        if (id == QLatin1String("add")) {
-            const QString added = UserSections::add(def->title, {cardId});
-            updateRail();
-            renameSection(added);
-            return;
-        }
-        UserSections sections = UserSections::load();
-        QStringList *cards = sections.cardsOf(id);
-        if (!cards || cards->contains(cardId)) return;
-        *cards << cardId;
-        sections.save();
-        if (shownSection() == id) rebuild();
+        if (const CardDef *def = cardDef(cardId)) CardMenu(*def, q).run(pos);
     }
 
     void choose(const QString &id)
     {
-        if (id == QLatin1String("add")) {
-            section = UserSections::add(i18nc("a new settings section's name", "Mine"), {});
-            search->clear();
-            showChanged = false;
-            changedButton->setChecked(false);
-            updateRail();
-            rebuild();
-            renameSection(section);
-            return;
-        }
         section = shelfOf(id);
         showChanged = false;
         changedButton->setChecked(false);
@@ -3621,7 +3049,6 @@ struct KisStudioSettings::Private
         updateChangedCount();
         auto *fresh = new Page(scroll);
         fresh->setAutoFillBackground(false);
-        UserSections sections = UserSections::load();
 
         if (shown == searchId || shown == changedId) {
             const QString query = search->text().trimmed();
@@ -3643,7 +3070,7 @@ struct KisStudioSettings::Private
                     fresh->box()->addWidget(keysButton, 0, Qt::AlignLeft);
                 }
                 std::stable_sort(found.begin(), found.end(), [](const auto &a, const auto &b) { return a.first > b.first; });
-                Q_FOREACH (const auto &match, found) fresh->box()->addWidget(makeCard(*match.second, fresh, QString(), false, true));
+                Q_FOREACH (const auto &match, found) fresh->box()->addWidget(makeCard(*match.second, fresh, false, true));
             } else {
                 QString heading;
                 Q_FOREACH (const auto &match, found) {
@@ -3651,7 +3078,7 @@ struct KisStudioSettings::Private
                         heading = match.second->section;
                         fresh->heading(sectionTitle(heading));
                     }
-                    fresh->box()->addWidget(makeCard(*match.second, fresh, QString(), true));
+                    fresh->box()->addWidget(makeCard(*match.second, fresh, true));
                 }
             }
             if (found.isEmpty() && fresh->box()->count() == 0) {
@@ -3659,31 +3086,6 @@ struct KisStudioSettings::Private
                                                                    : i18nc("@info", "Everything is as it comes."), fresh));
             }
             rail->setCurrent(QString());
-        } else if (QStringList *own = sections.cardsOf(shown)) {
-            Q_FOREACH (const QString &id, *own) {
-                if (const CardDef *def = cardDef(id)) fresh->box()->addWidget(makeCard(*def, fresh, shown));
-            }
-            if (own->isEmpty()) {
-                // a state, not instructions: cards come here by their right click or dragged by their titles
-                fresh->box()->addWidget(dimLabel(i18nc("@info an empty settings section", "No settings here yet"), fresh));
-            }
-            const QString target = shown;
-            fresh->dropped = [this, target](const QString &cardId, int index) {
-                UserSections sections = UserSections::load();
-                QStringList *cards = sections.cardsOf(target);
-                if (!cards || !cardDef(cardId)) return;
-                const int from = cards->indexOf(cardId);
-                if (from >= 0) {
-                    cards->removeAt(from);
-                    if (index > from) index--;
-                }
-                cards->insert(qBound(0, index, cards->size()), cardId);
-                sections.save();
-                // Deferred: this runs inside the page that is about to be replaced
-                QTimer::singleShot(0, q, [this]() { rebuild(); });
-            };
-            fresh->setAcceptDrops(true);
-            rail->setCurrent(shown);
         } else {
             // the section's own cards first, then each group folded into it under its heading
             QStringList groups {shown};
@@ -3693,7 +3095,7 @@ struct KisStudioSettings::Private
             Q_FOREACH (const QString &group, groups) {
                 if (group != shown) fresh->heading(sectionTitle(group));
                 Q_FOREACH (const CardDef &def, allCards()) {
-                    if (def.section == group) fresh->box()->addWidget(makeCard(def, fresh, shown));
+                    if (def.section == group) fresh->box()->addWidget(makeCard(def, fresh));
                 }
             }
             rail->setCurrent(shown);
@@ -3731,13 +3133,13 @@ struct KisStudioSettings::Private
     // ---- Transferring settings
 
     void showPlan(const KisSettingsTransfer::Plan &plan, const QString &title, const QString &applyText,
-                  std::function<void(const QVector<KisSettingsTransfer::Change> &, bool sections, bool arrangement)> apply)
+                  std::function<void(const QVector<KisSettingsTransfer::Change> &, bool arrangement)> apply)
     {
         if (!plan.error.isEmpty()) {
             q->say(plan.error);
             return;
         }
-        if (plan.changes.isEmpty() && plan.sections.isEmpty() && plan.arrangement.isEmpty()) {
+        if (plan.changes.isEmpty() && plan.arrangement.isEmpty()) {
             q->say(i18nc("@info", "Nothing would change: they're the same already."));
             return;
         }
@@ -3765,11 +3167,6 @@ struct KisStudioSettings::Private
             rowsLayout->addWidget(box);
             boxes << qMakePair(box, change);
         }
-        QCheckBox *sectionsBox = nullptr;
-        if (!plan.sections.isEmpty()) {
-            sectionsBox = new QCheckBox(i18nc("@option:check", "Quick and your sections, from the file"), rows);
-            rowsLayout->addWidget(sectionsBox);
-        }
         QCheckBox *arrangementBox = nullptr;
         if (!plan.arrangement.isEmpty()) {
             arrangementBox = new QCheckBox(i18nc("@option:check", "Panels, buttons, pinned items, curves and shortcuts, from the file"), rows);
@@ -3792,12 +3189,12 @@ struct KisStudioSettings::Private
         buttons->addWidget(ok);
         layout->addLayout(buttons);
         QObject::connect(cancel, &QPushButton::clicked, review, [this]() { rebuild(); });
-        QObject::connect(ok, &QPushButton::clicked, review, [boxes, sectionsBox, arrangementBox, apply]() {
+        QObject::connect(ok, &QPushButton::clicked, review, [boxes, arrangementBox, apply]() {
             QVector<KisSettingsTransfer::Change> chosen;
             for (const auto &box : boxes) {
                 if (box.first->isChecked()) chosen << box.second;
             }
-            apply(chosen, sectionsBox && sectionsBox->isChecked(), arrangementBox && arrangementBox->isChecked());
+            apply(chosen, arrangementBox && arrangementBox->isChecked());
         });
         showInStack(review);
         rail->setCurrent(QString());
@@ -3806,15 +3203,11 @@ struct KisStudioSettings::Private
         undo->hide();
     }
 
-    void applyHere(const QVector<KisSettingsTransfer::Change> &changes, const QByteArray &sections, const QByteArray &arrangement = QByteArray())
+    void applyHere(const QVector<KisSettingsTransfer::Change> &changes, const QByteArray &arrangement = QByteArray())
     {
         int applied = 0;
         Q_FOREACH (const KisSettingsTransfer::Change &change, changes) {
             if (R::instance()->setValue(change.id, change.to)) applied++;
-        }
-        if (!sections.isEmpty()) {
-            KisConfig(false).writeEntry(sectionsKey, QString::fromUtf8(sections));
-            updateRail();
         }
         R::instance()->flush();
         QString error;
@@ -3870,8 +3263,8 @@ struct KisStudioSettings::Private
             updateFooter();
         }
         showPlan(plan, i18nc("@title", "Restore from %1", QFileInfo(path).fileName()), i18nc("@action:button", "Restore"),
-                 [this, plan](const QVector<KisSettingsTransfer::Change> &chosen, bool sections, bool arrangement) {
-                     applyHere(chosen, sections ? plan.sections : QByteArray(), arrangement ? plan.arrangement : QByteArray());
+                 [this, plan](const QVector<KisSettingsTransfer::Change> &chosen, bool arrangement) {
+                     applyHere(chosen, arrangement ? plan.arrangement : QByteArray());
                  });
     }
 
@@ -3897,7 +3290,7 @@ struct KisStudioSettings::Private
     {
         const KisSettingsTransfer::Plan plan = KisSettingsTransfer::planFromKrita();
         showPlan(plan, i18nc("@title", "Krita's settings, here"), i18nc("@action:button", "Take them"),
-                 [this](const QVector<KisSettingsTransfer::Change> &chosen, bool, bool) { applyHere(chosen, QByteArray()); });
+                 [this](const QVector<KisSettingsTransfer::Change> &chosen, bool) { applyHere(chosen); });
     }
 
     /// Krita's own brushes, patterns, palettes and bundles, copied here with their tags; they are read at the next start
@@ -3984,8 +3377,7 @@ KisStudioSettings::KisStudioSettings(KisMainWindow *mainWindow, QWidget *canvasA
     d->railScroll = railScroll;
     layout->addWidget(railScroll);
     d->rail->chosen = [this](const QString &id) { d->choose(id); };
-    d->rail->dropped = [this](const QString &id, const QString &card) { d->dropOnRail(id, card); };
-    d->rail->menuRequested = [this](const QString &id, const QPoint &pos) { d->railMenu(id, pos); };
+
 
     auto *body = new QVBoxLayout();
     body->setSpacing(KisModernStyle::space2);
@@ -4087,10 +3479,7 @@ KisStudioSettings::KisStudioSettings(KisMainWindow *mainWindow, QWidget *canvasA
     KisStudioGlass::setOverOverlays(this);
 }
 
-KisStudioSettings::~KisStudioSettings()
-{
-    delete d->quick.data();
-}
+KisStudioSettings::~KisStudioSettings() = default;
 
 void KisStudioSettings::setPlacement(std::function<QRect(const QSize &)> placement)
 {
@@ -4146,35 +3535,6 @@ void KisStudioSettings::say(const QString &text)
     d->statusTimer.start();
 }
 
-void KisStudioSettings::showQuick(QWidget *anchor)
-{
-    if (!d->quick) {
-        d->quick = new QuickWindow(d->mainWindow);
-        d->quick->openAll = [this]() { open(); };
-        d->quick->cardMenu = [this](const QString &cardId, const QPoint &pos) {
-            const CardDef *def = cardDef(cardId);
-            if (!def) return;
-            CardMenu menu(*def, d->quick);
-            QAction *unpin = menu.addAction(i18nc("@action:inmenu", "Unpin from Quick"));
-            if (menu.run(pos) == unpin) {
-                UserSections sections = UserSections::load();
-                sections.quick.removeAll(cardId);
-                sections.save();
-                // Deferred until the menu is gone, since the card it came from is rebuilt
-                QTimer::singleShot(0, d->quick, [this]() {
-                    if (d->quick) d->quick->rebuild();
-                });
-            }
-        };
-    }
-    if (d->quick->isVisible()) {
-        d->quick->hide();
-        return;
-    }
-    if (d->quick->closedByAnchorJustNow()) return;
-    d->quick->popupBy(anchor);
-}
-
 QVector<KisStudioSettings::CardInfo> KisStudioSettings::cardInfos()
 {
     QVector<CardInfo> infos;
@@ -4216,7 +3576,6 @@ bool KisStudioSettings::event(QEvent *event)
             d->footer->setIcon(KisIconUtils::loadIcon(QStringLiteral("studio_refresh")));
             d->updateRail();
             if (isVisible() && d->stack->currentWidget() != d->review) d->rebuild();
-            if (d->quick && d->quick->isVisible()) d->quick->rebuild();
             update();
         });
     }

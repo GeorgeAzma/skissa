@@ -23,6 +23,7 @@
 
 #include "kis_algebra_2d.h"
 #include "kis_distance_information.h"
+#include <KoCompositeOpRegistry.h>
 #include "kis_painting_information_builder.h"
 #include "kis_image.h"
 #include "kis_painter.h"
@@ -416,7 +417,8 @@ void KisToolFreehandHelper::initPaintImpl(qreal startAngle,
     // Stay inside the lines: the stroke keeps to the area of the line art it starts in
     if (KisStudioBrushMemory::insideLines(m_d->resources->currentPaintOpPreset())) {
         if (KisSelectionSP inside = KisColorDrop::insideLines(KisImageSP(image), m_d->resources->currentNode(), pi.pos().toPoint(),
-                                                              m_d->resources->activeSelection())) {
+                                                              m_d->resources->activeSelection(),
+                                                              m_d->resources->compositeOpId() == COMPOSITE_ERASE)) {
             m_d->resources->setSelectionOverride(inside);
         }
     }

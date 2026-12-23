@@ -18,7 +18,7 @@ class KisMainWindow;
 
 /**
  * The Settings panel: a glass panel of cards over the canvas, grouped in sections
- * and applied live. Cards can be pinned to Quick or added to user sections; settings
+ * and applied live. Settings
  * can be searched, reset, undone, and transferred to a file or to Krita (KisSettingsTransfer).
  */
 class KRITAUI_EXPORT KisStudioSettings : public QWidget
@@ -32,9 +32,6 @@ public:
     void setPlacement(std::function<QRect(const QSize &wanted)> placement);
     /// Shows the panel, scrolled to \p cardId and briefly highlighting it if given
     void open(const QString &cardId = QString());
-    /// Shows the cards pinned to Quick in a small popup by \p anchor
-    void showQuick(QWidget *anchor);
-
     /// A searchable entry for Find
     struct CardInfo {
         QString id;

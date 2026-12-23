@@ -143,6 +143,10 @@ ALPHA_LOCKED = (sq(4, 10.5, 16, 10.5, 3)
                 + p('M8 10.5V7.5a4 4 0 0 1 8 0v3'))
 
 
+STAY_PAINT = solid('M6.4 17.6V13c2.4-2.6 4.4 1.4 6.8-.8 1.6-1.4 3-1.6 4.4-.6v6Z')
+STAY_DAB = solid('M7 14c-.4-3 1.8-5.8 5-5.9 3.3-.1 5.8 1.6 5.7 4.3-.2 2.5-2.5 3.6-5.1 3.8-2.8.1-5.3-.2-5.6-2.2Z')
+
+
 def mirror(vertical, on=False):
     left = '<path d="M9 6.5 3.5 17H9Z" fill="INK" stroke-linejoin="round"/>' if on else p('M9 6.5 3.5 17H9Z')
     g = p('M12 2.5v2.4M12 8v2.4M12 13.6V16M12 19.1v2.4') + left + '<path d="M15 6.5 20.5 17H15Z" fill="INK" stroke-linejoin="round"/>'
@@ -241,6 +245,11 @@ ICONS = {
                      + p('M2.6 21h7.4') + p('M3 3l18 18')),
     'brush_settings': p('M3.5 7h10M17.5 7h3M3.5 12h3M10.5 12h10M3.5 17h12M19.5 17h1') + c(15.5, 7, 2) + c(8.5, 12, 2) + c(17.5, 17, 2),
     'alpha_lock': ALPHA_LOCKED,
+    # what a stroke stays inside of: an outline with paint up to it, what is already painted (the checkerboard shows
+    # where nothing is), both
+    'stay_lines': sq(3.5, 3.5, 17, 17, 4) + STAY_PAINT,
+    'stay_painted': '<path d="%s" fill="INK" stroke="none" opacity="0.45"/>' % checks(3, 3, 18, 18, 4, 4, 0.6) + STAY_DAB,
+    'stay_both': sq(3.5, 3.5, 17, 17, 4) + '<path d="%s" fill="INK" stroke="none" opacity="0.45"/>' % checks(6, 6, 12, 6, 4, 2, 0) + STAY_PAINT,
     'alpha_unlock': ALPHA_FREE,
     'reload': p('M3.5 12a8.5 8.5 0 1 0 2.9-6.4L3.5 8.3') + p('M3.5 3.5v4.8h4.8'),
     'mirror_x': mirror(False),

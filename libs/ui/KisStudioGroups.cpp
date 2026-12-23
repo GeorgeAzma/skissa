@@ -104,7 +104,10 @@ struct Group {
     {
         Group group;
         Q_FOREACH (const QJsonValue &item, json[QStringLiteral("items")].toArray()) {
-            if (item.toString() != KisStudioItems::colorsKey()) group.items << item.toString();
+            const QString key = KisStudioToolRail::slotNow(item.toString());
+            // Paint, Blend and Erase are one brush button, where the first of them stood
+            if (key == KisStudioItems::colorsKey() || (key == KisStudioToolRail::brushItem() && group.items.contains(key))) continue;
+            group.items << key;
         }
         group.columns = qBound(1, json[QStringLiteral("columns")].toInt(1), mostColumns);
         group.side = qBound(leastSide, json[QStringLiteral("side")].toInt(KisStudioToolRail::side), mostSide);

@@ -861,9 +861,6 @@ private:
 class PillButton : public QAbstractButton
 {
 public:
-    /// Called on a right click or long press
-    std::function<void()> contextClicked;
-
     PillButton(const QString &iconName, const QString &toolTip, QWidget *parent)
         : QAbstractButton(parent)
         , m_iconName(iconName)
@@ -889,16 +886,6 @@ protected:
         }
         const int iconSize = 18;
         KisIconUtils::loadIcon(m_iconName).paint(&painter, QRect((width() - iconSize) / 2, (height() - iconSize) / 2, iconSize, iconSize));
-    }
-
-    void contextMenuEvent(QContextMenuEvent *event) override
-    {
-        if (!contextClicked) {
-            QAbstractButton::contextMenuEvent(event);
-            return;
-        }
-        event->accept();
-        contextClicked();
     }
 
 private:

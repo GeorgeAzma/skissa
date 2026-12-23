@@ -34,18 +34,6 @@ QHash<const KisImage *, QList<KisNodeWSP>> &shownOf()
     return shown;
 }
 
-/// Two layers compared, and which of them is left out now
-struct Comparing {
-    KisNodeWSP lower;
-    KisNodeWSP upper;
-    KisNodeWSP out;
-};
-QHash<const KisImage *, Comparing> &comparingOf()
-{
-    static QHash<const KisImage *, Comparing> comparing;
-    return comparing;
-}
-
 /// Once \p image is gone nothing is kept of it, as the next image opened may take its address
 void forgetWithImage(KisImageSP image)
 {
@@ -53,7 +41,6 @@ void forgetWithImage(KisImageSP image)
     QObject::connect(key, &QObject::destroyed, qApp, [key]() {
         hiddenOf().remove(key);
         shownOf().remove(key);
-        comparingOf().remove(key);
     });
 }
 
@@ -152,40 +139,6 @@ void stop(KisImageSP image)
             if (KisNodeSP strong = node.toStrongRef()) strong->projectionLeaf()->setTemporaryHiddenFromRendering(false);
         }
     });
-}
-
-void compare(KisImageSP image, const KisNodeList &two)
-{
-    if (!image) return;
-    QHash<const KisImage *, Comparing> &comparing = comparingOf();
-    auto setOut = [image](KisNodeWSP out, bool hidden) {
-        run(image, [out, hidden]() {
-            if (KisNodeSP strong = out.toStrongRef()) strong->projectionLeaf()->setTemporaryHiddenFromRendering(hidden);
-        });
-    };
-    Comparing now = comparing.value(image.data());
-    const bool same = two.size() == 2 && ((two[0].data() == now.lower.data() && two[1].data() == now.upper.data())
-                                         || (two[0].data() == now.upper.data() && two[1].data() == now.lower.data()));
-    if (!same) {
-        if (now.out) setOut(now.out, false);
-        comparing.remove(image.data());
-        if (two.size() != 2) return;
-        // which is above the other: the later one met going up through the layers
-        KisNodeSP upper;
-        KisLayerUtils::recursiveApplyNodes(image->root(), [&](KisNodeSP node) {
-            if (node == two[0] || node == two[1]) upper = node;
-        });
-        now.upper = upper;
-        now.lower = upper == two[0] ? two[1] : two[0];
-        now.out = nullptr;
-        forgetWithImage(image);
-    }
-    // the upper one goes first, then they take turns
-    KisNodeWSP next = now.out.data() == now.upper.data() ? now.lower : now.upper;
-    if (now.out) setOut(now.out, false);
-    setOut(next, true);
-    now.out = next;
-    comparing.insert(image.data(), now);
 }
 
 bool isActive(KisImageSP image)

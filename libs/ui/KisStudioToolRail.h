@@ -43,6 +43,12 @@ public:
     /// A color of a palette: a small drop, two in the width of a tool \p side wide
     static void makeSmallDrop(KisStudioItemButton *button, int side = KisStudioToolRail::side);
 
+    /// The brush's button
+    static QString brushItem();
+    /// \p key as saved by an earlier version, where Blend and Erase had buttons beside the brush: the brush's
+    static QString slotNow(const QString &key);
+    /// The same where a key is a command of its own (a ring's place): Erase is the eraser switch
+    static QString keyNow(const QString &key);
     /// What the tools group holds at first
     static QStringList defaultItems();
     /// What the tool rail held, before it was a group

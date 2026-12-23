@@ -7,6 +7,7 @@
 #include "KisStudioBrushKeys.h"
 #include "KisStudioCommandPreview.h"
 #include "KisStudioLayout_p.h"
+#include "KisStudioStayInside.h"
 #include "KisStudioTimelineHolder.h"
 #include "KisStudioUndoPlace.h"
 
@@ -620,6 +621,7 @@ void KisStudioLayout::enter()
     // brush tweaks not saved yet come back after a restart
     KisStudioBrushTweaks::watch(mainWindow);
     KisStudioBrushMemory::watch(mainWindow);
+    KisStudioStayInside::watch(mainWindow);
     addPicker(QStringLiteral("studio_home"), QStringLiteral("krita-branding"), i18nc("@action your artworks: the start page", "Home"), [this]() {
         showHome(!d->mainWindow->isWelcomeScreenShown());
     });

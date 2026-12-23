@@ -47,6 +47,7 @@
 #include "KisStudioItemCard.h"
 #include "KisStudioItems.h"
 #include "KisStudioStripLayout.h"
+#include "KisStudioStayInside.h"
 #include "KisStudioTints.h"
 #include "KisStudioToolRail.h"
 #include "kis_icon_utils.h"
@@ -63,7 +64,7 @@ QStringList defaultItems()
 {
     // what is turned on and off between strokes; the rest of the brush is in its editor (its chip, before these), and
     // what belongs to a layer in the layers panel
-    return {symmetryItem, QStringLiteral("action:erase_action"), QStringLiteral("action:preserve_alpha"), reloadItem};
+    return {symmetryItem, KisStudioStayInside::itemKey(), reloadItem};
 }
 
 /// A look at the picture (flipped, in grays, blurred) shows as its \p button is pressed: let go quickly it stays, held it
@@ -278,6 +279,17 @@ KisStudioBarButtons::KisStudioBarButtons(KisMainWindow *mainWindow, QWidget *par
         cfg.writeEntry("StudioBarSimplified", true);
         const int removed = d->items.removeAll(QStringLiteral("action:studio_clip_below")) + d->items.removeAll(QStringLiteral("action:stroke_shapes"));
         if (removed && cfg.readEntry(itemsKey, QString()).size()) cfg.writeEntry(itemsKey, d->items);
+    }
+    // the eraser is a color, and alpha lock is one of the two things Stay inside keeps to: once, and stay if put back
+    if (place == TopBar && !KisConfig(true).readEntry("StudioBarStayInside", false)) {
+        KisConfig cfg(false);
+        cfg.writeEntry("StudioBarStayInside", true);
+        if (cfg.readEntry(itemsKey, QString()).size()) {
+            d->items.removeAll(QStringLiteral("action:erase_action"));
+            const int lock = d->items.indexOf(QStringLiteral("action:preserve_alpha"));
+            if (lock >= 0) d->items[lock] = KisStudioStayInside::itemKey();
+            cfg.writeEntry(itemsKey, d->items);
+        }
     }
     // an undo or redo of the buttons
     connect(KisSettingsRegistry::instance(), &KisSettingsRegistry::valueChanged, this, [this](const QString &id) {
@@ -549,11 +561,6 @@ void KisStudioBarButtons::rebuild()
             QAction *action = item.action;
             // the brush editor's action is checkable, but it only opens the editor
             if (action && action->isCheckable() && key != brushEditorItem) {
-                // eraser mode's icon is drawn solid while it is on (set once: menus and Find show it too)
-                if (action->objectName() == QLatin1String("erase_action") && !action->property("studioIcon").toBool()) {
-                    action->setIcon(KisIconUtils::loadIcon(QStringLiteral("studio_erase_mode")));
-                    action->setProperty("studioIcon", true);
-                }
                 // the action keeps the button's state (and icon) in step, whatever changes it
                 button->setDefaultAction(action);
                 if (Look::isLook(key)) look = Look::of(button, action);
@@ -716,7 +723,7 @@ void KisStudioBarButtons::updateForTool()
     // the brush's own buttons only with the tools they apply to; anything added stays
     const QString tool = KisStudioTools::activeToolId();
     const QStringList brushOnly = {symmetryItem, QStringLiteral("action:erase_action"), QStringLiteral("action:stroke_shapes"), brushEditorItem, reloadItem};
-    const QStringList painting = {QStringLiteral("action:preserve_alpha"), QStringLiteral("action:studio_clip_below")};
+    const QStringList painting = {KisStudioStayInside::itemKey(), QStringLiteral("action:preserve_alpha"), QStringLiteral("action:studio_clip_below")};
     for (int w = 0; w < d->widgets.size(); w++) {
         const QString key = d->items.value(d->widgetItem[w]);
         const bool brush = brushOnly.contains(key) || key.startsWith(brushPrefix);
@@ -765,6 +772,7 @@ void KisStudioBarButtons::showCard(int index, bool touch)
     KisStudioFind::Item item;
     d->resolve(key, &item);
     auto *card = new KisStudioItemCard(d->mainWindow, item.icon, item.title, item.action);
+    if (key == KisStudioStayInside::itemKey()) card->addRow(KisStudioStayInside::makeChoices(d->mainWindow, card));
     card->addCommand({KisIconUtils::loadIcon(QStringLiteral("list-add")), i18nc("@info:tooltip", "Add a button"),
                       [this, index]() {
                           if (KisStudioFind *find = d->mainWindow->studioFind()) {

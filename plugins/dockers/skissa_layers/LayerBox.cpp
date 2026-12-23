@@ -318,16 +318,16 @@ public:
     std::function<KisImageSP()> image;
 
 protected:
+    static constexpr int slots = 2;
     static const KoID &lockId(int slot)
     {
-        static const KoID *const ids[] = {&KisLayerPropertiesIcons::locked, &KisLayerPropertiesIcons::alphaLocked,
-                                          &KisLayerPropertiesIcons::inheritAlpha};
+        static const KoID *const ids[] = {&KisLayerPropertiesIcons::locked, &KisLayerPropertiesIcons::inheritAlpha};
         return *ids[slot];
     }
 
     int slotWidth() const { return height(); }
-    QRect slotRect(int slot) const { return QRect(width() - (3 - slot) * slotWidth(), 0, slotWidth(), height()); }
-    QRect addRect() const { return QRect(0, 0, width() - 3 * slotWidth(), height()); }
+    QRect slotRect(int slot) const { return QRect(width() - (slots - slot) * slotWidth(), 0, slotWidth(), height()); }
+    QRect addRect() const { return QRect(0, 0, width() - slots * slotWidth(), height()); }
 
     /// the current layer's own property for that lock, or none when its kind has no such lock
     bool lockState(int slot, bool *on) const
@@ -346,7 +346,7 @@ protected:
 
     int slotAt(const QPoint &pos) const
     {
-        for (int slot = 0; slot < 3; ++slot) {
+        for (int slot = 0; slot < slots; ++slot) {
             bool on = false;
             if (slotRect(slot).contains(pos) && lockState(slot, &on)) return slot;
         }
@@ -396,7 +396,6 @@ protected:
             const int slot = slotAt(help->pos());
             if (slot >= 0) {
                 const QString tip = slot == 0 ? i18nc("@info:tooltip", "Lock")
-                    : slot == 1 ? i18nc("@info:tooltip", "Lock alpha: paint only where there is paint")
                                 : i18nc("@info:tooltip", "Clip: show only over the layer below");
                 QToolTip::showText(help->globalPos(), tip, this, slotRect(slot));
             } else if (addRect().contains(help->pos())) {
@@ -436,7 +435,7 @@ protected:
 
         // on: a plate under it; off: faint; hovered: a lighter plate
         const int iconSize = 16;
-        for (int slot = 0; slot < 3; ++slot) {
+        for (int slot = 0; slot < slots; ++slot) {
             bool on = false;
             if (!lockState(slot, &on)) continue;
             const QRect cell = slotRect(slot);

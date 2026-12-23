@@ -139,6 +139,7 @@ private:
     static bool paintsOnly(const QAction *action)
     {
         static const QStringList names = {QStringLiteral("erase_action"), QStringLiteral("preserve_alpha"),
+                                          QStringLiteral("studio_stay_inside"), QStringLiteral("stroke_inside_lines"),
                                           QStringLiteral("hmirror_action"), QStringLiteral("vmirror_action")};
         return names.contains(action->objectName());
     }

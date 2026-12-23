@@ -118,68 +118,40 @@ const QString effectsOfferedKey = QStringLiteral("StudioRailEffectsOffered");
 /// The transform tool's Push (liquify), one tap away
 const QString pushItem = QStringLiteral("action:KisToolTransformLiquify");
 const QString pushOfferedKey = QStringLiteral("StudioRailPushOffered");
-const QString blendSlotBackKey = QStringLiteral("StudioRailBlendSlotBack");
-
-enum class BrushMode {
-    None,
-    Paint,
-    Blend,
-    Erase,
-};
+/// The brush; named so since it was one of three, with Blend and Erase
+const QString brushSlotId = QStringLiteral("paint");
 
 struct ToolSlot {
     QString id;
     QString title;
     QString icon;
-    BrushMode brush;
+    bool brush;
     QStringList tools; ///< the variants; the first is the default
 };
 
 QVector<ToolSlot> toolSlots()
 {
     return {
-        {QStringLiteral("paint"), i18nc("@info:tooltip tool slot", "Paint"), QStringLiteral("studio_paint"), BrushMode::Paint,
-         {brushToolId, multiBrushToolId}},
-        {QStringLiteral("blend"), i18nc("@info:tooltip tool slot", "Blend"), QStringLiteral("studio_blend"), BrushMode::Blend,
-         {brushToolId}},
-        {QStringLiteral("erase"), i18nc("@info:tooltip tool slot", "Erase"), QStringLiteral("studio_erase"), BrushMode::Erase,
-         {brushToolId}},
-        {QStringLiteral("select"), i18nc("@info:tooltip tool slot", "Select"), QStringLiteral("studio_select"), BrushMode::None,
+        {brushSlotId, i18nc("@info:tooltip tool slot", "Brush"), QStringLiteral("studio_paint"), true, {brushToolId, multiBrushToolId}},
+        {QStringLiteral("select"), i18nc("@info:tooltip tool slot", "Select"), QStringLiteral("studio_select"), false,
          {QStringLiteral("KisToolSelectRectangular"), QStringLiteral("KisToolSelectElliptical"), lassoToolId,
           // a lasso's clicked corners move, and its lines take new ones where dragged: no curve tool
           areaToolId, sameColorToolId}},
-        {QStringLiteral("move"), i18nc("@info:tooltip tool slot", "Transform"), QStringLiteral("studio_move"), BrushMode::None,
+        {QStringLiteral("move"), i18nc("@info:tooltip tool slot", "Transform"), QStringLiteral("studio_move"), false,
          {QStringLiteral("KritaTransform/KisToolMove"), QStringLiteral("KisToolTransform"), QStringLiteral("KisToolCrop"),
           QStringLiteral("InteractionTool")}},
-        {QStringLiteral("fill"), i18nc("@info:tooltip tool slot", "Fill"), QStringLiteral("studio_fill"), BrushMode::None,
-         {fillToolId, gradientToolId,
-          QStringLiteral("KritaShape/KisToolLazyBrush")}},
-        {QStringLiteral("shape"), i18nc("@info:tooltip tool slot", "Shape"), QStringLiteral("studio_shape"), BrushMode::None,
-         // Line draws straight and bends (Krita's line, polyline and polygon are Line and Shape's Sides); Bezier is the
-         // precise vector path
-         {QStringLiteral("KritaShape/KisToolSuperellipse"), QStringLiteral("KritaShape/KisToolCurveStroke"), QStringLiteral("KisToolPath"),
-          QStringLiteral("PathTool"), QStringLiteral("KritaShape/KisToolKnife")}},
-        {QStringLiteral("text"), i18nc("@info:tooltip tool slot", "Text"), QStringLiteral("studio_text"), BrushMode::None,
+        {QStringLiteral("fill"), i18nc("@info:tooltip tool slot", "Fill"), QStringLiteral("studio_fill"), false,
+         {fillToolId, gradientToolId}},
+        {QStringLiteral("shape"), i18nc("@info:tooltip tool slot", "Shape"), QStringLiteral("studio_shape"), false,
+         // Line draws straight and bends (Krita's line, polyline and polygon are Line and Shape's Sides). Vector paths
+         // (Bezier, Edit shapes) and the colorize mask are found by name and by key
+         {QStringLiteral("KritaShape/KisToolSuperellipse"), QStringLiteral("KritaShape/KisToolCurveStroke"),
+          QStringLiteral("KritaShape/KisToolKnife")}},
+        {QStringLiteral("text"), i18nc("@info:tooltip tool slot", "Text"), QStringLiteral("studio_text"), false,
          {QStringLiteral("SvgTextTool")}},
-        {QStringLiteral("guides"), i18nc("@info:tooltip tool slot", "Guides"), QStringLiteral("studio_guides"), BrushMode::None,
+        {QStringLiteral("guides"), i18nc("@info:tooltip tool slot", "Guides"), QStringLiteral("studio_guides"), false,
          {QStringLiteral("KisAssistantTool")}},
     };
-}
-
-/// A smudging brush, for Blend's first use
-QString blendingBrush()
-{
-    KisPaintOpPresetResourceServer *server = KisResourceServerProvider::instance()->paintOpPresetServer();
-    KisResourceModel *model = server ? server->resourceModel() : nullptr;
-    for (int row = 0; model && row < model->rowCount(); row++) {
-        const QString candidate = model->index(row, 0).data(Qt::UserRole + KisAbstractResourceModel::Name).toString();
-        if (candidate.contains(QStringLiteral("blend"), Qt::CaseInsensitive)
-            || candidate.contains(QStringLiteral("smudge"), Qt::CaseInsensitive)
-            || candidate.contains(QStringLiteral("smear"), Qt::CaseInsensitive)) {
-            return candidate;
-        }
-    }
-    return QString();
 }
 
 /// Held longer than this, a tool's key picks the tool only while held
@@ -221,16 +193,17 @@ struct KisStudioToolRail::Private
     /// A key held to use a tool for a while: the key, the slot it was pressed in, since when
     int springKey {0};
     QString springFrom;
+    bool springErasing {false};
     QElapsedTimer springHeld;
     /// The rail's number keys, and the one whose press went to the rail, not the canvas
     QVector<QPointer<QAction>> railKeys;
     int eatenKey {0};
-    QString brushSlot;                     ///< Paint, Blend or a pinned brush, whichever the current brush belongs to
+    QString brushSlot;                     ///< the brush button or a pinned brush, whichever the current brush belongs to
     bool loadingPreset {false};
     /// The current color, and the last one a stroke was made with
     KoColor color;
     std::optional<KoColor> painted;
-    /// Whether the eraser is in use, as chosen (the Erase slot, its key), not as the brush in use says
+    /// Whether the eraser is in use, as chosen (its key, the transparent color), not as the brush in use says
     bool erasing {false};
     /// setErasing() is turning the eraser switch itself
     bool swappingEraser {false};
@@ -251,14 +224,6 @@ struct KisStudioToolRail::Private
     KisCanvasResourceProvider *resources() const
     {
         return mainWindow->viewManager() ? mainWindow->viewManager()->canvasResourceProvider() : nullptr;
-    }
-
-    QString slotWithMode(BrushMode mode) const
-    {
-        for (auto it = slots.constBegin(); it != slots.constEnd(); ++it) {
-            if (it->brush == mode) return it.key();
-        }
-        return QString();
     }
 
     QStringList visibleVariants(const QString &slotId) const
@@ -307,18 +272,12 @@ struct KisStudioToolRail::Private
     }
 
     /**
-     * The action behind a slot's shortcut: the eraser toggle (E) for Erase, the brush tool (B) for Paint,
-     * and for the rest an action of the slot's own, which goes back to the tool it was left on.
+     * The action behind a slot's shortcut: the brush tool (B) for the brush, and for the rest an action of the slot's
+     * own, which goes back to the tool it was left on.
      */
     QAction *slotAction(const QString &slotId)
     {
-        const BrushMode mode = slots.value(slotId).brush;
-        if (mode == BrushMode::Erase) {
-            return eraseAction();
-        }
-        if (mode == BrushMode::Paint) {
-            return toolAction(currentTool.value(slotId));
-        }
+        if (slots.value(slotId).brush) return toolAction(currentTool.value(slotId));
         return ownAction(slotPrefix + slotId, QStringLiteral("studio_slot_") + slotId, slots.value(slotId).title,
                          [this, slotId]() { q->activateSlot(slotId); }, QKeySequence());
     }
@@ -421,7 +380,8 @@ KisStudioToolRail::KisStudioToolRail(KisMainWindow *mainWindow, QObject *parent)
         if (event->type() == QEvent::ShortcutOverride) {
             // held, the key repeats: the tool is picked once
             if (key->isAutoRepeat()) {
-                const bool ours = key->key() == d->springKey && d->keysWork() && (d->activeSlot != d->springFrom || key->key() == d->eatenKey);
+                const bool ours = key->key() == d->springKey && d->keysWork()
+                    && (d->activeSlot != d->springFrom || d->erasing != d->springErasing || key->key() == d->eatenKey);
                 if (ours) key->accept();
                 return ours;
             }
@@ -430,6 +390,7 @@ KisStudioToolRail::KisStudioToolRail(KisMainWindow *mainWindow, QObject *parent)
             if (plain) {
                 d->springKey = key->key();
                 d->springFrom = d->activeSlot;
+                d->springErasing = d->erasing;
                 d->springHeld.start();
             }
             const QKeySequence pressed(int(key->modifiers() & ~Qt::KeypadModifier) | key->key());
@@ -449,7 +410,11 @@ KisStudioToolRail::KisStudioToolRail(KisMainWindow *mainWindow, QObject *parent)
         d->springKey = 0;
         if (KisStudioMouseKeys::keyUsed()) return eaten;
         const QString back = d->springFrom;
-        if (d->springHeld.elapsed() < springHoldMs || back.isEmpty() || back == d->activeSlot) return eaten;
+        if (d->springHeld.elapsed() < springHoldMs || back.isEmpty()) return eaten;
+        if (back == d->activeSlot) {
+            if (d->erasing != d->springErasing) setErasing(d->springErasing);
+            return eaten;
+        }
         if (back.startsWith(brushPrefix)) activatePin(back);
         else activateSlot(back);
         return eaten;
@@ -492,11 +457,13 @@ KisStudioToolRail::KisStudioToolRail(KisMainWindow *mainWindow, QObject *parent)
         });
     }
     if (QAction *erase = d->eraseAction()) {
+        // drawn solid while it is on
+        erase->setIcon(KisIconUtils::loadIcon(QStringLiteral("studio_erase_mode")));
         d->erasing = erase->isChecked();
         connect(erase, &QAction::toggled, this, &KisStudioToolRail::updateActiveSlot);
         // its key: into or out of erasing, with each side's brush
         connect(erase, &QAction::triggered, this, [this](bool on) { setErasing(on); });
-        // a brush picked brings its own erasing with it (Krita's): the eraser keeps erasing, Paint keeps painting
+        // a brush picked brings its own erasing with it (Krita's): what was chosen stays
         QPointer<QAction> action = erase;
         connect(erase, &QAction::toggled, this, [this, action](bool on) {
             if (d->swappingEraser || on == d->erasing) return;
@@ -541,18 +508,31 @@ KisStudioToolRail::KisStudioToolRail(KisMainWindow *mainWindow, QObject *parent)
         }
     }
 
-    // the current brush decides between Paint and Blend, see rememberPreset()
-    d->brushSlot = d->slotWithMode(BrushMode::Paint);
+    d->brushSlot = brushSlotId;
     rememberPreset();
     updateActiveSlot();
 }
 
 KisStudioToolRail::~KisStudioToolRail() = default;
 
+QString KisStudioToolRail::brushItem()
+{
+    return slotPrefix + brushSlotId;
+}
+
+QString KisStudioToolRail::slotNow(const QString &key)
+{
+    return key == slotPrefix + QLatin1String("blend") || key == slotPrefix + QLatin1String("erase") ? brushItem() : key;
+}
+
+QString KisStudioToolRail::keyNow(const QString &key)
+{
+    return key == slotPrefix + QLatin1String("erase") ? QStringLiteral("action:erase_action") : slotNow(key);
+}
+
 QStringList KisStudioToolRail::defaultItems()
 {
-    return {slotPrefix + QStringLiteral("paint"), slotPrefix + QStringLiteral("blend"), slotPrefix + QStringLiteral("erase"),
-            spacePrefix, pushItem,
+    return {brushItem(), pushItem,
             slotPrefix + QStringLiteral("select"), slotPrefix + QStringLiteral("move"), slotPrefix + QStringLiteral("fill"),
             slotPrefix + QStringLiteral("shape"), slotPrefix + QStringLiteral("text"), slotPrefix + QStringLiteral("guides"),
             effectsItem};
@@ -563,11 +543,6 @@ QStringList KisStudioToolRail::itemsBeforeGroups()
     KisConfig cfg(true);
     QStringList items = cfg.readEntry<QStringList>(itemsKey, QStringList());
     if (items.isEmpty()) return defaultItems();
-    // the blending brush a first start used to pin goes back to being the Blend slot
-    if (!cfg.readEntry<bool>(blendSlotBackKey, false)) {
-        const int at = items.indexOf(brushPrefix + blendingBrush());
-        if (at >= 0 && !items.contains(slotPrefix + QStringLiteral("blend"))) items[at] = slotPrefix + QStringLiteral("blend");
-    }
     // what came later and was never taken off: the effects button, and Push first among the tools
     if (!cfg.readEntry<bool>(effectsOfferedKey, false) && !items.contains(effectsItem)) items << effectsItem;
     if (!cfg.readEntry<bool>(pushOfferedKey, false) && !items.contains(pushItem)) {
@@ -791,6 +766,8 @@ void KisStudioToolRail::light(KisStudioItemButton *button, const QString &key)
         button->setChecked(id == d->activeSlot);
         button->shortcutAction = d->slotAction(id);
         QString tip = d->slots.value(id).title;
+        // the brush in hand erases: its button shows the eraser, and a press paints again
+        if (d->slots.value(id).brush) button->setIcon(KisIconUtils::loadIcon(d->erasing ? QStringLiteral("studio_erase") : d->slots[id].icon));
         if (d->visibleVariants(id).size() > 1) {
             // "Guides · Guides" says nothing more
             KoToolFactoryBase *factory = KoToolRegistry::instance()->value(d->currentTool.value(id));
@@ -824,9 +801,9 @@ void KisStudioToolRail::runItem(const QString &key, KisStudioItemButton *button,
 {
     if (key.startsWith(slotPrefix)) {
         const QString slotId = key.mid(slotPrefix.size());
-        const BrushMode brush = d->slots.value(slotId).brush;
-        if (slotId == d->activeSlot && brush != BrushMode::None) {
-            // clicking the active brush slot again opens the brush's settings
+        const bool brush = d->slots.value(slotId).brush;
+        if (slotId == d->activeSlot && brush && !d->erasing) {
+            // clicking the brush in use again opens the brush's settings
             KisStudioBrushEditor::toggle(d->mainWindow, button, edge);
             updateActiveSlot();
         } else if (slotId == d->activeSlot && d->visibleVariants(slotId).size() > 1) {
@@ -839,7 +816,7 @@ void KisStudioToolRail::runItem(const QString &key, KisStudioItemButton *button,
         return;
     }
     if (key.startsWith(brushPrefix)) {
-        if (key == d->activeSlot) {
+        if (key == d->activeSlot && !d->erasing) {
             KisStudioBrushEditor::toggle(d->mainWindow, button, edge);
             updateActiveSlot();
         } else {
@@ -1008,13 +985,7 @@ void KisStudioToolRail::activateTool(const QString &slotId, const QString &toolI
     KisSettingsRegistry::writeLater(QStringLiteral("StudioToolSlot_") + slotId, toolId);
 
     QAction *erase = d->eraseAction();
-    if (s.brush == BrushMode::Erase) {
-        KisStudioTools::switchTo(toolId);
-        if (erase && !erase->isChecked()) {
-            erase->setChecked(true);
-        }
-        setErasing(true);
-    } else if (s.brush == BrushMode::Paint || s.brush == BrushMode::Blend) {
+    if (s.brush) {
         // from another tool the transparent color stays, as any color does; from the brush this is back to painting
         const bool erasingOn = d->erasing && !isBrushTool(KisStudioTools::activeToolId());
         if (d->erasing && !erasingOn) {
@@ -1048,26 +1019,20 @@ bool KisStudioToolRail::isInUse(const QString &key) const
     if (!key.startsWith(slotPrefix)) return false;
     const QString id = key.mid(slotPrefix.size());
     const ToolSlot slot = d->slots.value(id);
-    if (slot.brush == BrushMode::None || !isBrushTool(toolId)) return slot.tools.contains(toolId);
-    QAction *erase = d->eraseAction();
-    const bool erasing = erase && erase->isChecked();
-    return slot.brush == BrushMode::Erase ? erasing : !erasing && d->brushSlot == id;
+    return slot.tools.contains(toolId) && (!slot.brush || !isBrushTool(toolId) || d->brushSlot == id);
 }
 
 void KisStudioToolRail::updateActiveSlot()
 {
     const QString toolId = KisStudioTools::activeToolId();
-    QAction *erase = d->eraseAction();
-    const bool erasing = erase && erase->isChecked();
-
     const QStringList all = d->allItems();
-    // a pinned brush taken away leaves its brush to Paint
+    // a pinned brush taken away leaves its brush to the brush button
     if (d->brushSlot.startsWith(brushPrefix) && !all.contains(d->brushSlot)) {
-        d->brushSlot = d->slotWithMode(BrushMode::Paint);
+        d->brushSlot = brushSlotId;
     }
     QString active;
     if (isBrushTool(toolId)) {
-        active = erasing ? d->slotWithMode(BrushMode::Erase) : d->brushSlot;
+        active = d->brushSlot;
     } else {
         // a shape pinned with the look the shape tool draws now is lit in place of its slot
         if (toolId == shapeToolId) {
@@ -1080,21 +1045,18 @@ void KisStudioToolRail::updateActiveSlot()
                 }
             }
         }
-        // prefer a non-brush slot in a strip that has the tool, then fall back to Paint
+        // prefer a non-brush slot in a strip that has the tool, then fall back to the brush
         Q_FOREACH (const QString &key, all) {
             if (!active.isEmpty()) break;
             const QString id = key.mid(slotPrefix.size());
-            if (key.startsWith(slotPrefix) && d->slots.contains(id) && d->slots[id].brush == BrushMode::None
+            if (key.startsWith(slotPrefix) && d->slots.contains(id) && !d->slots[id].brush
                 && d->slots[id].tools.contains(toolId)) {
                 active = id;
                 break;
             }
         }
         if (active.isEmpty()) {
-            const QString paint = d->slotWithMode(BrushMode::Paint);
-            if (!paint.isEmpty() && d->slots[paint].tools.contains(toolId)) {
-                active = paint;
-            }
+            if (d->slots.value(brushSlotId).tools.contains(toolId)) active = brushSlotId;
         }
     }
     // the multibrush is a toggle on the brush, not a variant to return to
@@ -1115,7 +1077,7 @@ void KisStudioToolRail::rememberPreset()
     const QString name = resources->currentPreset()->name();
     KisStudioBrushPicker::recordUse(name);
 
-    // a pinned brush lights its own button, and Paint keeps the brush it had
+    // a pinned brush lights its own button, and the brush button keeps the brush it had
     if (d->allItems().contains(brushPrefix + name)) {
         if (d->brushSlot != brushPrefix + name) {
             d->brushSlot = brushPrefix + name;
@@ -1124,28 +1086,14 @@ void KisStudioToolRail::rememberPreset()
         return;
     }
     if (d->brushSlot.startsWith(brushPrefix)) {
-        d->brushSlot = d->slotWithMode(BrushMode::Paint);
+        d->brushSlot = brushSlotId;
         updateActiveSlot();
-    }
-
-    // a brush remembered by a slot selects that slot, so the highlight matches the brush (e.g. after a restart)
-    KisConfig cfg(true);
-    for (auto it = d->slots.constBegin(); it != d->slots.constEnd(); ++it) {
-        if ((it->brush == BrushMode::Paint || it->brush == BrushMode::Blend)
-            && cfg.readEntry<QString>(QStringLiteral("StudioBrushPreset_") + it.key()) == name) {
-            if (d->brushSlot != it.key()) {
-                d->brushSlot = it.key();
-                updateActiveSlot();
-            }
-            return;
-        }
     }
 
     QAction *erase = d->eraseAction();
     if (!isBrushTool(KisStudioTools::activeToolId()) || (erase && erase->isChecked()) || d->brushSlot.isEmpty()) {
         return;
     }
-    // a brush picked in Paint or Blend becomes that slot's brush
     KisSettingsRegistry::writeLater(QStringLiteral("StudioBrushPreset_") + d->brushSlot, name);
 }
 
@@ -1199,10 +1147,7 @@ void KisStudioToolRail::loadPresetForSlot(const QString &slotId)
         return;
     }
 
-    QString name = KisConfig(true).readEntry<QString>(QStringLiteral("StudioBrushPreset_") + slotId);
-    if (name.isEmpty() && d->slots.value(slotId).brush == BrushMode::Blend) {
-        name = blendingBrush();
-    }
+    const QString name = KisConfig(true).readEntry<QString>(QStringLiteral("StudioBrushPreset_") + slotId);
     if (name.isEmpty() || (resources->currentPreset() && resources->currentPreset()->name() == name)) {
         return;
     }
