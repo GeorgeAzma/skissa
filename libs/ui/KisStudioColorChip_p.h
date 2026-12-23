@@ -25,8 +25,8 @@
 #include "widgets/KisStudioColorField.h"
 #include "widgets/KisStudioPopup.h"
 
-/// The current colors as an item (KisStudioItems::colorsKey()), the foreground over the background: a click opens the color
-/// panel, a click on the background swaps them, a drag carries the color under it, a right click picks it
+/// The current colors as an item (KisStudioItems::colorsKey()), the current one over the last (Krita's background color): a click opens
+/// the color panel, a click on the last or where the two meet swaps them, a drag carries the color under it, a right click picks it
 class KisStudioColorChip : public QWidget
 {
 public:
@@ -41,7 +41,7 @@ public:
         setFixedSize(side, side);
         setCursor(Qt::PointingHandCursor);
         setProperty("ownContextMenu", true);
-        setToolTip(i18nc("@info:tooltip the current colors among the tools", "Colors\nDrag onto the image: fill\nClick the back one: swap\nRight-click: change it"));
+        setToolTip(i18nc("@info:tooltip the current colors among the tools", "Colors\nDrag onto the image: fill\nClick where they meet: swap\nRight-click: change it"));
         KisCanvasResourceProvider *resources = this->resources();
         if (!resources) return;
         connect(resources, &KisCanvasResourceProvider::sigFGColorChanged, this, [this]() { update(); });
@@ -91,7 +91,7 @@ protected:
         if (!m_pressed || event->button() != Qt::LeftButton) return;
         m_pressed = false;
         KisCanvasResourceProvider *resources = this->resources();
-        if (onBackground(event->pos())) {
+        if (swapsAt(event->pos())) {
             if (!resources) return;
             const KoColor foreground = resources->fgColor();
             resources->setFGColor(resources->bgColor());
@@ -148,6 +148,13 @@ private:
     {
         auto reach = [pos](const QRectF &circle) { return QLineF(circle.center(), pos).length() / (circle.width() / 2); };
         return reach(circle(true)) < reach(circle(false));
+    }
+
+    /// The last color, and all of where the two meet
+    bool swapsAt(const QPoint &pos) const
+    {
+        const QRectF last = circle(true);
+        return onBackground(pos) || QLineF(last.center(), pos).length() <= last.width() / 2;
     }
 
     KisMainWindow *m_window;

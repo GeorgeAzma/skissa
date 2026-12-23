@@ -367,7 +367,6 @@ enum class PickerShape { Triangle, Square, Oklch };
 class ColorPicker : public QWidget
 {
 public:
-    std::function<void()> started;
     /// The hue as HSV has it, 0..1
     std::function<void(qreal hue)> huePicked;
     std::function<void(qreal s, qreal v)> svPicked;
@@ -455,7 +454,6 @@ protected:
         if (event->button() != Qt::LeftButton) return;
         m_part = partAt(event->pos());
         if (m_part == None) return;
-        if (started) started();
         pick(m_part, event->pos());
     }
 
@@ -1180,13 +1178,13 @@ private:
 
 /**
  * The color now and the one before, side by side under the picker as one bar: a small difference shows best where two
- * colors touch. Before them the transparent one: on, it takes the current color's place. A press on the one before goes back to it; either is dragged onto the canvas. Under the pointer it
- * also has the color written out (a double click types another), the eyedropper and what else the panel can show.
+ * colors touch. Before them the transparent one: on, it takes the current color's place. A press on the one before, or where the two
+ * meet, swaps them; either is dragged onto the canvas. Under the pointer it also has the color written out (a double click types another), the eyedropper and what else the panel can show.
  */
 class NowBar : public QWidget
 {
 public:
-    std::function<void()> back;
+    std::function<void()> swap;
     /// The transparent color, on or off
     std::function<void()> clear;
     std::function<void()> sample;
@@ -1236,6 +1234,7 @@ protected:
             const Part part = partAt(pos);
             const QString tip = part == Clear ? i18nc("@info:tooltip the transparent color, which erases", "Transparent")
                 : part == Sample ? i18nc("@info:tooltip", "Sample a color")
+                : part == Swap ? i18nc("@info:tooltip the current color and the last one", "Swap")
                 : part == Before ? i18nc("@info:tooltip the color painted with before the current one", "Last color")
                                  : QString();
             if (tip.isEmpty()) QToolTip::hideText();
@@ -1276,6 +1275,21 @@ protected:
             painter.setPen(inkOn(m_now, 0.75));
             painter.drawText(partRect(Now), Qt::AlignCenter, m_now.name().mid(1).toUpper());
         }
+        if (!m_hex->isVisible()) {
+            // an arrow into each, in the ink that reads on the color it is over
+            const QPointF seam = QPointF(partRect(Before).left(), height() / 2.0);
+            const qreal alpha = m_hover == Swap || m_hover == Before ? 1.0 : 0.65;
+            auto arrow = [&painter, seam](qreal toward, const QColor &ink) {
+                QPen pen(ink, 1.5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);
+                painter.setPen(pen);
+                painter.setBrush(Qt::NoBrush);
+                const QPointF tip = seam + QPointF(toward * 7.5, 0);
+                painter.drawLine(seam + QPointF(toward * 2.5, 0), tip);
+                painter.drawPolyline(QPolygonF({tip + QPointF(-toward * 2.5, -2.5), tip, tip + QPointF(-toward * 2.5, 2.5)}));
+            };
+            arrow(-1, inkOn(m_clear ? QColor(Qt::white) : m_now, alpha));
+            arrow(1, inkOn(m_before, alpha));
+        }
         const QRect sampleRect = partRect(Sample);
         const qreal dpr = devicePixelRatioF();
         QPixmap dropper = KisIconUtils::loadIcon(QStringLiteral("studio_sampler")).pixmap(QSize(16, 16) * dpr);
@@ -1308,8 +1322,9 @@ protected:
         const Part dragged = m_pressed;
         m_pressed = None;
         // the transparent color is painted with, not dropped
-        if (dragged == Clear || (dragged == Now && m_clear)) return;
-        KisColorDrop::startDrag(this, dragged == Now ? m_now : m_before);
+        const bool now = dragged == Now || (dragged == Swap && partRect(Now).contains(m_pressAt));
+        if (dragged == Clear || (now && m_clear)) return;
+        KisColorDrop::startDrag(this, now ? m_now : m_before);
     }
 
     void mouseReleaseEvent(QMouseEvent *event) override
@@ -1317,7 +1332,7 @@ protected:
         const Part part = m_pressed;
         m_pressed = None;
         if (part == None || part != partAt(event->pos())) return;
-        if (part == Before && back) back();
+        if ((part == Before || part == Swap) && swap) swap();
         else if ((part == Clear || (part == Now && m_clear)) && clear) clear();
         else if (part == Sample && sample) sample();
         else if (part == More && menu) menu(mapToGlobal(QPoint(partRect(More).left(), height())));
@@ -1344,7 +1359,7 @@ protected:
     }
 
 private:
-    enum Part { None, Clear, Now, Before, Sample, More };
+    enum Part { None, Clear, Now, Swap, Before, Sample, More };
 
     QRect partRect(Part part) const
     {
@@ -1354,6 +1369,7 @@ private:
         switch (part) {
         case Clear: return QRect(0, 0, first, height());
         case Now: return QRect(first, 0, half - first, height());
+        case Swap: return QRect(half - height() / 2, 0, height(), height());
         case Before: return QRect(half, 0, width() - half, height());
         case Sample: return QRect(width() - 2 * button - KisModernStyle::hairline, 0, button, height());
         case More: return QRect(width() - button - KisModernStyle::hairline, 0, button, height());
@@ -1364,7 +1380,7 @@ private:
 
     Part partAt(const QPoint &pos) const
     {
-        for (Part part : {More, Sample, Clear, Now, Before}) {
+        for (Part part : {More, Sample, Clear, Swap, Now, Before}) {
             if (partRect(part).contains(pos)) return part;
         }
         return None;
@@ -1475,8 +1491,6 @@ private:
 class IntensityChip : public QWidget
 {
 public:
-    /// A change begins (the color before becomes the previous one)
-    std::function<void()> started;
     std::function<void(qreal stops)> changed;
 
     explicit IntensityChip(QWidget *parent)
@@ -1545,7 +1559,6 @@ protected:
         if (!m_moved) {
             // from here, without a jump by the distance it took to start
             m_pressX = event->pos().x();
-            if (started) started();
         }
         m_moved = true;
         // a stop doubles the light: one for each doubling's drag; Shift: finer
@@ -1567,7 +1580,6 @@ protected:
             bool ok = false;
             const qreal stops = QLocale().toDouble(QString(typed).remove(QLatin1Char('+')).trimmed(), &ok);
             if (!ok) return;
-            if (started) started();
             set(stops);
         });
         connect(editor, &QObject::destroyed, this, [this]() {
@@ -1581,7 +1593,6 @@ protected:
     {
         event->accept();
         if (qFuzzyIsNull(m_stops)) return;
-        if (started) started();
         set(0.0);
     }
 
@@ -1671,6 +1682,7 @@ struct KisStudioColorPanel::Private
     QColor current;
     /// The color at full precision, as the canvas has it
     KoColor currentColor;
+    /// The one painted with before it: Krita's background color, which the Studio keeps so (KisStudioToolRail)
     std::optional<KoColor> previous;
 
     /// Set while the panel sets the color itself, so that its echo isn't taken for an outside change
@@ -1754,7 +1766,7 @@ struct KisStudioColorPanel::Private
         };
     }
 
-    /// A color typed in the hex field, in any format; the one before is remembered
+    /// A color typed in the hex field, in any format
     void pickWritten(const TypedColor &written)
     {
         const QVector<qreal> &parts = written.parts;
@@ -1791,14 +1803,13 @@ struct KisStudioColorPanel::Private
         refresh();
     }
 
-    /// Shows a color set elsewhere; the one before is remembered. Taken by value, as it may be \c previous itself.
+    /// Shows a color set elsewhere. Taken by value, as it may be \c previous itself.
     void showColor(KoColor color)
     {
         // a color past white is shown as the color it is at white, and how many stops past
         QColor rgb;
         const qreal stops = intensityOf(color, rgb);
         if (rgb != current || !qFuzzyCompare(stops + 1.0, intensity + 1.0)) {
-            remember();
             current = rgb;
             intensity = stops;
             intensityChip->setStops(stops);
@@ -1853,10 +1864,9 @@ struct KisStudioColorPanel::Private
         return std::round(std::log2(brightest) * 10.0) / 10.0;
     }
 
-    /// A new color at white, keeping the intensity; the one before is remembered
+    /// A new color at white, keeping the intensity
     void setBase(const QColor &rgb)
     {
-        remember();
         current = QColor::fromRgb(rgb.rgb());
         readCoordinates(rgb);
         refresh();
@@ -1870,7 +1880,7 @@ struct KisStudioColorPanel::Private
         applyColor(currentColor);
     }
 
-    /// Applies a color from a picker; the previous color was saved when the drag started
+    /// Applies a color from a picker
     void pickColor(const QColor &rgb)
     {
         // keep the picked coordinates instead of deriving them from the color, so that the marker
@@ -1878,16 +1888,6 @@ struct KisStudioColorPanel::Private
         current = QColor::fromRgb(rgb.rgb());
         refresh();
         applyColor(brightened(koColorFromRgb(rgb)));
-    }
-
-    /// The color being left becomes the previous one if it was painted with: colors only looked at on the way to
-    /// another don't push out the one to go back to
-    void remember()
-    {
-        if (!current.isValid()) return;
-        KisUniqueColorSet *history = document ? document->colorHistoryModel() : nullptr;
-        const bool painted = history && history->size() > 0 && history->color(0).toQColor().rgb() == currentColor.toQColor().rgb();
-        if (!previous || painted) previous = currentColor;
     }
 
     void setStyle(HueLayout pickedLayout, PickerShape pickedShape)
@@ -2018,7 +2018,6 @@ KisStudioColorPanel::KisStudioColorPanel()
     };
     d->intensityChip = new IntensityChip(contents);
     d->intensityChip->hide();
-    d->intensityChip->started = [this]() { d->remember(); };
     d->intensityChip->changed = [this](qreal stops) {
         d->intensity = stops;
         d->applyColor(d->brightened(koColorFromRgb(d->current)));
@@ -2153,8 +2152,6 @@ KisStudioColorPanel::KisStudioColorPanel()
 
     setWidget(contents);
 
-    d->picker->started = [this]() { d->remember(); };
-
     // a picked chroma is held while lightness or hue change (see heldChroma)
     auto pickChroma = [this](qreal chroma) {
         d->color.c = qMin(chroma, maxChroma(d->color.l, d->color.h));
@@ -2188,14 +2185,11 @@ KisStudioColorPanel::KisStudioColorPanel()
         d->heldLightness = oklchFromRgb(rgb).l;
         d->pickColor(rgb);
     };
-    d->nowBar->back = [this]() {
-        // the two swap, so a second click goes back
-        if (!d->previous) return;
-        const KoColor back = *d->previous;
+    d->nowBar->swap = [this]() {
+        if (!d->previous || !d->canvas || !d->canvas->resourceManager()) return;
         const KoColor left = d->currentColor;
-        d->setColor(back);
-        d->previous = left;
-        d->refresh();
+        d->setColor(*d->previous);
+        d->canvas->resourceManager()->setBackgroundColor(left);
     };
     d->recentRow->picked = [this](int index) {
         KisUniqueColorSet *history = d->document ? d->document->colorHistoryModel() : nullptr;
@@ -2409,13 +2403,19 @@ void KisStudioColorPanel::setCanvas(KoCanvasBase *canvas)
                                         if (key == KoCanvasResource::ForegroundColor && !d->applying) {
                                             d->showColor(value.value<KoColor>());
                                         }
+                                        if (key == KoCanvasResource::BackgroundColor) {
+                                            d->previous = value.value<KoColor>();
+                                            d->refresh();
+                                        }
                                         if (key == KoCanvasResource::ForegroundColor && d->alphaTrack) {
                                             const KoColor color = value.value<KoColor>();
                                             d->alpha = color.opacityF();
                                             d->alphaTrack->show(color.toQColor(), d->alpha);
                                         }
                                     });
+    d->previous = canvas->resourceManager()->backgroundColor();
     d->showColor(canvas->resourceManager()->foregroundColor());
+    d->refresh();
 
     auto *kisCanvas = dynamic_cast<KisCanvas2 *>(canvas);
     KisMainWindow *mainWindow = kisCanvas && kisCanvas->viewManager() ? kisCanvas->viewManager()->mainWindow() : nullptr;

@@ -53,6 +53,7 @@ struct KisStudioEffectBrush::Private {
     KisFilterMaskSP mask;
     /// The paint color, the eraser and alpha lock before painting the effect, given back after
     KoColor color;
+    KoColor lastColor;
     bool erasing {false};
     bool alphaLocked {false};
     bool finished {false};
@@ -130,6 +131,7 @@ KisStudioEffectBrush::KisStudioEffectBrush(KisMainWindow *mainWindow, KisLayerSP
     }
     if (KisCanvasResourceProvider *resources = view->canvasResourceProvider()) {
         d->color = resources->fgColor();
+        d->lastColor = resources->bgColor();
         resources->setFGColor(KoColor(Qt::white, KoColorSpaceRegistry::instance()->rgb8()));
     }
     // another layer picked (or the mask taken back by an undo): it is kept as it is
@@ -224,7 +226,11 @@ void KisStudioEffectBrush::finish(bool pickLayer)
     if (view) {
         // the color back, unless one was picked meanwhile
         KisCanvasResourceProvider *resources = view->canvasResourceProvider();
-        if (resources && resources->fgColor().toQColor() == QColor(Qt::white)) resources->setFGColor(d->color);
+        if (resources && resources->fgColor().toQColor() == QColor(Qt::white)) {
+            resources->setFGColor(d->color);
+            // the white was the mask's, not a color painted with
+            resources->setBGColor(d->lastColor);
+        }
         if (QAction *erase = d->mainWindow->actionCollection()->action(QStringLiteral("erase_action"))) {
             if (d->erasing && !erase->isChecked()) erase->trigger();
         }

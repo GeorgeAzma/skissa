@@ -56,6 +56,7 @@
 #include "widgets/KisStudioPopup.h"
 #include <QSharedPointer>
 #include <KoColorSpaceRegistry.h>
+#include <KoCompositeOpRegistry.h>
 #include "KisSettingsRegistry.h"
 #include "KisStudioItems.h"
 #include "KisStudioItemButton.h"
@@ -226,6 +227,9 @@ struct KisStudioToolRail::Private
     int eatenKey {0};
     QString brushSlot;                     ///< Paint, Blend or a pinned brush, whichever the current brush belongs to
     bool loadingPreset {false};
+    /// The current color, and the last one a stroke was made with
+    KoColor color;
+    std::optional<KoColor> painted;
     /// Whether the eraser is in use, as chosen (the Erase slot, its key), not as the brush in use says
     bool erasing {false};
     /// setErasing() is turning the eraser switch itself
@@ -516,6 +520,25 @@ KisStudioToolRail::KisStudioToolRail(KisMainWindow *mainWindow, QObject *parent)
         connect(resources->resourceManager(), &KoCanvasResourceProvider::canvasResourceChangeAttempted, this, [this](int key) {
             if (key == KoCanvasResource::ForegroundColor && d->erasing) setErasing(false);
         });
+        // one pair of colors: Krita's background color is the one last painted with before the current. A color only
+        // looked at on the way to another doesn't push it out.
+        d->color = resources->fgColor();
+        connect(resources, &KisCanvasResourceProvider::sigFGColorPainted, this, [this, resources](const KoColor &color) {
+            // erasing doesn't use the color
+            if (!resources->eraserMode() && resources->currentCompositeOp() != COMPOSITE_ERASE) d->painted = color;
+        });
+        connect(resources, &KisCanvasResourceProvider::sigFGColorChanged, this, [this, resources](const KoColor &color) {
+            const KoColor left = d->color;
+            d->color = color;
+            const QRgb leftRgb = left.toQColor().rgb();
+            if (leftRgb != color.toQColor().rgb() && d->painted && d->painted->toQColor().rgb() == leftRgb) resources->setBGColor(left);
+        });
+        // black over white, whatever was painted with before
+        if (QAction *reset = mainWindow->actionCollection()->action(QStringLiteral("reset_fg_bg"))) {
+            connect(reset, &QAction::triggered, this, [resources]() {
+                resources->setBGColor(KoColor(Qt::white, resources->fgColor().colorSpace()));
+            });
+        }
     }
 
     // the current brush decides between Paint and Blend, see rememberPreset()
