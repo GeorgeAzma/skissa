@@ -397,6 +397,7 @@ KisStudioPicker::Source KisBlendModePicker::source(const Pictures &pictures, boo
         };
     }
     source.yoursTitle = i18nc("blend mode group", "Favorites");
+    source.onceEach = true;
     source.searchPlaceholder = i18nc("@info:placeholder", "Search %1 blend modes", allOps(forBrush).size());
     return source;
 }

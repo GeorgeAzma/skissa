@@ -68,6 +68,8 @@ public:
         bool tiles {false};
         /// Stars that put an item in the user's list or take it out; without them the list is changed where it shows
         bool stars {true};
+        /// What is in the user's list is left out of its group until it leaves the list
+        bool onceEach {false};
         /// Tile size including the name; invalid for the default landscape tile
         QSize tileSize;
         /// How long the pointer rests on an item before it is previewed, in ms

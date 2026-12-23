@@ -198,6 +198,16 @@ struct KisStudioPicker::Private
 
     bool isAvailable(const QString &id) const { return available.isEmpty() || available.contains(id); }
     bool searching() const { return !search->text().trimmed().isEmpty(); }
+    /// The part of a group's \p ids its place shows
+    QStringList shownIds(const QStringList &ids, const QStringList &pinned) const
+    {
+        if (!source.onceEach) return ids;
+        QStringList shown;
+        Q_FOREACH (const QString &id, ids) {
+            if (!pinned.contains(id)) shown << id;
+        }
+        return shown;
+    }
     QStringList listIds(int list) const { return list == 0 ? pinned : groups.value(list - 1).ids; }
 
     QStringList grouped() const
@@ -977,6 +987,11 @@ private:
         if (m_dropList >= 0) {
             QStringList &to = idsOf(m_dropList);
             int at = m_dropAt;
+            if (m_dropList > 0) {
+                // the place counts only what the group shows
+                const QStringList shown = m_d->shownIds(to, m_d->pinned);
+                at = at < shown.size() ? to.indexOf(shown[at]) : to.size();
+            }
             const int was = to.indexOf(dragged.id);
             if (was >= 0) {
                 to.removeAt(was);
@@ -1345,9 +1360,14 @@ KisStudioPicker::KisStudioPicker(const Source &source, const QString &current, c
             }
             d->listAreas << QRect(0, yoursTop, width, y - yoursTop);
             for (int g = 0; g < d->groups.size(); g++) {
+                const QStringList ids = d->shownIds(d->groups[g].ids, d->pinned);
+                if (ids.isEmpty() && !d->groups[g].ids.isEmpty()) {
+                    d->listAreas << QRect();
+                    continue;
+                }
                 const int top = y > 0 ? y + 8 : y;
                 y = header(d->groups[g].title, 0, top, width, g + 1);
-                y = tiles ? placeAcross(d->groups[g].ids, y, g + 1) : placeDown(d->groups[g].ids, y, g + 1);
+                y = tiles ? placeAcross(ids, y, g + 1) : placeDown(ids, y, g + 1);
                 d->listAreas << QRect(0, top, width, y - top);
             }
 
