@@ -168,6 +168,9 @@ private:
                 continue;
             }
             if (!preset->settings()->fromXML(tweak.value(QStringLiteral("settings")).toString())) continue;
+            // read whole, the settings still hold the brush tip read from the file: one set again drops it
+            const QMap<QString, QVariant> properties = preset->settings()->getProperties();
+            if (!properties.isEmpty()) preset->settings()->setProperty(properties.firstKey(), properties.first());
             preset->setDirty(true);
             m_seen << preset;
             listen(preset);

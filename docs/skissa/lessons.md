@@ -84,3 +84,4 @@ Append newest last. Skim before debugging something odd: most entries are traps 
 - One apart twin at a time: with another session's open, a second doesn't start. Never go on without the id `twin.ps1` gives; an empty `KRITA_DEV_PID` drove the other session's window.
 - A `Qt::Popup` that is open takes every click, also those over a Studio card (a `Qt::Tool` window) opened from it: the palette list's cards did nothing. `KisStudioItemCard::popupBeside` closes the popup first.
 - A canvas decoration that clips to an empty rectangle and still draws breaks later partial frames (the isometric grid vanished until the next full repaint): return before clipping when the frame touches none of the image.
+- `KisPaintOpSettings::fromXML` replaces the values without telling the settings: the brush read before stays cached, so the bar and outline showed the file's size while strokes used the restored one. Set one property again after it.
