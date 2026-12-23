@@ -82,3 +82,4 @@ Append newest last. Skim before debugging something odd: most entries are traps 
 - One layer shown alone is Krita's own isolation, several are `KisStudioSolo`: test both. A copy of the image keeps the isolation, so its merged picture is that layer only until `stopIsolatedMode`.
 - An event filter that takes a drag hides its moves and its release from the widget below: end whatever the press started there (a hold timer) as the drag begins.
 - One apart twin at a time: with another session's open, a second doesn't start. Never go on without the id `twin.ps1` gives; an empty `KRITA_DEV_PID` drove the other session's window.
+- A `Qt::Popup` that is open takes every click, also those over a Studio card (a `Qt::Tool` window) opened from it: the palette list's cards did nothing. `KisStudioItemCard::popupBeside` closes the popup first.

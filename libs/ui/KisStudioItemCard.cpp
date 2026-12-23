@@ -745,6 +745,8 @@ void KisStudioItemCard::popupBeside(QWidget *anchor)
     pos.setX(qBound(available.left(), pos.x(), available.right() - width()));
     pos.setY(qBound(available.top(), pos.y(), available.bottom() - height()));
     move(pos);
+    // a system popup it was opened from (a palette list) takes every click while it is open, the card's too
+    if (QWidget *popup = windowType() == Qt::Popup ? nullptr : QApplication::activePopupWidget()) popup->close();
     KisStudioMotion::showFaded(this);
     raise();
     activateWindow();
