@@ -35,8 +35,6 @@ public:
     KisToolSmartPatch(KoCanvasBase * canvas);
     ~KisToolSmartPatch() override;
 
-    QWidget * createOptionWidget() override;
-
     void activatePrimaryAction() override;
     void deactivatePrimaryAction() override;
 
@@ -54,17 +52,16 @@ public Q_SLOTS:
     void deactivate() override;
 
 private:
-    //QRect inpaintImage(KisPaintDeviceSP maskDev, KisPaintDeviceSP imageDev);
     QPainterPath getBrushOutlinePath(const QPointF &documentPos, const KoPointerEvent *event);
     QPainterPath brushOutline();
     void requestUpdateOutline(const QPointF &outlineDocPoint, const KoPointerEvent *event) override;
 
 private:
     struct Private;
-    class InpaintCommand;
     const QScopedPointer<Private> m_d;
 
-    void addMaskPath(KoPointerEvent *event);
+    void addPoint(KoPointerEvent *event);
+    void healed();
 };
 
 

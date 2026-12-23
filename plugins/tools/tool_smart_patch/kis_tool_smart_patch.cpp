@@ -6,62 +6,84 @@
 
 #include "kis_tool_smart_patch.h"
 
-#include "QApplication"
-#include "QPainterPath"
+#include <QCoreApplication>
+#include <QPainterPath>
+#include <QPointer>
+
+#include <cmath>
+#include <functional>
 
 #include <klocalizedstring.h>
-#include <KoColor.h>
 #include <KisViewManager.h>
 #include "kis_canvas2.h"
 #include "kis_cursor.h"
+#include "kis_coordinates_converter.h"
 #include "kis_painter.h"
 #include "kis_paintop_preset.h"
+#include "kis_paintop_settings.h"
 
-#include "kundo2magicstring.h"
-#include "kundo2stack.h"
 #include "commands_new/kis_transaction_based_command.h"
 #include "kis_transaction.h"
-
-#include "kis_processing_applicator.h"
-#include "kis_datamanager.h"
-
-#include "KoColorSpaceRegistry.h"
-#include <kis_display_color_converter.h>
-#include <KisCursorOverrideLock.h>
-
-#include "kis_tool_smart_patch_options_widget.h"
-#include "libs/image/kis_paint_device_debug_utils.h"
+#include "kis_stroke_strategy_undo_command_based.h"
 
 #include "kis_paint_layer.h"
 #include "kis_algebra_2d.h"
 #include "kis_resources_snapshot.h"
 
-QRect patchImage(KisPaintDeviceSP imageDev, KisPaintDeviceSP maskDev, int radius, int accuracy, KisSelectionSP selection);
+#include "SkissaHeal.h"
 
-class KisToolSmartPatch::InpaintCommand : public KisTransactionBasedCommand {
+namespace
+{
+class HealCommand : public KisTransactionBasedCommand
+{
 public:
-    InpaintCommand( KisPaintDeviceSP maskDev, KisPaintDeviceSP imageDev, int accuracy, int patchRadius, KisSelectionSP selection) :
-        m_maskDev(maskDev), m_imageDev(imageDev), m_accuracy(accuracy), m_patchRadius(patchRadius), m_selection(selection) {}
+    HealCommand(KisPaintDeviceSP device, const QPolygonF &stroke, qreal width, KisSelectionSP selection)
+        : m_device(device), m_stroke(stroke), m_width(width), m_selection(selection) {}
 
-    KUndo2Command* paint() override {
-        KisTransaction transaction(m_imageDev);
-        patchImage(m_imageDev, m_maskDev, m_patchRadius, m_accuracy, m_selection);
+    KUndo2Command *paint() override
+    {
+        KisTransaction transaction(m_device);
+        SkissaHeal::heal(m_device, m_stroke, m_width, m_selection);
         return transaction.endAndTake();
     }
 
 private:
-    KisPaintDeviceSP m_maskDev, m_imageDev;
-    int m_accuracy, m_patchRadius;
+    KisPaintDeviceSP m_device;
+    QPolygonF m_stroke;
+    qreal m_width;
     KisSelectionSP m_selection;
 };
 
+/// Tells when what came before it in the stroke is done
+class HealedCommand : public KUndo2Command
+{
+public:
+    explicit HealedCommand(std::function<void()> done) : m_done(std::move(done)) {}
+    void redo() override { m_done(); }
+
+private:
+    std::function<void()> m_done;
+};
+}
+
 struct KisToolSmartPatch::Private {
-    KisPaintDeviceSP maskDev = nullptr;
-    KisPainter maskDevPainter;
-    float brushRadius = 50.; //initial default. actually read from ui.
-    KisToolSmartPatchOptionsWidget *optionsWidget = nullptr;
+    /// What the pen covered, in image pixels
+    struct Stroke {
+        QPolygonF points;
+        qreal width;
+    };
+    /// Lifted strokes stay marked until they are healed, the oldest first
+    QVector<Stroke> healing;
+    Stroke stroke;
+    qreal diameter = 50.;
     QRectF oldOutlineRect;
     QPainterPath brushOutline;
+
+    static QRectF rectOf(const QPolygonF &points, qreal width)
+    {
+        const qreal around = 0.5 * width + 2;
+        return points.boundingRect().adjusted(-around, -around, around, around);
+    }
 };
 
 
@@ -71,18 +93,10 @@ KisToolSmartPatch::KisToolSmartPatch(KoCanvasBase * canvas)
 {
     setSupportOutline(true);
     setObjectName("tool_SmartPatch");
-    m_d->maskDev = new KisPaintDevice(KoColorSpaceRegistry::instance()->rgb8());
-    m_d->maskDevPainter.begin( m_d->maskDev );
-
-    m_d->maskDevPainter.setPaintColor(KoColor(Qt::magenta, m_d->maskDev->colorSpace()));
-    m_d->maskDevPainter.setBackgroundColor(KoColor(Qt::white, m_d->maskDev->colorSpace()));
-    m_d->maskDevPainter.setFillStyle( KisPainter::FillStyleForegroundColor );
 }
 
 KisToolSmartPatch::~KisToolSmartPatch()
 {
-    m_d->optionsWidget = nullptr;
-    m_d->maskDevPainter.end();
 }
 
 void KisToolSmartPatch::activate(const QSet<KoShape*> &shapes)
@@ -92,6 +106,7 @@ void KisToolSmartPatch::activate(const QSet<KoShape*> &shapes)
 
 void KisToolSmartPatch::deactivate()
 {
+    m_d->stroke.points.clear();
     KisToolPaint::deactivate();
 }
 
@@ -112,17 +127,13 @@ void KisToolSmartPatch::deactivatePrimaryAction()
     KisToolPaint::deactivatePrimaryAction();
 }
 
-void KisToolSmartPatch::addMaskPath( KoPointerEvent *event )
+void KisToolSmartPatch::addPoint(KoPointerEvent *event)
 {
-    KisCanvas2 *canvas2 = dynamic_cast<KisCanvas2 *>(canvas());
-    KIS_ASSERT(canvas2);
-    const KisCoordinatesConverter *converter = canvas2->coordinatesConverter();
-
-    QPointF imagePos = currentImage()->documentToPixel(event->point);
-    QPainterPath currentBrushOutline = brushOutline().translated(KisAlgebra2D::alignForZoom(imagePos, converter->effectivePhysicalZoom()));
-    m_d->maskDevPainter.fillPainterPath(currentBrushOutline);
-
-    canvas()->updateCanvas(currentImage()->pixelToDocument(m_d->maskDev->exactBounds()));
+    const QPointF at = currentImage()->documentToPixel(event->point);
+    QPolygonF &points = m_d->stroke.points;
+    if (!points.isEmpty() && QLineF(points.last(), at).length() < qMax(1.0, m_d->stroke.width / 16)) return;
+    points << at;
+    canvas()->updateCanvas(currentImage()->pixelToDocument(Private::rectOf(points.mid(points.size() - 2), m_d->stroke.width)));
 }
 
 void KisToolSmartPatch::beginPrimaryAction(KoPointerEvent *event)
@@ -138,7 +149,8 @@ void KisToolSmartPatch::beginPrimaryAction(KoPointerEvent *event)
         return;
     }
 
-    addMaskPath(event);
+    m_d->stroke = {QPolygonF(), m_d->diameter};
+    addPoint(event);
     setMode(KisTool::PAINT_MODE);
     KisToolPaint::beginPrimaryAction(event);
 }
@@ -146,49 +158,48 @@ void KisToolSmartPatch::beginPrimaryAction(KoPointerEvent *event)
 void KisToolSmartPatch::continuePrimaryAction(KoPointerEvent *event)
 {
     CHECK_MODE_SANITY_OR_RETURN(KisTool::PAINT_MODE);
-    addMaskPath(event);
+    addPoint(event);
     KisToolPaint::continuePrimaryAction(event);
 }
 
 void KisToolSmartPatch::endPrimaryAction(KoPointerEvent *event)
 {
     CHECK_MODE_SANITY_OR_RETURN(KisTool::PAINT_MODE);
-    addMaskPath(event);
+    addPoint(event);
     KisToolPaint::endPrimaryAction(event);
     setMode(KisTool::HOVER_MODE);
 
-    KisCursorOverrideLock cursorLock(KisCursor::waitCursor());
+    KisImageSP image = this->image();
+    KisNodeSP node = currentNode();
+    const Private::Stroke stroke = m_d->stroke;
+    m_d->stroke.points.clear();
+    if (!image || !node || !node->paintDevice() || stroke.points.isEmpty()) return;
+    m_d->healing << stroke;
 
-    int accuracy = 50; //default accuracy - middle value
-    int patchRadius = 4; //default radius, which works well for most cases tested
+    KisResourcesSnapshotSP resources = new KisResourcesSnapshot(image, node, canvas()->resourceManager());
+    KisStrokeId id = image->startStroke(new KisStrokeStrategyUndoCommandBased(kundo2_i18n("Heal"), false, image.data()));
+    image->addJob(id, new KisStrokeStrategyUndoCommandBased::Data(
+                          KUndo2CommandSP(new HealCommand(node->paintDevice(), stroke.points, stroke.width, resources->activeSelection())),
+                          false, KisStrokeJobData::SEQUENTIAL, KisStrokeJobData::EXCLUSIVE));
+    // the mark goes when the picture under it is whole
+    QPointer<KisToolSmartPatch> tool(this);
+    image->addJob(id, new KisStrokeStrategyUndoCommandBased::Data(
+                          KUndo2CommandSP(new HealedCommand([tool]() {
+                              QMetaObject::invokeMethod(qApp, [tool]() { if (tool) tool->healed(); }, Qt::QueuedConnection);
+                          })), false, KisStrokeJobData::SEQUENTIAL, KisStrokeJobData::NORMAL, false));
+    image->endStroke(id);
+}
 
-    if (m_d->optionsWidget) {
-        accuracy = m_d->optionsWidget->getAccuracy();
-        patchRadius = m_d->optionsWidget->getPatchRadius();
-    }
-
-    KisResourcesSnapshotSP resources =
-        new KisResourcesSnapshot(image(), currentNode(), this->canvas()->resourceManager());
-
-    KisProcessingApplicator applicator( image(), currentNode(), KisProcessingApplicator::NONE, KisImageSignalVector(),
-                                        kundo2_i18n("Smart Patch"));
-
-    //actual inpaint operation. filling in areas masked by user
-    applicator.applyCommand( new InpaintCommand( KisPainter::convertToAlphaAsAlpha(m_d->maskDev),
-                                                 currentNode()->paintDevice(),
-                                                 accuracy, patchRadius,
-                                                 resources->activeSelection()),
-                             KisStrokeJobData::BARRIER, KisStrokeJobData::EXCLUSIVE );
-
-    applicator.end();
-    image()->waitForDone();
-
-    m_d->maskDev->clear();
+void KisToolSmartPatch::healed()
+{
+    if (m_d->healing.isEmpty()) return;
+    const Private::Stroke stroke = m_d->healing.takeFirst();
+    if (canvas() && currentImage()) canvas()->updateCanvas(currentImage()->pixelToDocument(Private::rectOf(stroke.points, stroke.width)));
 }
 
 QPainterPath KisToolSmartPatch::brushOutline( void )
 {
-    const qreal diameter = m_d->brushRadius;
+    const qreal diameter = m_d->diameter;
     QPainterPath outline;
     outline.addEllipse(QPointF(0,0), -0.5 * diameter, -0.5 * diameter );
     return outline;
@@ -215,7 +226,7 @@ void KisToolSmartPatch::requestUpdateOutline(const QPointF &outlineDocPoint, con
     if( event )
         lastDocPoint=outlineDocPoint;
 
-    m_d->brushRadius = currentPaintOpPreset()->settings()->paintOpSize();
+    m_d->diameter = currentPaintOpPreset()->settings()->paintOpSize();
     m_d->brushOutline = getBrushOutlinePath(lastDocPoint, event);
 
     QRectF outlinePixelRect = m_d->brushOutline.boundingRect();
@@ -254,25 +265,19 @@ void KisToolSmartPatch::paint(QPainter &painter, const KoViewConverter &converte
     paintToolOutline(&painter, path);
     painter.restore();
 
+    // one path for the whole stroke: where it crosses itself it is no darker
     painter.save();
-    painter.setBrush(Qt::magenta);
-    KisCanvas2 * kiscanvas = dynamic_cast<KisCanvas2*>(canvas());
-    QImage img = kiscanvas->displayColorConverter()->convertImageToDisplayColorSpace(m_d->maskDev);
-    if( !img.size().isEmpty() ){
-
-        painter.drawImage(pixelToView(m_d->maskDev->exactBounds()), img);
-    }
+    painter.setRenderHint(QPainter::Antialiasing);
+    auto mark = [&](const Private::Stroke &stroke) {
+        if (stroke.points.isEmpty()) return;
+        const QPointF width = pixelToView(QPointF(stroke.width, 0)) - pixelToView(QPointF());
+        painter.setPen(QPen(QColor(255, 0, 170, 110), std::hypot(width.x(), width.y()), Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        QPolygonF points;
+        for (const QPointF &point : stroke.points) points << pixelToView(point);
+        if (points.size() == 1) painter.drawPoint(points.first());
+        else painter.drawPolyline(points);
+    };
+    for (const Private::Stroke &stroke : qAsConst(m_d->healing)) mark(stroke);
+    mark(m_d->stroke);
     painter.restore();
 }
-
-QWidget * KisToolSmartPatch::createOptionWidget()
-{
-    KisCanvas2 * kiscanvas = dynamic_cast<KisCanvas2*>(canvas());
-    KIS_ASSERT(kiscanvas);
-
-    m_d->optionsWidget = new KisToolSmartPatchOptionsWidget(kiscanvas->viewManager()->canvasResourceProvider(), 0);
-    m_d->optionsWidget->setObjectName(toolId() + "option widget");
-
-    return m_d->optionsWidget;
-}
-
