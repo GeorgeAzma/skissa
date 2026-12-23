@@ -4,7 +4,7 @@ Only what is still open, grouped by area; finished items live in git history and
 
 ## Owner's list, Dec 24 (next; work top to bottom)
 
-- [ ] Color selector: swatches and some icons "look overloaded, I would want it to feel nice". Ideally only the selector shows most of the time, usually 1:1, stretched if the panel is tall; swatches "should earn their place and be in expected place, and only if user wants them, most useful things can stay". Start from what is reached for while painting; the rest comes when asked for. Show the owner a capture of the result.
+- Color selector (Dec 24): only the picker and one bar of the color now and the last one; codes, eyedropper and the rest come with the pointer on the bar. The owner to say how it feels.
 - [ ] Groups: snapping, animation, dragging and customizing "work very well and are fundamental and minimal while feeling very good. it should join nicely like lego pieces and place widgets in an expected visually nice way". Go through every join (group to group, to a panel, to a side; items in, out and between) and fix what doesn't feel so (`groups-plan.md`).
 - References: a real mouse drag of a file onto the panel is untested (the drop itself is, by a sent event).
 - [ ] "you know how we have blending brush, eraser brush and regular brush? should they be just one brush? or should they be some kind of customizable subgroup or something like in CSP? I want a system that is most convenient and minimal." A design question: answer with a proposal first (`tools-plan.md`), build on the owner's yes.

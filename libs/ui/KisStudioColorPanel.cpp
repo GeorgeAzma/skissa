@@ -382,7 +382,12 @@ public:
         setProperty("ownLongPress", true);
     }
 
-    QSize sizeHint() const override { return QSize(240, 240); }
+    /// Asks for the height that makes its shape as tall as it is wide
+    bool squared {false};
+    /// How far the knobs reach past the edges
+    static constexpr int knobRoom = KisModernStyle::space2 + 1;
+
+    QSize sizeHint() const override { return QSize(240, squared && width() >= minimumWidth() ? qMax(minimumHeight(), heightFor(width())) : 240); }
 
     /// The height that leaves no room around the shape at \p width
     int heightFor(int width) const
@@ -398,6 +403,7 @@ public:
         m_shape = shape;
         m_hues = QImage();
         m_plane = QImage();
+        if (squared) updateGeometry();
         update();
     }
 
@@ -438,6 +444,7 @@ protected:
     void resizeEvent(QResizeEvent *event) override
     {
         QWidget::resizeEvent(event);
+        if (squared && event->oldSize().width() != width()) updateGeometry();
         m_hues = QImage();
         m_plane = QImage();
     }
@@ -464,8 +471,6 @@ protected:
 private:
     enum Part { None, Hues, Shape };
     static constexpr qreal stripWidth = 18;
-    /// How far the knobs reach past the edges
-    static constexpr qreal knobRoom = KisModernStyle::space2 + 1;
 
     QPointF center() const { return QRectF(rect()).center(); }
     qreal outerRadius() const { return qMin(width(), height()) / 2.0 - 1; }
@@ -785,13 +790,6 @@ public:
         update();
     }
 
-    /// Its colors as parts of one swatch: a small difference shows best where two colors touch
-    void setJoined()
-    {
-        m_joined = true;
-        update();
-    }
-
 protected:
     void paintEvent(QPaintEvent *) override
     {
@@ -799,16 +797,6 @@ protected:
         painter.setRenderHint(QPainter::Antialiasing, true);
         QColor border = palette().color(QPalette::WindowText);
         border.setAlphaF(0.18);
-        if (m_joined && shownCount() > 0) {
-            const QPainterPath whole = KisModernStyle::squircle(QRectF(0, 0, chipRect(shownCount() - 1).right(), m_chip).adjusted(0.5, 0.5, -0.5, -0.5), KisModernStyle::cornerRadius);
-            for (int i = 0; i < shownCount(); i++) {
-                QPainterPath part;
-                part.addRect(chipRect(i));
-                painter.fillPath(whole.intersected(part), m_colors[i]);
-            }
-            painter.strokePath(whole, QPen(border, 1));
-            return;
-        }
         painter.setPen(QPen(border, 1));
         for (int i = 0; i < shownCount(); i++) {
             painter.setBrush(m_colors[i]);
@@ -849,12 +837,10 @@ private:
     int m_pressed {-1};
     QPoint m_pressAt;
 
-    int gap() const { return m_joined ? 0 : KisModernStyle::space1; }
+    int gap() const { return KisModernStyle::space1; }
     QRectF chipRect(int i) const { return QRectF(i * (m_chip + gap()), 0, m_chip, m_chip); }
     /// How many chips fit
     int shownCount() const { return qMin(int(m_colors.size()), (width() + gap()) / (m_chip + gap())); }
-
-    bool m_joined {false};
 
     int m_chip;
     QVector<QColor> m_colors;
@@ -1076,6 +1062,8 @@ class HexField : public QLineEdit
 public:
     /// The color written as each format copies it, in ColorFormat order
     std::function<QStringList()> written;
+    /// Where it is given its room by what it lies on, not by its text
+    bool fitted {true};
 
     explicit HexField(QWidget *parent) : QLineEdit(parent)
     {
@@ -1163,6 +1151,7 @@ private:
     /// As wide as a hex code in its font
     void fit()
     {
+        if (!fitted) return;
         setFixedWidth(qMax(64, fontMetrics().horizontalAdvance(QStringLiteral("DDDDDD")) + 2 * KisModernStyle::space2));
     }
 
@@ -1186,6 +1175,198 @@ private:
 private:
     /// The text when the field took the keys, put back by Esc
     QString m_before;
+};
+
+/**
+ * The color now and the one before, side by side under the picker as one bar: a small difference shows best where two
+ * colors touch. A press on the one before goes back to it; either is dragged onto the canvas. Under the pointer it
+ * also has the color written out (a double click types another), the eyedropper and what else the panel can show.
+ */
+class NowBar : public QWidget
+{
+public:
+    std::function<void()> back;
+    std::function<void()> sample;
+    std::function<void(const QPoint &globalPos)> menu;
+
+    NowBar(HexField *hex, QWidget *parent) : QWidget(parent), m_hex(hex)
+    {
+        setFixedHeight(22);
+        setMouseTracking(true);
+        KisPopupCloser::markDragSource(this);
+        hex->setParent(this);
+        hex->fitted = false;
+        hex->setMinimumWidth(0);
+        hex->setMaximumWidth(QWIDGETSIZE_MAX);
+        hex->hide();
+        hex->installEventFilter(this);
+    }
+
+    void setColors(const QColor &now, const QColor &before)
+    {
+        m_now = now;
+        m_before = before;
+        update();
+    }
+
+protected:
+    bool eventFilter(QObject *watched, QEvent *event) override
+    {
+        if (watched == m_hex && event->type() == QEvent::FocusOut
+            && static_cast<QFocusEvent *>(event)->reason() != Qt::PopupFocusReason) {
+            // once what was typed is taken
+            QMetaObject::invokeMethod(m_hex, "hide", Qt::QueuedConnection);
+        }
+        return QWidget::eventFilter(watched, event);
+    }
+
+    bool event(QEvent *event) override
+    {
+        if (event->type() == QEvent::ToolTip) {
+            const QPoint pos = static_cast<QHelpEvent *>(event)->pos();
+            const Part part = partAt(pos);
+            const QString tip = part == Sample ? i18nc("@info:tooltip", "Sample a color")
+                : part == Before ? i18nc("@info:tooltip the color painted with before the current one", "Last color")
+                                 : QString();
+            if (tip.isEmpty()) QToolTip::hideText();
+            else QToolTip::showText(static_cast<QHelpEvent *>(event)->globalPos(), tip, this);
+            return true;
+        }
+        return QWidget::event(event);
+    }
+
+    void resizeEvent(QResizeEvent *) override { m_hex->setGeometry(partRect(Now)); }
+
+    void enterEvent(QEvent *) override { update(); }
+
+    void leaveEvent(QEvent *) override
+    {
+        m_hover = None;
+        update();
+    }
+
+    void paintEvent(QPaintEvent *) override
+    {
+        QPainter painter(this);
+        painter.setRenderHint(QPainter::Antialiasing, true);
+        const QPainterPath whole = KisModernStyle::squircle(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), KisModernStyle::tileRadius);
+        painter.save();
+        painter.setClipRect(QRect(0, 0, width() / 2, height()));
+        painter.fillPath(whole, m_hex->isVisible() ? palette().color(QPalette::Window) : m_now);
+        painter.setClipRect(QRect(width() / 2, 0, width() - width() / 2, height()));
+        painter.fillPath(whole, m_before);
+        painter.restore();
+        QColor border = palette().color(QPalette::WindowText);
+        border.setAlphaF(0.18);
+        painter.strokePath(whole, QPen(border, 1));
+        if (!underMouse()) return;
+        if (!m_hex->isVisible()) {
+            painter.setPen(inkOn(m_now, 0.75));
+            painter.drawText(partRect(Now), Qt::AlignCenter, m_now.name().mid(1).toUpper());
+        }
+        const QRect sampleRect = partRect(Sample);
+        const qreal dpr = devicePixelRatioF();
+        QPixmap dropper = KisIconUtils::loadIcon(QStringLiteral("studio_sampler")).pixmap(QSize(16, 16) * dpr);
+        {
+            QPainter tint(&dropper);
+            tint.setCompositionMode(QPainter::CompositionMode_SourceIn);
+            tint.fillRect(QRect(QPoint(), dropper.size()), inkOn(m_before, m_hover == Sample ? 1.0 : 0.65));
+        }
+        painter.drawPixmap(QRectF(sampleRect.center() - QPoint(7, 7), QSizeF(16, 16)), dropper, QRectF(dropper.rect()));
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(inkOn(m_before, m_hover == More ? 1.0 : 0.65));
+        const QPointF middle = QRectF(partRect(More)).center();
+        for (int i = -1; i <= 1; i++) painter.drawEllipse(middle + QPointF(i * 5, 0), 1.4, 1.4);
+    }
+
+    void mousePressEvent(QMouseEvent *event) override
+    {
+        m_pressed = event->button() == Qt::LeftButton ? partAt(event->pos()) : None;
+        m_pressAt = event->pos();
+    }
+
+    void mouseMoveEvent(QMouseEvent *event) override
+    {
+        const Part part = partAt(event->pos());
+        if (part != m_hover) {
+            m_hover = part;
+            update();
+        }
+        if (m_pressed == None || (event->pos() - m_pressAt).manhattanLength() < KisModernStyle::dragDistance(event)) return;
+        const Part dragged = m_pressed;
+        m_pressed = None;
+        KisColorDrop::startDrag(this, dragged == Now ? m_now : m_before);
+    }
+
+    void mouseReleaseEvent(QMouseEvent *event) override
+    {
+        const Part part = m_pressed;
+        m_pressed = None;
+        if (part == None || part != partAt(event->pos())) return;
+        if (part == Before && back) back();
+        else if (part == Sample && sample) sample();
+        else if (part == More && menu) menu(mapToGlobal(QPoint(partRect(More).left(), height())));
+    }
+
+    void mouseDoubleClickEvent(QMouseEvent *event) override
+    {
+        if (event->button() != Qt::LeftButton || partAt(event->pos()) != Now) {
+            // a quick second press on the one before goes back again
+            mousePressEvent(event);
+            return;
+        }
+        m_pressed = None;
+        m_hex->show();
+        m_hex->raise();
+        m_hex->setFocus(Qt::MouseFocusReason);
+        m_hex->selectAll();
+        update();
+    }
+
+    void contextMenuEvent(QContextMenuEvent *event) override
+    {
+        if (menu) menu(event->globalPos());
+    }
+
+private:
+    enum Part { None, Now, Before, Sample, More };
+
+    QRect partRect(Part part) const
+    {
+        const int half = width() / 2;
+        const int button = height() + KisModernStyle::hairline;
+        switch (part) {
+        case Now: return QRect(0, 0, half, height());
+        case Before: return QRect(half, 0, width() - half, height());
+        case Sample: return QRect(width() - 2 * button - KisModernStyle::hairline, 0, button, height());
+        case More: return QRect(width() - button - KisModernStyle::hairline, 0, button, height());
+        case None: break;
+        }
+        return QRect();
+    }
+
+    Part partAt(const QPoint &pos) const
+    {
+        for (Part part : {More, Sample, Now, Before}) {
+            if (partRect(part).contains(pos)) return part;
+        }
+        return None;
+    }
+
+    /// Black or white, whichever reads on \p color
+    static QColor inkOn(const QColor &color, qreal alpha)
+    {
+        QColor ink = oklchFromRgb(color).l > 0.62 ? Qt::black : Qt::white;
+        ink.setAlphaF(alpha);
+        return ink;
+    }
+
+    HexField *m_hex;
+    QColor m_now;
+    QColor m_before;
+    Part m_hover {None};
+    Part m_pressed {None};
+    QPoint m_pressAt;
 };
 
 /**
@@ -1445,7 +1626,7 @@ struct KisStudioColorPanel::Private
     QList<QMetaObject::Connection> canvasConnections;
 
     ColorPicker *picker {nullptr};
-    Swatches *currentRow {nullptr};
+    NowBar *nowBar {nullptr};
     Swatches *recentRow {nullptr};
     KisStudioGradientStrip *gradient {nullptr};
     /// The strip's own edit going to the canvas, not to be shown back to it
@@ -1454,7 +1635,6 @@ struct KisStudioColorPanel::Private
     IntensityChip *intensityChip {nullptr};
     /// Stops brighter than white the color is painted, in images that can hold it
     qreal intensity {0.0};
-    QToolButton *styleButton {nullptr};
     QMap<HueLayout, QAction *> layoutActions;
     QMap<PickerShape, QAction *> shapeActions;
     QAction *keepAction {nullptr};
@@ -1525,7 +1705,7 @@ struct KisStudioColorPanel::Private
         picker->setStyle(layout, shape);
         if (shape == PickerShape::Oklch) picker->setOklch(color, current);
         else picker->setHsv(hsvHue, hsvS, hsvV, current);
-        currentRow->setColors({current, previous ? previous->toQColor() : current});
+        nowBar->setColors(current, previous ? previous->toQColor() : current);
         hex->setText(current.name().mid(1).toUpper());
     }
 
@@ -1697,7 +1877,6 @@ struct KisStudioColorPanel::Private
         layout = pickedLayout;
         shape = pickedShape;
         // each choice pictured as it would look with the other
-        styleButton->setIcon(pickerIcon(layout, shape));
         for (auto it = layoutActions.cbegin(); it != layoutActions.cend(); ++it) {
             it.value()->setIcon(pickerIcon(it.key(), shape));
             it.value()->setChecked(it.key() == layout);
@@ -1743,25 +1922,22 @@ KisStudioColorPanel::KisStudioColorPanel()
     layout->setSpacing(KisModernStyle::space1);
 
     d->picker = new ColorPicker(contents);
+    d->picker->squared = true;
     layout->addWidget(d->picker, 1);
 
     auto *row = new QHBoxLayout();
     row->setSpacing(KisModernStyle::space2);
-    row->setContentsMargins(KisModernStyle::space1, 0, KisModernStyle::space1, 0);
-    d->currentRow = new Swatches(22, contents);
-    d->currentRow->setJoined();
-    d->currentRow->setFixedWidth(22 * 2);
-    d->currentRow->setToolTip(i18nc("@info:tooltip", "Current color, and the last one painted with"));
-    row->addWidget(d->currentRow);
-    d->recentRow = new Swatches(16, contents);
-    d->recentRow->setToolTip(i18nc("@info:tooltip", "Colors in this image"));
-    row->addWidget(d->recentRow, 1, Qt::AlignVCenter);
-    d->styleButton = new QToolButton(contents);
-    d->styleButton->setAutoRaise(true);
-    d->styleButton->setFocusPolicy(Qt::NoFocus);
-    d->styleButton->setIconSize(QSize(20, 20));
-    d->styleButton->setToolTip(i18nc("@info:tooltip", "Picker style"));
-    auto *styles = new QMenu(d->styleButton);
+    // as wide as the shape and its hues
+    row->setContentsMargins(ColorPicker::knobRoom, 0, ColorPicker::knobRoom, 0);
+    d->hex = new HexField(contents);
+    d->hex->setFrame(false);
+    d->hex->setAlignment(Qt::AlignCenter);
+    d->hex->written = [this]() { return d->written(); };
+    d->nowBar = new NowBar(d->hex, contents);
+    row->addWidget(d->nowBar, 1);
+    auto *styles = new QMenu(contents);
+    QMenu *copyMenu = styles->addMenu(i18nc("@title:menu copying the color in another format", "Copy as"));
+    styles->addSeparator();
     // Krita hides menu icons, but these are what tells the pickers apart
     auto addChoice = [styles](QActionGroup *group, const QString &text) {
         QAction *action = styles->addAction(text);
@@ -1806,26 +1982,22 @@ KisStudioColorPanel::KisStudioColorPanel()
         d->keepLightness = on;
         KisConfig(false).writeEntry("StudioColorKeepLightness", on);
     });
-    // opened by a click, without a menu button's arrow (a click while it is open closes it: KisPopupCloser::installToggle)
-    connect(d->styleButton, &QToolButton::clicked, this, [this, styles]() {
-        styles->popup(d->styleButton->mapToGlobal(QPoint(0, d->styleButton->height())));
-    });
-    row->addWidget(d->styleButton);
-    // the eyedropper: the color sampler tool, whose action carries its key; Alt on the canvas samples too
-    auto *sampler = new QToolButton(contents);
-    sampler->setAutoRaise(true);
-    sampler->setFocusPolicy(Qt::NoFocus);
-    sampler->setIconSize(QSize(20, 20));
-    sampler->setIcon(KisIconUtils::loadIcon(QStringLiteral("studio_sampler")));
-    auto samplerAction = []() -> QAction * {
-        KisMainWindow *window = KisPart::instance()->currentMainwindow();
-        return window ? window->actionCollection()->action(QStringLiteral("KritaSelected/KisToolColorSampler")) : nullptr;
+    auto openMenu = [this, styles, copyMenu](const QPoint &globalPos) {
+        copyMenu->clear();
+        Q_FOREACH (const QString &text, d->written()) {
+            copyMenu->addAction(text, copyMenu, [text]() { QApplication::clipboard()->setText(text); });
+        }
+        styles->popup(globalPos);
     };
-    sampler->setToolTip(i18nc("@info:tooltip", "Sample a color"));
-    connect(sampler, &QToolButton::clicked, this, [samplerAction]() {
-        if (QAction *action = samplerAction()) action->trigger();
-    });
-    row->addWidget(sampler);
+    d->nowBar->menu = openMenu;
+    d->picker->setContextMenuPolicy(Qt::CustomContextMenu);
+    connect(d->picker, &QWidget::customContextMenuRequested, this, [this, openMenu](const QPoint &pos) { openMenu(d->picker->mapToGlobal(pos)); });
+    // the eyedropper: the color sampler tool, whose action carries its key; Alt on the canvas samples too
+    d->nowBar->sample = []() {
+        KisMainWindow *window = KisPart::instance()->currentMainwindow();
+        QAction *action = window ? window->actionCollection()->action(QStringLiteral("KritaSelected/KisToolColorSampler")) : nullptr;
+        if (action) action->trigger();
+    };
     d->intensityChip = new IntensityChip(contents);
     d->intensityChip->hide();
     d->intensityChip->started = [this]() { d->remember(); };
@@ -1837,13 +2009,28 @@ KisStudioColorPanel::KisStudioColorPanel()
     connect(KisSettingsRegistry::instance(), &KisSettingsRegistry::valueChanged, this, [this](const QString &id) {
         if (id == QLatin1String("StudioColorIntensity")) d->updateIntensityShown();
     });
-    d->hex = new HexField(contents);
-    d->hex->setFrame(false);
-    d->hex->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
-    d->hex->setToolTip(i18nc("@info:tooltip", "Type a hex code, or rgb(…), oklch(…), hsv(…)"));
-    d->hex->written = [this]() { return d->written(); };
-    row->addWidget(d->hex);
     layout->addLayout(row);
+
+    {
+        // the image's colors, shown when chosen: a palette below has a row of its own
+        auto *recentLine = new QWidget(contents);
+        auto *recentLayout = new QHBoxLayout(recentLine);
+        recentLayout->setContentsMargins(ColorPicker::knobRoom, KisModernStyle::space1, ColorPicker::knobRoom, 0);
+        d->recentRow = new Swatches(16, recentLine);
+        d->recentRow->setToolTip(i18nc("@info:tooltip", "Colors in this image"));
+        recentLayout->addWidget(d->recentRow);
+        layout->addWidget(recentLine);
+        const bool shown = KisConfig(true).readEntry<bool>("StudioColorRecent", false);
+        recentLine->setVisible(shown);
+        styles->addSeparator();
+        QAction *recentAction = styles->addAction(i18nc("@item:inmenu color panel, the colors painted with in this image", "Colors in this image"));
+        recentAction->setCheckable(true);
+        recentAction->setChecked(shown);
+        connect(recentAction, &QAction::toggled, recentLine, [recentLine](bool on) {
+            recentLine->setVisible(on);
+            KisConfig(false).writeEntry("StudioColorRecent", on);
+        });
+    }
 
     // the gradient, out where the colors are, edited in place
     d->gradient = new KisStudioGradientStrip(contents);
@@ -1893,7 +2080,6 @@ KisStudioColorPanel::KisStudioColorPanel()
         layout->addWidget(gradientLine);
         const bool shown = KisConfig(true).readEntry<bool>("StudioColorGradient", false);
         gradientLine->setVisible(shown);
-        styles->addSeparator();
         QAction *gradientAction = styles->addAction(i18nc("@item:inmenu color picker, the gradient strip", "Gradient"));
         gradientAction->setCheckable(true);
         gradientAction->setChecked(shown);
@@ -1984,9 +2170,9 @@ KisStudioColorPanel::KisStudioColorPanel()
         d->heldLightness = oklchFromRgb(rgb).l;
         d->pickColor(rgb);
     };
-    d->currentRow->picked = [this](int index) {
-        // picking the previous color swaps the two, so a second click goes back
-        if (index != 1 || !d->previous) return;
+    d->nowBar->back = [this]() {
+        // the two swap, so a second click goes back
+        if (!d->previous) return;
         const KoColor back = *d->previous;
         const KoColor left = d->currentColor;
         d->setColor(back);
