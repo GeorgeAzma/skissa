@@ -8,6 +8,7 @@
 #include "KisStudioCommandPreview.h"
 #include "KisStudioLayout_p.h"
 #include "KisStudioTimelineHolder.h"
+#include "KisStudioUndoPlace.h"
 
 #include <kis_action_registry.h>
 #include <kis_selection.h>
@@ -649,6 +650,17 @@ void KisStudioLayout::enter()
             shown();
         });
         connect(viewManager->nodeManager(), &KisNodeManager::sigNodeActivated, clip, shown);
+        // a layer picked whose paint is all out of sight: an arrow to it, once stepping through layers rests
+        auto *place = new QTimer(clip);
+        place->setSingleShot(true);
+        place->setInterval(200);
+        connect(viewManager->nodeManager(), &KisNodeManager::sigNodeActivated, place, qOverload<>(&QTimer::start));
+        connect(place, &QTimer::timeout, this, [this, view]() {
+            KisNodeSP node = view ? view->activeNode() : KisNodeSP();
+            KisView *shownView = d->active && d->mainWindow ? d->mainWindow->activeView() : nullptr;
+            if (!node || !shownView || !node->inherits("KisPaintLayer") || !node->visible(true) || !node->paintDevice()) return;
+            KisStudioUndoPlace::point(shownView, node->paintDevice()->extent());
+        });
         // the layer's switch changed elsewhere (the layer panel, an undo)
         auto watched = QSharedPointer<QMetaObject::Connection>::create();
         connect(viewManager, &KisViewManager::viewChanged, clip, [view, shown, watched]() {

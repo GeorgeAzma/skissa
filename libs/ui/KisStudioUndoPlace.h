@@ -9,7 +9,7 @@
 class KisView;
 
 /**
- * An undo or redo that changes only what is out of sight points at it: an arrow at the edge of the canvas, a press on
+ * What was just changed or picked but lies out of sight is pointed at: an arrow at the edge of the canvas, a press on
  * it going there.
  */
 namespace KisStudioUndoPlace
@@ -17,6 +17,9 @@ namespace KisStudioUndoPlace
 
 /// Call just before \p view's document takes a step back or forth
 void watch(KisView *view);
+
+/// Points at \p rect of \p view's image if it is out of sight; if not, an arrow still up goes
+void point(KisView *view, const QRect &rect);
 
 }
 

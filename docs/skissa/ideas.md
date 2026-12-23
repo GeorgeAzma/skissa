@@ -25,7 +25,7 @@ The owner asked for a look at everything with full freedom. The large shapes (gr
 1. **One way to sort brushes.** Tags, item colors, rail pins, curation and replaced originals all answer "where is my brush?". Keep two: a tag (a brush can be in several) and a pin (at hand now). A color belongs to a tag, so its brushes carry it, and coloring one brush is making it a tag of its own. Hidden brushes are a tag nobody shows. Colors given so far become tags, so nothing is lost.
 2. **Blend modes by what light does.** Three short rows of pictures: darker (Multiply, Darken, Color burn), lighter (Screen, Add, Glow dodge), and both or color (Overlay, Soft light, Color, Hue). Normal stands alone above. The rest are found by typing. Pointing already shows each on the picture, so a slide along a row compares them.
 3. **Names only where a picture doesn't say it.** The palette's name over its colors, "Background" beside a white sheet: quiet until pointed at, unless the artist typed the name.
-4. **One arrow for "it's over there".** What undo's arrow does fits every "out of sight": the current layer's paint when it lies off the view, a selection scrolled away, a guide just made. One arrow, one press, never a message.
+4. **One arrow for "it's over there".** Built for undo and for the paint of a layer picked (`tools.md`). It fits every "out of sight": a selection scrolled away, a guide just made. One arrow, one press, never a message.
 
 ## Looked at and left
 

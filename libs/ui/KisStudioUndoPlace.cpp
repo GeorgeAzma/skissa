@@ -164,18 +164,7 @@ public:
 private:
     void show()
     {
-        KisCanvas2 *canvas = m_view->canvasBase();
-        if (!canvas || !m_view->image() || !m_view->isVisible()) return;
-        const QRect changed = m_rect & m_view->image()->bounds();
-        const KisCoordinatesConverter *converter = canvas->coordinatesConverter();
-        const QRectF there = converter->imageToWidget(QRectF(changed));
-        const QRectF seen = there & converter->unobscuredWidgetRect();
-        const bool hidden = !changed.isEmpty() && (seen.width() < qMin(glimpse, there.width()) || seen.height() < qMin(glimpse, there.height()));
-        if (hidden && !canvas->wrapAroundViewingMode()) {
-            if (Arrow *arrow = arrowOf(m_view, true)) arrow->point(m_view, changed);
-        } else if (Arrow *arrow = arrowOf(m_view, false)) {
-            if (arrow->isVisible()) KisStudioMotion::hideFaded(arrow);
-        }
+        KisStudioUndoPlace::point(m_view, m_rect);
     }
 
     KisView *m_view;
@@ -192,4 +181,20 @@ void KisStudioUndoPlace::watch(KisView *view)
     auto *watch = static_cast<Watch *>(view->findChild<QObject *>(QStringLiteral("studioUndoWatch"), Qt::FindDirectChildrenOnly));
     if (!watch) watch = new Watch(view);
     watch->begin();
+}
+
+void KisStudioUndoPlace::point(KisView *view, const QRect &rect)
+{
+    KisCanvas2 *canvas = view ? view->canvasBase() : nullptr;
+    if (!canvas || !view->image() || !view->isVisible()) return;
+    const QRect there = rect & view->image()->bounds();
+    const KisCoordinatesConverter *converter = canvas->coordinatesConverter();
+    const QRectF shown = converter->imageToWidget(QRectF(there));
+    const QRectF seen = shown & converter->unobscuredWidgetRect();
+    const bool hidden = !there.isEmpty() && (seen.width() < qMin(glimpse, shown.width()) || seen.height() < qMin(glimpse, shown.height()));
+    if (hidden && !canvas->wrapAroundViewingMode()) {
+        if (Arrow *arrow = arrowOf(view, true)) arrow->point(view, there);
+    } else if (Arrow *arrow = arrowOf(view, false)) {
+        if (arrow->isVisible()) KisStudioMotion::hideFaded(arrow);
+    }
 }
