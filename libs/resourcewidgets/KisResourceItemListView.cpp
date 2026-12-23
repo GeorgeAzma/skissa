@@ -135,6 +135,11 @@ void KisResourceItemListView::setItemSize(QSize size)
 
     switch (m_d->viewMode) {
     case ListViewMode::IconGrid: {
+        // squares are fitted to the width; cells of another shape are sized by their owner
+        if (size.width() == size.height()) {
+            fillWidth();
+            break;
+        }
         setGridSize(size);
         setIconSize(size);
         break;
@@ -151,6 +156,39 @@ void KisResourceItemListView::setItemSize(QSize size)
         break;
     }
     }
+}
+
+int KisResourceItemListView::columnsFor(int length) const
+{
+    return qMax(1, qRound(qreal(width() - 2 * frameWidth()) / qMax(1, length)));
+}
+
+void KisResourceItemListView::fillWidth()
+{
+    const QSize size = m_d->requestedItemSize;
+    const int columns = columnsFor(size.width());
+    const int all = width() - 2 * frameWidth();
+    // told from the items, not from the scroll bar shown: it comes and goes with the size chosen here
+    const int rows = model() ? (model()->rowCount(rootIndex()) + columns - 1) / columns : 0;
+    const bool scrolls = rows * (all / columns) > viewport()->height();
+    const int room = all - (scrolls ? style()->pixelMetric(QStyle::PM_ScrollBarExtent, nullptr, this) : 0);
+    // a little short of the whole width: a row of cells filling it exactly wraps
+    const int side = qMax(8, (room - 1) / columns);
+    const QSize cell(side, side);
+    if (gridSize() != cell) setGridSize(cell);
+    if (iconSize() != cell) setIconSize(cell);
+}
+
+int KisResourceItemListView::steppedLength(int length, int steps) const
+{
+    const int columns = qMax(1, columnsFor(length) - steps);
+    return qRound(qreal(width() - 2 * frameWidth()) / columns);
+}
+
+void KisResourceItemListView::doItemsLayout()
+{
+    if (m_d->viewMode == ListViewMode::IconGrid && m_d->requestedItemSize.width() == m_d->requestedItemSize.height()) fillWidth();
+    QListView::doItemsLayout();
 }
 
 void KisResourceItemListView::setStrictSelectionMode(bool enable)
@@ -300,6 +338,7 @@ void KisResourceItemListView::resizeEvent(QResizeEvent *event)
         break;
     }
     case ListViewMode::IconGrid: {
+        setItemSize(m_d->requestedItemSize);
         break;
     }
     }

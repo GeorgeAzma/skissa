@@ -39,7 +39,7 @@ int KisResourceItemChooserSync::baseLength()
 
 void KisResourceItemChooserSync::setBaseLength(int length)
 {
-    d->baseLength = qBound(25, length, 100);
+    d->baseLength = qBound(24, length, 200);
     Q_EMIT baseLengthChanged(d->baseLength);
 }
 

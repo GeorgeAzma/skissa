@@ -65,6 +65,9 @@
 
 namespace {
 
+const QString swatchSizeKey = QStringLiteral("StudioPaletteSwatch");
+/// Smaller swatches are hard to hit
+constexpr int smallestSwatch = 10;
 const QString swatchMimeType = QStringLiteral("application/x-krita-palette-swatch");
 /// A recently used color, dragged into the palette: its place in the recent row
 const QString recentMimeType = QStringLiteral("application/x-krita-recent-color");
@@ -194,9 +197,10 @@ public:
             update();
             return;
         }
-        // as wide as the panel; very few columns would make huge swatches
-        m_cell = qBound(4, width() / columns, 36);
-        const int left = (width() - columns * m_cell) / 2;
+        // across the whole panel: as many of the palette's rows side by side as bring a swatch near the size wanted
+        const int blocks = blocksFor(columns, swatchSize());
+        m_cell = qBound(4, width() / (columns * blocks), 48);
+        const int left = (width() - columns * blocks * m_cell) / 2;
         const int headerHeight = fontMetrics().height() + 6;
         const bool canAdd = editable && editable();
 
@@ -220,19 +224,27 @@ public:
             }
         };
 
+        // the block the next row goes to
+        int block = 0;
+        auto endLine = [&]() {
+            if (block > 0) y += m_cell;
+            block = 0;
+        };
         for (int row = 0; row < m_model->rowCount(); row++) {
             const QModelIndex first = m_model->index(row, 0);
             if (first.data(KisPaletteModel::IsGroupNameRole).toBool()) {
+                endLine();
                 if (inGlobalGroup) endGlobalGroup();
-                m_headers.append({first.data(KisPaletteModel::GroupNameRole).toString(), QRect(left, y, columns * m_cell, headerHeight)});
+                m_headers.append({first.data(KisPaletteModel::GroupNameRole).toString(), QRect(left, y, columns * blocks * m_cell, headerHeight)});
                 y += headerHeight;
                 continue;
             }
             for (int column = 0; column < columns; column++) {
-                m_cells.append({QPersistentModelIndex(m_model->index(row, column)), QRect(left + column * m_cell, y, m_cell, m_cell)});
+                m_cells.append({QPersistentModelIndex(m_model->index(row, column)), QRect(left + (block * columns + column) * m_cell, y, m_cell, m_cell)});
             }
-            y += m_cell;
+            if (++block == blocks) endLine();
         }
+        endLine();
         if (inGlobalGroup) endGlobalGroup();
 
         m_contentHeight = y;
@@ -343,6 +355,17 @@ protected:
 
     void wheelEvent(QWheelEvent *event) override
     {
+        if (event->modifiers() & Qt::ControlModifier) {
+            const int columns = m_model->colorSet() ? m_model->columnCount() : 0;
+            const int steps = columns > 0 ? KisModernStyle::wheelSteps(event, this) : 0;
+            const int blocks = steps ? blocksFor(columns, swatchSize()) - steps : 0;
+            if (blocks >= 1 && width() / (columns * blocks) >= smallestSwatch) {
+                KisSettingsRegistry::writeLater(swatchSizeKey, width() / (columns * blocks));
+                relayout();
+            }
+            event->accept();
+            return;
+        }
         if (m_contentHeight > height()) {
             // a row at a time, so that a short panel shows whole rows
             if (const int steps = KisModernStyle::wheelSteps(event, this)) setScroll(m_scroll - steps * m_cell);
@@ -532,6 +555,18 @@ private:
             if (cell.index == index) return cell.rect;
         }
         return QRect();
+    }
+
+    static int swatchSize()
+    {
+        return KisConfig(true).readEntry<int>(swatchSizeKey, 20);
+    }
+
+    /// How many of the palette's rows of \p columns stand side by side for swatches about \p size large
+    int blocksFor(int columns, int size) const
+    {
+        const int most = qMax(1, width() / (columns * smallestSwatch));
+        return qBound(1, qRound(qreal(width()) / (columns * qMax(smallestSwatch, size))), most);
     }
 
     void setScroll(int scroll)

@@ -46,6 +46,7 @@
 #include "KisResourceItemDelegate.h"
 #include "KisTagFilterWidget.h"
 #include "KisTagChooserWidget.h"
+#include <KisModernStyle.h>
 #include "KisResourceItemChooserSync.h"
 #include "KisResourceTaggingManager.h"
 #include <KisResourceUserOperations.h>
@@ -679,9 +680,12 @@ bool KisResourceItemChooser::eventFilter(QObject *object, QEvent *event)
         QWheelEvent *qwheel = static_cast<QWheelEvent *>(event);
         if (qwheel->modifiers() & Qt::ControlModifier) {
 
-            int degrees = qwheel->angleDelta().y() / 8;
-            int newBaseLength = chooserSync->baseLength() + degrees / 15 * 10;
-            chooserSync->setBaseLength(newBaseLength);
+            // a notch is a column more or less: each one shows
+            const int steps = KisModernStyle::wheelSteps(qwheel, this);
+            if (steps) {
+                const bool squares = d->view->viewMode() == QListView::IconMode && d->view->gridSize().width() == d->view->gridSize().height();
+                chooserSync->setBaseLength(squares ? d->view->steppedLength(chooserSync->baseLength(), steps) : chooserSync->baseLength() + steps * 10);
+            }
             return true;
         }
     }

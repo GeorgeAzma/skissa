@@ -56,12 +56,7 @@ private:
     void toggle(const QModelIndex &index);
     /// The + as a ✓ and Import beside it while adding
     void showAdding(bool adding);
-    /// While adding: where the brushes listed come from (recent, another tag, all), as chips over the list
-    void showSources(bool shown);
-    void pickSource(int index);
-    /// Lists the hidden brushes instead of the others
-    void showHidden(bool shown);
-    /// What sits over the brushes, the sources or the tag's tools, in the room the list keeps for it
+    /// The tag's tools over the brushes, in the room the list keeps for it
     void placeHeader();
     /// The tag shown, for its tools
     void showItems();
@@ -96,19 +91,14 @@ private:
     KisTagSP m_adding;
     QSet<int> m_members;
     QToolButton *m_import {nullptr};
-    KisStudioChips *m_sources {nullptr};
     /// The tools and commands in the tag shown
     KisStudioItemStrip *m_items {nullptr};
-    /// Each chip's tag; Recent is the first chip when there are recent brushes, All the last (no tag)
-    QVector<KisTagSP> m_sourceTags;
-    bool m_hasRecent {false};
     int m_headerRoom {0};
-    /// The chip of hidden brushes (Krita's inactive ones), last when there are any; -1 without
-    int m_hiddenChip {-1};
-    bool m_showingHidden {false};
     QWidget *m_dropLine {nullptr};
-    /// The brush pressed: while adding, the click toggles it on release
+    /// The brush pressed
     int m_pressedRow {-1};
+    /// While adding: the press puts brushes in the tag, or takes them out
+    bool m_puttingIn {false};
     QPoint m_pressPos;
     /// A brush is being dragged to another place in its tag
     bool m_reordering {false};

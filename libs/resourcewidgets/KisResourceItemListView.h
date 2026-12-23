@@ -46,6 +46,11 @@ public:
      */
     void setStrictSelectionMode(bool enable);
 
+    /// In a grid of squares, which always fills the width: the size that shows \p steps fewer columns than \p length does
+    int steppedLength(int length, int steps) const;
+
+    void doItemsLayout() override;
+
     void setFixedToolTipThumbnailSize(const QSize &size);
 
     /// Items dragged out carry \p prefix and their name as \p mimeType; a press then picks an item on its release
@@ -76,6 +81,8 @@ protected:
     bool viewportEvent(QEvent *event) override;
 
 private:
+    int columnsFor(int length) const;
+    void fillWidth();
     void resizeEvent(QResizeEvent *event) override;
     void wheelEvent(QWheelEvent *event) override;
 

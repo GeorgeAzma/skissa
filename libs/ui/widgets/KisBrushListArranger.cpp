@@ -206,11 +206,6 @@ KisBrushListArranger::KisBrushListArranger(KisResourceItemChooser *chooser, QObj
     connect(m_import, &QToolButton::clicked, this, &KisBrushListArranger::chooseFilesToImport);
     m_import->hide();
 
-    // while adding: where the brushes come from, over the list
-    m_sources = new KisStudioChips(chooser->itemView());
-    m_sources->hide();
-    connect(m_sources, &KisStudioChips::clicked, this, &KisBrushListArranger::pickSource);
-
     // the tag's tools and commands, over its brushes
     m_items = new KisStudioItemStrip(chooser->itemView());
     m_items->hide();
@@ -241,9 +236,10 @@ KisBrushListArranger::KisBrushListArranger(KisResourceItemChooser *chooser, QObj
         connect(m_tags, &KisTagChooserWidget::sigTagChosen, this, [this](const KisTagSP tag) {
             if (isAdding() && (!tag || tag->url() != m_adding->url())) {
                 m_adding.clear();
-                showSources(false);
+                m_chooser->tagFilterModel()->setRanking({});
                 m_chooser->tagFilterModel()->setHidesPutAway(true);
                 showAdding(false);
+                placeHeader();
                 m_chooser->itemView()->viewport()->update();
             }
         });
@@ -319,7 +315,6 @@ void KisBrushListArranger::showCombination(const QStringList &included, const QS
     m_marked.clear();
     KisTagFilterResourceProxyModel *model = m_chooser->tagFilterModel();
     model->setHidesPutAway(false);
-    m_showingHidden = false;
     model->setResourceFilter(KisResourceModel::ShowAllResources);
     model->setRanking(KisBrushKinds::byUsefulness(shown));
     model->setOnly(QStringList(shown.begin(), shown.end()), true);
@@ -486,8 +481,14 @@ void KisBrushListArranger::startAdding()
         }
     }
     showAdding(true);
-    m_chooser->tagFilterModel()->setHidesPutAway(false);
-    showSources(true);
+    // every brush, the ones used lately first; the search narrows them by name or by tag
+    KisTagFilterResourceProxyModel *brushes = m_chooser->tagFilterModel();
+    brushes->setHidesPutAway(false);
+    brushes->setOnly(QStringList(), false);
+    brushes->setTagFilter(KisTagSP());
+    brushes->setRanking(KisStudioBrushPicker::recentBrushes());
+    m_chooser->itemView()->scrollToTop();
+    placeHeader();
     m_chooser->itemView()->viewport()->update();
     // typing looks for a brush at once
     if (QWidget *search = searchField()) {
@@ -497,13 +498,6 @@ void KisBrushListArranger::startAdding()
             }
             field->activateWindow();
             field->setFocus(Qt::OtherFocusReason);
-            // a search looks among every brush
-            if (!field->property("skissaSearchesAll").toBool()) {
-                field->setProperty("skissaSearchesAll", true);
-                connect(field, &QLineEdit::textChanged, this, [this](const QString &text) {
-                    if (isAdding() && !text.isEmpty() && !m_sourceTags.isEmpty()) pickSource(m_sourceTags.size() - 1);
-                });
-            }
         }
     }
 }
@@ -560,70 +554,18 @@ bool KisBrushListArranger::dropBrush(const QString &name, const QPoint &pos)
 
 namespace
 {
-/// Lets the list keep room over its items for the chips
+/// Lets the list keep room over its brushes for the tag's tools
 struct ScrollAreaMargins : public QAbstractScrollArea {
     using QAbstractScrollArea::setViewportMargins;
 };
 } // namespace
 
-void KisBrushListArranger::showSources(bool shown)
-{
-    if (!shown) {
-        m_sources->hide();
-        placeHeader();
-        m_chooser->tagFilterModel()->setOnly(QStringList(), false);
-        showHidden(false);
-        return;
-    }
-    QVector<KisStudioChips::Chip> chips;
-    m_sourceTags.clear();
-    m_hasRecent = !KisStudioBrushPicker::recentBrushes().isEmpty();
-    if (m_hasRecent) {
-        chips.append({i18nc("brushes used lately", "Recent"), QString()});
-        m_sourceTags.append(KisTagSP());
-    }
-    // the user's other tags, in their order
-    KisTagModel tags(ResourceType::PaintOpPresets);
-    QVector<KisTagSP> theirs;
-    for (int row = 0; row < tags.rowCount(); row++) {
-        const KisTagSP tag = tags.tagForIndex(tags.index(row, 0));
-        if (tag && tag->id() >= 0 && tag->active() && tag->url() != m_adding->url()) theirs.append(tag);
-    }
-    const QStringList order = KisResourceOrder::tags(ResourceType::PaintOpPresets);
-    std::stable_sort(theirs.begin(), theirs.end(), [&order](const KisTagSP &a, const KisTagSP &b) {
-        const int left = order.indexOf(a->url());
-        const int right = order.indexOf(b->url());
-        return (left < 0 ? INT_MAX : left) < (right < 0 ? INT_MAX : right);
-    });
-    for (const KisTagSP &tag : theirs) {
-        chips.append({tag->name(), QString()});
-        m_sourceTags.append(tag);
-    }
-    chips.append({KisResourceOrder::allName(), QString()});
-    m_sourceTags.append(KisTagSP());
-    m_hiddenChip = -1;
-    {
-        KisResourceModel hidden(ResourceType::PaintOpPresets);
-        hidden.setResourceFilter(KisResourceModel::ShowInactiveResources);
-        if (hidden.rowCount() > 0) {
-            m_hiddenChip = chips.size();
-            chips.append({i18nc("brushes taken out of every list", "Hidden"), QString()});
-            m_sourceTags.append(KisTagSP());
-        }
-    }
-    m_sources->setChips(chips);
-    m_sources->show();
-    placeHeader();
-    pickSource(0);
-}
-
 void KisBrushListArranger::placeHeader()
 {
     if (!m_items) return;
     KisResourceItemListView *view = m_chooser->itemView();
-    const bool adding = !m_sources->isHidden();
-    m_items->setVisible(!adding && m_items->wanted());
-    QWidget *header = adding ? static_cast<QWidget *>(m_sources) : m_items->isHidden() ? nullptr : m_items;
+    m_items->setVisible(!isAdding() && m_items->wanted());
+    QWidget *header = m_items->isHidden() ? nullptr : m_items;
     const int side = KisModernStyle::space1;
     int room = 0;
     if (header) {
@@ -645,33 +587,16 @@ void KisBrushListArranger::showItems()
     m_items->setTag(tag && !m_combined ? tag->url() : QString());
 }
 
-void KisBrushListArranger::pickSource(int index)
-{
-    if (index < 0 || index >= m_sourceTags.size()) return;
-    m_sources->setCurrent(index);
-    showHidden(index == m_hiddenChip);
-    KisTagFilterResourceProxyModel *model = m_chooser->tagFilterModel();
-    const bool recent = m_hasRecent && index == 0;
-    model->setTagFilter(m_sourceTags[index]);
-    model->setOnly(recent ? KisStudioBrushPicker::recentBrushes() : QStringList(), recent);
-}
-
-void KisBrushListArranger::showHidden(bool shown)
-{
-    if (m_showingHidden == shown) return;
-    m_showingHidden = shown;
-    m_chooser->tagFilterModel()->setResourceFilter(shown ? KisResourceModel::ShowInactiveResources : KisResourceModel::ShowActiveResources);
-}
-
 void KisBrushListArranger::stopAdding()
 {
     if (!isAdding()) return;
     const KisTagSP tag = m_adding;
     m_adding.clear();
     showAdding(false);
-    showSources(false);
+    placeHeader();
     // what was typed to find brushes to add
     if (QWidget *search = searchField()) QMetaObject::invokeMethod(search, "clear");
+    m_chooser->tagFilterModel()->setRanking({});
     m_chooser->tagFilterModel()->setHidesPutAway(true);
     m_chooser->tagFilterModel()->setTagFilter(tag);
     m_chooser->itemView()->viewport()->update();
@@ -689,23 +614,6 @@ void KisBrushListArranger::toggle(const QModelIndex &index)
 {
     const int id = index.data(Qt::UserRole + KisAbstractResourceModel::Id).toInt();
     if (!isAdding() || id < 0) return;
-    if (m_showingHidden) {
-        // back in the lists, and in the tag being filled
-        KisResourceModel all(ResourceType::PaintOpPresets);
-        all.setResourceFilter(KisResourceModel::ShowAllResources);
-        const QModelIndex found = all.indexForResourceId(id);
-        if (!found.isValid() || !all.setResourceActive(found, true)) return;
-        if (m_adding->id() >= 0) {
-            if (KisTagResourceModel(ResourceType::PaintOpPresets).tagResources(m_adding, {id})) m_members.insert(id);
-        } else {
-            QStringList away = KisResourceOrder::putAway(ResourceType::PaintOpPresets);
-            if (away.removeAll(index.data(Qt::UserRole + KisAbstractResourceModel::Filename).toString())) {
-                KisResourceOrder::setPutAway(ResourceType::PaintOpPresets, away);
-            }
-            m_members.insert(id);
-        }
-        return;
-    }
     if (m_adding->id() < 0) {
         // All: put away, or back
         const QString file = index.data(Qt::UserRole + KisAbstractResourceModel::Filename).toString();
@@ -935,8 +843,15 @@ bool KisBrushListArranger::eventFilter(QObject *watched, QEvent *event)
         m_pressPos = mouse->pos();
         m_reordering = false;
         m_marking = false;
-        // adding: a click puts the brush in the tag or takes it out; it isn't picked
-        if (isAdding()) return mouse->button() == Qt::LeftButton;
+        // adding: a click puts the brush in the tag or takes it out, and a drag does the same to the ones it passes
+        if (isAdding()) {
+            if (mouse->button() != Qt::LeftButton) return false;
+            if (pressed.isValid()) {
+                m_puttingIn = markOf(pressed) == 0;
+                toggle(pressed);
+            }
+            return true;
+        }
         if (mouse->button() == Qt::LeftButton && pressed.isValid() && (mouse->modifiers() & (Qt::ControlModifier | Qt::ShiftModifier))) {
             // marks brushes to carry together; Shift marks the ones between too
             QAbstractItemModel *model = view->model();
@@ -965,7 +880,12 @@ bool KisBrushListArranger::eventFilter(QObject *watched, QEvent *event)
     case QEvent::MouseMove: {
         auto *mouse = static_cast<QMouseEvent *>(event);
         if (!(mouse->buttons() & Qt::LeftButton)) return false;
-        if (isAdding() || m_marking) return true;
+        if (isAdding()) {
+            const QModelIndex under = view->indexAt(mouse->pos());
+            if (m_pressedRow >= 0 && under.isValid() && (markOf(under) == 0) == m_puttingIn) toggle(under);
+            return true;
+        }
+        if (m_marking) return true;
         // a brush dragged within the list goes elsewhere in its tag, or onto a tag over the list; out of the list,
         // it is carried off (to the tools, to pin it) as the list's own drag
         if (m_pressedRow < 0) return false;
@@ -1025,10 +945,7 @@ bool KisBrushListArranger::eventFilter(QObject *watched, QEvent *event)
             }
             return true;
         }
-        if (!isAdding()) return false;
-        const QModelIndex index = view->indexAt(mouse->pos());
-        if (mouse->button() == Qt::LeftButton && index.isValid() && index.row() == pressed) toggle(index);
-        return mouse->button() == Qt::LeftButton;
+        return isAdding() && mouse->button() == Qt::LeftButton;
     }
     case QEvent::DragEnter:
     case QEvent::DragMove: {
