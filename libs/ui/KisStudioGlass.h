@@ -131,8 +131,8 @@ public:
     /// Makes menus, tooltips and dropdowns created from now on glass windows.
     static void installMenuGlass();
 
-    /// Marks \p panel, in the canvas' window, as above the other overlays there, hiding what it covers.
-    static void setOverOverlays(QWidget *panel);
+    /// Sets whether \p panel, in the canvas' window, hides the overlays it is stacked over.
+    static void setOverOverlays(QWidget *panel, bool over = true);
 
     /// The glass setting. When off, backgrounds use the plain panel color.
     static bool isEnabled();

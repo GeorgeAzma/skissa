@@ -771,7 +771,7 @@ public:
     {
         setGeometry(rect);
         show();
-        raise();
+        KisStudioLayout::keepAbove(this, KisStudioLayout::Level::Held);
     }
 
 protected:
@@ -988,24 +988,13 @@ public:
     /// Moved \p dy pixels since the press; \p done on release
     std::function<void(int dy, bool done)> dragged;
     std::function<void()> fit;
-    /// Let go without moving; none under the last panel
-    std::function<void()> tapped;
 
     explicit PanelHandle(QWidget *parent)
         : QWidget(parent)
     {
         setAttribute(Qt::WA_Hover);
         setCursor(Qt::SizeVerCursor);
-        setBetween(false);
-    }
-
-    /// Between two panels, where a tap takes them apart, or under the last
-    void setBetween(bool between)
-    {
-        if (between == m_between && !toolTip().isEmpty()) return;
-        m_between = between;
-        setToolTip(between ? i18nc("@info:tooltip the handle between two panels", "Drag: resize\nClick: separate\nRight-click: fit")
-                           : i18nc("@info:tooltip the handle under the last panel", "Drag: resize\nRight-click: fit"));
+        setToolTip(i18nc("@info:tooltip the line under a panel", "Drag: resize\nRight-click: fit"));
     }
 
 protected:
@@ -1044,7 +1033,7 @@ protected:
             // let go in another window, whose release never comes here: done where it is
             m_pressed = false;
             update();
-            if (m_moved && dragged) dragged(dy, true);
+            if (dragged) dragged(m_moved ? dy : 0, true);
             return;
         }
         // a tap (or a pen's wobble) isn't a resize
@@ -1058,11 +1047,7 @@ protected:
         if (!m_pressed || event->button() != Qt::LeftButton) return;
         m_pressed = false;
         update();
-        if (m_moved) {
-            if (dragged) dragged(globalMousePos(event).y() - m_pressY, true);
-        } else if (m_between && tapped) {
-            tapped();
-        }
+        if (dragged) dragged(m_moved ? globalMousePos(event).y() - m_pressY : 0, true);
     }
 
     void contextMenuEvent(QContextMenuEvent *event) override
@@ -1074,7 +1059,6 @@ protected:
 private:
     bool m_pressed {false};
     bool m_moved {false};
-    bool m_between {false};
     int m_pressY {0};
 };
 

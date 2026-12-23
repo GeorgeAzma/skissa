@@ -568,7 +568,7 @@ void KisStudioCanvasHud::reposition()
                         room.top() + KisStudioLayout::spotOffset(d->spot.y(), room.height(), grown.height()));
     const QRect at = KisStudioLayout::clearOfOthers(this, QRect(wanted, size()), room);
     d->glide->moveTo(at.topLeft(), d->byPointer);
-    KisStudioLayout::keepAbove(this);
+    KisStudioLayout::keepAbove(this, d->moving ? KisStudioLayout::Level::Held : KisStudioLayout::Level::Floating);
 }
 
 bool KisStudioCanvasHud::drag(QMouseEvent *event, QWidget *from)
@@ -588,7 +588,7 @@ bool KisStudioCanvasHud::drag(QMouseEvent *event, QWidget *from)
         if (!d->moving) {
             if ((global - d->pressPos).manhattanLength() <= KisModernStyle::dragDistance(event)) return false;
             d->moving = true;
-            raise();
+            KisStudioLayout::keepAbove(this, KisStudioLayout::Level::Held);
             if (auto *button = qobject_cast<QAbstractButton *>(from)) button->setDown(false);
             setCursor(Qt::ClosedHandCursor);
         }

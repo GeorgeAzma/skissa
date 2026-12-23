@@ -148,7 +148,7 @@ KisStudioEffectBrush::KisStudioEffectBrush(KisMainWindow *mainWindow, KisLayerSP
     parentWidget()->installEventFilter(this);
     adjustSize();
     place();
-    KisStudioLayout::keepAbove(this);
+    KisStudioLayout::keepAbove(this, KisStudioLayout::Level::Front);
 }
 
 KisStudioEffectBrush::~KisStudioEffectBrush()

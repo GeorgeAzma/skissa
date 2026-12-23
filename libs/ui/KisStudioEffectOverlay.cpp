@@ -4,6 +4,7 @@
  *  SPDX-License-Identifier: GPL-2.0-or-later
  */
 #include "KisStudioEffectOverlay.h"
+#include "KisStudioLayout.h"
 #include "KisStudioTools.h"
 
 #include <QAbstractSpinBox>
@@ -1396,8 +1397,7 @@ void KisStudioEffectOverlay::reposition()
     place.moveTop(qBound(0, place.top(), area.height() - 40));
     setGeometry(place);
     d->headerBottom = d->scroll ? d->scroll->geometry().top() : 40;
-    // raising repaints the whole panel, even when it is on top already
-    if (parentWidget()->children().constLast() != this) raise();
+    KisStudioLayout::keepAbove(this, KisStudioLayout::Level::Front);
 }
 
 bool KisStudioEffectOverlay::handleCanvasDrag(QEvent *event)

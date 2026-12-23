@@ -528,39 +528,6 @@ void KisStudioLayout::separateLanes(KisStudioPanelColumn *column, int lane)
     column->placeAt(stay);
 }
 
-void KisStudioLayout::separateBelow(KisStudioPanelColumn *column, int lane, QDockWidget *above)
-{
-    commitArrangement();
-    const QList<QStringList> lanes = lanesOf(column);
-    if (!above || lane < 0 || lane >= lanes.size()) return;
-    const QStringList ids = lanes[lane];
-    const int at = ids.indexOf(above->objectName());
-    if (at < 0 || at >= ids.size() - 1) return;
-    QWidget *area = column->parentWidget();
-    // the panels below, as tall as they are and as wide as their lane
-    const QRect laneAt = column->laneRect(lane);
-    QRect below;
-    for (int i = at + 1; i < ids.size(); i++) {
-        if (QDockWidget *dock = d->mainWindow->dockWidget(ids[i])) below |= QRect(dock->mapTo(area, QPoint()), dock->size());
-    }
-    below = QRect(laneAt.left(), below.top(), laneAt.width(), below.height() + 2 * KisStudioPanelColumn::margin);
-    const QRect stay = column->targetGeometry();
-    const int group = freeGroup();
-    for (int i = at + 1; i < ids.size(); i++) {
-        d->groups.insert(ids[i], group);
-        d->lanes.remove(ids[i]);
-    }
-    d->laneWidths.insert(group, {column->laneWidths().value(lane, column->columnWidth())});
-    saveWidths(group);
-    // a group of their own where they were, a little apart
-    writeGroupPlace(group, below.translated(0, KisModernStyle::space3), area);
-    savePinned();
-    d->arrangement.clear();
-    arrangePinned();
-    // the panels left keep their place
-    column->placeAt(stay);
-}
-
 void KisStudioLayout::writeGroupPlace(int group, const QRect &rect, QWidget *area)
 {
     const int margin = KisStudioPanelColumn::margin;
@@ -704,9 +671,6 @@ KisStudioPanelColumn *KisStudioLayout::createColumn(int group, bool left)
     column->joining = [this](KisStudioPanelColumn *dragged, bool dropped) { return joinAt(dragged, dropped); };
     column->separated = [this, self](int lane) {
         if (self) separateLanes(self, lane);
-    };
-    column->separatedBelow = [this, self](int lane, QDockWidget *above) {
-        if (self) separateBelow(self, lane, above);
     };
     return column;
 }

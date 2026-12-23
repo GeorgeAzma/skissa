@@ -5,33 +5,35 @@ Only what is still open, grouped by area; finished items live in git history and
 ## Owner's list, Dec 23 evening (work top to bottom; the owner's words kept)
 
 Brushes panel (their picture: tags fill five rows, one row of brushes left):
-- [ ] Tags are rarely used and are in the way: hide them most of the time. See tons of brushes at once, search and add stay small, adding a brush to a tag stays fast.
-- [ ] Ctrl+wheel resizes the tiles so that they always fill the width: no empty strip on the right.
-- [ ] Ctrl+wheel resizing for other grids too, the palette first: its default swatches are way too big.
+- [x] Tags are rarely used and are in the way: hide them most of the time. See tons of brushes at once, search and add stay small, adding a brush to a tag stays fast.
+- [x] Ctrl+wheel resizes the tiles so that they always fill the width: no empty strip on the right.
+- [x] Ctrl+wheel resizing for other grids too, the palette first: its default swatches are way too big.
 
 Stacking:
-- [ ] The zoom group (and maybe others) draws over UI it should be under, such as the effects menu. Stacking of everything must be right always. "Not a big fan of the zoom pill."
+- [x] The zoom group (and maybe others) draws over UI it should be under, such as the effects menu. Stacking of everything must be right always. "Not a big fan of the zoom pill."
 
 Color panel:
-- [ ] The color selector takes the largest size possible: no empty space at its sides.
-- [ ] "Brighter than white": icon and text joined into one native-looking control, less room, perhaps a better name.
-- [ ] Should current/previous color change when a color is only picked, not painted with? (Decide from the artist's side.)
+- [x] The color selector takes the largest size possible: no empty space at its sides.
+- [x] "Brighter than white": icon and text joined into one native-looking control, less room, perhaps a better name. ("Intensity", one tile.)
+- [x] Should current/previous color change when a color is only picked, not painted with? (Decide from the artist's side.) (The previous color is the last one painted with; clicking it swaps.)
 
 Overview:
-- [ ] Zooming in on it and right click to reset feel awkward, repeated right clicks above all.
+- [x] Zooming in on it and right click to reset feel awkward, repeated right clicks above all. (The wheel zooms the canvas there, right click is F.)
 
 Dragging, groups, panels:
 - [ ] Every drag fluid, responsive, visual and clear (ghosts, physics if useful): exactly the user's intent, never snapping where the pointer isn't aiming, never teleporting, never ignoring them.
-- [ ] Changing the heights of panels in a group against each other is weird, the bottom panel above all.
+- [x] Changing the heights of panels in a group against each other is weird, the bottom panel above all.
 - [ ] Docking as in Clip Studio is missed: fixed to the side, easily adjusted, nothing weird.
 - [ ] Groups are still very buggy: drag them around for real and fix what shows (tests cheap in tokens).
 
 Speed (as fast as physically possible, independent of canvas size):
 - [ ] Every effect.
 - [ ] Tools that slow down on big canvases.
+- [x] The brush cursor feels like 60 fps: measured (Dec 23, 240 Hz screen, simulated input): hovering draws about 210 frames a second over clear canvas, a stroke 214 (200 Hz pen) to 261; it draws every report, so a pen's own rate is the cap. Not measured with the real pen.
+- [ ] Anything else in the interface below the full refresh rate (left: theme sliders, every 40 ms because each step reloads the theme into every widget).
 
 Effects:
-- [ ] Smart patch is "very stupid": remove it, or make it really good, fast and intuitive.
+- [x] Smart patch is "very stupid": remove it, or make it really good, fast and intuitive. (Rewritten: `SkissaHeal`.)
 - [ ] Some effects feel too complex because of presets and such: simpler at a glance, if it costs neither speed nor ease; else leave them.
 
 Selection, Push, line art:

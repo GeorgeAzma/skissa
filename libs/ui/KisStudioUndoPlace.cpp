@@ -76,7 +76,7 @@ public:
         move(KisStudioLayout::clearOfOthers(this, wanted, parentWidget()->rect()).topLeft());
         KisStudioMotion::stopFade(this);
         show();
-        KisStudioLayout::keepAbove(this);
+        KisStudioLayout::keepAbove(this, KisStudioLayout::Level::Floating);
         update();
         m_leave.start();
     }

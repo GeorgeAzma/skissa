@@ -3,6 +3,7 @@
  *
  *  SPDX-License-Identifier: GPL-2.0-or-later
  */
+#include "KisStudioLayout.h"
 #include "KisStudioSettings.h"
 
 #include "widgets/KisStudioColorField.h"
@@ -4098,7 +4099,7 @@ void KisStudioSettings::reposition()
     d->rail->setCompact(compact);
     d->railScroll->setFixedWidth(d->rail->width());
     if (geometry() != place) setGeometry(place);
-    raise();
+    KisStudioLayout::keepAbove(this, KisStudioLayout::Level::Front);
 }
 
 void KisStudioSettings::open(const QString &cardId)

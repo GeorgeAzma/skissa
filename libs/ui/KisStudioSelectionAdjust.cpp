@@ -274,7 +274,8 @@ KisStudioSelectionAdjust::KisStudioSelectionAdjust(QObject *parent)
     : QObject(parent)
 {
     m_timer.setSingleShot(true);
-    m_timer.setInterval(60);
+    // the wait is for the one being made, not for the clock
+    m_timer.setInterval(4);
     connect(&m_timer, &QTimer::timeout, this, [this]() { apply(); });
 }
 

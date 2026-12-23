@@ -184,20 +184,75 @@ void KisStudioLayout::commitArrangement()
     });
 }
 
-void KisStudioLayout::keepAbove(QWidget *overlay)
+namespace
 {
-    static const char *const overlayProperty = "studioOverlay";
-    overlay->setProperty(overlayProperty, true);
-    QWidget *parent = overlay->parentWidget();
-    if (!parent) return;
-    const QObjectList &siblings = parent->children();
-    for (int i = siblings.indexOf(overlay) + 1; i < siblings.size(); i++) {
-        auto *sibling = qobject_cast<QWidget *>(siblings[i]);
-        if (sibling && !sibling->isWindow() && !sibling->isHidden() && !sibling->property(overlayProperty).toBool()) {
-            overlay->raise();
+const char levelProperty[] = "studioLevel";
+
+int levelOf(const QObject *sibling)
+{
+    const auto *widget = qobject_cast<const QWidget *>(sibling);
+    if (!widget || widget->isWindow() || widget->isHidden()) return -1;
+    return widget->property(levelProperty).toInt();
+}
+
+/// Moves \p widget the least that puts it over every lower level and under every higher one
+void settleLevel(QWidget *widget)
+{
+    QWidget *parent = widget->parentWidget();
+    if (!parent || widget->isWindow()) return;
+    const int level = widget->property(levelProperty).toInt();
+    const QObjectList siblings = parent->children();
+    const int own = siblings.indexOf(widget);
+    int lastLower = -1;
+    QWidget *firstHigher = nullptr;
+    for (int i = 0; i < siblings.size(); i++) {
+        const int other = levelOf(siblings[i]);
+        if (i == own || other < 0) continue;
+        if (other < level) lastLower = i;
+        else if (other > level && !firstHigher) firstHigher = static_cast<QWidget *>(siblings[i]);
+    }
+    if (firstHigher && siblings.indexOf(firstHigher) < own) {
+        widget->stackUnder(firstHigher);
+        return;
+    }
+    if (lastLower < own) return;
+    for (int i = lastLower + 1; i < siblings.size(); i++) {
+        if (levelOf(siblings[i]) >= level) {
+            widget->stackUnder(static_cast<QWidget *>(siblings[i]));
             return;
         }
     }
+    widget->raise();
+}
+
+/// Holds what is over the canvas to its level whoever raises or shows it
+class LevelKeeper : public QObject
+{
+public:
+    using QObject::QObject;
+
+protected:
+    bool eventFilter(QObject *watched, QEvent *event) override
+    {
+        if (event->type() == QEvent::ZOrderChange || event->type() == QEvent::Show) {
+            auto *overlay = static_cast<QWidget *>(watched);
+            settleLevel(overlay);
+            // what it covers is cut away by the order they are in
+            KisStudioGlass::changed(overlay);
+        }
+        return false;
+    }
+};
+} // namespace
+
+void KisStudioLayout::keepAbove(QWidget *overlay, Level level)
+{
+    static auto *keeper = new LevelKeeper(qApp);
+    if (!overlay->property(levelProperty).isValid()) overlay->installEventFilter(keeper);
+    overlay->setProperty(levelProperty, int(level));
+    settleLevel(overlay);
+    // glass is see-through: what lies under it would show in it
+    KisStudioGlass::setOverOverlays(overlay, level >= Level::Front);
 }
 
 QRect KisStudioLayout::clearOfOthers(const QWidget *overlay, const QRect &wanted, const QRect &room)

@@ -1863,9 +1863,9 @@ void KisStudioGlass::setGlow(qreal glow)
     setLook(glowSetting(), glowKey, glow, 2.0);
 }
 
-void KisStudioGlass::setOverOverlays(QWidget *panel)
+void KisStudioGlass::setOverOverlays(QWidget *panel, bool over)
 {
-    panel->setProperty(overOverlaysProperty, true);
+    panel->setProperty(overOverlaysProperty, over);
     changed(panel);
 }
 

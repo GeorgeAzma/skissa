@@ -181,7 +181,7 @@ public:
                                                    room.top() + offsetOf(group.spot.y(), room.height(), grown.height()));
         const QVariant before = property("studioTarget");
         m_glide->moveTo(KisStudioLayout::clearOfOthers(this, QRect(wanted, size()), room).topLeft(), m_byPointer);
-        KisStudioLayout::keepAbove(this);
+        KisStudioLayout::keepAbove(this, m_moving ? KisStudioLayout::Level::Held : KisStudioLayout::Level::Floating);
         // the modes pill keeps off where it goes
         if (!m_byPointer && property("studioTarget") != before) QApplication::postEvent(parentWidget(), new QEvent(QEvent::LayoutRequest));
     }
@@ -352,7 +352,7 @@ protected:
             if ((global - m_pressPos).manhattanLength() < KisModernStyle::dragDistance(event)) return;
             m_moving = true;
             setProperty(heldProperty, true);
-            raise();
+            KisStudioLayout::keepAbove(this, KisStudioLayout::Level::Held);
             setCursor(Qt::ClosedHandCursor);
         }
         const QRect room = this->room();

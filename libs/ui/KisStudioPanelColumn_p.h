@@ -48,8 +48,6 @@ public:
     bool snapping() const { return !m_slow; }
     /// The line before \p lane was clicked: the lanes from it on go apart
     std::function<void(int lane)> separated;
-    /// The handle under \p above in \p lane was tapped: the panels below it go apart
-    std::function<void(int lane, QDockWidget *above)> separatedBelow;
     /// Its group (see groupColumn())
     int group {0};
 
@@ -175,9 +173,7 @@ public:
         while (m_stacks.size() < count) {
             auto *stack = new PanelStack(this);
             stack->wantsHeight = [this]() { place(); };
-            stack->separated = [this, stack](QDockWidget *above) {
-                if (separatedBelow) separatedBelow(m_stacks.indexOf(stack), above);
-            };
+            stack->room = [this, stack]() { return roomToGrow(stack); };
             if (stackMade) stackMade(stack);
             stack->setVisible(m_shownPanels);
             m_stacks << stack;
@@ -237,11 +233,16 @@ public:
         // while dragged it stays in the hand, over the others; once dropped it makes way for them all
         m_held = wanted;
         m_placed = clearOfOthers(wanted, span, m_moving ? std::numeric_limits<quint64>::max() : m_settled, this);
-        const QRect at = m_moving ? wanted : m_placed;
+        // while one of its lines is in the hand too: it was let grow only as far as it is clear
+        const bool resizing = std::any_of(m_stacks.cbegin(), m_stacks.cend(), [](PanelStack *stack) { return stack->isDragging(); });
+        for (PanelStack *stack : qAsConst(m_stacks)) {
+            if (!resizing) stack->setFromBottom(m_spot.y() >= 1);
+        }
+        const QRect at = m_moving || resizing ? wanted : m_placed;
         // the group placed last made way by choice: where it went is its place, so the next start agrees; made
         // to make way later (the window smaller), it goes back once there is room
         bool madeWay = false;
-        if (!m_moving && at != wanted && m_settled == settledCount() && isVisible() && m_shown.isValid() && m_shown.elapsed() >= 500
+        if (!m_moving && !resizing && at != wanted && m_settled == settledCount() && isVisible() && m_shown.isValid() && m_shown.elapsed() >= 500
             && m_chosen.isValid() && m_chosen.elapsed() < 1500) {
             m_spot = spotOf(at, m_left, false);
             m_refHeight = at.height();
@@ -250,7 +251,7 @@ public:
         // a column on the right keeps its right edge when only its strip shows
         const QRect geometry(m_left ? at.x() : at.right() + 1 - size.width(), at.y(), size.width(), size.height());
         const bool changed = geometry != m_target;
-        glideTo(geometry, at.topLeft() - wanted.topLeft(), m_moving);
+        glideTo(geometry, at.topLeft() - wanted.topLeft(), m_moving, resizing);
         KisStudioLayout::keepAbove(this);
         if (changed && resized) resized(false);
         // told once it is on its way there: what it sets off (the insets) places the groups again, this one too
@@ -530,11 +531,11 @@ private:
      * Goes to \p target: at once where the pointer takes it, gliding the rest, so a group making way is seen going
      * there. While \p dragged, \p extra is the part of its place the pointer didn't make.
      */
-    void glideTo(const QRect &target, const QPoint &extra, bool dragged)
+    void glideTo(const QRect &target, const QPoint &extra, bool dragged, bool atOnce)
     {
         const QWidget *area = parentWidget();
-        // nothing to glide from: just shown (and settling in), or the window changed size
-        const bool fresh = !isVisible() || m_target.isNull() || area->size() != m_areaSize || !m_shown.isValid() || m_shown.elapsed() < 500;
+        // nothing to glide from: an edge in the hand, just shown (and settling in), or the window changed size
+        const bool fresh = atOnce || !isVisible() || m_target.isNull() || area->size() != m_areaSize || !m_shown.isValid() || m_shown.elapsed() < 500;
         const QPoint now = glideNow();
         QPoint from = fresh ? QPoint() : pos() - target.topLeft();
         if (dragged && !fresh) {
@@ -588,6 +589,40 @@ private:
 
     /// The top and bottom it can reach: the whole height, the bars along the edges kept off as obstacles (clearOfOthers),
     /// so a group can sit beside the top bar
+    /// How much taller \p stack can get with the group's far edge staying: to the canvas's edge, or what is in between
+    int roomToGrow(PanelStack *stack) const
+    {
+        const QPair<int, int> span = spanY();
+        const bool upward = m_spot.y() >= 1;
+        const QRect now = m_placed;
+        const int most = qMax(0, upward ? now.top() - span.first : span.second - now.bottom() - 1);
+        const QVector<QRect> bars = barRects();
+        const auto beside = columnsBeside();
+        auto isClear = [&](int extra) {
+            const QRect grown = upward ? now.adjusted(0, -extra, 0, 0) : now.adjusted(0, 0, 0, extra);
+            if (parentWidget()->property(railRectProperty).toRect().intersects(grown)) return false;
+            for (const QRect &bar : bars) {
+                if (bar.intersects(grown)) return false;
+            }
+            for (KisStudioPanelColumn *other : beside) {
+                if (other != this && !other->isHidden() && other->targetGeometry().intersects(grown)) return false;
+            }
+            return true;
+        };
+        int fits = most;
+        // over another already, it is not held back by it
+        if (isClear(0) && !isClear(most)) {
+            int blocked = most;
+            fits = 0;
+            while (blocked - fits > 1) {
+                const int middle = (fits + blocked) / 2;
+                (isClear(middle) ? fits : blocked) = middle;
+            }
+        }
+        // a lane shorter than the others grows beside them first
+        return fits + qMax(0, stack->height() - stack->sizeHint().height());
+    }
+
     QPair<int, int> spanY() const
     {
         // the timeline along the bottom is the canvas's edge for them

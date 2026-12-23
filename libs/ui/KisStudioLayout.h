@@ -41,11 +41,14 @@ public:
     static int spotOffset(qreal share, int room, int grown = 0);
     /// How much larger the canvas area around \p widget is with the window filling its screen
     static QSize spotGrowth(const QWidget *widget);
+    /// What lies over what on the canvas. What is held passes over all else
+    enum class Level { Page, Floating, Bars, Front, Held };
     /**
-     * Raises \p overlay over what isn't an overlay (the canvas, the start page), leaving the overlays' order
-     * alone: two raising themselves on the same layout change would swap places and repaint each time
+     * Keeps \p overlay over every lower level and under every higher one, whoever raises or shows it; the order
+     * within a level is left alone: two raising themselves on the same layout change would swap places and repaint
+     * each time
      */
-    static void keepAbove(QWidget *overlay);
+    static void keepAbove(QWidget *overlay, Level level = Level::Bars);
     /// \p wanted moved the least it takes to be clear of what is over the canvas beside \p overlay (the bars, the tool
     /// rail, the panels, the floating groups; a group only of those before it), where those are going; its corner stays
     /// within \p room
@@ -128,8 +131,6 @@ private:
     int freeGroup() const;
     /// Folds the panels of \p group, or unfolds them when all are folded
     void foldGroup(int group);
-    /// The panels below \p above in \p lane of \p column, as a group of their own
-    void separateBelow(KisStudioPanelColumn *column, int lane, QDockWidget *above);
     /// Writes where \p group goes: the place of \p rect in \p area
     void writeGroupPlace(int group, const QRect &rect, QWidget *area);
     /// The column with the panel buttons
