@@ -68,6 +68,26 @@ msgstr "Tosaigh Skissa i mód lánscáileáin"
 msgid "A location that overrides the configured location for Skissa's resources"
 msgstr "Suíomh a sháraíonn an suíomh cumraithe d'acmhainní Skissa"
 
+msgctxt "a kind of brush"
+msgid "Basic"
+msgstr "Bunúsach"
+
+msgctxt "a kind of brush"
+msgid "Blend"
+msgstr "Cumasc"
+
+msgctxt "a kind of brush"
+msgid "Texture"
+msgstr "Uigeacht"
+
+msgctxt "a kind of brush: glow, sparkles, dodge and burn"
+msgid "Light"
+msgstr "Solas"
+
+msgctxt "a kind of brush"
+msgid "Pixel"
+msgstr "Picteilín"
+
 msgctxt "@item:layer name: flat colors under line art"
 msgid "Colors"
 msgstr "Dathanna"
@@ -140,6 +160,10 @@ msgctxt "gradient map: the color of the chosen stop"
 msgid "Color"
 msgstr "Dath"
 
+msgctxt "distance effect: the color of the chosen stop"
+msgid "Color"
+msgstr "Dath"
+
 msgid "Permission denied. Skissa is not allowed to read or write to the file."
 msgstr "Cead diúltaithe. Níl cead ag Skissa an comhad a léamh ná a scríobh chuige."
 
@@ -160,6 +184,10 @@ msgctxt "the argument is the ICC profile name"
 msgid "The image has a profile attached that Skissa cannot edit images in (\"%1\"), please select a space to convert to for editing: \n"
 msgstr "Tá próifíl ceangailte leis an íomhá nach féidir le Skissa íomhánna a chur in eagar inti (\"%1\"), roghnaigh spás le tiontú chuige le haghaidh eagarthóireachta: \n"
 
+msgctxt "canvas renderer: no acceleration"
+msgid "Basic"
+msgstr "Bunúsach"
+
 msgctxt "brush outline"
 msgid "Circle"
 msgstr "Ciorcal"
@@ -177,12 +205,20 @@ msgid "%1%"
 msgstr "%1%"
 
 msgctxt "canvas scaling"
-msgid "Bilinear"
-msgstr "Délíneach"
+msgid "Pixels"
+msgstr "Picteilíní"
 
 msgctxt "setting"
 msgid "Pressure"
 msgstr "Brú"
+
+msgctxt "tablet area"
+msgid "Custom"
+msgstr "Saincheaptha"
+
+msgctxt "tablet area"
+msgid "Height"
+msgstr "Airde"
 
 msgctxt "on start"
 msgid "Sessions"
@@ -208,21 +244,9 @@ msgctxt "a setting's value: not set"
 msgid "Default"
 msgstr "Réamhshocrú"
 
-msgctxt "symmetry mode"
-msgid "Mirror"
-msgstr "Scáthán"
-
-msgctxt "symmetry mode"
-msgid "Radial"
-msgstr "Gathach"
-
-msgctxt "mirror axis"
-msgid "Down"
-msgstr "Síos"
-
-msgctxt "tile spacing"
-msgid "Down"
-msgstr "Síos"
+msgctxt "@title a group of tools, brushes and colors over the canvas"
+msgid "Group"
+msgstr "Grúpa"
 
 msgctxt "brush part: a second tip that cuts into the first"
 msgid "Mask"
@@ -244,6 +268,10 @@ msgctxt "brush part: how the line is laid down (smoothing, shapes)"
 msgid "Stroke"
 msgstr "Stróc"
 
+msgctxt "@action save the brush over itself"
+msgid "Save"
+msgstr "Sábháil"
+
 msgctxt "@action:button add a brush setting"
 msgid "Add"
 msgstr "Cuir leis"
@@ -252,13 +280,17 @@ msgctxt "picker group of what is in no other"
 msgid "Other"
 msgstr "Eile"
 
-msgctxt "@action:button save the brush over itself"
-msgid "Save"
-msgstr "Sábháil"
-
 msgctxt "zoom level, %1 is the percentage"
 msgid "%1%"
 msgstr "%1%"
+
+msgctxt "the canvas's height"
+msgid "Height"
+msgstr "Airde"
+
+msgctxt "@info:tooltip the current color's opacity"
+msgid "Opacity"
+msgstr "Teimhneacht"
 
 msgctxt "@title:window"
 msgid "Color"
@@ -268,9 +300,17 @@ msgctxt "@item:inmenu color picker: HSV square"
 msgid "Square"
 msgstr "Cearnóg"
 
-msgctxt "a group of settings"
-msgid "Settings"
-msgstr "Socruithe"
+msgctxt "@info:tooltip"
+msgid "Gradients"
+msgstr "Grádáin"
+
+msgctxt "@item:inmenu color picker, the gradient strip"
+msgid "Gradient"
+msgstr "Grádán"
+
+msgctxt "@item:inmenu color picker, the opacity strip"
+msgid "Opacity"
+msgstr "Teimhneacht"
 
 msgctxt "@info:tooltip"
 msgid "Preview"
@@ -312,9 +352,73 @@ msgctxt "@title find results"
 msgid "Workspaces"
 msgstr "Spásanna Oibre"
 
+msgctxt "@title find results"
+msgid "Patterns"
+msgstr "Patrúin"
+
+msgctxt "@title find results"
+msgid "Gradients"
+msgstr "Grádáin"
+
 msgctxt "find result detail: a button of the window, outside the panels"
 msgid "Window"
 msgstr "Fuinneog"
+
+msgctxt "a brush's size"
+msgid "Size"
+msgstr "Méid"
+
+msgctxt "a layer's name"
+msgid "Gradient"
+msgstr "Grádán"
+
+msgctxt "the size of the grid's squares"
+msgid "Size"
+msgstr "Méid"
+
+msgctxt "how steep the lines of an isometric grid are"
+msgid "Angle"
+msgstr "Uillinn"
+
+msgctxt "a grid of squares"
+msgid "Square"
+msgstr "Cearnóg"
+
+msgctxt "@action:button close the image"
+msgid "Close"
+msgstr "Dún"
+
+msgctxt "@action:button a new image"
+msgid "New"
+msgstr "Nua"
+
+msgctxt "@action:button open an image"
+msgid "Open"
+msgstr "Oscail"
+
+msgctxt "an image's height"
+msgid "Height"
+msgstr "Airde"
+
+msgctxt "an effect Krita doesn't have becomes"
+msgid "none"
+msgstr "aon cheann"
+
+msgctxt "layer style"
+msgid "Size"
+msgstr "Méid"
+
+msgctxt "layer style, how far a shadow falls"
+msgid "Distance"
+msgstr "Fad"
+
+msgctxt "layer style, where the light comes from"
+msgid "Angle"
+msgstr "Uillinn"
+
+msgctxt "layer style"
+msgid "Opacity"
+msgstr "Teimhneacht"
 
 msgctxt "@info:tooltip"
 msgid "Opacity"
@@ -332,9 +436,25 @@ msgctxt "the elliptical selection tool, short"
 msgid "Ellipse"
 msgstr "Éilips"
 
+msgctxt "the fill tool, short"
+msgid "Fill"
+msgstr "Líon"
+
 msgctxt "the bezier curve selection tool, short"
 msgid "Curve"
 msgstr "Cuar"
+
+msgctxt "@action transform mode"
+msgid "Perspective"
+msgstr "Peirspictíocht"
+
+msgctxt "@action transform mode"
+msgid "Cage"
+msgstr "Cás"
+
+msgctxt "@action transform mode"
+msgid "Mesh"
+msgstr "Mogalra"
 
 msgctxt "pen input"
 msgid "Pressure"
@@ -356,23 +476,7 @@ msgctxt "pen input"
 msgid "Perspective"
 msgstr "Peirspictíocht"
 
-msgctxt "@label:textbox"
-msgid "Name"
-msgstr "Ainm"
-
-msgctxt "@info an empty slot of a ring"
-msgid "Add"
-msgstr "Cuir leis"
-
-msgctxt "settings section"
-msgid "Color"
-msgstr "Dath"
-
-msgctxt "settings section"
-msgid "Speed"
-msgstr "Luas"
-
-msgctxt "@action:inmenu a theme"
+msgctxt "@info:tooltip"
 msgid "Reset"
 msgstr "Athshocraigh"
 
@@ -387,6 +491,14 @@ msgstr "Teimhneacht"
 msgctxt "around the image"
 msgid "Color"
 msgstr "Dath"
+
+msgctxt "around the image: the color the glow lights"
+msgid "Background"
+msgstr "Cúlra"
+
+msgctxt "how large the interface is"
+msgid "Size"
+msgstr "Méid"
 
 msgctxt "interface font"
 msgid "Size"
@@ -429,6 +541,10 @@ msgid "Animation"
 msgstr "Beochan"
 
 msgctxt "settings card"
+msgid "Colors"
+msgstr "Dathanna"
+
+msgctxt "settings card"
 msgid "Author"
 msgstr "Údar"
 
@@ -436,25 +552,17 @@ msgctxt "@title:window"
 msgid "Authors"
 msgstr "Údair"
 
+msgctxt "settings card"
+msgid "Speed"
+msgstr "Luas"
+
 msgctxt "proofing"
 msgid "White"
 msgstr "Bán"
 
-msgctxt "instant preview"
-msgid "Transform"
-msgstr "Claochlú"
-
-msgctxt "instant preview"
-msgid "Move"
-msgstr "Bog"
-
 msgctxt "@action:inmenu"
 msgid "Reset"
 msgstr "Athshocraigh"
-
-msgctxt "@action:button"
-msgid "Import"
-msgstr "Iompórtáil"
 
 msgctxt "@action:button undo the changes made since Settings opened"
 msgid "Undo"
@@ -476,10 +584,6 @@ msgctxt "@info:tooltip a new image's paper"
 msgid "Clear"
 msgstr "Glan"
 
-msgctxt "@action:button open an image"
-msgid "Open"
-msgstr "Oscail"
-
 msgctxt "a new image's size"
 msgid "Square"
 msgstr "Cearnóg"
@@ -491,6 +595,102 @@ msgstr "Portráid"
 msgctxt "a new image: of a size of your own"
 msgid "Custom"
 msgstr "Saincheaptha"
+
+msgctxt "an undo step"
+msgid "Stroke"
+msgstr "Stróc"
+
+msgctxt "an undo step"
+msgid "Fill"
+msgstr "Líon"
+
+msgctxt "an undo step"
+msgid "Select"
+msgstr "Roghnaigh"
+
+msgctxt "an undo step"
+msgid "Curve"
+msgstr "Cuar"
+
+msgctxt "an undo step"
+msgid "Opacity"
+msgstr "Teimhneacht"
+
+msgctxt "an undo step"
+msgid "Resolution"
+msgstr "Rún"
+
+msgctxt "an undo step: a selection made larger"
+msgid "Grow"
+msgstr "Fás"
+
+msgctxt "an undo step"
+msgid "Group"
+msgstr "Grúpa"
+
+msgctxt "an undo step"
+msgid "Move"
+msgstr "Bog"
+
+msgctxt "an undo step"
+msgid "Rectangle"
+msgstr "Dronuilleog"
+
+msgctxt "an undo step"
+msgid "Ellipse"
+msgstr "Éilips"
+
+msgctxt "an undo step: a selection's edge made soft"
+msgid "Soft"
+msgstr "Bog"
+
+msgctxt "an undo step"
+msgid "Deselect"
+msgstr "Díroghnaigh"
+
+msgctxt "an undo step"
+msgid "Shear"
+msgstr "Lomadh"
+
+msgctxt "an undo step"
+msgid "Background color"
+msgstr "Dath an chúlra"
+
+msgctxt "an undo step"
+msgid "Resize"
+msgstr "Athraigh méid"
+
+msgctxt "an undo step"
+msgid "Clear"
+msgstr "Glan"
+
+msgctxt "an undo step"
+msgid "Transform"
+msgstr "Claochlú"
+
+msgctxt "an undo step"
+msgid "Type"
+msgstr "Cineál"
+
+msgctxt "an undo step"
+msgid "Text"
+msgstr "Téacs"
+
+msgctxt "symmetry mode"
+msgid "Mirror"
+msgstr "Scáthán"
+
+msgctxt "symmetry mode"
+msgid "Radial"
+msgstr "Gathach"
+
+msgctxt "mirror axis"
+msgid "Down"
+msgstr "Síos"
+
+msgctxt "tile spacing"
+msgid "Down"
+msgstr "Síos"
 
 msgctxt "@info:tooltip tool slot"
 msgid "Blend"
@@ -519,6 +719,18 @@ msgstr "Treoraithe"
 msgctxt "@info:tooltip transform mode"
 msgid "Move"
 msgstr "Bog"
+
+msgctxt "transform: resample as crisp pixels, for pixel art"
+msgid "Pixel"
+msgstr "Picteilín"
+
+msgctxt "@info:tooltip Push mode: swell the picture out from the brush"
+msgid "Grow"
+msgstr "Fás"
+
+msgctxt "@info:tooltip Push's brush size"
+msgid "Size"
+msgstr "Méid"
 
 msgctxt "@info:tooltip a crop of any shape"
 msgid "Free"
@@ -571,6 +783,38 @@ msgstr "Líon"
 msgctxt "@info:tooltip lines drawn are pulled onto the image's guides"
 msgid "Snap to guides"
 msgstr "Snap chuig treoracha"
+
+msgctxt "fill: its options as they first were"
+msgid "Reset"
+msgstr "Athshocraigh"
+
+msgctxt "@info:tooltip a fill's color"
+msgid "Foreground color"
+msgstr "Dath an tulra"
+
+msgctxt "@info:tooltip a fill's color"
+msgid "Background color"
+msgstr "Dath an chúlra"
+
+msgctxt "@info:tooltip what a fill fills with"
+msgid "Pattern"
+msgstr "Patrún"
+
+msgctxt "@info:tooltip what a fill fills with"
+msgid "Gradient"
+msgstr "Grádán"
+
+msgctxt "@info:tooltip the text's size"
+msgid "Size"
+msgstr "Méid"
+
+msgctxt "@info:tooltip the pattern a fill paints with"
+msgid "Pattern"
+msgstr "Patrún"
+
+msgctxt "enclose and fill: its options as they first were"
+msgid "Reset"
+msgstr "Athshocraigh"
 
 msgctxt "a shape"
 msgid "Rectangle"
@@ -688,6 +932,22 @@ msgstr "Eagar"
 msgid "New AppImage was downloaded to %1. To complete the update, close Skissa and run the new AppImage."
 msgstr "Íoslódáladh AppImage nua chuig %1. Chun an nuashonrú a chríochnú, dún Skissa agus rith an AppImage nua."
 
+msgctxt "blend mode group: modes that change color or mix paint"
+msgid "Color"
+msgstr "Dath"
+
+msgctxt "blend mode group: modes that show how two pictures differ"
+msgid "Difference"
+msgstr "Difríocht"
+
+msgctxt "blend mode group: the rest, mostly odd math"
+msgid "Other"
+msgstr "Eile"
+
+msgctxt "@option:check blend modes worked out in linear light"
+msgid "Linear"
+msgstr "Líneach"
+
 msgctxt "curve preset"
 msgid "Linear"
 msgstr "Líneach"
@@ -730,17 +990,17 @@ msgstr "Glasáil"
 msgid "Dropped frames are not available in this Skissa instance"
 msgstr "Níl frámaí titimte ar fáil sa chás Skissa seo"
 
-msgctxt "@title:menu"
-msgid "Select"
-msgstr "Roghnaigh"
+msgctxt "@title:menu playback speed"
+msgid "Speed"
+msgstr "Luas"
 
-msgctxt "@action:inmenu select layers"
-msgid "Visible"
-msgstr "Infheicthe"
+msgctxt "@action:inmenu playback speed"
+msgid "%1%"
+msgstr "%1%"
 
-msgctxt "@title:menu other kinds of layer"
-msgid "New"
-msgstr "Nua"
+msgctxt "@info:tooltip"
+msgid "Lock"
+msgstr "Glasáil"
 
 msgctxt "@action:inmenu"
 msgid "Paint Layer"
@@ -774,37 +1034,21 @@ msgctxt "@action:inmenu"
 msgid "Transform Mask"
 msgstr "Masc Claochlaithe"
 
-msgctxt "@action:inmenu"
+msgctxt "@info:tooltip a layer's command"
+msgid "Group"
+msgstr "Grúpa"
+
+msgctxt "@info:tooltip a layer's command"
 msgid "Copy"
 msgstr "Cóipeáil"
 
-msgctxt "@action:inmenu"
-msgid "Cut"
-msgstr "Gearr"
+msgctxt "@action:button new layers, in a layer's card"
+msgid "New"
+msgstr "Nua"
 
-msgctxt "@action:inmenu layer style"
-msgid "Copy"
-msgstr "Cóipeáil"
-
-msgctxt "@action:inmenu"
-msgid "Alpha into Mask"
-msgstr "Alfa isteach i Masc"
-
-msgctxt "@action:inmenu"
-msgid "Write as Alpha"
-msgstr "Scríobh mar Alfa"
-
-msgctxt "@action:inmenu"
-msgid "Flatten Layer"
-msgstr "Sraith Leacaithe"
-
-msgctxt "@action:inmenu"
-msgid "Flatten Image"
-msgstr "Íomhá a Leacú"
-
-msgctxt "@action:inmenu"
-msgid "Pin to Timeline"
-msgstr "Prínnigh chuig an Amchlár"
+msgctxt "@action:inmenu convert to"
+msgid "Group"
+msgstr "Grúpa"
 
 msgctxt "a layer's eye when the layer shows"
 msgid "Visible"
@@ -813,6 +1057,14 @@ msgstr "Infheicthe"
 msgctxt "@info:tooltip a layer's opacity"
 msgid "Opacity"
 msgstr "Teimhneacht"
+
+msgctxt "@action:button a new palette"
+msgid "New"
+msgstr "Nua"
+
+msgctxt "@action:button a palette from a file"
+msgid "Import"
+msgstr "Iompórtáil"
 
 msgctxt "@info:tooltip"
 msgid "Undo"
@@ -831,10 +1083,6 @@ msgid "Edit"
 msgstr "Eagar"
 
 msgctxt "@info:tooltip"
-msgid "Lock"
-msgstr "Glasáil"
-
-msgctxt "@info:tooltip"
 msgid "Save"
 msgstr "Sábháil"
 
@@ -842,13 +1090,9 @@ msgctxt "@info:tooltip"
 msgid "Add to palette"
 msgstr "Cuir leis an bpailéad"
 
-msgctxt "Save the time-lapse video"
-msgid "Save"
-msgstr "Sábháil"
-
-msgctxt "frames at half the image's size"
-msgid "Half"
-msgstr "Leath"
+msgctxt "@info:tooltip add a reference picture"
+msgid "Add"
+msgstr "Cuir leis"
 
 msgctxt "settings page"
 msgid "Wide Gamut Selector"
@@ -889,9 +1133,9 @@ msgctxt "color effect axis"
 msgid "Hue"
 msgstr "Lí"
 
-msgctxt "color effect preset"
-msgid "Original"
-msgstr "Bunaidh"
+msgctxt "color channel: opacity"
+msgid "Alpha"
+msgstr "Alfa"
 
 msgctxt "color effect tab: the gradient map"
 msgid "Map"
@@ -1025,10 +1269,6 @@ msgctxt "shape effect: how much the shape grows, or shrinks below 0"
 msgid "Grow"
 msgstr "Fás"
 
-msgctxt "shape effect part"
-msgid "Grow"
-msgstr "Fás"
-
 msgctxt "shape effect: outline on the edge"
 msgid "Center"
 msgstr "Lár"
@@ -1036,6 +1276,10 @@ msgstr "Lár"
 msgctxt "shape effect: the bevel across the edge"
 msgid "Emboss"
 msgstr "Cabhraíocht"
+
+msgctxt "shape effect part"
+msgid "Grow"
+msgstr "Fás"
 
 msgctxt "light effect: how far the glow reaches"
 msgid "Size"
@@ -1076,6 +1320,10 @@ msgstr "Méid"
 msgctxt "lens blur: the direction of the band in focus"
 msgid "Angle"
 msgstr "Uillinn"
+
+msgctxt "effect"
+msgid "Distance"
+msgstr "Fad"
 
 msgctxt "effect"
 msgid "Light"
@@ -1138,6 +1386,10 @@ msgstr "Cuar"
 msgctxt "@option:check snap the stroke to the image's guides (assistants)"
 msgid "Snap to guides"
 msgstr "Snap chuig treoracha"
+
+msgctxt "@info:tooltip the measure tool's value"
+msgid "Angle"
+msgstr "Uillinn"
 
 msgctxt "@title:window"
 msgid "Skissa - Edit Text"

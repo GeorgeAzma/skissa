@@ -8,17 +8,29 @@ msgctxt "gradient map: colors blended"
 msgid "Smooth"
 msgstr "Čábbát"
 
+msgctxt "canvas scaling"
+msgid "Smooth"
+msgstr "Čábbát"
+
 msgctxt "@item:inmenu color picker: HSV square"
 msgid "Square"
 msgstr "Boksa"
 
-msgctxt "@label:textbox"
-msgid "Name"
-msgstr "Namma"
+msgctxt "a grid of squares"
+msgid "Square"
+msgstr "Boksa"
 
 msgctxt "a new image's size"
 msgid "Square"
 msgstr "Boksa"
+
+msgctxt "an undo step"
+msgid "Smooth"
+msgstr "Čábbát"
+
+msgctxt "transform: resample smoothly"
+msgid "Smooth"
+msgstr "Čábbát"
 
 msgctxt "@info:tooltip a crop's shape"
 msgid "Square"

@@ -20,6 +20,22 @@ msgctxt "default name of a new layer, followed by a number"
 msgid "Layer"
 msgstr "Lapisan"
 
+msgctxt "the tag holding every resource"
+msgid "All"
+msgstr "Semua"
+
+msgctxt "a kind of brush"
+msgid "Basic"
+msgstr "Dasar"
+
+msgctxt "a kind of brush"
+msgid "Blend"
+msgstr "Padu"
+
+msgctxt "a kind of brush"
+msgid "Pixel"
+msgstr "Piksel"
+
 msgctxt "@item:layer name: flat colors under line art"
 msgid "Colors"
 msgstr "Warna"
@@ -92,9 +108,17 @@ msgctxt "gradient map: colors blended"
 msgid "Smooth"
 msgstr "Halus"
 
+msgctxt "distance effect: the color of the chosen stop"
+msgid "Color"
+msgstr "Warna"
+
 msgctxt "canvas renderer"
 msgid "Auto"
 msgstr "Auto"
+
+msgctxt "canvas renderer: no acceleration"
+msgid "Basic"
+msgstr "Dasar"
 
 msgctxt "cursor"
 msgid "None"
@@ -112,6 +136,22 @@ msgctxt "color sampler preview"
 msgid "Right"
 msgstr "Kanan"
 
+msgctxt "canvas scaling"
+msgid "Pixels"
+msgstr "Piksel"
+
+msgctxt "canvas scaling"
+msgid "Smooth"
+msgstr "Halus"
+
+msgctxt "tablet area"
+msgid "Custom"
+msgstr "Kustom"
+
+msgctxt "tablet area"
+msgid "Height"
+msgstr "Tinggi"
+
 msgctxt "touch painting"
 msgid "Auto"
 msgstr "Auto"
@@ -128,13 +168,9 @@ msgctxt "canvas surface depth"
 msgid "Auto"
 msgstr "Auto"
 
-msgctxt "symmetry mode"
-msgid "Mirror"
-msgstr "Cermin"
-
-msgctxt "tile spacing of 0"
-msgid "None"
-msgstr "Tidak ada"
+msgctxt "@title a group of tools, brushes and colors over the canvas"
+msgid "Group"
+msgstr "Kelompok"
 
 msgctxt "brush part"
 msgid "Color"
@@ -148,6 +184,10 @@ msgctxt "brush part: how the line is laid down (smoothing, shapes)"
 msgid "Stroke"
 msgstr "Goresan"
 
+msgctxt "@action save the brush over itself"
+msgid "Save"
+msgstr "Simpan"
+
 msgctxt "@action:button add a brush setting"
 msgid "Add"
 msgstr "Tambah"
@@ -156,17 +196,29 @@ msgctxt "picker group of what is in no other"
 msgid "Other"
 msgstr "Lainnya"
 
-msgctxt "@action:button save the brush over itself"
-msgid "Save"
-msgstr "Simpan"
+msgctxt "@info:tooltip"
+msgid "Grid"
+msgstr "Kisi"
+
+msgctxt "the canvas's height"
+msgid "Height"
+msgstr "Tinggi"
+
+msgctxt "@info:tooltip the current color's opacity"
+msgid "Opacity"
+msgstr "Opasitas"
 
 msgctxt "@title:window"
 msgid "Color"
 msgstr "Warna"
 
-msgctxt "a group of settings"
-msgid "Settings"
-msgstr "Pengaturan"
+msgctxt "@item:inmenu color picker, the gradient strip"
+msgid "Gradient"
+msgstr "Gradien"
+
+msgctxt "@item:inmenu color picker, the opacity strip"
+msgid "Opacity"
+msgstr "Opasitas"
 
 msgctxt "@info:tooltip"
 msgid "Preview"
@@ -209,12 +261,68 @@ msgid "Workspaces"
 msgstr "Ruang Kerja"
 
 msgctxt "@title find results"
-msgid "All"
-msgstr "Semua"
+msgid "Patterns"
+msgstr "Pola"
 
 msgctxt "find result detail: a button of the window, outside the panels"
 msgid "Window"
 msgstr "Jendela"
+
+msgctxt "a brush's size"
+msgid "Size"
+msgstr "Ukuran"
+
+msgctxt "a layer's name"
+msgid "Gradient"
+msgstr "Gradien"
+
+msgctxt "the size of the grid's squares"
+msgid "Size"
+msgstr "Ukuran"
+
+msgctxt "how steep the lines of an isometric grid are"
+msgid "Angle"
+msgstr "Sudutpandang"
+
+msgctxt "@action:button close the image"
+msgid "Close"
+msgstr "Tutup"
+
+msgctxt "@action:button a new image"
+msgid "New"
+msgstr "Baru"
+
+msgctxt "@action:button open an image"
+msgid "Open"
+msgstr "Buka"
+
+msgctxt "an image's height"
+msgid "Height"
+msgstr "Tinggi"
+
+msgctxt "@action:button scale the image"
+msgid "Scale"
+msgstr "Skala"
+
+msgctxt "an effect Krita doesn't have becomes"
+msgid "none"
+msgstr "tidak ada"
+
+msgctxt "layer style"
+msgid "Size"
+msgstr "Ukuran"
+
+msgctxt "layer style, how far a shadow falls"
+msgid "Distance"
+msgstr "Jarak"
+
+msgctxt "layer style, where the light comes from"
+msgid "Angle"
+msgstr "Sudutpandang"
+
+msgctxt "layer style"
+msgid "Opacity"
+msgstr "Opasitas"
 
 msgctxt "@info:tooltip"
 msgid "Opacity"
@@ -228,9 +336,17 @@ msgctxt "the elliptical selection tool, short"
 msgid "Ellipse"
 msgstr "Elips"
 
+msgctxt "the fill tool, short"
+msgid "Fill"
+msgstr "Isi"
+
 msgctxt "the bezier curve selection tool, short"
 msgid "Curve"
 msgstr "Kurva"
+
+msgctxt "@action transform mode"
+msgid "Mesh"
+msgstr "Bertautan"
 
 msgctxt "pen input"
 msgid "Speed"
@@ -244,23 +360,7 @@ msgctxt "pen input"
 msgid "Distance"
 msgstr "Jarak"
 
-msgctxt "@label:textbox"
-msgid "Name"
-msgstr "Nama"
-
-msgctxt "@info an empty slot of a ring"
-msgid "Add"
-msgstr "Tambah"
-
-msgctxt "settings section"
-msgid "Color"
-msgstr "Warna"
-
-msgctxt "settings section"
-msgid "Speed"
-msgstr "Kecepatan"
-
-msgctxt "@action:inmenu a theme"
+msgctxt "@info:tooltip"
 msgid "Reset"
 msgstr "Atur ulang"
 
@@ -279,6 +379,14 @@ msgstr "Opasitas"
 msgctxt "around the image"
 msgid "Color"
 msgstr "Warna"
+
+msgctxt "around the image: the color the glow lights"
+msgid "Background"
+msgstr "Latar belakang"
+
+msgctxt "how large the interface is"
+msgid "Size"
+msgstr "Ukuran"
 
 msgctxt "interface font"
 msgid "Size"
@@ -317,6 +425,10 @@ msgid "Animation"
 msgstr "Animasi"
 
 msgctxt "settings card"
+msgid "Colors"
+msgstr "Warna"
+
+msgctxt "settings card"
 msgid "Author"
 msgstr "Penulis"
 
@@ -329,24 +441,16 @@ msgid "Authors"
 msgstr "Para Penulis"
 
 msgctxt "settings card"
-msgid "Display"
-msgstr "Display"
+msgid "Speed"
+msgstr "Kecepatan"
 
 msgctxt "proofing"
 msgid "White"
 msgstr "Putih"
 
-msgctxt "instant preview"
-msgid "Move"
-msgstr "Pindah"
-
 msgctxt "@action:inmenu"
 msgid "Reset"
 msgstr "Atur ulang"
-
-msgctxt "@action:button"
-msgid "Import"
-msgstr "Impor"
 
 msgctxt "@action:button undo the changes made since Settings opened"
 msgid "Undo"
@@ -368,10 +472,6 @@ msgctxt "@info:tooltip a new image's paper"
 msgid "Clear"
 msgstr "Bersihkan"
 
-msgctxt "@action:button open an image"
-msgid "Open"
-msgstr "Buka"
-
 msgctxt "a new image's size: a phone's screen, upright"
 msgid "Portrait"
 msgstr "Potret"
@@ -379,6 +479,82 @@ msgstr "Potret"
 msgctxt "a new image: of a size of your own"
 msgid "Custom"
 msgstr "Kustom"
+
+msgctxt "an undo step"
+msgid "Stroke"
+msgstr "Goresan"
+
+msgctxt "an undo step"
+msgid "Fill"
+msgstr "Isi"
+
+msgctxt "an undo step"
+msgid "Select"
+msgstr "Pilih"
+
+msgctxt "an undo step"
+msgid "Curve"
+msgstr "Kurva"
+
+msgctxt "an undo step"
+msgid "Opacity"
+msgstr "Opasitas"
+
+msgctxt "an undo step"
+msgid "Resolution"
+msgstr "Resolusi"
+
+msgctxt "an undo step: a selection made larger"
+msgid "Grow"
+msgstr "Tumbuh"
+
+msgctxt "an undo step"
+msgid "Group"
+msgstr "Kelompok"
+
+msgctxt "an undo step"
+msgid "Move"
+msgstr "Pindah"
+
+msgctxt "an undo step"
+msgid "Ellipse"
+msgstr "Elips"
+
+msgctxt "an undo step: a selection's edge made soft"
+msgid "Soft"
+msgstr "Lembut"
+
+msgctxt "an undo step"
+msgid "Smooth"
+msgstr "Halus"
+
+msgctxt "an undo step"
+msgid "Deselect"
+msgstr "Nonpilih"
+
+msgctxt "an undo step"
+msgid "Shear"
+msgstr "Cukur"
+
+msgctxt "an undo step"
+msgid "Background color"
+msgstr "Warna latar belakang"
+
+msgctxt "an undo step"
+msgid "Clear"
+msgstr "Bersihkan"
+
+msgctxt "an undo step"
+msgid "Text"
+msgstr "Teks"
+
+msgctxt "symmetry mode"
+msgid "Mirror"
+msgstr "Cermin"
+
+msgctxt "tile spacing of 0"
+msgid "None"
+msgstr "Tidak ada"
 
 msgctxt "@info:tooltip tool slot"
 msgid "Blend"
@@ -403,6 +579,22 @@ msgstr "Panduan"
 msgctxt "@info:tooltip transform mode"
 msgid "Move"
 msgstr "Pindah"
+
+msgctxt "transform: resample smoothly"
+msgid "Smooth"
+msgstr "Halus"
+
+msgctxt "transform: resample as crisp pixels, for pixel art"
+msgid "Pixel"
+msgstr "Piksel"
+
+msgctxt "@info:tooltip Push mode: swell the picture out from the brush"
+msgid "Grow"
+msgstr "Tumbuh"
+
+msgctxt "@info:tooltip Push's brush size"
+msgid "Size"
+msgstr "Ukuran"
 
 msgctxt "@info:tooltip a crop of any shape"
 msgid "Free"
@@ -451,6 +643,38 @@ msgstr "Isi"
 msgctxt "@info:tooltip lines drawn are pulled onto the image's guides"
 msgid "Snap to guides"
 msgstr "Jepret ke  panduan"
+
+msgctxt "fill: its options as they first were"
+msgid "Reset"
+msgstr "Atur ulang"
+
+msgctxt "@info:tooltip a fill's color"
+msgid "Foreground color"
+msgstr "Warna latar depan"
+
+msgctxt "@info:tooltip a fill's color"
+msgid "Background color"
+msgstr "Warna latar belakang"
+
+msgctxt "@info:tooltip what a fill fills with"
+msgid "Pattern"
+msgstr "Pola"
+
+msgctxt "@info:tooltip what a fill fills with"
+msgid "Gradient"
+msgstr "Gradien"
+
+msgctxt "@info:tooltip the text's size"
+msgid "Size"
+msgstr "Ukuran"
+
+msgctxt "@info:tooltip the pattern a fill paints with"
+msgid "Pattern"
+msgstr "Pola"
+
+msgctxt "enclose and fill: its options as they first were"
+msgid "Reset"
+msgstr "Atur ulang"
 
 msgctxt "@action:button"
 msgid "Close"
@@ -534,6 +758,22 @@ msgctxt "@action:inmenu"
 msgid "Edit"
 msgstr "Edit"
 
+msgctxt "blend mode group: modes that darken the dark and lighten the light"
+msgid "Contrast"
+msgstr "Kontras"
+
+msgctxt "blend mode group: modes that change color or mix paint"
+msgid "Color"
+msgstr "Warna"
+
+msgctxt "blend mode group: modes that show how two pictures differ"
+msgid "Difference"
+msgstr "Beda"
+
+msgctxt "blend mode group: the rest, mostly odd math"
+msgid "Other"
+msgstr "Lainnya"
+
 msgctxt "resampling choice: sharp, without halos"
 msgid "Smooth"
 msgstr "Halus"
@@ -558,21 +798,13 @@ msgctxt "a guide kept from being moved"
 msgid "Lock"
 msgstr "Gembok"
 
-msgctxt "@title:menu"
-msgid "Select"
-msgstr "Pilih"
+msgctxt "@title:menu playback speed"
+msgid "Speed"
+msgstr "Kecepatan"
 
-msgctxt "@action:inmenu select layers"
-msgid "All"
-msgstr "Semua"
-
-msgctxt "@action:inmenu select layers"
-msgid "Visible"
-msgstr "Terlihat"
-
-msgctxt "@title:menu other kinds of layer"
-msgid "New"
-msgstr "Baru"
+msgctxt "@info:tooltip"
+msgid "Lock"
+msgstr "Gembok"
 
 msgctxt "@action:inmenu"
 msgid "Paint Layer"
@@ -590,37 +822,21 @@ msgctxt "@action:inmenu"
 msgid "Colorize Mask"
 msgstr "Mask Pewarnaan"
 
-msgctxt "@action:inmenu"
+msgctxt "@info:tooltip a layer's command"
+msgid "Group"
+msgstr "Kelompok"
+
+msgctxt "@info:tooltip a layer's command"
 msgid "Copy"
 msgstr "Salin"
 
-msgctxt "@action:inmenu"
-msgid "Cut"
-msgstr "Pindah"
+msgctxt "@action:button new layers, in a layer's card"
+msgid "New"
+msgstr "Baru"
 
-msgctxt "@action:inmenu layer style"
-msgid "Copy"
-msgstr "Salin"
-
-msgctxt "@action:inmenu"
-msgid "Alpha into Mask"
-msgstr "Alfakan ke dalam Mask"
-
-msgctxt "@action:inmenu"
-msgid "Write as Alpha"
-msgstr "Tulis sebagai Alfa"
-
-msgctxt "@action:inmenu"
-msgid "Flatten Layer"
-msgstr "Ratakan Lapisan"
-
-msgctxt "@action:inmenu"
-msgid "Flatten Image"
-msgstr "Ratakan Gambar"
-
-msgctxt "@action:inmenu"
-msgid "Pin to Timeline"
-msgstr "Sematkan ke Linimasa"
+msgctxt "@action:inmenu convert to"
+msgid "Group"
+msgstr "Kelompok"
 
 msgctxt "a layer's eye when the layer shows"
 msgid "Visible"
@@ -629,6 +845,14 @@ msgstr "Terlihat"
 msgctxt "@info:tooltip a layer's opacity"
 msgid "Opacity"
 msgstr "Opasitas"
+
+msgctxt "@action:button a new palette"
+msgid "New"
+msgstr "Baru"
+
+msgctxt "@action:button a palette from a file"
+msgid "Import"
+msgstr "Impor"
 
 msgctxt "@info:tooltip"
 msgid "Undo"
@@ -643,10 +867,6 @@ msgid "Edit"
 msgstr "Edit"
 
 msgctxt "@info:tooltip"
-msgid "Lock"
-msgstr "Gembok"
-
-msgctxt "@info:tooltip"
 msgid "Save"
 msgstr "Simpan"
 
@@ -654,13 +874,9 @@ msgctxt "@info:tooltip"
 msgid "Add to palette"
 msgstr "Tambahkan ke palet"
 
-msgctxt "Save the time-lapse video"
-msgid "Save"
-msgstr "Simpan"
-
-msgctxt "frames at half the image's size"
-msgid "Half"
-msgstr "Setengah"
+msgctxt "@info:tooltip add a reference picture"
+msgid "Add"
+msgstr "Tambah"
 
 msgctxt "Caption of the dialog with Krita's Android system log for bug reports"
 msgid "Skissa Logcat Dump: please paste this information to the bug report"
@@ -686,9 +902,9 @@ msgctxt "color effect axis"
 msgid "Lightness"
 msgstr "Kecahayaan"
 
-msgctxt "color effect preset"
-msgid "Original"
-msgstr "Asli"
+msgctxt "color channel: opacity"
+msgid "Alpha"
+msgstr "Alfa"
 
 msgctxt "color effect preset"
 msgid "Auto"
@@ -802,10 +1018,6 @@ msgctxt "drawing effect setting: how many lines of equal lightness"
 msgid "Levels"
 msgstr "Level"
 
-msgctxt "shape effect look: nothing added"
-msgid "None"
-msgstr "Tidak ada"
-
 msgctxt "shape effect: the outline's color"
 msgid "Color"
 msgstr "Warna"
@@ -842,17 +1054,13 @@ msgctxt "shape effect: how much the shape grows, or shrinks below 0"
 msgid "Grow"
 msgstr "Tumbuh"
 
-msgctxt "shape effect part"
-msgid "Grow"
-msgstr "Tumbuh"
-
 msgctxt "shape effect: the bevel across the edge"
 msgid "Emboss"
 msgstr "Emboss"
 
-msgctxt "light effect look: nothing added"
-msgid "None"
-msgstr "Tidak ada"
+msgctxt "shape effect part"
+msgid "Grow"
+msgstr "Tumbuh"
 
 msgctxt "light effect: how far the glow reaches"
 msgid "Size"
@@ -893,6 +1101,10 @@ msgstr "Ukuran"
 msgctxt "lens blur: the direction of the band in focus"
 msgid "Angle"
 msgstr "Sudutpandang"
+
+msgctxt "effect"
+msgid "Distance"
+msgstr "Jarak"
 
 msgctxt "effect setting"
 msgid "Size"
@@ -962,6 +1174,10 @@ msgctxt "@option:check snap the stroke to the image's guides (assistants)"
 msgid "Snap to guides"
 msgstr "Jepret ke  panduan"
 
+msgctxt "@info:tooltip the measure tool's value"
+msgid "Angle"
+msgstr "Sudutpandang"
+
 msgctxt "@title:window"
 msgid "Skissa - Edit Text"
 msgstr "Skissa - Edit Teks"
@@ -969,4 +1185,8 @@ msgstr "Skissa - Edit Teks"
 msgctxt "(qtundo-format)"
 msgid "Fill"
 msgstr "Isi"
+
+msgctxt "(qtundo-format)"
+msgid "Pattern"
+msgstr "Pola"
 

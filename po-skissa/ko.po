@@ -27,6 +27,10 @@ msgstr "레이어"
 msgid "Skissa is running for the first time. Initialization will take some time."
 msgstr "Skissa를 처음으로 실행했습니다. 초기화 과정에 시간이 조금 걸릴 수도 있습니다."
 
+msgctxt "the tag holding every resource"
+msgid "All"
+msgstr "모두"
+
 msgctxt "@title:window"
 msgid "Skissa: Fatal error"
 msgstr "Skissa: 치명적 오류"
@@ -57,6 +61,26 @@ msgstr "Skissa를 캔버스만 보기 모드로 실행"
 
 msgid "Start Skissa in full-screen mode"
 msgstr "Skissa를 전체 화면 모드로 실행"
+
+msgctxt "a kind of brush"
+msgid "Basic"
+msgstr "기본"
+
+msgctxt "a kind of brush"
+msgid "Blend"
+msgstr "혼합하기"
+
+msgctxt "a kind of brush"
+msgid "Texture"
+msgstr "텍스처"
+
+msgctxt "a kind of brush: glow, sparkles, dodge and burn"
+msgid "Light"
+msgstr "얇음"
+
+msgctxt "a kind of brush"
+msgid "Pixel"
+msgstr "픽셀"
 
 msgctxt "@item:layer name: flat colors under line art"
 msgid "Colors"
@@ -126,6 +150,10 @@ msgctxt "gradient map: the color of the chosen stop"
 msgid "Color"
 msgstr "색상"
 
+msgctxt "distance effect: the color of the chosen stop"
+msgid "Color"
+msgstr "색상"
+
 msgid "Permission denied. Skissa is not allowed to read or write to the file."
 msgstr "권한이 거부되었습니다. Skissa에서 파일을 읽거나 쓸 수 없습니다."
 
@@ -146,6 +174,10 @@ msgctxt "canvas renderer"
 msgid "Auto"
 msgstr "자동"
 
+msgctxt "canvas renderer: no acceleration"
+msgid "Basic"
+msgstr "기본"
+
 msgctxt "cursor"
 msgid "None"
 msgstr "없음"
@@ -163,12 +195,20 @@ msgid "Right"
 msgstr "오른쪽"
 
 msgctxt "canvas scaling"
-msgid "Bilinear"
-msgstr "이중 선형"
+msgid "Pixels"
+msgstr "픽셀"
 
 msgctxt "setting"
 msgid "Pressure"
 msgstr "압력"
+
+msgctxt "tablet area"
+msgid "Custom"
+msgstr "사용자 정의"
+
+msgctxt "tablet area"
+msgid "Height"
+msgstr "높이"
 
 msgctxt "touch painting"
 msgid "Auto"
@@ -190,25 +230,9 @@ msgctxt "canvas surface depth"
 msgid "Auto"
 msgstr "자동"
 
-msgctxt "@action"
-msgid "Check for updates"
-msgstr "업데이트 확인"
-
-msgctxt "symmetry mode"
-msgid "Mirror"
-msgstr "반전"
-
-msgctxt "mirror axis"
-msgid "Down"
-msgstr "아래"
-
-msgctxt "tile spacing of 0"
-msgid "None"
-msgstr "없음"
-
-msgctxt "tile spacing"
-msgid "Down"
-msgstr "아래"
+msgctxt "@title a group of tools, brushes and colors over the canvas"
+msgid "Group"
+msgstr "그룹"
 
 msgctxt "brush part: a second tip that cuts into the first"
 msgid "Mask"
@@ -230,6 +254,10 @@ msgctxt "brush part: how the line is laid down (smoothing, shapes)"
 msgid "Stroke"
 msgstr "획 그리기"
 
+msgctxt "@action save the brush over itself"
+msgid "Save"
+msgstr "저장"
+
 msgctxt "@action:button add a brush setting"
 msgid "Add"
 msgstr "추가"
@@ -238,9 +266,17 @@ msgctxt "picker group of what is in no other"
 msgid "Other"
 msgstr "기타"
 
-msgctxt "@action:button save the brush over itself"
-msgid "Save"
-msgstr "저장"
+msgctxt "@info:tooltip"
+msgid "Grid"
+msgstr "격자"
+
+msgctxt "the canvas's height"
+msgid "Height"
+msgstr "높이"
+
+msgctxt "@info:tooltip the current color's opacity"
+msgid "Opacity"
+msgstr "불투명도"
 
 msgctxt "@title:window"
 msgid "Color"
@@ -250,9 +286,17 @@ msgctxt "@item:inmenu color picker: HSV square"
 msgid "Square"
 msgstr "사각형"
 
-msgctxt "a group of settings"
-msgid "Settings"
-msgstr "설정"
+msgctxt "@info:tooltip"
+msgid "Gradients"
+msgstr "그라디언트"
+
+msgctxt "@item:inmenu color picker, the gradient strip"
+msgid "Gradient"
+msgstr "그라디언트"
+
+msgctxt "@item:inmenu color picker, the opacity strip"
+msgid "Opacity"
+msgstr "불투명도"
 
 msgctxt "@info:tooltip"
 msgid "Preview"
@@ -291,12 +335,64 @@ msgid "Workspaces"
 msgstr "작업 공간"
 
 msgctxt "@title find results"
-msgid "All"
-msgstr "모두"
+msgid "Patterns"
+msgstr "패턴"
+
+msgctxt "@title find results"
+msgid "Gradients"
+msgstr "그라디언트"
 
 msgctxt "find result detail: a button of the window, outside the panels"
 msgid "Window"
 msgstr "창"
+
+msgctxt "a brush's size"
+msgid "Size"
+msgstr "크기"
+
+msgctxt "a layer's name"
+msgid "Gradient"
+msgstr "그라디언트"
+
+msgctxt "the size of the grid's squares"
+msgid "Size"
+msgstr "크기"
+
+msgctxt "how steep the lines of an isometric grid are"
+msgid "Angle"
+msgstr "각도"
+
+msgctxt "a grid of squares"
+msgid "Square"
+msgstr "사각형"
+
+msgctxt "@action:button close the image"
+msgid "Close"
+msgstr "닫기"
+
+msgctxt "an image's height"
+msgid "Height"
+msgstr "높이"
+
+msgctxt "@action:button scale the image"
+msgid "Scale"
+msgstr "크기 조정"
+
+msgctxt "an effect Krita doesn't have becomes"
+msgid "none"
+msgstr "없음"
+
+msgctxt "layer style"
+msgid "Size"
+msgstr "크기"
+
+msgctxt "layer style, where the light comes from"
+msgid "Angle"
+msgstr "각도"
+
+msgctxt "layer style"
+msgid "Opacity"
+msgstr "불투명도"
 
 msgctxt "@info:tooltip"
 msgid "Opacity"
@@ -310,9 +406,29 @@ msgctxt "the elliptical selection tool, short"
 msgid "Ellipse"
 msgstr "타원"
 
+msgctxt "the fill tool, short"
+msgid "Fill"
+msgstr "채우기"
+
 msgctxt "the bezier curve selection tool, short"
 msgid "Curve"
 msgstr "곡선"
+
+msgctxt "@action transform mode"
+msgid "Perspective"
+msgstr "원근법"
+
+msgctxt "@action transform mode"
+msgid "Warp"
+msgstr "휨"
+
+msgctxt "@action transform mode"
+msgid "Cage"
+msgstr "케이지"
+
+msgctxt "@action transform mode"
+msgid "Mesh"
+msgstr "메시"
 
 msgctxt "pen input"
 msgid "Pressure"
@@ -330,22 +446,6 @@ msgctxt "pen input"
 msgid "Perspective"
 msgstr "원근법"
 
-msgctxt "@label:textbox"
-msgid "Name"
-msgstr "이름"
-
-msgctxt "@info an empty slot of a ring"
-msgid "Add"
-msgstr "추가"
-
-msgctxt "settings section"
-msgid "Color"
-msgstr "색상"
-
-msgctxt "settings section"
-msgid "Speed"
-msgstr "속도"
-
 msgctxt "theme"
 msgid "Lightness"
 msgstr "광도"
@@ -361,6 +461,14 @@ msgstr "불투명도"
 msgctxt "around the image"
 msgid "Color"
 msgstr "색상"
+
+msgctxt "around the image: the color the glow lights"
+msgid "Background"
+msgstr "배경"
+
+msgctxt "how large the interface is"
+msgid "Size"
+msgstr "크기"
 
 msgctxt "interface font"
 msgid "Size"
@@ -403,6 +511,10 @@ msgid "Animation"
 msgstr "애니메이션"
 
 msgctxt "settings card"
+msgid "Colors"
+msgstr "색상"
+
+msgctxt "settings card"
 msgid "Author"
 msgstr "작성자"
 
@@ -415,24 +527,12 @@ msgid "Authors"
 msgstr "작성자"
 
 msgctxt "settings card"
-msgid "Display"
-msgstr "디스플레이"
+msgid "Speed"
+msgstr "속도"
 
 msgctxt "proofing"
 msgid "White"
 msgstr "흰색"
-
-msgctxt "instant preview"
-msgid "Transform"
-msgstr "변형"
-
-msgctxt "instant preview"
-msgid "Move"
-msgstr "이동"
-
-msgctxt "@action:button"
-msgid "Import"
-msgstr "가져오기"
 
 msgctxt "@action:button undo the changes made since Settings opened"
 msgid "Undo"
@@ -466,6 +566,98 @@ msgctxt "a new image: of a size of your own"
 msgid "Custom"
 msgstr "사용자 정의"
 
+msgctxt "an undo step"
+msgid "Stroke"
+msgstr "획 그리기"
+
+msgctxt "an undo step"
+msgid "Fill"
+msgstr "채우기"
+
+msgctxt "an undo step"
+msgid "Select"
+msgstr "선택"
+
+msgctxt "an undo step"
+msgid "Curve"
+msgstr "곡선"
+
+msgctxt "an undo step"
+msgid "Opacity"
+msgstr "불투명도"
+
+msgctxt "an undo step"
+msgid "Resolution"
+msgstr "해상도"
+
+msgctxt "an undo step: a selection made larger"
+msgid "Grow"
+msgstr "확장"
+
+msgctxt "an undo step"
+msgid "Group"
+msgstr "그룹"
+
+msgctxt "an undo step"
+msgid "Move"
+msgstr "이동"
+
+msgctxt "an undo step"
+msgid "Ellipse"
+msgstr "타원"
+
+msgctxt "an undo step: a selection's edge made soft"
+msgid "Soft"
+msgstr "부드러움"
+
+msgctxt "an undo step"
+msgid "Deselect"
+msgstr "선택 해제"
+
+msgctxt "an undo step"
+msgid "Shear"
+msgstr "기울이기"
+
+msgctxt "an undo step"
+msgid "Background color"
+msgstr "배경색"
+
+msgctxt "an undo step"
+msgid "Resize"
+msgstr "크기 조정"
+
+msgctxt "an undo step"
+msgid "Clear"
+msgstr "지우기"
+
+msgctxt "an undo step"
+msgid "Transform"
+msgstr "변형"
+
+msgctxt "an undo step"
+msgid "Type"
+msgstr "종류"
+
+msgctxt "an undo step"
+msgid "Text"
+msgstr "텍스트"
+
+msgctxt "symmetry mode"
+msgid "Mirror"
+msgstr "반전"
+
+msgctxt "mirror axis"
+msgid "Down"
+msgstr "아래"
+
+msgctxt "tile spacing of 0"
+msgid "None"
+msgstr "없음"
+
+msgctxt "tile spacing"
+msgid "Down"
+msgstr "아래"
+
 msgctxt "@info:tooltip tool slot"
 msgid "Blend"
 msgstr "혼합하기"
@@ -493,6 +685,18 @@ msgstr "안내선"
 msgctxt "@info:tooltip transform mode"
 msgid "Move"
 msgstr "이동"
+
+msgctxt "transform: resample as crisp pixels, for pixel art"
+msgid "Pixel"
+msgstr "픽셀"
+
+msgctxt "@info:tooltip Push mode: swell the picture out from the brush"
+msgid "Grow"
+msgstr "확장"
+
+msgctxt "@info:tooltip Push's brush size"
+msgid "Size"
+msgstr "크기"
 
 msgctxt "@info:tooltip a crop of any shape"
 msgid "Free"
@@ -549,6 +753,30 @@ msgstr "채우기"
 msgctxt "@info:tooltip lines drawn are pulled onto the image's guides"
 msgid "Snap to guides"
 msgstr "안내선에 스냅"
+
+msgctxt "@info:tooltip a fill's color"
+msgid "Foreground color"
+msgstr "전경색"
+
+msgctxt "@info:tooltip a fill's color"
+msgid "Background color"
+msgstr "배경색"
+
+msgctxt "@info:tooltip what a fill fills with"
+msgid "Pattern"
+msgstr "패턴"
+
+msgctxt "@info:tooltip what a fill fills with"
+msgid "Gradient"
+msgstr "그라디언트"
+
+msgctxt "@info:tooltip the text's size"
+msgid "Size"
+msgstr "크기"
+
+msgctxt "@info:tooltip the pattern a fill paints with"
+msgid "Pattern"
+msgstr "패턴"
 
 msgctxt "a shape"
 msgid "Ellipse"
@@ -636,6 +864,18 @@ msgstr "변형"
 msgid "New AppImage was downloaded to %1. To complete the update, close Skissa and run the new AppImage."
 msgstr "새 AppImage를 %1에 다운로드했습니다. 업데이트를 완료하려면 Skissa를 종료한 다음 새 AppImage를 실행하십시오."
 
+msgctxt "blend mode group: modes that change color or mix paint"
+msgid "Color"
+msgstr "색상"
+
+msgctxt "blend mode group: the rest, mostly odd math"
+msgid "Other"
+msgstr "기타"
+
+msgctxt "@option:check blend modes worked out in linear light"
+msgid "Linear"
+msgstr "선형"
+
 msgctxt "curve preset"
 msgid "Linear"
 msgstr "선형"
@@ -671,17 +911,9 @@ msgstr "<p><b>Elle Stone의 프로필에 대한 추가 메모:</b></p><p><i>Skis
 msgid "Dropped frames are not available in this Skissa instance"
 msgstr "이 Skissa 인스턴스에서는 손실된 프레임을 사용할 수 없습니다"
 
-msgctxt "@title:menu"
-msgid "Select"
-msgstr "선택"
-
-msgctxt "@action:inmenu select layers"
-msgid "All"
-msgstr "모두"
-
-msgctxt "@action:inmenu select layers"
-msgid "Visible"
-msgstr "보이기"
+msgctxt "@title:menu playback speed"
+msgid "Speed"
+msgstr "속도"
 
 msgctxt "@action:inmenu"
 msgid "Paint Layer"
@@ -711,33 +943,17 @@ msgctxt "@action:inmenu"
 msgid "Transform Mask"
 msgstr "변형 마스크"
 
-msgctxt "@action:inmenu"
+msgctxt "@info:tooltip a layer's command"
+msgid "Group"
+msgstr "그룹"
+
+msgctxt "@info:tooltip a layer's command"
 msgid "Copy"
 msgstr "복사"
 
-msgctxt "@action:inmenu layer style"
-msgid "Copy"
-msgstr "복사"
-
-msgctxt "@action:inmenu"
-msgid "Alpha into Mask"
-msgstr "알파에서 마스크로"
-
-msgctxt "@action:inmenu"
-msgid "Write as Alpha"
-msgstr "알파로 쓰기"
-
-msgctxt "@action:inmenu"
-msgid "Flatten Layer"
-msgstr "레이어 병합"
-
-msgctxt "@action:inmenu"
-msgid "Flatten Image"
-msgstr "이미지 병합"
-
-msgctxt "@action:inmenu"
-msgid "Pin to Timeline"
-msgstr "타임라인에 고정"
+msgctxt "@action:inmenu convert to"
+msgid "Group"
+msgstr "그룹"
 
 msgctxt "a layer's eye when the layer shows"
 msgid "Visible"
@@ -746,6 +962,10 @@ msgstr "보이기"
 msgctxt "@info:tooltip a layer's opacity"
 msgid "Opacity"
 msgstr "불투명도"
+
+msgctxt "@action:button a palette from a file"
+msgid "Import"
+msgstr "가져오기"
 
 msgctxt "@info:tooltip"
 msgid "Undo"
@@ -767,13 +987,9 @@ msgctxt "@info:tooltip"
 msgid "Add to palette"
 msgstr "팔레트에 추가"
 
-msgctxt "Save the time-lapse video"
-msgid "Save"
-msgstr "저장"
-
-msgctxt "frames at half the image's size"
-msgid "Half"
-msgstr "절반"
+msgctxt "@info:tooltip add a reference picture"
+msgid "Add"
+msgstr "추가"
 
 msgctxt "settings page"
 msgid "Wide Gamut Selector"
@@ -802,9 +1018,9 @@ msgctxt "color effect axis"
 msgid "Hue"
 msgstr "색조"
 
-msgctxt "color effect preset"
-msgid "Original"
-msgstr "원본"
+msgctxt "color channel: opacity"
+msgid "Alpha"
+msgstr "알파"
 
 msgctxt "color effect preset"
 msgid "Auto"
@@ -922,10 +1138,6 @@ msgctxt "drawing effect setting: how many lines of equal lightness"
 msgid "Levels"
 msgstr "레벨"
 
-msgctxt "shape effect look: nothing added"
-msgid "None"
-msgstr "없음"
-
 msgctxt "shape effect: the outline's color"
 msgid "Color"
 msgstr "색상"
@@ -954,10 +1166,6 @@ msgctxt "shape effect: how much the shape grows, or shrinks below 0"
 msgid "Grow"
 msgstr "확장"
 
-msgctxt "shape effect part"
-msgid "Grow"
-msgstr "확장"
-
 msgctxt "shape effect: outline on the edge"
 msgid "Center"
 msgstr "중앙"
@@ -966,9 +1174,9 @@ msgctxt "shape effect: the bevel across the edge"
 msgid "Emboss"
 msgstr "엠보스"
 
-msgctxt "light effect look: nothing added"
-msgid "None"
-msgstr "없음"
+msgctxt "shape effect part"
+msgid "Grow"
+msgstr "확장"
 
 msgctxt "light effect: how far the glow reaches"
 msgid "Size"
@@ -1084,6 +1292,10 @@ msgstr "곡선"
 msgctxt "@option:check snap the stroke to the image's guides (assistants)"
 msgid "Snap to guides"
 msgstr "안내선에 스냅"
+
+msgctxt "@info:tooltip the measure tool's value"
+msgid "Angle"
+msgstr "각도"
 
 msgctxt "@title:window"
 msgid "Skissa - Edit Text"

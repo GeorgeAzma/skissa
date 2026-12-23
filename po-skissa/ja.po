@@ -23,6 +23,10 @@ msgstr "レイヤー"
 msgid "Skissa is running for the first time. Initialization will take some time."
 msgstr "Skissa の初回起動です。初期化に通常より時間がかかります。"
 
+msgctxt "the tag holding every resource"
+msgid "All"
+msgstr "すべて"
+
 msgctxt "@title:window"
 msgid "Skissa: Fatal error"
 msgstr "Skissa: 重大なエラー"
@@ -56,6 +60,18 @@ msgstr "フルスクリーンモードで Skissa を起動します"
 
 msgid "A location that overrides the configured location for Skissa's resources"
 msgstr "Skissa のリソースの場所を指定した場所にオーバーライドする"
+
+msgctxt "a kind of brush"
+msgid "Basic"
+msgstr "基本"
+
+msgctxt "a kind of brush"
+msgid "Texture"
+msgstr "テクスチャ"
+
+msgctxt "a kind of brush"
+msgid "Pixel"
+msgstr "ピクセル"
 
 msgctxt "@item:layer name: flat colors under line art"
 msgid "Colors"
@@ -125,6 +141,10 @@ msgctxt "gradient map: the color of the chosen stop"
 msgid "Color"
 msgstr "色"
 
+msgctxt "distance effect: the color of the chosen stop"
+msgid "Color"
+msgstr "色"
+
 msgid "Permission denied. Skissa is not allowed to read or write to the file."
 msgstr "アクセスが拒否されました。Skissa はファイルの読み取りまたは書き込みが許可されていません。"
 
@@ -149,6 +169,10 @@ msgctxt "canvas renderer"
 msgid "Auto"
 msgstr "自動"
 
+msgctxt "canvas renderer: no acceleration"
+msgid "Basic"
+msgstr "基本"
+
 msgctxt "color sampler preview"
 msgid "Left"
 msgstr "左"
@@ -161,9 +185,21 @@ msgctxt "zoom"
 msgid "%1%"
 msgstr "%1%"
 
+msgctxt "canvas scaling"
+msgid "Pixels"
+msgstr "ピクセル"
+
 msgctxt "setting"
 msgid "Pressure"
 msgstr "筆圧"
+
+msgctxt "tablet area"
+msgid "Custom"
+msgstr "カスタム"
+
+msgctxt "tablet area"
+msgid "Height"
+msgstr "高さ"
 
 msgctxt "touch painting"
 msgid "Auto"
@@ -201,17 +237,29 @@ msgctxt "brush part"
 msgid "Filter"
 msgstr "フィルタ"
 
+msgctxt "@action save the brush over itself"
+msgid "Save"
+msgstr "保存"
+
 msgctxt "picker group of what is in no other"
 msgid "Other"
 msgstr "その他"
 
-msgctxt "@action:button save the brush over itself"
-msgid "Save"
-msgstr "保存"
+msgctxt "@info:tooltip"
+msgid "Grid"
+msgstr "グリッド"
 
 msgctxt "zoom level, %1 is the percentage"
 msgid "%1%"
 msgstr "%1%"
+
+msgctxt "the canvas's height"
+msgid "Height"
+msgstr "高さ"
+
+msgctxt "@info:tooltip the current color's opacity"
+msgid "Opacity"
+msgstr "不透明度"
 
 msgctxt "@title:window"
 msgid "Color"
@@ -221,9 +269,17 @@ msgctxt "@item:inmenu color picker: HSV square"
 msgid "Square"
 msgstr "四角"
 
-msgctxt "a group of settings"
-msgid "Settings"
-msgstr "設定"
+msgctxt "@info:tooltip"
+msgid "Gradients"
+msgstr "グラデーション"
+
+msgctxt "@item:inmenu color picker, the gradient strip"
+msgid "Gradient"
+msgstr "グラデーション"
+
+msgctxt "@item:inmenu color picker, the opacity strip"
+msgid "Opacity"
+msgstr "不透明度"
 
 msgctxt "@info:tooltip"
 msgid "Preview"
@@ -266,12 +322,68 @@ msgid "Workspaces"
 msgstr "ワークスペース"
 
 msgctxt "@title find results"
-msgid "All"
-msgstr "すべて"
+msgid "Patterns"
+msgstr "パターン"
+
+msgctxt "@title find results"
+msgid "Gradients"
+msgstr "グラデーション"
 
 msgctxt "find result detail: a button of the window, outside the panels"
 msgid "Window"
 msgstr "ウィンドウ"
+
+msgctxt "a brush's size"
+msgid "Size"
+msgstr "サイズ"
+
+msgctxt "a layer's name"
+msgid "Gradient"
+msgstr "グラデーション"
+
+msgctxt "the size of the grid's squares"
+msgid "Size"
+msgstr "サイズ"
+
+msgctxt "how steep the lines of an isometric grid are"
+msgid "Angle"
+msgstr "角度"
+
+msgctxt "a grid of squares"
+msgid "Square"
+msgstr "四角"
+
+msgctxt "@action:button close the image"
+msgid "Close"
+msgstr "閉じる"
+
+msgctxt "@action:button a new image"
+msgid "New"
+msgstr "新規作成"
+
+msgctxt "@action:button open an image"
+msgid "Open"
+msgstr "開く"
+
+msgctxt "an image's height"
+msgid "Height"
+msgstr "高さ"
+
+msgctxt "layer style"
+msgid "Size"
+msgstr "サイズ"
+
+msgctxt "layer style, how far a shadow falls"
+msgid "Distance"
+msgstr "距離"
+
+msgctxt "layer style, where the light comes from"
+msgid "Angle"
+msgstr "角度"
+
+msgctxt "layer style"
+msgid "Opacity"
+msgstr "不透明度"
 
 msgctxt "@info:tooltip"
 msgid "Opacity"
@@ -284,6 +396,22 @@ msgstr "ウィンドウ"
 msgctxt "the elliptical selection tool, short"
 msgid "Ellipse"
 msgstr "楕円"
+
+msgctxt "the fill tool, short"
+msgid "Fill"
+msgstr "塗りつぶし"
+
+msgctxt "@action transform mode"
+msgid "Warp"
+msgstr "格子点"
+
+msgctxt "@action transform mode"
+msgid "Cage"
+msgstr "ケージ"
+
+msgctxt "@action transform mode"
+msgid "Mesh"
+msgstr "メッシュ"
 
 msgctxt "pen input"
 msgid "Pressure"
@@ -301,19 +429,7 @@ msgctxt "pen input"
 msgid "Distance"
 msgstr "距離"
 
-msgctxt "@label:textbox"
-msgid "Name"
-msgstr "名前"
-
-msgctxt "settings section"
-msgid "Color"
-msgstr "色"
-
-msgctxt "settings section"
-msgid "Speed"
-msgstr "速度"
-
-msgctxt "@action:inmenu a theme"
+msgctxt "@info:tooltip"
 msgid "Reset"
 msgstr "リセット"
 
@@ -328,6 +444,10 @@ msgstr "不透明度"
 msgctxt "around the image"
 msgid "Color"
 msgstr "色"
+
+msgctxt "how large the interface is"
+msgid "Size"
+msgstr "サイズ"
 
 msgctxt "interface font"
 msgid "Size"
@@ -366,6 +486,10 @@ msgid "Animation"
 msgstr "アニメーション"
 
 msgctxt "settings card"
+msgid "Colors"
+msgstr "色"
+
+msgctxt "settings card"
 msgid "Author"
 msgstr "作者"
 
@@ -374,24 +498,16 @@ msgid "Authors"
 msgstr "作者"
 
 msgctxt "settings card"
-msgid "Display"
-msgstr "表示"
+msgid "Speed"
+msgstr "速度"
 
 msgctxt "proofing"
 msgid "White"
 msgstr "白"
 
-msgctxt "instant preview"
-msgid "Transform"
-msgstr "変形"
-
 msgctxt "@action:inmenu"
 msgid "Reset"
 msgstr "リセット"
-
-msgctxt "@action:button"
-msgid "Import"
-msgstr "インポート"
 
 msgctxt "@action:button undo the changes made since Settings opened"
 msgid "Undo"
@@ -413,10 +529,6 @@ msgctxt "@info:tooltip a new image's paper"
 msgid "Clear"
 msgstr "クリア"
 
-msgctxt "@action:button open an image"
-msgid "Open"
-msgstr "開く"
-
 msgctxt "a new image's size"
 msgid "Square"
 msgstr "四角"
@@ -424,6 +536,54 @@ msgstr "四角"
 msgctxt "a new image: of a size of your own"
 msgid "Custom"
 msgstr "カスタム"
+
+msgctxt "an undo step"
+msgid "Fill"
+msgstr "塗りつぶし"
+
+msgctxt "an undo step"
+msgid "Select"
+msgstr "選択"
+
+msgctxt "an undo step"
+msgid "Opacity"
+msgstr "不透明度"
+
+msgctxt "an undo step"
+msgid "Resolution"
+msgstr "解像度"
+
+msgctxt "an undo step: a selection made larger"
+msgid "Grow"
+msgstr "拡大"
+
+msgctxt "an undo step"
+msgid "Ellipse"
+msgstr "楕円"
+
+msgctxt "an undo step: a selection's edge made soft"
+msgid "Soft"
+msgstr "ソフト"
+
+msgctxt "an undo step"
+msgid "Deselect"
+msgstr "選択解除"
+
+msgctxt "an undo step"
+msgid "Background color"
+msgstr "背景色"
+
+msgctxt "an undo step"
+msgid "Resize"
+msgstr "サイズ変更"
+
+msgctxt "an undo step"
+msgid "Clear"
+msgstr "クリア"
+
+msgctxt "an undo step"
+msgid "Transform"
+msgstr "変形"
 
 msgctxt "@info:tooltip tool slot"
 msgid "Select"
@@ -440,6 +600,18 @@ msgstr "塗りつぶし"
 msgctxt "@info:tooltip tool slot"
 msgid "Guides"
 msgstr "基準線"
+
+msgctxt "transform: resample as crisp pixels, for pixel art"
+msgid "Pixel"
+msgstr "ピクセル"
+
+msgctxt "@info:tooltip Push mode: swell the picture out from the brush"
+msgid "Grow"
+msgstr "拡大"
+
+msgctxt "@info:tooltip Push's brush size"
+msgid "Size"
+msgstr "サイズ"
 
 msgctxt "@info:tooltip a crop of any shape"
 msgid "Free"
@@ -488,6 +660,38 @@ msgstr "塗りつぶし"
 msgctxt "@info:tooltip lines drawn are pulled onto the image's guides"
 msgid "Snap to guides"
 msgstr "基準線に合わせる"
+
+msgctxt "fill: its options as they first were"
+msgid "Reset"
+msgstr "リセット"
+
+msgctxt "@info:tooltip a fill's color"
+msgid "Foreground color"
+msgstr "描画色"
+
+msgctxt "@info:tooltip a fill's color"
+msgid "Background color"
+msgstr "背景色"
+
+msgctxt "@info:tooltip what a fill fills with"
+msgid "Pattern"
+msgstr "パターン"
+
+msgctxt "@info:tooltip what a fill fills with"
+msgid "Gradient"
+msgstr "グラデーション"
+
+msgctxt "@info:tooltip the text's size"
+msgid "Size"
+msgstr "サイズ"
+
+msgctxt "@info:tooltip the pattern a fill paints with"
+msgid "Pattern"
+msgstr "パターン"
+
+msgctxt "enclose and fill: its options as they first were"
+msgid "Reset"
+msgstr "リセット"
 
 msgctxt "@action:button"
 msgid "Close"
@@ -590,6 +794,22 @@ msgstr "編集"
 msgid "New AppImage was downloaded to %1. To complete the update, close Skissa and run the new AppImage."
 msgstr "新しい AppImage が %1 にダウンロードされました。更新を完了するには、Skissa を閉じて新しい AppImage を実行してください。"
 
+msgctxt "blend mode group: modes that darken the dark and lighten the light"
+msgid "Contrast"
+msgstr "コントラスト"
+
+msgctxt "blend mode group: modes that change color or mix paint"
+msgid "Color"
+msgstr "色"
+
+msgctxt "blend mode group: modes that show how two pictures differ"
+msgid "Difference"
+msgstr "差分"
+
+msgctxt "blend mode group: the rest, mostly odd math"
+msgid "Other"
+msgstr "その他"
+
 msgctxt "resampling choice for pixel art"
 msgid "Pixel"
 msgstr "ピクセル"
@@ -632,17 +852,17 @@ msgstr "ロック"
 msgid "Dropped frames are not available in this Skissa instance"
 msgstr "フレーム落ちしたフレームはこの Skissa インスタンスでは使用できません"
 
-msgctxt "@title:menu"
-msgid "Select"
-msgstr "選択"
+msgctxt "@title:menu playback speed"
+msgid "Speed"
+msgstr "速度"
 
-msgctxt "@action:inmenu select layers"
-msgid "All"
-msgstr "すべて"
+msgctxt "@action:inmenu playback speed"
+msgid "%1%"
+msgstr "%1%"
 
-msgctxt "@title:menu other kinds of layer"
-msgid "New"
-msgstr "新規作成"
+msgctxt "@info:tooltip"
+msgid "Lock"
+msgstr "ロック"
 
 msgctxt "@action:inmenu"
 msgid "Paint Layer"
@@ -668,37 +888,25 @@ msgctxt "@action:inmenu"
 msgid "Transform Mask"
 msgstr "変形マスク"
 
-msgctxt "@action:inmenu"
+msgctxt "@info:tooltip a layer's command"
 msgid "Copy"
 msgstr "コピー"
 
-msgctxt "@action:inmenu"
-msgid "Cut"
-msgstr "切り取り"
-
-msgctxt "@action:inmenu layer style"
-msgid "Copy"
-msgstr "コピー"
-
-msgctxt "@action:inmenu"
-msgid "Alpha into Mask"
-msgstr "アルファをマスクに"
-
-msgctxt "@action:inmenu"
-msgid "Write as Alpha"
-msgstr "アルファとして書き込み"
-
-msgctxt "@action:inmenu"
-msgid "Flatten Image"
-msgstr "画像を統合"
-
-msgctxt "@action:inmenu"
-msgid "Pin to Timeline"
-msgstr "タイムラインにピン留めする"
+msgctxt "@action:button new layers, in a layer's card"
+msgid "New"
+msgstr "新規作成"
 
 msgctxt "@info:tooltip a layer's opacity"
 msgid "Opacity"
 msgstr "不透明度"
+
+msgctxt "@action:button a new palette"
+msgid "New"
+msgstr "新規作成"
+
+msgctxt "@action:button a palette from a file"
+msgid "Import"
+msgstr "インポート"
 
 msgctxt "@info:tooltip"
 msgid "Undo"
@@ -717,24 +925,12 @@ msgid "Edit"
 msgstr "編集"
 
 msgctxt "@info:tooltip"
-msgid "Lock"
-msgstr "ロック"
-
-msgctxt "@info:tooltip"
 msgid "Save"
 msgstr "保存"
 
 msgctxt "@info:tooltip"
 msgid "Add to palette"
 msgstr "パレットに追加"
-
-msgctxt "Save the time-lapse video"
-msgid "Save"
-msgstr "保存"
-
-msgctxt "frames at half the image's size"
-msgid "Half"
-msgstr "1/2"
 
 msgctxt "settings page"
 msgid "Wide Gamut Selector"
@@ -767,9 +963,9 @@ msgctxt "color effect axis"
 msgid "Hue"
 msgstr "色相"
 
-msgctxt "color effect preset"
-msgid "Original"
-msgstr "オリジナル"
+msgctxt "color channel: opacity"
+msgid "Alpha"
+msgstr "アルファ"
 
 msgctxt "color effect preset"
 msgid "Auto"
@@ -939,6 +1135,10 @@ msgctxt "lens blur: the direction of the band in focus"
 msgid "Angle"
 msgstr "角度"
 
+msgctxt "effect"
+msgid "Distance"
+msgstr "距離"
+
 msgctxt "effect setting"
 msgid "Size"
 msgstr "サイズ"
@@ -1009,6 +1209,10 @@ msgctxt "@option:check snap the stroke to the image's guides (assistants)"
 msgid "Snap to guides"
 msgstr "基準線に合わせる"
 
+msgctxt "@info:tooltip the measure tool's value"
+msgid "Angle"
+msgstr "角度"
+
 msgctxt "@title:window"
 msgid "Skissa - Edit Text"
 msgstr "Skissa - テキスト編集"
@@ -1016,4 +1220,8 @@ msgstr "Skissa - テキスト編集"
 msgctxt "(qtundo-format)"
 msgid "Fill"
 msgstr "塗りつぶし"
+
+msgctxt "(qtundo-format)"
+msgid "Pattern"
+msgstr "パターン"
 

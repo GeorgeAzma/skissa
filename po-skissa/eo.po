@@ -30,6 +30,10 @@ msgstr "La rimeda datumbaza skemo ŝanĝiĝis. Skissa sekurkopios vian datumbazo
 msgid "Skissa is running for the first time. Initialization will take some time."
 msgstr "Skissa kuras unuafoje. Iniciatigo daŭros iom da tempo."
 
+msgctxt "the tag holding every resource"
+msgid "All"
+msgstr "Ĉiuj"
+
 msgctxt "@title:window"
 msgid "Skissa: Fatal error"
 msgstr "Skissa: Mortiga eraro"
@@ -63,6 +67,22 @@ msgstr "Komenci Skissa en plenekrana reĝimo"
 
 msgid "A location that overrides the configured location for Skissa's resources"
 msgstr "Loko kiu superregas la agorditan lokon por la rimedoj de Skissa"
+
+msgctxt "a kind of brush"
+msgid "Blend"
+msgstr "Miksi"
+
+msgctxt "a kind of brush"
+msgid "Texture"
+msgstr "Teksturo"
+
+msgctxt "a kind of brush: glow, sparkles, dodge and burn"
+msgid "Light"
+msgstr "Lumo"
+
+msgctxt "a kind of brush"
+msgid "Pixel"
+msgstr "Rastrumero"
 
 msgctxt "@item:layer name: flat colors under line art"
 msgid "Colors"
@@ -136,6 +156,10 @@ msgctxt "gradient map: the color of the chosen stop"
 msgid "Color"
 msgstr "Koloro"
 
+msgctxt "distance effect: the color of the chosen stop"
+msgid "Color"
+msgstr "Koloro"
+
 msgid "Permission denied. Skissa is not allowed to read or write to the file."
 msgstr "Permeso Rifuzita. Skissa ne rajtas legi aŭ skribi al la dosiero."
 
@@ -181,12 +205,16 @@ msgid "%1%"
 msgstr "%1%"
 
 msgctxt "canvas scaling"
-msgid "Bilinear"
-msgstr "Dulineara"
+msgid "Pixels"
+msgstr "Rastrumeroj"
 
 msgctxt "setting"
 msgid "Pressure"
 msgstr "Premo"
+
+msgctxt "tablet area"
+msgid "Height"
+msgstr "Alto"
 
 msgctxt "touch painting"
 msgid "Auto"
@@ -212,25 +240,9 @@ msgctxt "canvas surface depth"
 msgid "Auto"
 msgstr "Aŭtomate"
 
-msgctxt "symmetry mode"
-msgid "Mirror"
-msgstr "Spegulo"
-
-msgctxt "symmetry mode"
-msgid "Radial"
-msgstr "Radiala"
-
-msgctxt "mirror axis"
-msgid "Down"
-msgstr "Malsupren"
-
-msgctxt "tile spacing of 0"
-msgid "None"
-msgstr "Neniu"
-
-msgctxt "tile spacing"
-msgid "Down"
-msgstr "Malsupren"
+msgctxt "@title a group of tools, brushes and colors over the canvas"
+msgid "Group"
+msgstr "Grupo"
 
 msgctxt "brush part: a second tip that cuts into the first"
 msgid "Mask"
@@ -248,6 +260,10 @@ msgctxt "brush part: how the line is laid down (smoothing, shapes)"
 msgid "Stroke"
 msgstr "Bato"
 
+msgctxt "@action save the brush over itself"
+msgid "Save"
+msgstr "Konservi"
+
 msgctxt "@action:button add a brush setting"
 msgid "Add"
 msgstr "Aldoni"
@@ -256,17 +272,29 @@ msgctxt "picker group of what is in no other"
 msgid "Other"
 msgstr "Alia"
 
-msgctxt "@action:button save the brush over itself"
-msgid "Save"
-msgstr "Konservi"
+msgctxt "@info:tooltip"
+msgid "Grid"
+msgstr "Krado"
 
 msgctxt "zoom level, %1 is the percentage"
 msgid "%1%"
 msgstr "%1%"
 
+msgctxt "the canvas's height"
+msgid "Height"
+msgstr "Alto"
+
+msgctxt "@info:tooltip the current color's opacity"
+msgid "Opacity"
+msgstr "Travidebleco"
+
 msgctxt "@title:window"
 msgid "Color"
 msgstr "Koloro"
+
+msgctxt "@item:inmenu color picker, the opacity strip"
+msgid "Opacity"
+msgstr "Travidebleco"
 
 msgctxt "@info:tooltip"
 msgid "Preview"
@@ -301,12 +329,60 @@ msgid "Workspaces"
 msgstr "Laborspacoj"
 
 msgctxt "@title find results"
-msgid "All"
-msgstr "Ĉiuj"
+msgid "Patterns"
+msgstr "Ŝablonoj"
 
 msgctxt "find result detail: a button of the window, outside the panels"
 msgid "Window"
 msgstr "Fenestro"
+
+msgctxt "a brush's size"
+msgid "Size"
+msgstr "Grandeco"
+
+msgctxt "the size of the grid's squares"
+msgid "Size"
+msgstr "Grandeco"
+
+msgctxt "how steep the lines of an isometric grid are"
+msgid "Angle"
+msgstr "Angulo"
+
+msgctxt "@action:button close the image"
+msgid "Close"
+msgstr "Fermi"
+
+msgctxt "@action:button a new image"
+msgid "New"
+msgstr "Nova"
+
+msgctxt "@action:button open an image"
+msgid "Open"
+msgstr "Malfermi"
+
+msgctxt "an image's height"
+msgid "Height"
+msgstr "Alto"
+
+msgctxt "an effect Krita doesn't have becomes"
+msgid "none"
+msgstr "neniu"
+
+msgctxt "layer style"
+msgid "Size"
+msgstr "Grandeco"
+
+msgctxt "layer style, how far a shadow falls"
+msgid "Distance"
+msgstr "Distanco"
+
+msgctxt "layer style, where the light comes from"
+msgid "Angle"
+msgstr "Angulo"
+
+msgctxt "layer style"
+msgid "Opacity"
+msgstr "Travidebleco"
 
 msgctxt "@info:tooltip"
 msgid "Opacity"
@@ -324,9 +400,29 @@ msgctxt "the elliptical selection tool, short"
 msgid "Ellipse"
 msgstr "Elipso"
 
+msgctxt "the fill tool, short"
+msgid "Fill"
+msgstr "Plenigi"
+
 msgctxt "the bezier curve selection tool, short"
 msgid "Curve"
 msgstr "Kurbo"
+
+msgctxt "@action transform mode"
+msgid "Perspective"
+msgstr "Perspektivo"
+
+msgctxt "@action transform mode"
+msgid "Warp"
+msgstr "Varpi"
+
+msgctxt "@action transform mode"
+msgid "Cage"
+msgstr "Kaĝo"
+
+msgctxt "@action transform mode"
+msgid "Mesh"
+msgstr "Maŝo"
 
 msgctxt "pen input"
 msgid "Pressure"
@@ -348,22 +444,6 @@ msgctxt "pen input"
 msgid "Perspective"
 msgstr "Perspektivo"
 
-msgctxt "@label:textbox"
-msgid "Name"
-msgstr "Nomo"
-
-msgctxt "@info an empty slot of a ring"
-msgid "Add"
-msgstr "Aldoni"
-
-msgctxt "settings section"
-msgid "Color"
-msgstr "Koloro"
-
-msgctxt "settings section"
-msgid "Speed"
-msgstr "Rapido"
-
 msgctxt "theme"
 msgid "Lightness"
 msgstr "Heleco"
@@ -375,6 +455,14 @@ msgstr "Travidebleco"
 msgctxt "around the image"
 msgid "Color"
 msgstr "Koloro"
+
+msgctxt "around the image: the color the glow lights"
+msgid "Background"
+msgstr "Fono"
+
+msgctxt "how large the interface is"
+msgid "Size"
+msgstr "Grandeco"
 
 msgctxt "interface font"
 msgid "Size"
@@ -417,6 +505,10 @@ msgid "Animation"
 msgstr "Animacio"
 
 msgctxt "settings card"
+msgid "Colors"
+msgstr "Koloroj"
+
+msgctxt "settings card"
 msgid "Author"
 msgstr "Aŭtoro"
 
@@ -429,24 +521,12 @@ msgid "Authors"
 msgstr "Aŭtoroj"
 
 msgctxt "settings card"
-msgid "Display"
-msgstr "Montrado"
+msgid "Speed"
+msgstr "Rapido"
 
 msgctxt "proofing"
 msgid "White"
 msgstr "Blanka"
-
-msgctxt "instant preview"
-msgid "Transform"
-msgstr "Transformi"
-
-msgctxt "instant preview"
-msgid "Move"
-msgstr "Movi"
-
-msgctxt "@action:button"
-msgid "Import"
-msgstr "Importi"
 
 msgctxt "@action:button undo the changes made since Settings opened"
 msgid "Undo"
@@ -464,13 +544,105 @@ msgctxt "a new image's color model and depth"
 msgid "Color"
 msgstr "Koloro"
 
-msgctxt "@action:button open an image"
-msgid "Open"
-msgstr "Malfermi"
-
 msgctxt "a new image's size: a phone's screen, upright"
 msgid "Portrait"
 msgstr "Vertikale"
+
+msgctxt "an undo step"
+msgid "Stroke"
+msgstr "Bato"
+
+msgctxt "an undo step"
+msgid "Fill"
+msgstr "Plenigi"
+
+msgctxt "an undo step"
+msgid "Select"
+msgstr "Elekti"
+
+msgctxt "an undo step"
+msgid "Curve"
+msgstr "Kurbo"
+
+msgctxt "an undo step"
+msgid "Opacity"
+msgstr "Travidebleco"
+
+msgctxt "an undo step"
+msgid "Resolution"
+msgstr "Distingivo"
+
+msgctxt "an undo step: a selection made larger"
+msgid "Grow"
+msgstr "Kreskigi"
+
+msgctxt "an undo step"
+msgid "Group"
+msgstr "Grupo"
+
+msgctxt "an undo step"
+msgid "Move"
+msgstr "Movi"
+
+msgctxt "an undo step"
+msgid "Rectangle"
+msgstr "Ortangulo"
+
+msgctxt "an undo step"
+msgid "Ellipse"
+msgstr "Elipso"
+
+msgctxt "an undo step: a selection's edge made soft"
+msgid "Soft"
+msgstr "Mola"
+
+msgctxt "an undo step"
+msgid "Deselect"
+msgstr "Malelekti"
+
+msgctxt "an undo step"
+msgid "Shear"
+msgstr "Tondi"
+
+msgctxt "an undo step"
+msgid "Background color"
+msgstr "Fona koloro"
+
+msgctxt "an undo step"
+msgid "Resize"
+msgstr "Regrandigi"
+
+msgctxt "an undo step"
+msgid "Transform"
+msgstr "Transformi"
+
+msgctxt "an undo step"
+msgid "Type"
+msgstr "Tipo"
+
+msgctxt "an undo step"
+msgid "Text"
+msgstr "Teksto"
+
+msgctxt "symmetry mode"
+msgid "Mirror"
+msgstr "Spegulo"
+
+msgctxt "symmetry mode"
+msgid "Radial"
+msgstr "Radiala"
+
+msgctxt "mirror axis"
+msgid "Down"
+msgstr "Malsupren"
+
+msgctxt "tile spacing of 0"
+msgid "None"
+msgstr "Neniu"
+
+msgctxt "tile spacing"
+msgid "Down"
+msgstr "Malsupren"
 
 msgctxt "@info:tooltip tool slot"
 msgid "Blend"
@@ -499,6 +671,18 @@ msgstr "Gvidistoj"
 msgctxt "@info:tooltip transform mode"
 msgid "Move"
 msgstr "Movi"
+
+msgctxt "transform: resample as crisp pixels, for pixel art"
+msgid "Pixel"
+msgstr "Rastrumero"
+
+msgctxt "@info:tooltip Push mode: swell the picture out from the brush"
+msgid "Grow"
+msgstr "Kreskigi"
+
+msgctxt "@info:tooltip Push's brush size"
+msgid "Size"
+msgstr "Grandeco"
 
 msgctxt "@info:tooltip a crop of any shape"
 msgid "Free"
@@ -551,6 +735,26 @@ msgstr "Plenigi"
 msgctxt "@info:tooltip lines drawn are pulled onto the image's guides"
 msgid "Snap to guides"
 msgstr "Alklaki al gvidiloj"
+
+msgctxt "@info:tooltip a fill's color"
+msgid "Foreground color"
+msgstr "Malfona koloro"
+
+msgctxt "@info:tooltip a fill's color"
+msgid "Background color"
+msgstr "Fona koloro"
+
+msgctxt "@info:tooltip what a fill fills with"
+msgid "Pattern"
+msgstr "Ŝablono"
+
+msgctxt "@info:tooltip the text's size"
+msgid "Size"
+msgstr "Grandeco"
+
+msgctxt "@info:tooltip the pattern a fill paints with"
+msgid "Pattern"
+msgstr "Ŝablono"
 
 msgctxt "@action:button"
 msgid "Close"
@@ -657,6 +861,26 @@ msgstr "Redakti"
 msgid "New AppImage was downloaded to %1. To complete the update, close Skissa and run the new AppImage."
 msgstr "Nova AppImage estis elŝutita al %1. Por kompletigi la ĝisdatigon, fermu Skissa kaj rulu la novan AppImage."
 
+msgctxt "blend mode group: modes that darken the dark and lighten the light"
+msgid "Contrast"
+msgstr "Kontrasto"
+
+msgctxt "blend mode group: modes that change color or mix paint"
+msgid "Color"
+msgstr "Koloro"
+
+msgctxt "blend mode group: modes that show how two pictures differ"
+msgid "Difference"
+msgstr "Diferenco"
+
+msgctxt "blend mode group: the rest, mostly odd math"
+msgid "Other"
+msgstr "Alia"
+
+msgctxt "@option:check blend modes worked out in linear light"
+msgid "Linear"
+msgstr "Lineara"
+
 msgctxt "curve preset"
 msgid "Linear"
 msgstr "Lineara"
@@ -703,21 +927,17 @@ msgstr "Ŝlosi"
 msgid "Dropped frames are not available in this Skissa instance"
 msgstr "Forigitaj kadroj ne haveblas en ĉi tiu Skissa-instanco"
 
-msgctxt "@title:menu"
-msgid "Select"
-msgstr "Elekti"
+msgctxt "@title:menu playback speed"
+msgid "Speed"
+msgstr "Rapido"
 
-msgctxt "@action:inmenu select layers"
-msgid "All"
-msgstr "Ĉiuj"
+msgctxt "@action:inmenu playback speed"
+msgid "%1%"
+msgstr "%1%"
 
-msgctxt "@action:inmenu select layers"
-msgid "Visible"
-msgstr "Videbla"
-
-msgctxt "@title:menu other kinds of layer"
-msgid "New"
-msgstr "Nova"
+msgctxt "@info:tooltip"
+msgid "Lock"
+msgstr "Ŝlosi"
 
 msgctxt "@action:inmenu"
 msgid "Paint Layer"
@@ -747,33 +967,21 @@ msgctxt "@action:inmenu"
 msgid "Transform Mask"
 msgstr "Transforma Masko"
 
-msgctxt "@action:inmenu"
+msgctxt "@info:tooltip a layer's command"
+msgid "Group"
+msgstr "Grupo"
+
+msgctxt "@info:tooltip a layer's command"
 msgid "Copy"
 msgstr "Kopii"
 
-msgctxt "@action:inmenu layer style"
-msgid "Copy"
-msgstr "Kopii"
+msgctxt "@action:button new layers, in a layer's card"
+msgid "New"
+msgstr "Nova"
 
-msgctxt "@action:inmenu"
-msgid "Alpha into Mask"
-msgstr "Alfa en Maskon"
-
-msgctxt "@action:inmenu"
-msgid "Write as Alpha"
-msgstr "Skribi kiel Alfa"
-
-msgctxt "@action:inmenu"
-msgid "Flatten Layer"
-msgstr "Platigi Tavolon"
-
-msgctxt "@action:inmenu"
-msgid "Flatten Image"
-msgstr "Platigi Bildon"
-
-msgctxt "@action:inmenu"
-msgid "Pin to Timeline"
-msgstr "Alpinglu al Templinio"
+msgctxt "@action:inmenu convert to"
+msgid "Group"
+msgstr "Grupo"
 
 msgctxt "a layer's eye when the layer shows"
 msgid "Visible"
@@ -782,6 +990,14 @@ msgstr "Videbla"
 msgctxt "@info:tooltip a layer's opacity"
 msgid "Opacity"
 msgstr "Travidebleco"
+
+msgctxt "@action:button a new palette"
+msgid "New"
+msgstr "Nova"
+
+msgctxt "@action:button a palette from a file"
+msgid "Import"
+msgstr "Importi"
 
 msgctxt "@info:tooltip"
 msgid "Undo"
@@ -800,10 +1016,6 @@ msgid "Edit"
 msgstr "Redakti"
 
 msgctxt "@info:tooltip"
-msgid "Lock"
-msgstr "Ŝlosi"
-
-msgctxt "@info:tooltip"
 msgid "Save"
 msgstr "Konservi"
 
@@ -811,13 +1023,9 @@ msgctxt "@info:tooltip"
 msgid "Add to palette"
 msgstr "Aldoni al paletro"
 
-msgctxt "Save the time-lapse video"
-msgid "Save"
-msgstr "Konservi"
-
-msgctxt "frames at half the image's size"
-msgid "Half"
-msgstr "Duono"
+msgctxt "@info:tooltip add a reference picture"
+msgid "Add"
+msgstr "Aldoni"
 
 msgctxt "settings page"
 msgid "Wide Gamut Selector"
@@ -942,10 +1150,6 @@ msgctxt "drawing effect setting: how many lines of equal lightness"
 msgid "Levels"
 msgstr "Niveloj"
 
-msgctxt "shape effect look: nothing added"
-msgid "None"
-msgstr "Neniu"
-
 msgctxt "shape effect: the outline's color"
 msgid "Color"
 msgstr "Koloro"
@@ -982,17 +1186,13 @@ msgctxt "shape effect: how much the shape grows, or shrinks below 0"
 msgid "Grow"
 msgstr "Kreskigi"
 
-msgctxt "shape effect part"
-msgid "Grow"
-msgstr "Kreskigi"
-
 msgctxt "shape effect: the bevel across the edge"
 msgid "Emboss"
 msgstr "Reliefigi"
 
-msgctxt "light effect look: nothing added"
-msgid "None"
-msgstr "Neniu"
+msgctxt "shape effect part"
+msgid "Grow"
+msgstr "Kreskigi"
 
 msgctxt "light effect: how far the glow reaches"
 msgid "Size"
@@ -1033,6 +1233,10 @@ msgstr "Grandeco"
 msgctxt "lens blur: the direction of the band in focus"
 msgid "Angle"
 msgstr "Angulo"
+
+msgctxt "effect"
+msgid "Distance"
+msgstr "Distanco"
 
 msgctxt "effect"
 msgid "Light"
@@ -1116,6 +1320,10 @@ msgctxt "@option:check snap the stroke to the image's guides (assistants)"
 msgid "Snap to guides"
 msgstr "Alklaki al gvidiloj"
 
+msgctxt "@info:tooltip the measure tool's value"
+msgid "Angle"
+msgstr "Angulo"
+
 msgctxt "@title:window"
 msgid "Skissa - Edit Text"
 msgstr "Skissa - Redakti Tekston"
@@ -1126,4 +1334,8 @@ msgstr "Skissa estis konstruita sen la subteno de GNU Scientific Library, do vi 
 msgctxt "(qtundo-format)"
 msgid "Fill"
 msgstr "Plenigi"
+
+msgctxt "(qtundo-format)"
+msgid "Pattern"
+msgstr "Ŝablono"
 

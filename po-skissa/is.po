@@ -8,6 +8,14 @@ msgctxt "resampling filter for pixel art"
 msgid "Pixel"
 msgstr "Mynddíll"
 
+msgctxt "the tag holding every resource"
+msgid "All"
+msgstr "Allt"
+
+msgctxt "a kind of brush"
+msgid "Pixel"
+msgstr "Mynddíll"
+
 msgctxt "halftone: ink alone, see-through between"
 msgid "Clear"
 msgstr "Hreinsa"
@@ -28,6 +36,10 @@ msgctxt "gradient map: colors blended"
 msgid "Smooth"
 msgstr "Mýking"
 
+msgctxt "distance effect: the color of the chosen stop"
+msgid "Color"
+msgstr "Litur"
+
 msgctxt "cursor"
 msgid "None"
 msgstr "Ekkert"
@@ -40,6 +52,18 @@ msgctxt "color sampler preview"
 msgid "None"
 msgstr "Ekkert"
 
+msgctxt "canvas scaling"
+msgid "Pixels"
+msgstr "Mynddílar"
+
+msgctxt "canvas scaling"
+msgid "Smooth"
+msgstr "Mýking"
+
+msgctxt "tablet area"
+msgid "Y"
+msgstr "Y"
+
 msgctxt "on start"
 msgid "Sessions"
 msgstr "Setur"
@@ -47,10 +71,6 @@ msgstr "Setur"
 msgctxt "a setting's value: not set"
 msgid "Default"
 msgstr "Sjálfgefið"
-
-msgctxt "tile spacing of 0"
-msgid "None"
-msgstr "Ekkert"
 
 msgctxt "brush part"
 msgid "Color"
@@ -60,13 +80,17 @@ msgctxt "brush part"
 msgid "Filter"
 msgstr "Sía"
 
+msgctxt "@info:tooltip"
+msgid "Grid"
+msgstr "Hnitanet"
+
 msgctxt "@title:window"
 msgid "Color"
 msgstr "Litur"
 
-msgctxt "a group of settings"
-msgid "Settings"
-msgstr "Stillingar"
+msgctxt "@info:tooltip"
+msgid "Gradients"
+msgstr "Litstiglar"
 
 msgctxt "effect group"
 msgid "Color"
@@ -85,24 +109,32 @@ msgid "Workspaces"
 msgstr "Vinnusvæði"
 
 msgctxt "@title find results"
-msgid "All"
-msgstr "Allt"
+msgid "Patterns"
+msgstr "Mynstur"
+
+msgctxt "@title find results"
+msgid "Gradients"
+msgstr "Litstiglar"
 
 msgctxt "find result detail: a button of the window, outside the panels"
 msgid "Window"
 msgstr "Gluggi"
 
+msgctxt "an effect Krita doesn't have becomes"
+msgid "none"
+msgstr "ekkert"
+
 msgctxt "@title:window"
 msgid "Window"
 msgstr "Gluggi"
 
+msgctxt "@action transform mode"
+msgid "Warp"
+msgstr "Völsun"
+
 msgctxt "pen input: the way the stroke goes"
 msgid "Direction"
 msgstr "Stefna"
-
-msgctxt "settings section"
-msgid "Color"
-msgstr "Litur"
 
 msgctxt "around the image"
 msgid "Color"
@@ -135,6 +167,30 @@ msgstr "Litur"
 msgctxt "@info:tooltip a new image's paper"
 msgid "Clear"
 msgstr "Hreinsa"
+
+msgctxt "an undo step"
+msgid "Smooth"
+msgstr "Mýking"
+
+msgctxt "an undo step"
+msgid "Deselect"
+msgstr "Afvelja"
+
+msgctxt "an undo step"
+msgid "Clear"
+msgstr "Hreinsa"
+
+msgctxt "tile spacing of 0"
+msgid "None"
+msgstr "Ekkert"
+
+msgctxt "transform: resample smoothly"
+msgid "Smooth"
+msgstr "Mýking"
+
+msgctxt "transform: resample as crisp pixels, for pixel art"
+msgid "Pixel"
+msgstr "Mynddíll"
 
 msgctxt "perspective guide: a grid on a plane"
 msgid "Grid"
@@ -176,6 +232,10 @@ msgctxt "@action:inmenu"
 msgid "Edit"
 msgstr "Breyta"
 
+msgctxt "blend mode group: modes that change color or mix paint"
+msgid "Color"
+msgstr "Litur"
+
 msgctxt "resampling choice: sharp, without halos"
 msgid "Smooth"
 msgstr "Mýking"
@@ -183,10 +243,6 @@ msgstr "Mýking"
 msgctxt "resampling choice for pixel art"
 msgid "Pixel"
 msgstr "Mynddíll"
-
-msgctxt "@action:inmenu select layers"
-msgid "All"
-msgstr "Allt"
 
 msgctxt "@info:tooltip"
 msgid "Undo"
@@ -207,10 +263,6 @@ msgstr "Bæta á litaspjald"
 msgctxt "effect"
 msgid "Color"
 msgstr "Litur"
-
-msgctxt "color effect preset"
-msgid "Original"
-msgstr "Upprunalegt"
 
 msgctxt "gradient map look: no map"
 msgid "None"
@@ -252,10 +304,6 @@ msgctxt "drawing effect: ink alone, see-through between"
 msgid "Clear"
 msgstr "Hreinsa"
 
-msgctxt "shape effect look: nothing added"
-msgid "None"
-msgstr "Ekkert"
-
 msgctxt "shape effect: the outline's color"
 msgid "Color"
 msgstr "Litur"
@@ -267,10 +315,6 @@ msgstr "Litur"
 msgctxt "shape effect: the shadow's color"
 msgid "Color"
 msgstr "Litur"
-
-msgctxt "light effect look: nothing added"
-msgid "None"
-msgstr "Ekkert"
 
 msgctxt "light effect: the streak's color"
 msgid "Color"

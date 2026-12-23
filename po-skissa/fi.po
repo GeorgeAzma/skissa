@@ -30,6 +30,10 @@ msgstr "Resurssin tietokantamalli on muuttunut. Skissa varmuuskopioi tietokannan
 msgid "Skissa is running for the first time. Initialization will take some time."
 msgstr "Skissa on käynnistetty ensi kertaa. Valmistelu vie hetken."
 
+msgctxt "the tag holding every resource"
+msgid "All"
+msgstr "Kaikki"
+
 msgid "%1\n\nSkissa will quit now."
 msgstr "%1\n\nSkissa lopetetaan nyt."
 
@@ -47,6 +51,18 @@ msgstr "Sen istunnon nimi, johon Skissa avataan"
 
 msgid "Start Skissa in full-screen mode"
 msgstr "Käynnistä Skissa koko näytön tilassa"
+
+msgctxt "a kind of brush"
+msgid "Texture"
+msgstr "Pintakuvio"
+
+msgctxt "a kind of brush: glow, sparkles, dodge and burn"
+msgid "Light"
+msgstr "Vaalea"
+
+msgctxt "a kind of brush"
+msgid "Pixel"
+msgstr "Kuvapiste"
 
 msgctxt "@item:layer name: flat colors under line art"
 msgid "Colors"
@@ -112,6 +128,10 @@ msgctxt "gradient map: the color of the chosen stop"
 msgid "Color"
 msgstr "Väri"
 
+msgctxt "distance effect: the color of the chosen stop"
+msgid "Color"
+msgstr "Väri"
+
 msgid "Permission denied. Skissa is not allowed to read or write to the file."
 msgstr "Lupa evätty. Skissalla ei ole lupaa lukea tai kirjoittaa tiedostoa."
 
@@ -125,13 +145,13 @@ msgctxt "canvas renderer"
 msgid "Auto"
 msgstr "Automaattinen"
 
-msgctxt "canvas scaling"
-msgid "Bilinear"
-msgstr "Bilineaarinen"
-
 msgctxt "setting"
 msgid "Pressure"
 msgstr "Paine"
+
+msgctxt "tablet area"
+msgid "Height"
+msgstr "Korkeus"
 
 msgctxt "touch painting"
 msgid "Auto"
@@ -149,9 +169,9 @@ msgctxt "a setting's value: not set"
 msgid "Default"
 msgstr "Oletus"
 
-msgctxt "symmetry mode"
-msgid "Radial"
-msgstr "Säteittäinen"
+msgctxt "@title a group of tools, brushes and colors over the canvas"
+msgid "Group"
+msgstr "Ryhmä"
 
 msgctxt "brush part"
 msgid "Texture"
@@ -165,13 +185,25 @@ msgctxt "brush part: how the line is laid down (smoothing, shapes)"
 msgid "Stroke"
 msgstr "Veto"
 
+msgctxt "@action save the brush over itself"
+msgid "Save"
+msgstr "Tallenna"
+
 msgctxt "picker group of what is in no other"
 msgid "Other"
 msgstr "Muu"
 
-msgctxt "@action:button save the brush over itself"
-msgid "Save"
-msgstr "Tallenna"
+msgctxt "@info:tooltip"
+msgid "Grid"
+msgstr "Ruudukko"
+
+msgctxt "the canvas's height"
+msgid "Height"
+msgstr "Korkeus"
+
+msgctxt "@info:tooltip the current color's opacity"
+msgid "Opacity"
+msgstr "Peittävyys"
 
 msgctxt "@title:window"
 msgid "Color"
@@ -181,9 +213,17 @@ msgctxt "@item:inmenu color picker: HSV square"
 msgid "Square"
 msgstr "Neliö"
 
-msgctxt "a group of settings"
-msgid "Settings"
-msgstr "Asetukset"
+msgctxt "@info:tooltip"
+msgid "Gradients"
+msgstr "Väriliu’ut"
+
+msgctxt "@item:inmenu color picker, the gradient strip"
+msgid "Gradient"
+msgstr "Liukuväri"
+
+msgctxt "@item:inmenu color picker, the opacity strip"
+msgid "Opacity"
+msgstr "Peittävyys"
 
 msgctxt "effect group"
 msgid "Color"
@@ -218,12 +258,72 @@ msgid "Workspaces"
 msgstr "Työtilat"
 
 msgctxt "@title find results"
-msgid "All"
-msgstr "Kaikki"
+msgid "Patterns"
+msgstr "Kuviot"
+
+msgctxt "@title find results"
+msgid "Gradients"
+msgstr "Väriliu’ut"
 
 msgctxt "find result detail: a button of the window, outside the panels"
 msgid "Window"
 msgstr "Ikkuna"
+
+msgctxt "a brush's size"
+msgid "Size"
+msgstr "Koko"
+
+msgctxt "a layer's name"
+msgid "Gradient"
+msgstr "Liukuväri"
+
+msgctxt "the size of the grid's squares"
+msgid "Size"
+msgstr "Koko"
+
+msgctxt "how steep the lines of an isometric grid are"
+msgid "Angle"
+msgstr "Kulma"
+
+msgctxt "a grid of squares"
+msgid "Square"
+msgstr "Neliö"
+
+msgctxt "@action:button close the image"
+msgid "Close"
+msgstr "Sulje"
+
+msgctxt "@action:button a new image"
+msgid "New"
+msgstr "Uusi"
+
+msgctxt "@action:button open an image"
+msgid "Open"
+msgstr "Avaa"
+
+msgctxt "an image's height"
+msgid "Height"
+msgstr "Korkeus"
+
+msgctxt "an effect Krita doesn't have becomes"
+msgid "none"
+msgstr "ei mitään"
+
+msgctxt "layer style"
+msgid "Size"
+msgstr "Koko"
+
+msgctxt "layer style, how far a shadow falls"
+msgid "Distance"
+msgstr "Etäisyys"
+
+msgctxt "layer style, where the light comes from"
+msgid "Angle"
+msgstr "Kulma"
+
+msgctxt "layer style"
+msgid "Opacity"
+msgstr "Peittävyys"
 
 msgctxt "@info:tooltip"
 msgid "Opacity"
@@ -236,6 +336,14 @@ msgstr "Ikkuna"
 msgctxt "the elliptical selection tool, short"
 msgid "Ellipse"
 msgstr "Ellipsi"
+
+msgctxt "@action transform mode"
+msgid "Perspective"
+msgstr "Perspektiivi"
+
+msgctxt "@action transform mode"
+msgid "Cage"
+msgstr "Häkki"
 
 msgctxt "pen input"
 msgid "Pressure"
@@ -253,18 +361,6 @@ msgctxt "pen input"
 msgid "Perspective"
 msgstr "Perspektiivi"
 
-msgctxt "@label:textbox"
-msgid "Name"
-msgstr "Nimi"
-
-msgctxt "settings section"
-msgid "Color"
-msgstr "Väri"
-
-msgctxt "settings section"
-msgid "Speed"
-msgstr "Nopeus"
-
 msgctxt "glass"
 msgid "Blur"
 msgstr "Sumennus"
@@ -276,6 +372,14 @@ msgstr "Peittävyys"
 msgctxt "around the image"
 msgid "Color"
 msgstr "Väri"
+
+msgctxt "around the image: the color the glow lights"
+msgid "Background"
+msgstr "Tausta"
+
+msgctxt "how large the interface is"
+msgid "Size"
+msgstr "Koko"
 
 msgctxt "interface font"
 msgid "Size"
@@ -314,8 +418,16 @@ msgid "Animation"
 msgstr "Animaatio"
 
 msgctxt "settings card"
+msgid "Colors"
+msgstr "Värit"
+
+msgctxt "settings card"
 msgid "Author"
 msgstr "Tekijä"
+
+msgctxt "settings card"
+msgid "Speed"
+msgstr "Nopeus"
 
 msgctxt "proofing"
 msgid "Profile"
@@ -324,10 +436,6 @@ msgstr "Profiili"
 msgctxt "proofing"
 msgid "White"
 msgstr "Valkoinen"
-
-msgctxt "@action:button"
-msgid "Import"
-msgstr "Tuo"
 
 msgctxt "@action:button undo the changes made since Settings opened"
 msgid "Undo"
@@ -349,10 +457,6 @@ msgctxt "a new image's color profile"
 msgid "Profile"
 msgstr "Profiili"
 
-msgctxt "@action:button open an image"
-msgid "Open"
-msgstr "Avaa"
-
 msgctxt "a new image's size"
 msgid "Square"
 msgstr "Neliö"
@@ -361,6 +465,50 @@ msgctxt "a new image's size: a phone's screen, upright"
 msgid "Portrait"
 msgstr "Pystysuuntainen"
 
+msgctxt "an undo step"
+msgid "Stroke"
+msgstr "Veto"
+
+msgctxt "an undo step"
+msgid "Select"
+msgstr "Valitse"
+
+msgctxt "an undo step"
+msgid "Opacity"
+msgstr "Peittävyys"
+
+msgctxt "an undo step"
+msgid "Resolution"
+msgstr "Tarkkuus"
+
+msgctxt "an undo step: a selection made larger"
+msgid "Grow"
+msgstr "Kasvata"
+
+msgctxt "an undo step"
+msgid "Group"
+msgstr "Ryhmä"
+
+msgctxt "an undo step"
+msgid "Ellipse"
+msgstr "Ellipsi"
+
+msgctxt "an undo step: a selection's edge made soft"
+msgid "Soft"
+msgstr "Pehmeä"
+
+msgctxt "an undo step"
+msgid "Type"
+msgstr "Tyyppi"
+
+msgctxt "an undo step"
+msgid "Text"
+msgstr "Teksti"
+
+msgctxt "symmetry mode"
+msgid "Radial"
+msgstr "Säteittäinen"
+
 msgctxt "@info:tooltip tool slot"
 msgid "Select"
 msgstr "Valitse"
@@ -368,6 +516,18 @@ msgstr "Valitse"
 msgctxt "@info:tooltip tool slot"
 msgid "Text"
 msgstr "Teksti"
+
+msgctxt "transform: resample as crisp pixels, for pixel art"
+msgid "Pixel"
+msgstr "Kuvapiste"
+
+msgctxt "@info:tooltip Push mode: swell the picture out from the brush"
+msgid "Grow"
+msgstr "Kasvata"
+
+msgctxt "@info:tooltip Push's brush size"
+msgid "Size"
+msgstr "Koko"
 
 msgctxt "@info:tooltip a crop of any shape"
 msgid "Free"
@@ -416,6 +576,22 @@ msgstr "Taso"
 msgctxt "@info:tooltip lines drawn are pulled onto the image's guides"
 msgid "Snap to guides"
 msgstr "Kohdista apuviivoihin"
+
+msgctxt "@info:tooltip what a fill fills with"
+msgid "Pattern"
+msgstr "Kuvio"
+
+msgctxt "@info:tooltip what a fill fills with"
+msgid "Gradient"
+msgstr "Liukuväri"
+
+msgctxt "@info:tooltip the text's size"
+msgid "Size"
+msgstr "Koko"
+
+msgctxt "@info:tooltip the pattern a fill paints with"
+msgid "Pattern"
+msgstr "Kuvio"
 
 msgctxt "a shape"
 msgid "Ellipse"
@@ -469,6 +645,18 @@ msgctxt "@action:inmenu"
 msgid "Edit"
 msgstr "Muokkaa"
 
+msgctxt "blend mode group: modes that change color or mix paint"
+msgid "Color"
+msgstr "Väri"
+
+msgctxt "blend mode group: the rest, mostly odd math"
+msgid "Other"
+msgstr "Muu"
+
+msgctxt "@option:check blend modes worked out in linear light"
+msgid "Linear"
+msgstr "Lineaarinen"
+
 msgctxt "curve preset"
 msgid "Linear"
 msgstr "Lineaarinen"
@@ -497,17 +685,13 @@ msgctxt "a guide kept from being moved"
 msgid "Lock"
 msgstr "Lukitse"
 
-msgctxt "@title:menu"
-msgid "Select"
-msgstr "Valitse"
+msgctxt "@title:menu playback speed"
+msgid "Speed"
+msgstr "Nopeus"
 
-msgctxt "@action:inmenu select layers"
-msgid "All"
-msgstr "Kaikki"
-
-msgctxt "@title:menu other kinds of layer"
-msgid "New"
-msgstr "Uusi"
+msgctxt "@info:tooltip"
+msgid "Lock"
+msgstr "Lukitse"
 
 msgctxt "@action:inmenu"
 msgid "Paint Layer"
@@ -533,25 +717,33 @@ msgctxt "@action:inmenu"
 msgid "Transform Mask"
 msgstr "Muunnosmaski"
 
-msgctxt "@action:inmenu"
+msgctxt "@info:tooltip a layer's command"
+msgid "Group"
+msgstr "Ryhmä"
+
+msgctxt "@info:tooltip a layer's command"
 msgid "Copy"
 msgstr "Kopioi"
 
-msgctxt "@action:inmenu layer style"
-msgid "Copy"
-msgstr "Kopioi"
+msgctxt "@action:button new layers, in a layer's card"
+msgid "New"
+msgstr "Uusi"
 
-msgctxt "@action:inmenu"
-msgid "Alpha into Mask"
-msgstr "Alfa maskiksi"
-
-msgctxt "@action:inmenu"
-msgid "Write as Alpha"
-msgstr "Kirjoita alfaksi"
+msgctxt "@action:inmenu convert to"
+msgid "Group"
+msgstr "Ryhmä"
 
 msgctxt "@info:tooltip a layer's opacity"
 msgid "Opacity"
 msgstr "Peittävyys"
+
+msgctxt "@action:button a new palette"
+msgid "New"
+msgstr "Uusi"
+
+msgctxt "@action:button a palette from a file"
+msgid "Import"
+msgstr "Tuo"
 
 msgctxt "@info:tooltip"
 msgid "Undo"
@@ -570,10 +762,6 @@ msgid "Edit"
 msgstr "Muokkaa"
 
 msgctxt "@info:tooltip"
-msgid "Lock"
-msgstr "Lukitse"
-
-msgctxt "@info:tooltip"
 msgid "Save"
 msgstr "Tallenna"
 
@@ -581,20 +769,12 @@ msgctxt "@info:tooltip"
 msgid "Add to palette"
 msgstr "Lisää palettiin"
 
-msgctxt "Save the time-lapse video"
-msgid "Save"
-msgstr "Tallenna"
-
 msgid "Skissa cannot launch the gmic-qt plugin. No bundled library found."
 msgstr "Skissa ei voi käynnistää qmic-qt-liitännäistä. Paketoitua kirjastoa ei löytynyt."
 
 msgctxt "effect"
 msgid "Color"
 msgstr "Väri"
-
-msgctxt "color effect preset"
-msgid "Original"
-msgstr "Alkuperäinen"
 
 msgctxt "color effect preset"
 msgid "Auto"
@@ -720,13 +900,13 @@ msgctxt "shape effect: how much the shape grows, or shrinks below 0"
 msgid "Grow"
 msgstr "Kasvata"
 
-msgctxt "shape effect part"
-msgid "Grow"
-msgstr "Kasvata"
-
 msgctxt "shape effect: the bevel across the edge"
 msgid "Emboss"
 msgstr "Kohokuvio"
+
+msgctxt "shape effect part"
+msgid "Grow"
+msgstr "Kasvata"
 
 msgctxt "light effect: how far the glow reaches"
 msgid "Size"
@@ -763,6 +943,10 @@ msgstr "Koko"
 msgctxt "lens blur: the direction of the band in focus"
 msgid "Angle"
 msgstr "Kulma"
+
+msgctxt "effect"
+msgid "Distance"
+msgstr "Etäisyys"
 
 msgctxt "effect"
 msgid "Light"
@@ -809,6 +993,10 @@ msgstr "Kuviot"
 msgctxt "@option:check snap the stroke to the image's guides (assistants)"
 msgid "Snap to guides"
 msgstr "Kohdista apuviivoihin"
+
+msgctxt "@info:tooltip the measure tool's value"
+msgid "Angle"
+msgstr "Kulma"
 
 msgctxt "@title:window"
 msgid "Skissa - Edit Text"

@@ -20,6 +20,18 @@ msgctxt "default name of a new layer, followed by a number"
 msgid "Layer"
 msgstr "قەۋەت"
 
+msgctxt "the tag holding every resource"
+msgid "All"
+msgstr "ھەممىسى"
+
+msgctxt "a kind of brush"
+msgid "Basic"
+msgstr "ئاساس"
+
+msgctxt "a kind of brush"
+msgid "Pixel"
+msgstr "پىكسېل"
+
 msgctxt "color drop gap: sized from the lines"
 msgid "Auto"
 msgstr "ئاپتوماتىك"
@@ -92,12 +104,24 @@ msgctxt "gradient map: colors blended"
 msgid "Smooth"
 msgstr "سىلىق"
 
+msgctxt "distance effect look: a line inside the paint's edge"
+msgid "Inline"
+msgstr "سىڭدۈر"
+
+msgctxt "distance effect: the color of the chosen stop"
+msgid "Color"
+msgstr "رەڭ"
+
 msgid "Permission denied. Skissa is not allowed to read or write to the file."
 msgstr "ئىجازەت رەت قىلىندى. Skissa is not allowed to read or write to the file."
 
 msgctxt "canvas renderer"
 msgid "Auto"
 msgstr "ئاپتوماتىك"
+
+msgctxt "canvas renderer: no acceleration"
+msgid "Basic"
+msgstr "ئاساس"
 
 msgctxt "cursor"
 msgid "None"
@@ -124,8 +148,20 @@ msgid "Right"
 msgstr "ئوڭ"
 
 msgctxt "canvas scaling"
-msgid "Bilinear"
-msgstr "قوش سىزىقلىق"
+msgid "Pixels"
+msgstr "پىكسېل"
+
+msgctxt "canvas scaling"
+msgid "Smooth"
+msgstr "سىلىق"
+
+msgctxt "tablet area"
+msgid "Custom"
+msgstr "ئىختىيارى"
+
+msgctxt "tablet area"
+msgid "Height"
+msgstr "ئېگىزلىك"
 
 msgctxt "touch painting"
 msgid "Auto"
@@ -151,25 +187,9 @@ msgctxt "a setting's value: not set"
 msgid "Default"
 msgstr "كۆڭۈلدىكى"
 
-msgctxt "@action"
-msgid "Check for updates"
-msgstr "يېڭىلا"
-
-msgctxt "symmetry mode"
-msgid "Radial"
-msgstr "رادىئال"
-
-msgctxt "mirror axis"
-msgid "Down"
-msgstr "ئاستى"
-
-msgctxt "tile spacing of 0"
-msgid "None"
-msgstr "يوق"
-
-msgctxt "tile spacing"
-msgid "Down"
-msgstr "ئاستى"
+msgctxt "@title a group of tools, brushes and colors over the canvas"
+msgid "Group"
+msgstr "گۇرۇپپا"
 
 msgctxt "brush part"
 msgid "Color"
@@ -179,6 +199,10 @@ msgctxt "brush part"
 msgid "Filter"
 msgstr "سۈزگۈچ"
 
+msgctxt "@action save the brush over itself"
+msgid "Save"
+msgstr "ساقلا"
+
 msgctxt "@action:button add a brush setting"
 msgid "Add"
 msgstr "قوش"
@@ -187,9 +211,13 @@ msgctxt "picker group of what is in no other"
 msgid "Other"
 msgstr "باشقا"
 
-msgctxt "@action:button save the brush over itself"
-msgid "Save"
-msgstr "ساقلا"
+msgctxt "the canvas's height"
+msgid "Height"
+msgstr "ئېگىزلىك"
+
+msgctxt "@info:tooltip the current color's opacity"
+msgid "Opacity"
+msgstr "غۇۋالىقى"
 
 msgctxt "@title:window"
 msgid "Color"
@@ -198,6 +226,14 @@ msgstr "رەڭ"
 msgctxt "@item:inmenu color picker: HSV square"
 msgid "Square"
 msgstr "تۆت چاسا"
+
+msgctxt "@item:inmenu color picker, the gradient strip"
+msgid "Gradient"
+msgstr "گۈل نۇسخىسى"
+
+msgctxt "@item:inmenu color picker, the opacity strip"
+msgid "Opacity"
+msgstr "غۇۋالىقى"
 
 msgctxt "@info:tooltip"
 msgid "Preview"
@@ -215,9 +251,61 @@ msgctxt "@title find results"
 msgid "Layers"
 msgstr "قەۋەت"
 
-msgctxt "@title find results"
-msgid "All"
-msgstr "ھەممىسى"
+msgctxt "a brush's size"
+msgid "Size"
+msgstr "چوڭلۇقى"
+
+msgctxt "a layer's name"
+msgid "Gradient"
+msgstr "گۈل نۇسخىسى"
+
+msgctxt "the size of the grid's squares"
+msgid "Size"
+msgstr "چوڭلۇقى"
+
+msgctxt "how steep the lines of an isometric grid are"
+msgid "Angle"
+msgstr "بۇلۇڭ"
+
+msgctxt "a grid of squares"
+msgid "Square"
+msgstr "تۆت چاسا"
+
+msgctxt "@action:button close the image"
+msgid "Close"
+msgstr "ياپ"
+
+msgctxt "@action:button a new image"
+msgid "New"
+msgstr "يېڭى"
+
+msgctxt "@action:button open an image"
+msgid "Open"
+msgstr "ئاچ"
+
+msgctxt "an image's height"
+msgid "Height"
+msgstr "ئېگىزلىك"
+
+msgctxt "an effect Krita doesn't have becomes"
+msgid "none"
+msgstr "يوق"
+
+msgctxt "layer style"
+msgid "Size"
+msgstr "چوڭلۇقى"
+
+msgctxt "layer style, how far a shadow falls"
+msgid "Distance"
+msgstr "ئارىلىق"
+
+msgctxt "layer style, where the light comes from"
+msgid "Angle"
+msgstr "بۇلۇڭ"
+
+msgctxt "layer style"
+msgid "Opacity"
+msgstr "غۇۋالىقى"
 
 msgctxt "@info:tooltip"
 msgid "Opacity"
@@ -227,9 +315,21 @@ msgctxt "the rectangular selection tool, short"
 msgid "Rectangle"
 msgstr "تىك تۆت بۇلۇڭ"
 
+msgctxt "the fill tool, short"
+msgid "Fill"
+msgstr "تولدۇر"
+
 msgctxt "the bezier curve selection tool, short"
 msgid "Curve"
 msgstr "ئەگرى سىزىق"
+
+msgctxt "@action transform mode"
+msgid "Warp"
+msgstr "قارا ئۆڭكۈر"
+
+msgctxt "@action transform mode"
+msgid "Mesh"
+msgstr "تورسىمان"
 
 msgctxt "pen input"
 msgid "Speed"
@@ -243,22 +343,6 @@ msgctxt "pen input"
 msgid "Distance"
 msgstr "ئارىلىق"
 
-msgctxt "@label:textbox"
-msgid "Name"
-msgstr "ئاتى"
-
-msgctxt "@info an empty slot of a ring"
-msgid "Add"
-msgstr "قوش"
-
-msgctxt "settings section"
-msgid "Color"
-msgstr "رەڭ"
-
-msgctxt "settings section"
-msgid "Speed"
-msgstr "سۈرئىتى"
-
 msgctxt "theme"
 msgid "Lightness"
 msgstr "يورۇقلۇق دەرىجىسى"
@@ -270,6 +354,14 @@ msgstr "غۇۋالىقى"
 msgctxt "around the image"
 msgid "Color"
 msgstr "رەڭ"
+
+msgctxt "around the image: the color the glow lights"
+msgid "Background"
+msgstr "تەگلىك"
+
+msgctxt "how large the interface is"
+msgid "Size"
+msgstr "چوڭلۇقى"
 
 msgctxt "interface font"
 msgid "Size"
@@ -308,16 +400,8 @@ msgid "None"
 msgstr "يوق"
 
 msgctxt "settings card"
-msgid "Display"
-msgstr "كۆرسەتكۈچ"
-
-msgctxt "instant preview"
-msgid "Transform"
-msgstr "ئالماشتۇر"
-
-msgctxt "instant preview"
-msgid "Move"
-msgstr "يۆتكە"
+msgid "Speed"
+msgstr "سۈرئىتى"
 
 msgctxt "@action:button undo the changes made since Settings opened"
 msgid "Undo"
@@ -339,10 +423,6 @@ msgctxt "@info:tooltip a new image's paper"
 msgid "Clear"
 msgstr "تازىلا"
 
-msgctxt "@action:button open an image"
-msgid "Open"
-msgstr "ئاچ"
-
 msgctxt "a new image's size"
 msgid "Square"
 msgstr "تۆت چاسا"
@@ -350,6 +430,86 @@ msgstr "تۆت چاسا"
 msgctxt "a new image: of a size of your own"
 msgid "Custom"
 msgstr "ئىختىيارى"
+
+msgctxt "an undo step"
+msgid "Fill"
+msgstr "تولدۇر"
+
+msgctxt "an undo step"
+msgid "Select"
+msgstr "تاللا"
+
+msgctxt "an undo step"
+msgid "Curve"
+msgstr "ئەگرى سىزىق"
+
+msgctxt "an undo step"
+msgid "Opacity"
+msgstr "غۇۋالىقى"
+
+msgctxt "an undo step"
+msgid "Resolution"
+msgstr "ئېنىقلىق دەرىجىسى"
+
+msgctxt "an undo step: a selection made larger"
+msgid "Grow"
+msgstr "چوڭايتىش"
+
+msgctxt "an undo step"
+msgid "Group"
+msgstr "گۇرۇپپا"
+
+msgctxt "an undo step"
+msgid "Move"
+msgstr "يۆتكە"
+
+msgctxt "an undo step"
+msgid "Rectangle"
+msgstr "تىك تۆت بۇلۇڭ"
+
+msgctxt "an undo step: a selection's edge made soft"
+msgid "Soft"
+msgstr "يۇمشاق"
+
+msgctxt "an undo step"
+msgid "Smooth"
+msgstr "سىلىق"
+
+msgctxt "an undo step"
+msgid "Background color"
+msgstr "تەگلىك رەڭگى"
+
+msgctxt "an undo step"
+msgid "Resize"
+msgstr "چوڭلۇقىنى ئۆزگەرت"
+
+msgctxt "an undo step"
+msgid "Clear"
+msgstr "تازىلا"
+
+msgctxt "an undo step"
+msgid "Transform"
+msgstr "ئالماشتۇر"
+
+msgctxt "an undo step"
+msgid "Text"
+msgstr "تېكىست"
+
+msgctxt "symmetry mode"
+msgid "Radial"
+msgstr "رادىئال"
+
+msgctxt "mirror axis"
+msgid "Down"
+msgstr "ئاستى"
+
+msgctxt "tile spacing of 0"
+msgid "None"
+msgstr "يوق"
+
+msgctxt "tile spacing"
+msgid "Down"
+msgstr "ئاستى"
 
 msgctxt "@info:tooltip tool slot"
 msgid "Select"
@@ -370,6 +530,22 @@ msgstr "تېكىست"
 msgctxt "@info:tooltip transform mode"
 msgid "Move"
 msgstr "يۆتكە"
+
+msgctxt "transform: resample smoothly"
+msgid "Smooth"
+msgstr "سىلىق"
+
+msgctxt "transform: resample as crisp pixels, for pixel art"
+msgid "Pixel"
+msgstr "پىكسېل"
+
+msgctxt "@info:tooltip Push mode: swell the picture out from the brush"
+msgid "Grow"
+msgstr "چوڭايتىش"
+
+msgctxt "@info:tooltip Push's brush size"
+msgid "Size"
+msgstr "چوڭلۇقى"
 
 msgctxt "@info:tooltip a crop of any shape"
 msgid "Free"
@@ -410,6 +586,18 @@ msgstr "تولدۇر"
 msgctxt "@info:tooltip lines drawn are pulled onto the image's guides"
 msgid "Snap to guides"
 msgstr "سېتكىغا توغرىلا"
+
+msgctxt "@info:tooltip a fill's color"
+msgid "Background color"
+msgstr "تەگلىك رەڭگى"
+
+msgctxt "@info:tooltip what a fill fills with"
+msgid "Gradient"
+msgstr "گۈل نۇسخىسى"
+
+msgctxt "@info:tooltip the text's size"
+msgid "Size"
+msgstr "چوڭلۇقى"
 
 msgctxt "a shape"
 msgid "Rectangle"
@@ -475,6 +663,18 @@ msgctxt "@action:inmenu"
 msgid "Edit"
 msgstr "تەھرىر"
 
+msgctxt "blend mode group: modes that change color or mix paint"
+msgid "Color"
+msgstr "رەڭ"
+
+msgctxt "blend mode group: modes that show how two pictures differ"
+msgid "Difference"
+msgstr "پەرق"
+
+msgctxt "blend mode group: the rest, mostly odd math"
+msgid "Other"
+msgstr "باشقا"
+
 msgctxt "resampling choice: sharp, without halos"
 msgid "Smooth"
 msgstr "سىلىق"
@@ -495,21 +695,9 @@ msgctxt "chosen for itself, as a switch on a setting's row"
 msgid "Auto"
 msgstr "ئاپتوماتىك"
 
-msgctxt "@title:menu"
-msgid "Select"
-msgstr "تاللا"
-
-msgctxt "@action:inmenu select layers"
-msgid "All"
-msgstr "ھەممىسى"
-
-msgctxt "@action:inmenu select layers"
-msgid "Visible"
-msgstr "كۆرۈنۈشچان"
-
-msgctxt "@title:menu other kinds of layer"
-msgid "New"
-msgstr "يېڭى"
+msgctxt "@title:menu playback speed"
+msgid "Speed"
+msgstr "سۈرئىتى"
 
 msgctxt "@action:inmenu"
 msgid "Group"
@@ -519,25 +707,21 @@ msgctxt "@action:inmenu"
 msgid "Clone"
 msgstr "نۇسخىلا"
 
-msgctxt "@action:inmenu"
+msgctxt "@info:tooltip a layer's command"
+msgid "Group"
+msgstr "گۇرۇپپا"
+
+msgctxt "@info:tooltip a layer's command"
 msgid "Copy"
 msgstr "كۆچۈر"
 
-msgctxt "@action:inmenu"
-msgid "Cut"
-msgstr "كەس"
+msgctxt "@action:button new layers, in a layer's card"
+msgid "New"
+msgstr "يېڭى"
 
-msgctxt "@action:inmenu layer style"
-msgid "Copy"
-msgstr "كۆچۈر"
-
-msgctxt "@action:inmenu"
-msgid "Alpha into Mask"
-msgstr "ئالفادىن نىقابغىچە"
-
-msgctxt "@action:inmenu"
-msgid "Write as Alpha"
-msgstr "ئالفا سۈپىتىدە ياز"
+msgctxt "@action:inmenu convert to"
+msgid "Group"
+msgstr "گۇرۇپپا"
 
 msgctxt "a layer's eye when the layer shows"
 msgid "Visible"
@@ -546,6 +730,10 @@ msgstr "كۆرۈنۈشچان"
 msgctxt "@info:tooltip a layer's opacity"
 msgid "Opacity"
 msgstr "غۇۋالىقى"
+
+msgctxt "@action:button a new palette"
+msgid "New"
+msgstr "يېڭى"
 
 msgctxt "@info:tooltip"
 msgid "Undo"
@@ -567,13 +755,9 @@ msgctxt "@info:tooltip"
 msgid "Save"
 msgstr "ساقلا"
 
-msgctxt "Save the time-lapse video"
-msgid "Save"
-msgstr "ساقلا"
-
-msgctxt "frames at half the image's size"
-msgid "Half"
-msgstr "يېرىم"
+msgctxt "@info:tooltip add a reference picture"
+msgid "Add"
+msgstr "قوش"
 
 msgctxt "effect"
 msgid "Color"
@@ -587,9 +771,9 @@ msgctxt "color effect axis"
 msgid "Hue"
 msgstr "رەڭگى"
 
-msgctxt "color effect preset"
-msgid "Original"
-msgstr "ئەسلى"
+msgctxt "color channel: opacity"
+msgid "Alpha"
+msgstr "ئالفا"
 
 msgctxt "color effect preset"
 msgid "Auto"
@@ -683,10 +867,6 @@ msgctxt "drawing effect setting: how many lines of equal lightness"
 msgid "Levels"
 msgstr "رەڭ دەرىجىسى"
 
-msgctxt "shape effect look: nothing added"
-msgid "None"
-msgstr "يوق"
-
 msgctxt "shape effect: the outline's color"
 msgid "Color"
 msgstr "رەڭ"
@@ -727,10 +907,6 @@ msgctxt "shape effect part"
 msgid "Grow"
 msgstr "چوڭايتىش"
 
-msgctxt "light effect look: nothing added"
-msgid "None"
-msgstr "يوق"
-
 msgctxt "light effect: how far the glow reaches"
 msgid "Size"
 msgstr "چوڭلۇقى"
@@ -770,6 +946,10 @@ msgstr "چوڭلۇقى"
 msgctxt "lens blur: the direction of the band in focus"
 msgid "Angle"
 msgstr "بۇلۇڭ"
+
+msgctxt "effect"
+msgid "Distance"
+msgstr "ئارىلىق"
 
 msgctxt "effect setting"
 msgid "Size"
@@ -814,4 +994,8 @@ msgstr "ئەگرى سىزىق"
 msgctxt "@option:check snap the stroke to the image's guides (assistants)"
 msgid "Snap to guides"
 msgstr "سېتكىغا توغرىلا"
+
+msgctxt "@info:tooltip the measure tool's value"
+msgid "Angle"
+msgstr "بۇلۇڭ"
 

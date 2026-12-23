@@ -34,6 +34,10 @@ msgstr "Az erőforrás-adatbázis sémája megváltozott. A Skissa biztonsági m
 msgid "Skissa is running for the first time. Initialization will take some time."
 msgstr "A Skissa most fut először. Az inicializálás igénybe vehet némi időt."
 
+msgctxt "the tag holding every resource"
+msgid "All"
+msgstr "Összes"
+
 msgctxt "@title:window"
 msgid "Skissa: Fatal error"
 msgstr "Skissa: Végzetes hiba"
@@ -67,6 +71,22 @@ msgstr "Skissa indítása teljes képernyős módban"
 
 msgid "A location that overrides the configured location for Skissa's resources"
 msgstr "Egy hely, amely felülbírálja a Skissa erőforrásainak beállított helyét"
+
+msgctxt "a kind of brush"
+msgid "Basic"
+msgstr "Alap"
+
+msgctxt "a kind of brush"
+msgid "Blend"
+msgstr "Keverés"
+
+msgctxt "a kind of brush"
+msgid "Texture"
+msgstr "Textúra"
+
+msgctxt "a kind of brush"
+msgid "Pixel"
+msgstr "Pixel"
 
 msgctxt "@item:layer name: flat colors under line art"
 msgid "Colors"
@@ -148,6 +168,14 @@ msgctxt "gradient map: colors blended"
 msgid "Smooth"
 msgstr "Simítás"
 
+msgctxt "distance effect look: a line inside the paint's edge"
+msgid "Inline"
+msgstr "Soron belüli"
+
+msgctxt "distance effect: the color of the chosen stop"
+msgid "Color"
+msgstr "Szín"
+
 msgid "Skissa does not support this file format."
 msgstr "A Skissa nem támogatja ezt a fájlformátumot."
 
@@ -162,6 +190,10 @@ msgstr "A képhez olyan profil van csatolva (\"%1\"), melyben a Skissa nem tud k
 msgctxt "canvas renderer"
 msgid "Auto"
 msgstr "Auto"
+
+msgctxt "canvas renderer: no acceleration"
+msgid "Basic"
+msgstr "Alap"
 
 msgctxt "cursor"
 msgid "None"
@@ -192,12 +224,24 @@ msgid "%1%"
 msgstr "%1%"
 
 msgctxt "canvas scaling"
-msgid "Bilinear"
-msgstr "Bilineáris"
+msgid "Pixels"
+msgstr "Pixelek"
+
+msgctxt "canvas scaling"
+msgid "Smooth"
+msgstr "Simítás"
 
 msgctxt "setting"
 msgid "Pressure"
 msgstr "Nyomás"
+
+msgctxt "tablet area"
+msgid "Custom"
+msgstr "Egyéni"
+
+msgctxt "tablet area"
+msgid "Height"
+msgstr "Magasság"
 
 msgctxt "touch painting"
 msgid "Auto"
@@ -231,25 +275,9 @@ msgctxt "a setting's value: not set"
 msgid "Default"
 msgstr "Alapértelmezett"
 
-msgctxt "symmetry mode"
-msgid "Mirror"
-msgstr "Tükrözés"
-
-msgctxt "symmetry mode"
-msgid "Radial"
-msgstr "Sugárirányú"
-
-msgctxt "mirror axis"
-msgid "Down"
-msgstr "Le"
-
-msgctxt "tile spacing of 0"
-msgid "None"
-msgstr "Nincs"
-
-msgctxt "tile spacing"
-msgid "Down"
-msgstr "Le"
+msgctxt "@title a group of tools, brushes and colors over the canvas"
+msgid "Group"
+msgstr "Csoport"
 
 msgctxt "brush part: a second tip that cuts into the first"
 msgid "Mask"
@@ -271,6 +299,10 @@ msgctxt "brush part: how the line is laid down (smoothing, shapes)"
 msgid "Stroke"
 msgstr "Vonás"
 
+msgctxt "@action save the brush over itself"
+msgid "Save"
+msgstr "Mentés"
+
 msgctxt "@action:button add a brush setting"
 msgid "Add"
 msgstr "Hozzáadás"
@@ -279,13 +311,21 @@ msgctxt "picker group of what is in no other"
 msgid "Other"
 msgstr "Egyéb"
 
-msgctxt "@action:button save the brush over itself"
-msgid "Save"
-msgstr "Mentés"
+msgctxt "@info:tooltip"
+msgid "Grid"
+msgstr "Rács"
 
 msgctxt "zoom level, %1 is the percentage"
 msgid "%1%"
 msgstr "%1%"
+
+msgctxt "the canvas's height"
+msgid "Height"
+msgstr "Magasság"
+
+msgctxt "@info:tooltip the current color's opacity"
+msgid "Opacity"
+msgstr "Átlátszatlanság"
 
 msgctxt "@title:window"
 msgid "Color"
@@ -295,9 +335,17 @@ msgctxt "@item:inmenu color picker: HSV square"
 msgid "Square"
 msgstr "Négyzet"
 
-msgctxt "a group of settings"
-msgid "Settings"
-msgstr "Beállítások"
+msgctxt "@info:tooltip"
+msgid "Gradients"
+msgstr "Átmenetek"
+
+msgctxt "@item:inmenu color picker, the gradient strip"
+msgid "Gradient"
+msgstr "Átmenet"
+
+msgctxt "@item:inmenu color picker, the opacity strip"
+msgid "Opacity"
+msgstr "Átlátszatlanság"
 
 msgctxt "@info:tooltip"
 msgid "Preview"
@@ -340,12 +388,76 @@ msgid "Workspaces"
 msgstr "Munkaterületek"
 
 msgctxt "@title find results"
-msgid "All"
-msgstr "Összes"
+msgid "Patterns"
+msgstr "Minták"
+
+msgctxt "@title find results"
+msgid "Gradients"
+msgstr "Átmenetek"
 
 msgctxt "find result detail: a button of the window, outside the panels"
 msgid "Window"
 msgstr "Ablak"
+
+msgctxt "a brush's size"
+msgid "Size"
+msgstr "Méret"
+
+msgctxt "a layer's name"
+msgid "Gradient"
+msgstr "Átmenet"
+
+msgctxt "the size of the grid's squares"
+msgid "Size"
+msgstr "Méret"
+
+msgctxt "how steep the lines of an isometric grid are"
+msgid "Angle"
+msgstr "Szög"
+
+msgctxt "a grid of squares"
+msgid "Square"
+msgstr "Négyzet"
+
+msgctxt "@action:button close the image"
+msgid "Close"
+msgstr "Bezárás"
+
+msgctxt "@action:button a new image"
+msgid "New"
+msgstr "Új"
+
+msgctxt "@action:button open an image"
+msgid "Open"
+msgstr "Megnyitás"
+
+msgctxt "an image's height"
+msgid "Height"
+msgstr "Magasság"
+
+msgctxt "@action:button scale the image"
+msgid "Scale"
+msgstr "Méretezés"
+
+msgctxt "an effect Krita doesn't have becomes"
+msgid "none"
+msgstr "nincs"
+
+msgctxt "layer style"
+msgid "Size"
+msgstr "Méret"
+
+msgctxt "layer style, how far a shadow falls"
+msgid "Distance"
+msgstr "Távolság"
+
+msgctxt "layer style, where the light comes from"
+msgid "Angle"
+msgstr "Szög"
+
+msgctxt "layer style"
+msgid "Opacity"
+msgstr "Átlátszatlanság"
 
 msgctxt "@info:tooltip"
 msgid "Opacity"
@@ -363,9 +475,29 @@ msgctxt "the elliptical selection tool, short"
 msgid "Ellipse"
 msgstr "Ellipszis"
 
+msgctxt "the fill tool, short"
+msgid "Fill"
+msgstr "Kitöltés"
+
 msgctxt "the bezier curve selection tool, short"
 msgid "Curve"
 msgstr "Görbe"
+
+msgctxt "@action transform mode"
+msgid "Perspective"
+msgstr "Perspektíva"
+
+msgctxt "@action transform mode"
+msgid "Warp"
+msgstr "Görbítés"
+
+msgctxt "@action transform mode"
+msgid "Cage"
+msgstr "Ketrec"
+
+msgctxt "@action transform mode"
+msgid "Mesh"
+msgstr "Háló"
 
 msgctxt "pen input"
 msgid "Pressure"
@@ -391,23 +523,7 @@ msgctxt "pen input"
 msgid "Perspective"
 msgstr "Perspektíva"
 
-msgctxt "@label:textbox"
-msgid "Name"
-msgstr "Név"
-
-msgctxt "@info an empty slot of a ring"
-msgid "Add"
-msgstr "Hozzáadás"
-
-msgctxt "settings section"
-msgid "Color"
-msgstr "Szín"
-
-msgctxt "settings section"
-msgid "Speed"
-msgstr "Sebesség"
-
-msgctxt "@action:inmenu a theme"
+msgctxt "@info:tooltip"
 msgid "Reset"
 msgstr "Visszaállítás"
 
@@ -426,6 +542,14 @@ msgstr "Átlátszatlanság"
 msgctxt "around the image"
 msgid "Color"
 msgstr "Szín"
+
+msgctxt "around the image: the color the glow lights"
+msgid "Background"
+msgstr "Háttér"
+
+msgctxt "how large the interface is"
+msgid "Size"
+msgstr "Méret"
 
 msgctxt "interface font"
 msgid "Size"
@@ -468,6 +592,10 @@ msgid "Animation"
 msgstr "Animáció"
 
 msgctxt "settings card"
+msgid "Colors"
+msgstr "Színek"
+
+msgctxt "settings card"
 msgid "Author"
 msgstr "Szerző"
 
@@ -480,28 +608,16 @@ msgid "Authors"
 msgstr "Szerzők"
 
 msgctxt "settings card"
-msgid "Display"
-msgstr "Kijelző"
+msgid "Speed"
+msgstr "Sebesség"
 
 msgctxt "proofing"
 msgid "White"
 msgstr "Fehér"
 
-msgctxt "instant preview"
-msgid "Transform"
-msgstr "Átalakítás"
-
-msgctxt "instant preview"
-msgid "Move"
-msgstr "Mozgatás"
-
 msgctxt "@action:inmenu"
 msgid "Reset"
 msgstr "Visszaállítás"
-
-msgctxt "@action:button"
-msgid "Import"
-msgstr "Importálás"
 
 msgctxt "@action:button undo the changes made since Settings opened"
 msgid "Undo"
@@ -523,10 +639,6 @@ msgctxt "@info:tooltip a new image's paper"
 msgid "Clear"
 msgstr "Törlés"
 
-msgctxt "@action:button open an image"
-msgid "Open"
-msgstr "Megnyitás"
-
 msgctxt "a new image's size"
 msgid "Square"
 msgstr "Négyzet"
@@ -534,6 +646,110 @@ msgstr "Négyzet"
 msgctxt "a new image: of a size of your own"
 msgid "Custom"
 msgstr "Egyéni"
+
+msgctxt "an undo step"
+msgid "Stroke"
+msgstr "Vonás"
+
+msgctxt "an undo step"
+msgid "Fill"
+msgstr "Kitöltés"
+
+msgctxt "an undo step"
+msgid "Select"
+msgstr "Kijelölés"
+
+msgctxt "an undo step"
+msgid "Curve"
+msgstr "Görbe"
+
+msgctxt "an undo step"
+msgid "Opacity"
+msgstr "Átlátszatlanság"
+
+msgctxt "an undo step"
+msgid "Resolution"
+msgstr "Felbontás"
+
+msgctxt "an undo step: a selection made larger"
+msgid "Grow"
+msgstr "Növelés"
+
+msgctxt "an undo step"
+msgid "Group"
+msgstr "Csoport"
+
+msgctxt "an undo step"
+msgid "Move"
+msgstr "Mozgatás"
+
+msgctxt "an undo step"
+msgid "Rectangle"
+msgstr "Téglalap"
+
+msgctxt "an undo step"
+msgid "Ellipse"
+msgstr "Ellipszis"
+
+msgctxt "an undo step: a selection's edge made soft"
+msgid "Soft"
+msgstr "Lágy"
+
+msgctxt "an undo step"
+msgid "Smooth"
+msgstr "Simítás"
+
+msgctxt "an undo step"
+msgid "Deselect"
+msgstr "Kijelölés megszüntetése"
+
+msgctxt "an undo step"
+msgid "Shear"
+msgstr "Nyírás"
+
+msgctxt "an undo step"
+msgid "Background color"
+msgstr "Háttérszín"
+
+msgctxt "an undo step"
+msgid "Resize"
+msgstr "Átméretezés"
+
+msgctxt "an undo step"
+msgid "Clear"
+msgstr "Törlés"
+
+msgctxt "an undo step"
+msgid "Transform"
+msgstr "Átalakítás"
+
+msgctxt "an undo step"
+msgid "Type"
+msgstr "Típus"
+
+msgctxt "an undo step"
+msgid "Text"
+msgstr "Szöveg"
+
+msgctxt "symmetry mode"
+msgid "Mirror"
+msgstr "Tükrözés"
+
+msgctxt "symmetry mode"
+msgid "Radial"
+msgstr "Sugárirányú"
+
+msgctxt "mirror axis"
+msgid "Down"
+msgstr "Le"
+
+msgctxt "tile spacing of 0"
+msgid "None"
+msgstr "Nincs"
+
+msgctxt "tile spacing"
+msgid "Down"
+msgstr "Le"
 
 msgctxt "@info:tooltip tool slot"
 msgid "Blend"
@@ -562,6 +778,22 @@ msgstr "Segédvonalak"
 msgctxt "@info:tooltip transform mode"
 msgid "Move"
 msgstr "Mozgatás"
+
+msgctxt "transform: resample smoothly"
+msgid "Smooth"
+msgstr "Simítás"
+
+msgctxt "transform: resample as crisp pixels, for pixel art"
+msgid "Pixel"
+msgstr "Pixel"
+
+msgctxt "@info:tooltip Push mode: swell the picture out from the brush"
+msgid "Grow"
+msgstr "Növelés"
+
+msgctxt "@info:tooltip Push's brush size"
+msgid "Size"
+msgstr "Méret"
 
 msgctxt "@info:tooltip a crop of any shape"
 msgid "Free"
@@ -618,6 +850,38 @@ msgstr "Kitöltés"
 msgctxt "@info:tooltip lines drawn are pulled onto the image's guides"
 msgid "Snap to guides"
 msgstr "Illesztés segédvonalakhoz"
+
+msgctxt "fill: its options as they first were"
+msgid "Reset"
+msgstr "Visszaállítás"
+
+msgctxt "@info:tooltip a fill's color"
+msgid "Foreground color"
+msgstr "Előtérszín"
+
+msgctxt "@info:tooltip a fill's color"
+msgid "Background color"
+msgstr "Háttérszín"
+
+msgctxt "@info:tooltip what a fill fills with"
+msgid "Pattern"
+msgstr "Minta"
+
+msgctxt "@info:tooltip what a fill fills with"
+msgid "Gradient"
+msgstr "Átmenet"
+
+msgctxt "@info:tooltip the text's size"
+msgid "Size"
+msgstr "Méret"
+
+msgctxt "@info:tooltip the pattern a fill paints with"
+msgid "Pattern"
+msgstr "Minta"
+
+msgctxt "enclose and fill: its options as they first were"
+msgid "Reset"
+msgstr "Visszaállítás"
 
 msgctxt "@action:button"
 msgid "Close"
@@ -737,6 +1001,26 @@ msgctxt "@action:inmenu"
 msgid "Edit"
 msgstr "Szerkesztés"
 
+msgctxt "blend mode group: modes that darken the dark and lighten the light"
+msgid "Contrast"
+msgstr "Kontraszt"
+
+msgctxt "blend mode group: modes that change color or mix paint"
+msgid "Color"
+msgstr "Szín"
+
+msgctxt "blend mode group: modes that show how two pictures differ"
+msgid "Difference"
+msgstr "Különbség"
+
+msgctxt "blend mode group: the rest, mostly odd math"
+msgid "Other"
+msgstr "Egyéb"
+
+msgctxt "@option:check blend modes worked out in linear light"
+msgid "Linear"
+msgstr "Lineáris"
+
 msgctxt "curve preset"
 msgid "Linear"
 msgstr "Lineáris"
@@ -783,21 +1067,17 @@ msgstr "Zárolás"
 msgid "Dropped frames are not available in this Skissa instance"
 msgstr "Az eldobott képkockák nem érhetőek el ebben a Skissa példányban"
 
-msgctxt "@title:menu"
-msgid "Select"
-msgstr "Kijelölés"
+msgctxt "@title:menu playback speed"
+msgid "Speed"
+msgstr "Sebesség"
 
-msgctxt "@action:inmenu select layers"
-msgid "All"
-msgstr "Összes"
+msgctxt "@action:inmenu playback speed"
+msgid "%1%"
+msgstr "%1%"
 
-msgctxt "@action:inmenu select layers"
-msgid "Visible"
-msgstr "Látható"
-
-msgctxt "@title:menu other kinds of layer"
-msgid "New"
-msgstr "Új"
+msgctxt "@info:tooltip"
+msgid "Lock"
+msgstr "Zárolás"
 
 msgctxt "@action:inmenu"
 msgid "Paint Layer"
@@ -831,41 +1111,21 @@ msgctxt "@action:inmenu"
 msgid "Transform Mask"
 msgstr "Átalakító maszk"
 
-msgctxt "@action:inmenu"
+msgctxt "@info:tooltip a layer's command"
+msgid "Group"
+msgstr "Csoport"
+
+msgctxt "@info:tooltip a layer's command"
 msgid "Copy"
 msgstr "Másolás"
 
-msgctxt "@action:inmenu"
-msgid "Cut"
-msgstr "Kivágás"
+msgctxt "@action:button new layers, in a layer's card"
+msgid "New"
+msgstr "Új"
 
-msgctxt "@title:menu layer style"
-msgid "Style"
-msgstr "Stílus"
-
-msgctxt "@action:inmenu layer style"
-msgid "Copy"
-msgstr "Másolás"
-
-msgctxt "@action:inmenu"
-msgid "Alpha into Mask"
-msgstr "Alfa maszkká"
-
-msgctxt "@action:inmenu"
-msgid "Write as Alpha"
-msgstr "Írás alfaként"
-
-msgctxt "@action:inmenu"
-msgid "Flatten Layer"
-msgstr "Réteg lapítása"
-
-msgctxt "@action:inmenu"
-msgid "Flatten Image"
-msgstr "Kép lapítása"
-
-msgctxt "@action:inmenu"
-msgid "Pin to Timeline"
-msgstr "Rögzítés az idővonalhoz"
+msgctxt "@action:inmenu convert to"
+msgid "Group"
+msgstr "Csoport"
 
 msgctxt "a layer's eye when the layer shows"
 msgid "Visible"
@@ -874,6 +1134,14 @@ msgstr "Látható"
 msgctxt "@info:tooltip a layer's opacity"
 msgid "Opacity"
 msgstr "Átlátszatlanság"
+
+msgctxt "@action:button a new palette"
+msgid "New"
+msgstr "Új"
+
+msgctxt "@action:button a palette from a file"
+msgid "Import"
+msgstr "Importálás"
 
 msgctxt "@info:tooltip"
 msgid "Undo"
@@ -892,10 +1160,6 @@ msgid "Edit"
 msgstr "Szerkesztés"
 
 msgctxt "@info:tooltip"
-msgid "Lock"
-msgstr "Zárolás"
-
-msgctxt "@info:tooltip"
 msgid "Save"
 msgstr "Mentés"
 
@@ -903,13 +1167,9 @@ msgctxt "@info:tooltip"
 msgid "Add to palette"
 msgstr "Hozzáadás a palettához"
 
-msgctxt "Save the time-lapse video"
-msgid "Save"
-msgstr "Mentés"
-
-msgctxt "frames at half the image's size"
-msgid "Half"
-msgstr "Fél"
+msgctxt "@info:tooltip add a reference picture"
+msgid "Add"
+msgstr "Hozzáadás"
 
 msgctxt "settings page"
 msgid "Wide Gamut Selector"
@@ -950,9 +1210,9 @@ msgctxt "color effect axis"
 msgid "Hue"
 msgstr "Árnyalat"
 
-msgctxt "color effect preset"
-msgid "Original"
-msgstr "Eredeti"
+msgctxt "color channel: opacity"
+msgid "Alpha"
+msgstr "Alfa"
 
 msgctxt "color effect preset"
 msgid "Auto"
@@ -1082,10 +1342,6 @@ msgctxt "drawing effect setting: how many lines of equal lightness"
 msgid "Levels"
 msgstr "Szintek"
 
-msgctxt "shape effect look: nothing added"
-msgid "None"
-msgstr "Nincs"
-
 msgctxt "shape effect: the outline's color"
 msgid "Color"
 msgstr "Szín"
@@ -1122,10 +1378,6 @@ msgctxt "shape effect: how much the shape grows, or shrinks below 0"
 msgid "Grow"
 msgstr "Növelés"
 
-msgctxt "shape effect part"
-msgid "Grow"
-msgstr "Növelés"
-
 msgctxt "shape effect: outline on the edge"
 msgid "Center"
 msgstr "Középre"
@@ -1134,9 +1386,9 @@ msgctxt "shape effect: the bevel across the edge"
 msgid "Emboss"
 msgstr "Domborítás"
 
-msgctxt "light effect look: nothing added"
-msgid "None"
-msgstr "Nincs"
+msgctxt "shape effect part"
+msgid "Grow"
+msgstr "Növelés"
 
 msgctxt "light effect: how far the glow reaches"
 msgid "Size"
@@ -1177,6 +1429,10 @@ msgstr "Méret"
 msgctxt "lens blur: the direction of the band in focus"
 msgid "Angle"
 msgstr "Szög"
+
+msgctxt "effect"
+msgid "Distance"
+msgstr "Távolság"
 
 msgctxt "effect setting"
 msgid "Size"
@@ -1268,6 +1524,10 @@ msgctxt "@option:check snap the stroke to the image's guides (assistants)"
 msgid "Snap to guides"
 msgstr "Illesztés segédvonalakhoz"
 
+msgctxt "@info:tooltip the measure tool's value"
+msgid "Angle"
+msgstr "Szög"
+
 msgctxt "@title:window"
 msgid "Skissa - Edit Text"
 msgstr "Skissa - Szöveg szerkesztése"
@@ -1278,4 +1538,8 @@ msgstr "A Skissa a GNU Scientific Library támogatása nélkül lett lefordítva
 msgctxt "(qtundo-format)"
 msgid "Fill"
 msgstr "Kitöltés"
+
+msgctxt "(qtundo-format)"
+msgid "Pattern"
+msgstr "Minta"
 

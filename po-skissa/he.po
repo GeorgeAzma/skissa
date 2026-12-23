@@ -42,6 +42,10 @@ msgstr "מבנה מסד נתוני המשאבים השתנה. Skissa תגבה א
 msgid "Skissa is running for the first time. Initialization will take some time."
 msgstr "זאת ההפעלה הראשונה של Skissa. האתחול עלול לארוך זמן מה."
 
+msgctxt "the tag holding every resource"
+msgid "All"
+msgstr "הכול"
+
 msgctxt "@title:window"
 msgid "Skissa: Fatal error"
 msgstr "Skissa: שגיאה משמעותית"
@@ -69,6 +73,18 @@ msgstr "הפעלת Skissa במצב משטח ציור בלבד"
 
 msgid "Start Skissa in full-screen mode"
 msgstr "הפעלת Skissa על כל המסך"
+
+msgctxt "a kind of brush"
+msgid "Basic"
+msgstr "בסיסי"
+
+msgctxt "a kind of brush"
+msgid "Texture"
+msgstr "מרקם"
+
+msgctxt "a kind of brush"
+msgid "Pixel"
+msgstr "פיקסל"
 
 msgctxt "@item:layer name: flat colors under line art"
 msgid "Colors"
@@ -150,6 +166,10 @@ msgctxt "gradient map: colors blended"
 msgid "Smooth"
 msgstr "חלק"
 
+msgctxt "distance effect: the color of the chosen stop"
+msgid "Color"
+msgstr "צבע"
+
 msgid "Permission denied. Skissa is not allowed to read or write to the file."
 msgstr "ההרשאה נדחתה. ל־Skissa אסור לקרוא מהקובץ או לכתוב אליו."
 
@@ -173,6 +193,10 @@ msgstr "לתמונה מצורף פרופיל ש־Skissa לא יכולה לערו
 msgctxt "canvas renderer"
 msgid "Auto"
 msgstr "אוטו׳"
+
+msgctxt "canvas renderer: no acceleration"
+msgid "Basic"
+msgstr "בסיסי"
 
 msgctxt "cursor"
 msgid "None"
@@ -202,9 +226,21 @@ msgctxt "zoom"
 msgid "%1%"
 msgstr "%1%"
 
+msgctxt "canvas scaling"
+msgid "Pixels"
+msgstr "פיקסלים"
+
+msgctxt "canvas scaling"
+msgid "Smooth"
+msgstr "חלק"
+
 msgctxt "setting"
 msgid "Pressure"
 msgstr "לחץ"
+
+msgctxt "tablet area"
+msgid "Height"
+msgstr "גובה"
 
 msgctxt "touch painting"
 msgid "Auto"
@@ -238,21 +274,9 @@ msgctxt "a setting's value: not set"
 msgid "Default"
 msgstr "ברירת מחדל"
 
-msgctxt "symmetry mode"
-msgid "Mirror"
-msgstr "שיקוף"
-
-msgctxt "mirror axis"
-msgid "Down"
-msgstr "למטה"
-
-msgctxt "tile spacing of 0"
-msgid "None"
-msgstr "ללא"
-
-msgctxt "tile spacing"
-msgid "Down"
-msgstr "למטה"
+msgctxt "@title a group of tools, brushes and colors over the canvas"
+msgid "Group"
+msgstr "קבוצה"
 
 msgctxt "brush part: a second tip that cuts into the first"
 msgid "Mask"
@@ -266,6 +290,10 @@ msgctxt "brush part"
 msgid "Color"
 msgstr "צבע"
 
+msgctxt "@action save the brush over itself"
+msgid "Save"
+msgstr "שמירה"
+
 msgctxt "@action:button add a brush setting"
 msgid "Add"
 msgstr "הוספה"
@@ -274,13 +302,21 @@ msgctxt "picker group of what is in no other"
 msgid "Other"
 msgstr "אחר"
 
-msgctxt "@action:button save the brush over itself"
-msgid "Save"
-msgstr "שמירה"
+msgctxt "@info:tooltip"
+msgid "Grid"
+msgstr "רשת"
 
 msgctxt "zoom level, %1 is the percentage"
 msgid "%1%"
 msgstr "%1%"
+
+msgctxt "the canvas's height"
+msgid "Height"
+msgstr "גובה"
+
+msgctxt "@info:tooltip the current color's opacity"
+msgid "Opacity"
+msgstr "אטימות"
 
 msgctxt "@title:window"
 msgid "Color"
@@ -290,9 +326,17 @@ msgctxt "@item:inmenu color picker: HSV square"
 msgid "Square"
 msgstr "ריבוע"
 
-msgctxt "a group of settings"
-msgid "Settings"
-msgstr "הגדרות"
+msgctxt "@info:tooltip"
+msgid "Gradients"
+msgstr "מדרגים"
+
+msgctxt "@item:inmenu color picker, the gradient strip"
+msgid "Gradient"
+msgstr "מדרג"
+
+msgctxt "@item:inmenu color picker, the opacity strip"
+msgid "Opacity"
+msgstr "אטימות"
 
 msgctxt "@info:tooltip"
 msgid "Preview"
@@ -335,12 +379,72 @@ msgid "Workspaces"
 msgstr "מרחבי עבודה"
 
 msgctxt "@title find results"
-msgid "All"
-msgstr "הכול"
+msgid "Patterns"
+msgstr "תבניות"
+
+msgctxt "@title find results"
+msgid "Gradients"
+msgstr "מדרגים"
 
 msgctxt "find result detail: a button of the window, outside the panels"
 msgid "Window"
 msgstr "חלון"
+
+msgctxt "a brush's size"
+msgid "Size"
+msgstr "גודל"
+
+msgctxt "a layer's name"
+msgid "Gradient"
+msgstr "מדרג"
+
+msgctxt "the size of the grid's squares"
+msgid "Size"
+msgstr "גודל"
+
+msgctxt "how steep the lines of an isometric grid are"
+msgid "Angle"
+msgstr "זווית"
+
+msgctxt "a grid of squares"
+msgid "Square"
+msgstr "ריבוע"
+
+msgctxt "@action:button close the image"
+msgid "Close"
+msgstr "סגירה"
+
+msgctxt "@action:button a new image"
+msgid "New"
+msgstr "חדש"
+
+msgctxt "@action:button open an image"
+msgid "Open"
+msgstr "פתיחה"
+
+msgctxt "an image's height"
+msgid "Height"
+msgstr "גובה"
+
+msgctxt "@action:button scale the image"
+msgid "Scale"
+msgstr "קנה מידה"
+
+msgctxt "layer style"
+msgid "Size"
+msgstr "גודל"
+
+msgctxt "layer style, how far a shadow falls"
+msgid "Distance"
+msgstr "מרחק"
+
+msgctxt "layer style, where the light comes from"
+msgid "Angle"
+msgstr "זווית"
+
+msgctxt "layer style"
+msgid "Opacity"
+msgstr "אטימות"
 
 msgctxt "@info:tooltip"
 msgid "Opacity"
@@ -353,6 +457,22 @@ msgstr "חלון"
 msgctxt "the elliptical selection tool, short"
 msgid "Ellipse"
 msgstr "אליפסה"
+
+msgctxt "the fill tool, short"
+msgid "Fill"
+msgstr "מילוי"
+
+msgctxt "@action transform mode"
+msgid "Perspective"
+msgstr "נקודת מבט"
+
+msgctxt "@action transform mode"
+msgid "Warp"
+msgstr "עיוות"
+
+msgctxt "@action transform mode"
+msgid "Cage"
+msgstr "כלוב"
 
 msgctxt "pen input"
 msgid "Pressure"
@@ -378,23 +498,7 @@ msgctxt "pen input"
 msgid "Perspective"
 msgstr "נקודת מבט"
 
-msgctxt "@label:textbox"
-msgid "Name"
-msgstr "שם"
-
-msgctxt "@info an empty slot of a ring"
-msgid "Add"
-msgstr "הוספה"
-
-msgctxt "settings section"
-msgid "Color"
-msgstr "צבע"
-
-msgctxt "settings section"
-msgid "Speed"
-msgstr "מהירות"
-
-msgctxt "@action:inmenu a theme"
+msgctxt "@info:tooltip"
 msgid "Reset"
 msgstr "איפוס"
 
@@ -413,6 +517,14 @@ msgstr "אטימות"
 msgctxt "around the image"
 msgid "Color"
 msgstr "צבע"
+
+msgctxt "around the image: the color the glow lights"
+msgid "Background"
+msgstr "רקע"
+
+msgctxt "how large the interface is"
+msgid "Size"
+msgstr "גודל"
 
 msgctxt "interface font"
 msgid "Size"
@@ -450,6 +562,10 @@ msgctxt "settings card"
 msgid "Animation"
 msgstr "הנפשה"
 
+msgctxt "settings card"
+msgid "Colors"
+msgstr "צבעים"
+
 msgctxt "author"
 msgid "None"
 msgstr "ללא"
@@ -459,24 +575,16 @@ msgid "Authors"
 msgstr "יוצרים"
 
 msgctxt "settings card"
-msgid "Display"
-msgstr "תצוגה"
+msgid "Speed"
+msgstr "מהירות"
 
 msgctxt "proofing"
 msgid "White"
 msgstr "לבן"
 
-msgctxt "instant preview"
-msgid "Transform"
-msgstr "התמרה"
-
 msgctxt "@action:inmenu"
 msgid "Reset"
 msgstr "איפוס"
-
-msgctxt "@action:button"
-msgid "Import"
-msgstr "ייבוא"
 
 msgctxt "@action:button undo the changes made since Settings opened"
 msgid "Undo"
@@ -498,10 +606,6 @@ msgctxt "@info:tooltip a new image's paper"
 msgid "Clear"
 msgstr "פינוי"
 
-msgctxt "@action:button open an image"
-msgid "Open"
-msgstr "פתיחה"
-
 msgctxt "a new image's size"
 msgid "Square"
 msgstr "ריבוע"
@@ -513,6 +617,90 @@ msgstr "לאורך"
 msgctxt "a new image: from the image on the clipboard"
 msgid "Clipboard"
 msgstr "לוח גזירים"
+
+msgctxt "an undo step"
+msgid "Fill"
+msgstr "מילוי"
+
+msgctxt "an undo step"
+msgid "Select"
+msgstr "בחירה"
+
+msgctxt "an undo step"
+msgid "Opacity"
+msgstr "אטימות"
+
+msgctxt "an undo step"
+msgid "Resolution"
+msgstr "רזולוציה"
+
+msgctxt "an undo step: a selection made larger"
+msgid "Grow"
+msgstr "תפיחה"
+
+msgctxt "an undo step"
+msgid "Group"
+msgstr "קבוצה"
+
+msgctxt "an undo step"
+msgid "Ellipse"
+msgstr "אליפסה"
+
+msgctxt "an undo step: a selection's edge made soft"
+msgid "Soft"
+msgstr "רכה"
+
+msgctxt "an undo step"
+msgid "Smooth"
+msgstr "חלק"
+
+msgctxt "an undo step"
+msgid "Deselect"
+msgstr "ביטול בחירה"
+
+msgctxt "an undo step"
+msgid "Shear"
+msgstr "גזירה"
+
+msgctxt "an undo step"
+msgid "Background color"
+msgstr "צבע רקע"
+
+msgctxt "an undo step"
+msgid "Resize"
+msgstr "שינוי גודל"
+
+msgctxt "an undo step"
+msgid "Clear"
+msgstr "פינוי"
+
+msgctxt "an undo step"
+msgid "Transform"
+msgstr "התמרה"
+
+msgctxt "an undo step"
+msgid "Type"
+msgstr "סוג"
+
+msgctxt "an undo step"
+msgid "Text"
+msgstr "טקסט"
+
+msgctxt "symmetry mode"
+msgid "Mirror"
+msgstr "שיקוף"
+
+msgctxt "mirror axis"
+msgid "Down"
+msgstr "למטה"
+
+msgctxt "tile spacing of 0"
+msgid "None"
+msgstr "ללא"
+
+msgctxt "tile spacing"
+msgid "Down"
+msgstr "למטה"
 
 msgctxt "@info:tooltip tool slot"
 msgid "Select"
@@ -533,6 +721,22 @@ msgstr "טקסט"
 msgctxt "@info:tooltip tool slot"
 msgid "Guides"
 msgstr "קווים מנחים"
+
+msgctxt "transform: resample smoothly"
+msgid "Smooth"
+msgstr "חלק"
+
+msgctxt "transform: resample as crisp pixels, for pixel art"
+msgid "Pixel"
+msgstr "פיקסל"
+
+msgctxt "@info:tooltip Push mode: swell the picture out from the brush"
+msgid "Grow"
+msgstr "תפיחה"
+
+msgctxt "@info:tooltip Push's brush size"
+msgid "Size"
+msgstr "גודל"
 
 msgctxt "@info:tooltip a crop of any shape"
 msgid "Free"
@@ -585,6 +789,38 @@ msgstr "מילוי"
 msgctxt "@info:tooltip lines drawn are pulled onto the image's guides"
 msgid "Snap to guides"
 msgstr "הצמדה לקווים המנחים"
+
+msgctxt "fill: its options as they first were"
+msgid "Reset"
+msgstr "איפוס"
+
+msgctxt "@info:tooltip a fill's color"
+msgid "Foreground color"
+msgstr "צבע חזית"
+
+msgctxt "@info:tooltip a fill's color"
+msgid "Background color"
+msgstr "צבע רקע"
+
+msgctxt "@info:tooltip what a fill fills with"
+msgid "Pattern"
+msgstr "תבנית"
+
+msgctxt "@info:tooltip what a fill fills with"
+msgid "Gradient"
+msgstr "מדרג"
+
+msgctxt "@info:tooltip the text's size"
+msgid "Size"
+msgstr "גודל"
+
+msgctxt "@info:tooltip the pattern a fill paints with"
+msgid "Pattern"
+msgstr "תבנית"
+
+msgctxt "enclose and fill: its options as they first were"
+msgid "Reset"
+msgstr "איפוס"
 
 msgctxt "a shape"
 msgid "Ellipse"
@@ -681,6 +917,26 @@ msgctxt "@action:inmenu"
 msgid "Edit"
 msgstr "עריכה"
 
+msgctxt "blend mode group: modes that darken the dark and lighten the light"
+msgid "Contrast"
+msgstr "ניגודיות"
+
+msgctxt "blend mode group: modes that change color or mix paint"
+msgid "Color"
+msgstr "צבע"
+
+msgctxt "blend mode group: modes that show how two pictures differ"
+msgid "Difference"
+msgstr "הבדל"
+
+msgctxt "blend mode group: the rest, mostly odd math"
+msgid "Other"
+msgstr "אחר"
+
+msgctxt "@option:check blend modes worked out in linear light"
+msgid "Linear"
+msgstr "קווי"
+
 msgctxt "curve preset"
 msgid "Linear"
 msgstr "קווי"
@@ -712,21 +968,17 @@ msgstr "נעילה"
 msgid "Dropped frames are not available in this Skissa instance"
 msgstr "תמוניות שהושמטו אינן זמינות בעותק הזה של Skissa"
 
-msgctxt "@title:menu"
-msgid "Select"
-msgstr "בחירה"
+msgctxt "@title:menu playback speed"
+msgid "Speed"
+msgstr "מהירות"
 
-msgctxt "@action:inmenu select layers"
-msgid "All"
-msgstr "הכול"
+msgctxt "@action:inmenu playback speed"
+msgid "%1%"
+msgstr "%1%"
 
-msgctxt "@action:inmenu select layers"
-msgid "Visible"
-msgstr "גלוי"
-
-msgctxt "@title:menu other kinds of layer"
-msgid "New"
-msgstr "חדש"
+msgctxt "@info:tooltip"
+msgid "Lock"
+msgstr "נעילה"
 
 msgctxt "@action:inmenu"
 msgid "Paint Layer"
@@ -760,33 +1012,21 @@ msgctxt "@action:inmenu"
 msgid "Transform Mask"
 msgstr "מסכת התמרה"
 
-msgctxt "@action:inmenu"
+msgctxt "@info:tooltip a layer's command"
+msgid "Group"
+msgstr "קבוצה"
+
+msgctxt "@info:tooltip a layer's command"
 msgid "Copy"
 msgstr "העתקה"
 
-msgctxt "@action:inmenu"
-msgid "Cut"
-msgstr "גזירה"
+msgctxt "@action:button new layers, in a layer's card"
+msgid "New"
+msgstr "חדש"
 
-msgctxt "@title:menu layer style"
-msgid "Style"
-msgstr "סגנון"
-
-msgctxt "@action:inmenu layer style"
-msgid "Copy"
-msgstr "העתקה"
-
-msgctxt "@action:inmenu"
-msgid "Flatten Layer"
-msgstr "שיטוח שכבה"
-
-msgctxt "@action:inmenu"
-msgid "Flatten Image"
-msgstr "שיטוח תמונה"
-
-msgctxt "@action:inmenu"
-msgid "Pin to Timeline"
-msgstr "הצמדה לציר הזמן"
+msgctxt "@action:inmenu convert to"
+msgid "Group"
+msgstr "קבוצה"
 
 msgctxt "a layer's eye when the layer shows"
 msgid "Visible"
@@ -795,6 +1035,14 @@ msgstr "גלוי"
 msgctxt "@info:tooltip a layer's opacity"
 msgid "Opacity"
 msgstr "אטימות"
+
+msgctxt "@action:button a new palette"
+msgid "New"
+msgstr "חדש"
+
+msgctxt "@action:button a palette from a file"
+msgid "Import"
+msgstr "ייבוא"
 
 msgctxt "@info:tooltip"
 msgid "Undo"
@@ -813,10 +1061,6 @@ msgid "Edit"
 msgstr "עריכה"
 
 msgctxt "@info:tooltip"
-msgid "Lock"
-msgstr "נעילה"
-
-msgctxt "@info:tooltip"
 msgid "Save"
 msgstr "שמירה"
 
@@ -824,13 +1068,9 @@ msgctxt "@info:tooltip"
 msgid "Add to palette"
 msgstr "הוספה ללוח צבעים"
 
-msgctxt "Save the time-lapse video"
-msgid "Save"
-msgstr "שמירה"
-
-msgctxt "frames at half the image's size"
-msgid "Half"
-msgstr "חצי"
+msgctxt "@info:tooltip add a reference picture"
+msgid "Add"
+msgstr "הוספה"
 
 msgctxt "settings page"
 msgid "Wide Gamut Selector"
@@ -871,9 +1111,9 @@ msgctxt "color effect axis"
 msgid "Hue"
 msgstr "גוון"
 
-msgctxt "color effect preset"
-msgid "Original"
-msgstr "מקור"
+msgctxt "color channel: opacity"
+msgid "Alpha"
+msgstr "שקיפות"
 
 msgctxt "color effect preset"
 msgid "Auto"
@@ -999,10 +1239,6 @@ msgctxt "drawing effect setting: how many lines of equal lightness"
 msgid "Levels"
 msgstr "רמות"
 
-msgctxt "shape effect look: nothing added"
-msgid "None"
-msgstr "ללא"
-
 msgctxt "shape effect: the outline's color"
 msgid "Color"
 msgstr "צבע"
@@ -1039,10 +1275,6 @@ msgctxt "shape effect: how much the shape grows, or shrinks below 0"
 msgid "Grow"
 msgstr "תפיחה"
 
-msgctxt "shape effect part"
-msgid "Grow"
-msgstr "תפיחה"
-
 msgctxt "shape effect: outline on the edge"
 msgid "Center"
 msgstr "מרכז"
@@ -1051,9 +1283,9 @@ msgctxt "shape effect: the bevel across the edge"
 msgid "Emboss"
 msgstr "הבלטה"
 
-msgctxt "light effect look: nothing added"
-msgid "None"
-msgstr "ללא"
+msgctxt "shape effect part"
+msgid "Grow"
+msgstr "תפיחה"
 
 msgctxt "light effect: how far the glow reaches"
 msgid "Size"
@@ -1094,6 +1326,10 @@ msgstr "גודל"
 msgctxt "lens blur: the direction of the band in focus"
 msgid "Angle"
 msgstr "זווית"
+
+msgctxt "effect"
+msgid "Distance"
+msgstr "מרחק"
 
 msgctxt "effect setting"
 msgid "Size"
@@ -1170,6 +1406,10 @@ msgctxt "@option:check snap the stroke to the image's guides (assistants)"
 msgid "Snap to guides"
 msgstr "הצמדה לקווים המנחים"
 
+msgctxt "@info:tooltip the measure tool's value"
+msgid "Angle"
+msgstr "זווית"
+
 msgctxt "@title:window"
 msgid "Skissa - Edit Text"
 msgstr "Skissa - עריכת טקסט"
@@ -1177,4 +1417,8 @@ msgstr "Skissa - עריכת טקסט"
 msgctxt "(qtundo-format)"
 msgid "Fill"
 msgstr "מילוי"
+
+msgctxt "(qtundo-format)"
+msgid "Pattern"
+msgstr "תבנית"
 

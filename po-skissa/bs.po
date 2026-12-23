@@ -24,6 +24,10 @@ msgctxt "canvas renderer"
 msgid "Auto"
 msgstr "Automatski"
 
+msgctxt "canvas scaling"
+msgid "Smooth"
+msgstr "Glatko"
+
 msgctxt "touch painting"
 msgid "Auto"
 msgstr "Automatski"
@@ -36,7 +40,23 @@ msgctxt "brush part"
 msgid "Filter"
 msgstr "Filter"
 
+msgctxt "@info:tooltip"
+msgid "Grid"
+msgstr "Mreža"
+
 msgctxt "@item:inmenu color picker: HSV square"
+msgid "Square"
+msgstr "Kvadratni"
+
+msgctxt "@item:inmenu color picker, the gradient strip"
+msgid "Gradient"
+msgstr "Gradijent"
+
+msgctxt "a layer's name"
+msgid "Gradient"
+msgstr "Gradijent"
+
+msgctxt "a grid of squares"
 msgid "Square"
 msgstr "Kvadratni"
 
@@ -56,6 +76,22 @@ msgctxt "a new image's size"
 msgid "Square"
 msgstr "Kvadratni"
 
+msgctxt "an undo step"
+msgid "Smooth"
+msgstr "Glatko"
+
+msgctxt "an undo step"
+msgid "Shear"
+msgstr "Ostriži"
+
+msgctxt "an undo step"
+msgid "Clear"
+msgstr "Čisto"
+
+msgctxt "transform: resample smoothly"
+msgid "Smooth"
+msgstr "Glatko"
+
 msgctxt "@info:tooltip a crop's shape"
 msgid "Square"
 msgstr "Kvadratni"
@@ -63,6 +99,10 @@ msgstr "Kvadratni"
 msgctxt "perspective guide: a grid on a plane"
 msgid "Grid"
 msgstr "Mreža"
+
+msgctxt "@info:tooltip what a fill fills with"
+msgid "Gradient"
+msgstr "Gradijent"
 
 msgctxt "shortcut set"
 msgid "Krita"
@@ -88,17 +128,9 @@ msgctxt "chosen for itself, as a switch on a setting's row"
 msgid "Auto"
 msgstr "Automatski"
 
-msgctxt "@action:inmenu"
+msgctxt "@info:tooltip a layer's command"
 msgid "Copy"
 msgstr "Kopiraj"
-
-msgctxt "@action:inmenu layer style"
-msgid "Copy"
-msgstr "Kopiraj"
-
-msgctxt "@action:inmenu"
-msgid "Flatten Image"
-msgstr "Spljošti sliku"
 
 msgctxt "@info:tooltip"
 msgid "Undo"

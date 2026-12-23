@@ -22,6 +22,10 @@ msgstr "Schéma databázy zdrojov sa zmenila. Skissa vytvorí zálohu vašej dat
 msgid "Skissa is running for the first time. Initialization will take some time."
 msgstr "Skissa je spustená prvýkrát. Inicializácia bude nejaký čas trvať."
 
+msgctxt "the tag holding every resource"
+msgid "All"
+msgstr "Všetko"
+
 msgctxt "@title:window"
 msgid "Skissa: Fatal error"
 msgstr "Skissa: Kritická chyba"
@@ -55,6 +59,22 @@ msgstr "Spustiť Skissa v režime na celú obrazovku"
 
 msgid "A location that overrides the configured location for Skissa's resources"
 msgstr "Umiestnenie, ktoré nahrádza nakonfigurované umiestnenie pre zdroje Skissa"
+
+msgctxt "a kind of brush"
+msgid "Basic"
+msgstr "Základné"
+
+msgctxt "a kind of brush"
+msgid "Blend"
+msgstr "Premiešavanie"
+
+msgctxt "a kind of brush"
+msgid "Texture"
+msgstr "Textúra"
+
+msgctxt "a kind of brush: glow, sparkles, dodge and burn"
+msgid "Light"
+msgstr "Svetlo"
 
 msgctxt "@item:layer name: flat colors under line art"
 msgid "Colors"
@@ -128,6 +148,14 @@ msgctxt "gradient map: the color of the chosen stop"
 msgid "Color"
 msgstr "Farba"
 
+msgctxt "distance effect look: a line inside the paint's edge"
+msgid "Inline"
+msgstr "Vnorené"
+
+msgctxt "distance effect: the color of the chosen stop"
+msgid "Color"
+msgstr "Farba"
+
 msgid "Permission denied. Skissa is not allowed to read or write to the file."
 msgstr "Prístup zamietnutý. Skissa nemá povolené čítať alebo zapisovať do súboru."
 
@@ -148,6 +176,10 @@ msgctxt "the argument is the ICC profile name"
 msgid "The image has a profile attached that Skissa cannot edit images in (\"%1\"), please select a space to convert to for editing: \n"
 msgstr "Obrázok má priradený profil, v ktorom Skissa nemôže upravovať obrázky („%1”), vyberte prosím priestor na konverziu pre úpravu: \n"
 
+msgctxt "canvas renderer: no acceleration"
+msgid "Basic"
+msgstr "Základné"
+
 msgctxt "brush outline"
 msgid "Circle"
 msgstr "Kruh"
@@ -165,12 +197,16 @@ msgid "%1%"
 msgstr "%1%"
 
 msgctxt "canvas scaling"
-msgid "Bilinear"
-msgstr "Bilineárne"
+msgid "Pixels"
+msgstr "Pixely"
 
 msgctxt "setting"
 msgid "Pressure"
 msgstr "Tlak"
+
+msgctxt "tablet area"
+msgid "Height"
+msgstr "Výška"
 
 msgctxt "on start"
 msgid "Sessions"
@@ -192,22 +228,6 @@ msgctxt "setting"
 msgid "Frame rate limit"
 msgstr "Limit snímkovej frekvencie"
 
-msgctxt "@action"
-msgid "Check for updates"
-msgstr "Skontrolovať aktualizácie"
-
-msgctxt "symmetry mode"
-msgid "Mirror"
-msgstr "Zrkadliť"
-
-msgctxt "mirror axis"
-msgid "Down"
-msgstr "Dolu"
-
-msgctxt "tile spacing"
-msgid "Down"
-msgstr "Dolu"
-
 msgctxt "brush part: a second tip that cuts into the first"
 msgid "Mask"
 msgstr "Maska"
@@ -228,6 +248,10 @@ msgctxt "brush part: how the line is laid down (smoothing, shapes)"
 msgid "Stroke"
 msgstr "Ťah"
 
+msgctxt "@action save the brush over itself"
+msgid "Save"
+msgstr "Uložiť"
+
 msgctxt "@action:button add a brush setting"
 msgid "Add"
 msgstr "Pridať"
@@ -236,13 +260,21 @@ msgctxt "picker group of what is in no other"
 msgid "Other"
 msgstr "Iný"
 
-msgctxt "@action:button save the brush over itself"
-msgid "Save"
-msgstr "Uložiť"
+msgctxt "@info:tooltip"
+msgid "Grid"
+msgstr "Mriežka"
 
 msgctxt "zoom level, %1 is the percentage"
 msgid "%1%"
 msgstr "%1%"
+
+msgctxt "the canvas's height"
+msgid "Height"
+msgstr "Výška"
+
+msgctxt "@info:tooltip the current color's opacity"
+msgid "Opacity"
+msgstr "Nepriehľadnosť"
 
 msgctxt "@title:window"
 msgid "Color"
@@ -252,9 +284,17 @@ msgctxt "@item:inmenu color picker: HSV square"
 msgid "Square"
 msgstr "Štvorec"
 
-msgctxt "a group of settings"
-msgid "Settings"
-msgstr "Nastavenia"
+msgctxt "@info:tooltip"
+msgid "Gradients"
+msgstr "Prechody"
+
+msgctxt "@item:inmenu color picker, the gradient strip"
+msgid "Gradient"
+msgstr "Prechod"
+
+msgctxt "@item:inmenu color picker, the opacity strip"
+msgid "Opacity"
+msgstr "Nepriehľadnosť"
 
 msgctxt "@info:tooltip"
 msgid "Preview"
@@ -293,12 +333,72 @@ msgid "Workspaces"
 msgstr "Pracovné plochy"
 
 msgctxt "@title find results"
-msgid "All"
-msgstr "Všetko"
+msgid "Patterns"
+msgstr "Vzorky"
+
+msgctxt "@title find results"
+msgid "Gradients"
+msgstr "Prechody"
 
 msgctxt "find result detail: a button of the window, outside the panels"
 msgid "Window"
 msgstr "Okno"
+
+msgctxt "a brush's size"
+msgid "Size"
+msgstr "Veľkosť"
+
+msgctxt "a layer's name"
+msgid "Gradient"
+msgstr "Prechod"
+
+msgctxt "the size of the grid's squares"
+msgid "Size"
+msgstr "Veľkosť"
+
+msgctxt "how steep the lines of an isometric grid are"
+msgid "Angle"
+msgstr "Uhol"
+
+msgctxt "a grid of squares"
+msgid "Square"
+msgstr "Štvorec"
+
+msgctxt "@action:button a new image"
+msgid "New"
+msgstr "Nový"
+
+msgctxt "@action:button open an image"
+msgid "Open"
+msgstr "Otvoriť"
+
+msgctxt "an image's height"
+msgid "Height"
+msgstr "Výška"
+
+msgctxt "@action:button scale the image"
+msgid "Scale"
+msgstr "Mierka"
+
+msgctxt "an effect Krita doesn't have becomes"
+msgid "none"
+msgstr "žiadne"
+
+msgctxt "layer style"
+msgid "Size"
+msgstr "Veľkosť"
+
+msgctxt "layer style, how far a shadow falls"
+msgid "Distance"
+msgstr "Vzdialenosť"
+
+msgctxt "layer style, where the light comes from"
+msgid "Angle"
+msgstr "Uhol"
+
+msgctxt "layer style"
+msgid "Opacity"
+msgstr "Nepriehľadnosť"
 
 msgctxt "@info:tooltip"
 msgid "Opacity"
@@ -319,6 +419,22 @@ msgstr "Elipsa"
 msgctxt "the bezier curve selection tool, short"
 msgid "Curve"
 msgstr "Krivka"
+
+msgctxt "@action transform mode"
+msgid "Perspective"
+msgstr "Perspektíva"
+
+msgctxt "@action transform mode"
+msgid "Warp"
+msgstr "Ohnuté"
+
+msgctxt "@action transform mode"
+msgid "Cage"
+msgstr "Klietka"
+
+msgctxt "@action transform mode"
+msgid "Mesh"
+msgstr "Sieť"
 
 msgctxt "pen input"
 msgid "Pressure"
@@ -344,22 +460,6 @@ msgctxt "pen input"
 msgid "Perspective"
 msgstr "Perspektíva"
 
-msgctxt "@label:textbox"
-msgid "Name"
-msgstr "Názov"
-
-msgctxt "@info an empty slot of a ring"
-msgid "Add"
-msgstr "Pridať"
-
-msgctxt "settings section"
-msgid "Color"
-msgstr "Farba"
-
-msgctxt "settings section"
-msgid "Speed"
-msgstr "Rýchlosť"
-
 msgctxt "theme"
 msgid "Lightness"
 msgstr "Svetlosť"
@@ -375,6 +475,14 @@ msgstr "Nepriehľadnosť"
 msgctxt "around the image"
 msgid "Color"
 msgstr "Farba"
+
+msgctxt "around the image: the color the glow lights"
+msgid "Background"
+msgstr "Pozadie"
+
+msgctxt "how large the interface is"
+msgid "Size"
+msgstr "Veľkosť"
 
 msgctxt "interface font"
 msgid "Size"
@@ -417,6 +525,10 @@ msgid "Animation"
 msgstr "Animácia"
 
 msgctxt "settings card"
+msgid "Colors"
+msgstr "Farby"
+
+msgctxt "settings card"
 msgid "Author"
 msgstr "Autor"
 
@@ -424,21 +536,13 @@ msgctxt "@title:window"
 msgid "Authors"
 msgstr "Autori"
 
+msgctxt "settings card"
+msgid "Speed"
+msgstr "Rýchlosť"
+
 msgctxt "proofing"
 msgid "White"
 msgstr "Biela"
-
-msgctxt "instant preview"
-msgid "Transform"
-msgstr "Transformovať"
-
-msgctxt "instant preview"
-msgid "Move"
-msgstr "Presunúť"
-
-msgctxt "@action:button"
-msgid "Import"
-msgstr "Importovať"
 
 msgctxt "@action:button undo the changes made since Settings opened"
 msgid "Undo"
@@ -460,10 +564,6 @@ msgctxt "@info:tooltip a new image's paper"
 msgid "Clear"
 msgstr "Vyčistiť"
 
-msgctxt "@action:button open an image"
-msgid "Open"
-msgstr "Otvoriť"
-
 msgctxt "a new image's size"
 msgid "Square"
 msgstr "Štvorec"
@@ -471,6 +571,86 @@ msgstr "Štvorec"
 msgctxt "a new image's size: a phone's screen, upright"
 msgid "Portrait"
 msgstr "Portrét"
+
+msgctxt "an undo step"
+msgid "Stroke"
+msgstr "Ťah"
+
+msgctxt "an undo step"
+msgid "Select"
+msgstr "Vybrať"
+
+msgctxt "an undo step"
+msgid "Curve"
+msgstr "Krivka"
+
+msgctxt "an undo step"
+msgid "Opacity"
+msgstr "Nepriehľadnosť"
+
+msgctxt "an undo step"
+msgid "Resolution"
+msgstr "Rozlíšenie"
+
+msgctxt "an undo step: a selection made larger"
+msgid "Grow"
+msgstr "Zväčšiť"
+
+msgctxt "an undo step"
+msgid "Move"
+msgstr "Presunúť"
+
+msgctxt "an undo step"
+msgid "Rectangle"
+msgstr "Obdĺžnikový"
+
+msgctxt "an undo step"
+msgid "Ellipse"
+msgstr "Elipsa"
+
+msgctxt "an undo step"
+msgid "Deselect"
+msgstr "Zrušiť výber"
+
+msgctxt "an undo step"
+msgid "Shear"
+msgstr "Skosiť"
+
+msgctxt "an undo step"
+msgid "Background color"
+msgstr "Farba pozadia"
+
+msgctxt "an undo step"
+msgid "Resize"
+msgstr "Zmeniť veľkosť"
+
+msgctxt "an undo step"
+msgid "Clear"
+msgstr "Vyčistiť"
+
+msgctxt "an undo step"
+msgid "Transform"
+msgstr "Transformovať"
+
+msgctxt "an undo step"
+msgid "Type"
+msgstr "Typ"
+
+msgctxt "an undo step"
+msgid "Text"
+msgstr "Text"
+
+msgctxt "symmetry mode"
+msgid "Mirror"
+msgstr "Zrkadliť"
+
+msgctxt "mirror axis"
+msgid "Down"
+msgstr "Dolu"
+
+msgctxt "tile spacing"
+msgid "Down"
+msgstr "Dolu"
 
 msgctxt "@info:tooltip tool slot"
 msgid "Blend"
@@ -495,6 +675,14 @@ msgstr "Vodiace čiary"
 msgctxt "@info:tooltip transform mode"
 msgid "Move"
 msgstr "Presunúť"
+
+msgctxt "@info:tooltip Push mode: swell the picture out from the brush"
+msgid "Grow"
+msgstr "Zväčšiť"
+
+msgctxt "@info:tooltip Push's brush size"
+msgid "Size"
+msgstr "Veľkosť"
 
 msgctxt "@info:tooltip a crop of any shape"
 msgid "Free"
@@ -543,6 +731,22 @@ msgstr "Vrstva"
 msgctxt "@info:tooltip lines drawn are pulled onto the image's guides"
 msgid "Snap to guides"
 msgstr "Prichytiť k vodiacim čiaram"
+
+msgctxt "@info:tooltip a fill's color"
+msgid "Foreground color"
+msgstr "Farba popredia"
+
+msgctxt "@info:tooltip a fill's color"
+msgid "Background color"
+msgstr "Farba pozadia"
+
+msgctxt "@info:tooltip what a fill fills with"
+msgid "Gradient"
+msgstr "Prechod"
+
+msgctxt "@info:tooltip the text's size"
+msgid "Size"
+msgstr "Veľkosť"
 
 msgctxt "a shape"
 msgid "Rectangle"
@@ -649,6 +853,18 @@ msgstr "Upraviť"
 msgid "New AppImage was downloaded to %1. To complete the update, close Skissa and run the new AppImage."
 msgstr "Nový AppImage bol stiahnutý do %1. Na dokončenie aktualizácie zatvorte Skissa a spustite nový AppImage."
 
+msgctxt "blend mode group: modes that change color or mix paint"
+msgid "Color"
+msgstr "Farba"
+
+msgctxt "blend mode group: modes that show how two pictures differ"
+msgid "Difference"
+msgstr "Rozdiel"
+
+msgctxt "blend mode group: the rest, mostly odd math"
+msgid "Other"
+msgstr "Iný"
+
 msgctxt "color field: how see-through the color is"
 msgid "Opacity"
 msgstr "Nepriehľadnosť"
@@ -679,21 +895,17 @@ msgstr "Zamknúť"
 msgid "Dropped frames are not available in this Skissa instance"
 msgstr "Vypustené snímky nie sú v tejto inštancii Skissa k dispozícii"
 
-msgctxt "@title:menu"
-msgid "Select"
-msgstr "Vybrať"
+msgctxt "@title:menu playback speed"
+msgid "Speed"
+msgstr "Rýchlosť"
 
-msgctxt "@action:inmenu select layers"
-msgid "All"
-msgstr "Všetko"
+msgctxt "@action:inmenu playback speed"
+msgid "%1%"
+msgstr "%1%"
 
-msgctxt "@action:inmenu select layers"
-msgid "Visible"
-msgstr "Viditeľná"
-
-msgctxt "@title:menu other kinds of layer"
-msgid "New"
-msgstr "Nový"
+msgctxt "@info:tooltip"
+msgid "Lock"
+msgstr "Zamknúť"
 
 msgctxt "@action:inmenu"
 msgid "Vector Layer"
@@ -719,29 +931,13 @@ msgctxt "@action:inmenu"
 msgid "Transform Mask"
 msgstr "Maska transformácie"
 
-msgctxt "@action:inmenu"
+msgctxt "@info:tooltip a layer's command"
 msgid "Copy"
 msgstr "Kopírovať"
 
-msgctxt "@action:inmenu"
-msgid "Cut"
-msgstr "Vystrihnúť"
-
-msgctxt "@action:inmenu layer style"
-msgid "Copy"
-msgstr "Kopírovať"
-
-msgctxt "@action:inmenu"
-msgid "Alpha into Mask"
-msgstr "Alfa do masky"
-
-msgctxt "@action:inmenu"
-msgid "Write as Alpha"
-msgstr "Zapísať ako alfa"
-
-msgctxt "@action:inmenu"
-msgid "Pin to Timeline"
-msgstr "Pripnúť na časovú os"
+msgctxt "@action:button new layers, in a layer's card"
+msgid "New"
+msgstr "Nový"
 
 msgctxt "a layer's eye when the layer shows"
 msgid "Visible"
@@ -750,6 +946,14 @@ msgstr "Viditeľná"
 msgctxt "@info:tooltip a layer's opacity"
 msgid "Opacity"
 msgstr "Nepriehľadnosť"
+
+msgctxt "@action:button a new palette"
+msgid "New"
+msgstr "Nový"
+
+msgctxt "@action:button a palette from a file"
+msgid "Import"
+msgstr "Importovať"
 
 msgctxt "@info:tooltip"
 msgid "Undo"
@@ -768,10 +972,6 @@ msgid "Edit"
 msgstr "Upraviť"
 
 msgctxt "@info:tooltip"
-msgid "Lock"
-msgstr "Zamknúť"
-
-msgctxt "@info:tooltip"
 msgid "Save"
 msgstr "Uložiť"
 
@@ -779,13 +979,9 @@ msgctxt "@info:tooltip"
 msgid "Add to palette"
 msgstr "Pridať do palety"
 
-msgctxt "Save the time-lapse video"
-msgid "Save"
-msgstr "Uložiť"
-
-msgctxt "frames at half the image's size"
-msgid "Half"
-msgstr "Polovičný"
+msgctxt "@info:tooltip add a reference picture"
+msgid "Add"
+msgstr "Pridať"
 
 msgctxt "settings page"
 msgid "Wide Gamut Selector"
@@ -825,6 +1021,10 @@ msgstr "Svetlosť"
 msgctxt "color effect axis"
 msgid "Hue"
 msgstr "Odtieň"
+
+msgctxt "color channel: opacity"
+msgid "Alpha"
+msgstr "Alfa"
 
 msgctxt "color effect preset"
 msgid "Fade"
@@ -950,10 +1150,6 @@ msgctxt "shape effect: how much the shape grows, or shrinks below 0"
 msgid "Grow"
 msgstr "Zväčšiť"
 
-msgctxt "shape effect part"
-msgid "Grow"
-msgstr "Zväčšiť"
-
 msgctxt "shape effect: outline on the edge"
 msgid "Center"
 msgstr "Vycentrovať"
@@ -961,6 +1157,10 @@ msgstr "Vycentrovať"
 msgctxt "shape effect: the bevel across the edge"
 msgid "Emboss"
 msgstr "Vyraziť"
+
+msgctxt "shape effect part"
+msgid "Grow"
+msgstr "Zväčšiť"
 
 msgctxt "light effect: how far the glow reaches"
 msgid "Size"
@@ -997,6 +1197,10 @@ msgstr "Veľkosť"
 msgctxt "lens blur: the direction of the band in focus"
 msgid "Angle"
 msgstr "Uhol"
+
+msgctxt "effect"
+msgid "Distance"
+msgstr "Vzdialenosť"
 
 msgctxt "effect"
 msgid "Light"
@@ -1064,6 +1268,10 @@ msgstr "Krivka"
 msgctxt "@option:check snap the stroke to the image's guides (assistants)"
 msgid "Snap to guides"
 msgstr "Prichytiť k vodiacim čiaram"
+
+msgctxt "@info:tooltip the measure tool's value"
+msgid "Angle"
+msgstr "Uhol"
 
 msgctxt "@title:window"
 msgid "Skissa - Edit Text"

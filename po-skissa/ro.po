@@ -12,6 +12,10 @@ msgctxt "gradient map: the color of the chosen stop"
 msgid "Color"
 msgstr "Culoare"
 
+msgctxt "distance effect: the color of the chosen stop"
+msgid "Color"
+msgstr "Culoare"
+
 msgctxt "rendering intent"
 msgid "Saturation"
 msgstr "Saturație"
@@ -25,10 +29,6 @@ msgid "Color"
 msgstr "Culoare"
 
 msgctxt "effect group"
-msgid "Color"
-msgstr "Culoare"
-
-msgctxt "settings section"
 msgid "Color"
 msgstr "Culoare"
 
@@ -49,6 +49,10 @@ msgid "Undo"
 msgstr "Desfă"
 
 msgctxt "a new image's color model and depth"
+msgid "Color"
+msgstr "Culoare"
+
+msgctxt "blend mode group: modes that change color or mix paint"
 msgid "Color"
 msgstr "Culoare"
 

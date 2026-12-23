@@ -16,6 +16,14 @@ msgctxt "resampling filter for pixel art"
 msgid "Pixel"
 msgstr "Pixel"
 
+msgctxt "a kind of brush"
+msgid "Texture"
+msgstr "Tekstur"
+
+msgctxt "a kind of brush"
+msgid "Pixel"
+msgstr "Pixel"
+
 msgctxt "@item:layer name: flat colors under line art"
 msgid "Colors"
 msgstr "Farver"
@@ -64,6 +72,10 @@ msgctxt "gradient map: colors blended"
 msgid "Smooth"
 msgstr "Glat"
 
+msgctxt "distance effect: the color of the chosen stop"
+msgid "Color"
+msgstr "Farve"
+
 msgctxt "canvas renderer"
 msgid "Auto"
 msgstr "Auto"
@@ -85,8 +97,8 @@ msgid "Right"
 msgstr "Højre"
 
 msgctxt "canvas scaling"
-msgid "Bilinear"
-msgstr "Bilineær"
+msgid "Smooth"
+msgstr "Glat"
 
 msgctxt "setting"
 msgid "Pressure"
@@ -100,14 +112,6 @@ msgctxt "canvas surface depth"
 msgid "Auto"
 msgstr "Auto"
 
-msgctxt "symmetry mode"
-msgid "Radial"
-msgstr "Radial"
-
-msgctxt "tile spacing of 0"
-msgid "None"
-msgstr "Ingen"
-
 msgctxt "brush part"
 msgid "Texture"
 msgstr "Tekstur"
@@ -120,13 +124,21 @@ msgctxt "brush part"
 msgid "Filter"
 msgstr "Filter"
 
-msgctxt "@action:button save the brush over itself"
+msgctxt "@action save the brush over itself"
 msgid "Save"
 msgstr "Gem"
+
+msgctxt "@info:tooltip"
+msgid "Grid"
+msgstr "Gitter"
 
 msgctxt "@title:window"
 msgid "Color"
 msgstr "Farve"
+
+msgctxt "@item:inmenu color picker, the gradient strip"
+msgid "Gradient"
+msgstr "Overgang"
 
 msgctxt "effect group"
 msgid "Color"
@@ -140,9 +152,25 @@ msgctxt "@title find results"
 msgid "Workspaces"
 msgstr "Arbejdsområder"
 
+msgctxt "@title find results"
+msgid "Patterns"
+msgstr "Mønstre"
+
 msgctxt "find result detail: a button of the window, outside the panels"
 msgid "Window"
 msgstr "Vindue"
+
+msgctxt "a layer's name"
+msgid "Gradient"
+msgstr "Overgang"
+
+msgctxt "how steep the lines of an isometric grid are"
+msgid "Angle"
+msgstr "Vinkel"
+
+msgctxt "layer style, where the light comes from"
+msgid "Angle"
+msgstr "Vinkel"
 
 msgctxt "@title:window"
 msgid "Window"
@@ -151,6 +179,10 @@ msgstr "Vindue"
 msgctxt "the elliptical selection tool, short"
 msgid "Ellipse"
 msgstr "Ellipse"
+
+msgctxt "@action transform mode"
+msgid "Perspective"
+msgstr "Perspektiv"
 
 msgctxt "pen input"
 msgid "Pressure"
@@ -164,14 +196,6 @@ msgctxt "pen input"
 msgid "Perspective"
 msgstr "Perspektiv"
 
-msgctxt "@label:textbox"
-msgid "Name"
-msgstr "Navn"
-
-msgctxt "settings section"
-msgid "Color"
-msgstr "Farve"
-
 msgctxt "glass"
 msgid "Blur"
 msgstr "Slør"
@@ -179,6 +203,10 @@ msgstr "Slør"
 msgctxt "around the image"
 msgid "Color"
 msgstr "Farve"
+
+msgctxt "around the image: the color the glow lights"
+msgid "Background"
+msgstr "Baggrund"
 
 msgctxt "pixel grid"
 msgid "Color"
@@ -196,6 +224,10 @@ msgctxt "settings card"
 msgid "Layers"
 msgstr "Lag"
 
+msgctxt "settings card"
+msgid "Colors"
+msgstr "Farver"
+
 msgctxt "author"
 msgid "None"
 msgstr "Ingen"
@@ -207,14 +239,6 @@ msgstr "Profil"
 msgctxt "proofing"
 msgid "White"
 msgstr "Hvid"
-
-msgctxt "instant preview"
-msgid "Transform"
-msgstr "Transformér"
-
-msgctxt "instant preview"
-msgid "Move"
-msgstr "Flyt"
 
 msgctxt "@action:button undo the changes made since Settings opened"
 msgid "Undo"
@@ -236,6 +260,46 @@ msgctxt "a new image's color profile"
 msgid "Profile"
 msgstr "Profil"
 
+msgctxt "an undo step"
+msgid "Resolution"
+msgstr "Opløsning"
+
+msgctxt "an undo step"
+msgid "Move"
+msgstr "Flyt"
+
+msgctxt "an undo step"
+msgid "Ellipse"
+msgstr "Ellipse"
+
+msgctxt "an undo step"
+msgid "Smooth"
+msgstr "Glat"
+
+msgctxt "an undo step"
+msgid "Shear"
+msgstr "Forskyd"
+
+msgctxt "an undo step"
+msgid "Clear"
+msgstr "Ryd"
+
+msgctxt "an undo step"
+msgid "Transform"
+msgstr "Transformér"
+
+msgctxt "an undo step"
+msgid "Type"
+msgstr "Type"
+
+msgctxt "symmetry mode"
+msgid "Radial"
+msgstr "Radial"
+
+msgctxt "tile spacing of 0"
+msgid "None"
+msgstr "Ingen"
+
 msgctxt "@info:tooltip tool slot"
 msgid "Transform"
 msgstr "Transformér"
@@ -243,6 +307,14 @@ msgstr "Transformér"
 msgctxt "@info:tooltip transform mode"
 msgid "Move"
 msgstr "Flyt"
+
+msgctxt "transform: resample smoothly"
+msgid "Smooth"
+msgstr "Glat"
+
+msgctxt "transform: resample as crisp pixels, for pixel art"
+msgid "Pixel"
+msgstr "Pixel"
 
 msgctxt "a guide"
 msgid "Perspective"
@@ -259,6 +331,18 @@ msgstr "Ellipse"
 msgctxt "an ellipse guide"
 msgid "Ellipse"
 msgstr "Ellipse"
+
+msgctxt "@info:tooltip what a fill fills with"
+msgid "Pattern"
+msgstr "Mønster"
+
+msgctxt "@info:tooltip what a fill fills with"
+msgid "Gradient"
+msgstr "Overgang"
+
+msgctxt "@info:tooltip the pattern a fill paints with"
+msgid "Pattern"
+msgstr "Mønster"
 
 msgctxt "a shape"
 msgid "Ellipse"
@@ -300,6 +384,14 @@ msgctxt "@action:inmenu"
 msgid "Smooth"
 msgstr "Glat"
 
+msgctxt "blend mode group: modes that change color or mix paint"
+msgid "Color"
+msgstr "Farve"
+
+msgctxt "@option:check blend modes worked out in linear light"
+msgid "Linear"
+msgstr "Lineær"
+
 msgctxt "curve preset"
 msgid "Linear"
 msgstr "Lineær"
@@ -316,10 +408,6 @@ msgctxt "chosen for itself, as a switch on a setting's row"
 msgid "Auto"
 msgstr "Auto"
 
-msgctxt "@action:inmenu select layers"
-msgid "Visible"
-msgstr "Synlig"
-
 msgctxt "@action:inmenu"
 msgid "Vector Layer"
 msgstr "Vektorlag"
@@ -328,21 +416,9 @@ msgctxt "@action:inmenu"
 msgid "Transparency Mask"
 msgstr "Gennemsigtighedsmaske"
 
-msgctxt "@action:inmenu"
+msgctxt "@info:tooltip a layer's command"
 msgid "Copy"
 msgstr "Kopiér"
-
-msgctxt "@action:inmenu layer style"
-msgid "Copy"
-msgstr "Kopiér"
-
-msgctxt "@action:inmenu"
-msgid "Flatten Layer"
-msgstr "Fladgør lag"
-
-msgctxt "@action:inmenu"
-msgid "Flatten Image"
-msgstr "Fladgør billede"
 
 msgctxt "a layer's eye when the layer shows"
 msgid "Visible"
@@ -363,10 +439,6 @@ msgstr "Gem"
 msgctxt "@info:tooltip"
 msgid "Add to palette"
 msgstr "Tilføj til palet"
-
-msgctxt "Save the time-lapse video"
-msgid "Save"
-msgstr "Gem"
 
 msgctxt "effect"
 msgid "Color"
@@ -440,10 +512,6 @@ msgctxt "drawing effect setting: of the hatch strokes"
 msgid "Angle"
 msgstr "Vinkel"
 
-msgctxt "shape effect look: nothing added"
-msgid "None"
-msgstr "Ingen"
-
 msgctxt "shape effect: the outline's color"
 msgid "Color"
 msgstr "Farve"
@@ -459,10 +527,6 @@ msgstr "Vinkel"
 msgctxt "shape effect: the shadow's color"
 msgid "Color"
 msgstr "Farve"
-
-msgctxt "light effect look: nothing added"
-msgid "None"
-msgstr "Ingen"
 
 msgctxt "light effect: how the star is turned"
 msgid "Angle"
@@ -499,4 +563,8 @@ msgstr "Ingen"
 msgctxt "pattern group"
 msgid "Patterns"
 msgstr "Mønstre"
+
+msgctxt "@info:tooltip the measure tool's value"
+msgid "Angle"
+msgstr "Vinkel"
 

@@ -57,6 +57,18 @@ msgstr "Abiatu Skissa oihala-bakarrik moduan"
 msgid "Start Skissa in full-screen mode"
 msgstr "Abiatu Skissa pantaila osoko moduan"
 
+msgctxt "a kind of brush"
+msgid "Basic"
+msgstr "Oinarrizkoa"
+
+msgctxt "a kind of brush"
+msgid "Blend"
+msgstr "Nahasi"
+
+msgctxt "a kind of brush"
+msgid "Texture"
+msgstr "Ehundura"
+
 msgctxt "@item:layer name: flat colors under line art"
 msgid "Colors"
 msgstr "Koloreak"
@@ -129,6 +141,10 @@ msgctxt "gradient map: the color of the chosen stop"
 msgid "Color"
 msgstr "Kolorea"
 
+msgctxt "distance effect: the color of the chosen stop"
+msgid "Color"
+msgstr "Kolorea"
+
 msgid "Permission denied. Skissa is not allowed to read or write to the file."
 msgstr "Baimena ukatu da. Skissak ez du fitxategi hau irakurtzeko edo idazteko baimenik."
 
@@ -149,6 +165,10 @@ msgctxt "canvas renderer"
 msgid "Auto"
 msgstr "Automatikoa"
 
+msgctxt "canvas renderer: no acceleration"
+msgid "Basic"
+msgstr "Oinarrizkoa"
+
 msgctxt "cursor"
 msgid "None"
 msgstr "Bat ere ez"
@@ -166,12 +186,16 @@ msgid "Left"
 msgstr "Ezkerrean"
 
 msgctxt "canvas scaling"
-msgid "Bilinear"
-msgstr "Bilineala"
+msgid "Pixels"
+msgstr "Pixel"
 
 msgctxt "setting"
 msgid "Pressure"
 msgstr "Presioa"
+
+msgctxt "tablet area"
+msgid "Height"
+msgstr "Altuera"
 
 msgctxt "touch painting"
 msgid "Auto"
@@ -197,22 +221,6 @@ msgctxt "a setting's value: not set"
 msgid "Default"
 msgstr "Lehenetsia"
 
-msgctxt "symmetry mode"
-msgid "Radial"
-msgstr "Erradiala"
-
-msgctxt "mirror axis"
-msgid "Down"
-msgstr "Behera"
-
-msgctxt "tile spacing of 0"
-msgid "None"
-msgstr "Bat ere ez"
-
-msgctxt "tile spacing"
-msgid "Down"
-msgstr "Behera"
-
 msgctxt "brush part: a second tip that cuts into the first"
 msgid "Mask"
 msgstr "Maskara"
@@ -229,6 +237,10 @@ msgctxt "brush part: how the line is laid down (smoothing, shapes)"
 msgid "Stroke"
 msgstr "Trazua"
 
+msgctxt "@action save the brush over itself"
+msgid "Save"
+msgstr "Gorde"
+
 msgctxt "@action:button add a brush setting"
 msgid "Add"
 msgstr "Gehitu"
@@ -237,9 +249,17 @@ msgctxt "picker group of what is in no other"
 msgid "Other"
 msgstr "Bestelakoak"
 
-msgctxt "@action:button save the brush over itself"
-msgid "Save"
-msgstr "Gorde"
+msgctxt "@info:tooltip"
+msgid "Grid"
+msgstr "Sareta"
+
+msgctxt "the canvas's height"
+msgid "Height"
+msgstr "Altuera"
+
+msgctxt "@info:tooltip the current color's opacity"
+msgid "Opacity"
+msgstr "Opakutasuna"
 
 msgctxt "@title:window"
 msgid "Color"
@@ -249,9 +269,17 @@ msgctxt "@item:inmenu color picker: HSV square"
 msgid "Square"
 msgstr "Karratua"
 
-msgctxt "a group of settings"
-msgid "Settings"
-msgstr "Ezarpenak"
+msgctxt "@info:tooltip"
+msgid "Gradients"
+msgstr "Gradienteak"
+
+msgctxt "@item:inmenu color picker, the gradient strip"
+msgid "Gradient"
+msgstr "Gradientea"
+
+msgctxt "@item:inmenu color picker, the opacity strip"
+msgid "Opacity"
+msgstr "Opakutasuna"
 
 msgctxt "@info:tooltip"
 msgid "Preview"
@@ -289,9 +317,73 @@ msgctxt "@title find results"
 msgid "Settings"
 msgstr "Ezarpenak"
 
+msgctxt "@title find results"
+msgid "Patterns"
+msgstr "Ereduak"
+
+msgctxt "@title find results"
+msgid "Gradients"
+msgstr "Gradienteak"
+
 msgctxt "find result detail: a button of the window, outside the panels"
 msgid "Window"
 msgstr "Leihoa"
+
+msgctxt "a brush's size"
+msgid "Size"
+msgstr "Tamaina"
+
+msgctxt "a layer's name"
+msgid "Gradient"
+msgstr "Gradientea"
+
+msgctxt "the size of the grid's squares"
+msgid "Size"
+msgstr "Tamaina"
+
+msgctxt "how steep the lines of an isometric grid are"
+msgid "Angle"
+msgstr "Angelua"
+
+msgctxt "a grid of squares"
+msgid "Square"
+msgstr "Karratua"
+
+msgctxt "@action:button close the image"
+msgid "Close"
+msgstr "Itxi"
+
+msgctxt "@action:button a new image"
+msgid "New"
+msgstr "Berria"
+
+msgctxt "@action:button open an image"
+msgid "Open"
+msgstr "Ireki"
+
+msgctxt "an image's height"
+msgid "Height"
+msgstr "Altuera"
+
+msgctxt "an effect Krita doesn't have becomes"
+msgid "none"
+msgstr "bat ere ez"
+
+msgctxt "layer style"
+msgid "Size"
+msgstr "Tamaina"
+
+msgctxt "layer style, how far a shadow falls"
+msgid "Distance"
+msgstr "Distantzia"
+
+msgctxt "layer style, where the light comes from"
+msgid "Angle"
+msgstr "Angelua"
+
+msgctxt "layer style"
+msgid "Opacity"
+msgstr "Opakutasuna"
 
 msgctxt "@info:tooltip"
 msgid "Opacity"
@@ -313,6 +405,22 @@ msgctxt "the bezier curve selection tool, short"
 msgid "Curve"
 msgstr "Kurba"
 
+msgctxt "@action transform mode"
+msgid "Perspective"
+msgstr "Perspektiba"
+
+msgctxt "@action transform mode"
+msgid "Warp"
+msgstr "Deformatu"
+
+msgctxt "@action transform mode"
+msgid "Cage"
+msgstr "Kaiola"
+
+msgctxt "@action transform mode"
+msgid "Mesh"
+msgstr "Sarea"
+
 msgctxt "pen input"
 msgid "Pressure"
 msgstr "Presioa"
@@ -329,23 +437,7 @@ msgctxt "pen input"
 msgid "Perspective"
 msgstr "Perspektiba"
 
-msgctxt "@label:textbox"
-msgid "Name"
-msgstr "Izena"
-
-msgctxt "@info an empty slot of a ring"
-msgid "Add"
-msgstr "Gehitu"
-
-msgctxt "settings section"
-msgid "Color"
-msgstr "Kolorea"
-
-msgctxt "settings section"
-msgid "Speed"
-msgstr "Abiadura"
-
-msgctxt "@action:inmenu a theme"
+msgctxt "@info:tooltip"
 msgid "Reset"
 msgstr "Berrezarri"
 
@@ -360,6 +452,14 @@ msgstr "Opakutasuna"
 msgctxt "around the image"
 msgid "Color"
 msgstr "Kolorea"
+
+msgctxt "around the image: the color the glow lights"
+msgid "Background"
+msgstr "Atzeko planoa"
+
+msgctxt "how large the interface is"
+msgid "Size"
+msgstr "Tamaina"
 
 msgctxt "interface font"
 msgid "Size"
@@ -402,6 +502,10 @@ msgid "Animation"
 msgstr "Animazioa"
 
 msgctxt "settings card"
+msgid "Colors"
+msgstr "Koloreak"
+
+msgctxt "settings card"
 msgid "Author"
 msgstr "Egilea"
 
@@ -413,25 +517,17 @@ msgctxt "@title:window"
 msgid "Authors"
 msgstr "Egileak"
 
+msgctxt "settings card"
+msgid "Speed"
+msgstr "Abiadura"
+
 msgctxt "proofing"
 msgid "White"
 msgstr "Zuria"
 
-msgctxt "instant preview"
-msgid "Transform"
-msgstr "Eraldatu"
-
-msgctxt "instant preview"
-msgid "Move"
-msgstr "Lekuz aldatu"
-
 msgctxt "@action:inmenu"
 msgid "Reset"
 msgstr "Berrezarri"
-
-msgctxt "@action:button"
-msgid "Import"
-msgstr "Inportatu"
 
 msgctxt "@action:button undo the changes made since Settings opened"
 msgid "Undo"
@@ -453,10 +549,6 @@ msgctxt "@info:tooltip a new image's paper"
 msgid "Clear"
 msgstr "Garbitu"
 
-msgctxt "@action:button open an image"
-msgid "Open"
-msgstr "Ireki"
-
 msgctxt "a new image's size"
 msgid "Square"
 msgstr "Karratua"
@@ -464,6 +556,86 @@ msgstr "Karratua"
 msgctxt "a new image's size: a phone's screen, upright"
 msgid "Portrait"
 msgstr "Erretratua"
+
+msgctxt "an undo step"
+msgid "Stroke"
+msgstr "Trazua"
+
+msgctxt "an undo step"
+msgid "Select"
+msgstr "Hautatu"
+
+msgctxt "an undo step"
+msgid "Curve"
+msgstr "Kurba"
+
+msgctxt "an undo step"
+msgid "Opacity"
+msgstr "Opakutasuna"
+
+msgctxt "an undo step"
+msgid "Resolution"
+msgstr "Bereizmena"
+
+msgctxt "an undo step: a selection made larger"
+msgid "Grow"
+msgstr "Handitu"
+
+msgctxt "an undo step"
+msgid "Move"
+msgstr "Lekuz aldatu"
+
+msgctxt "an undo step"
+msgid "Rectangle"
+msgstr "Laukizuzena"
+
+msgctxt "an undo step"
+msgid "Ellipse"
+msgstr "Elipsea"
+
+msgctxt "an undo step"
+msgid "Deselect"
+msgstr "Desautatu"
+
+msgctxt "an undo step"
+msgid "Background color"
+msgstr "Atzeko planoaren kolorea"
+
+msgctxt "an undo step"
+msgid "Resize"
+msgstr "Neurria aldatu"
+
+msgctxt "an undo step"
+msgid "Clear"
+msgstr "Garbitu"
+
+msgctxt "an undo step"
+msgid "Transform"
+msgstr "Eraldatu"
+
+msgctxt "an undo step"
+msgid "Type"
+msgstr "Mota"
+
+msgctxt "an undo step"
+msgid "Text"
+msgstr "Testua"
+
+msgctxt "symmetry mode"
+msgid "Radial"
+msgstr "Erradiala"
+
+msgctxt "mirror axis"
+msgid "Down"
+msgstr "Behera"
+
+msgctxt "tile spacing of 0"
+msgid "None"
+msgstr "Bat ere ez"
+
+msgctxt "tile spacing"
+msgid "Down"
+msgstr "Behera"
 
 msgctxt "@info:tooltip tool slot"
 msgid "Blend"
@@ -488,6 +660,14 @@ msgstr "Gidak"
 msgctxt "@info:tooltip transform mode"
 msgid "Move"
 msgstr "Lekuz aldatu"
+
+msgctxt "@info:tooltip Push mode: swell the picture out from the brush"
+msgid "Grow"
+msgstr "Handitu"
+
+msgctxt "@info:tooltip Push's brush size"
+msgid "Size"
+msgstr "Tamaina"
 
 msgctxt "@info:tooltip a crop of any shape"
 msgid "Free"
@@ -536,6 +716,38 @@ msgstr "Geruza"
 msgctxt "@info:tooltip lines drawn are pulled onto the image's guides"
 msgid "Snap to guides"
 msgstr "Atxiki saretara"
+
+msgctxt "fill: its options as they first were"
+msgid "Reset"
+msgstr "Berrezarri"
+
+msgctxt "@info:tooltip a fill's color"
+msgid "Foreground color"
+msgstr "Aurreko planoaren kolorea"
+
+msgctxt "@info:tooltip a fill's color"
+msgid "Background color"
+msgstr "Atzeko planoaren kolorea"
+
+msgctxt "@info:tooltip what a fill fills with"
+msgid "Pattern"
+msgstr "Eredua"
+
+msgctxt "@info:tooltip what a fill fills with"
+msgid "Gradient"
+msgstr "Gradientea"
+
+msgctxt "@info:tooltip the text's size"
+msgid "Size"
+msgstr "Tamaina"
+
+msgctxt "@info:tooltip the pattern a fill paints with"
+msgid "Pattern"
+msgstr "Eredua"
+
+msgctxt "enclose and fill: its options as they first were"
+msgid "Reset"
+msgstr "Berrezarri"
 
 msgctxt "a shape"
 msgid "Rectangle"
@@ -620,6 +832,22 @@ msgstr "Editatu"
 msgid "New AppImage was downloaded to %1. To complete the update, close Skissa and run the new AppImage."
 msgstr "«AppImage» berria zama-jaitsi da %1(e)ra. Eguneratzea osatzeko, itxi Skissa eta exekutatu «AppImage» berria."
 
+msgctxt "blend mode group: modes that change color or mix paint"
+msgid "Color"
+msgstr "Kolorea"
+
+msgctxt "blend mode group: modes that show how two pictures differ"
+msgid "Difference"
+msgstr "Diferentzia"
+
+msgctxt "blend mode group: the rest, mostly odd math"
+msgid "Other"
+msgstr "Bestelakoak"
+
+msgctxt "@option:check blend modes worked out in linear light"
+msgid "Linear"
+msgstr "Lineala"
+
 msgctxt "curve preset"
 msgid "Linear"
 msgstr "Lineala"
@@ -643,17 +871,13 @@ msgstr "Giltzatu"
 msgid "Dropped frames are not available in this Skissa instance"
 msgstr "Skissaren instantzia honetan baztertutako fotogramak ez daude erabilgarri"
 
-msgctxt "@title:menu"
-msgid "Select"
-msgstr "Hautatu"
+msgctxt "@title:menu playback speed"
+msgid "Speed"
+msgstr "Abiadura"
 
-msgctxt "@action:inmenu select layers"
-msgid "Visible"
-msgstr "Ikusgai"
-
-msgctxt "@title:menu other kinds of layer"
-msgid "New"
-msgstr "Berria"
+msgctxt "@info:tooltip"
+msgid "Lock"
+msgstr "Giltzatu"
 
 msgctxt "@action:inmenu"
 msgid "Paint Layer"
@@ -667,37 +891,13 @@ msgctxt "@action:inmenu"
 msgid "Transform Mask"
 msgstr "Eraldatze maskara"
 
-msgctxt "@action:inmenu"
+msgctxt "@info:tooltip a layer's command"
 msgid "Copy"
 msgstr "Kopiatu"
 
-msgctxt "@action:inmenu"
-msgid "Cut"
-msgstr "Ebaki"
-
-msgctxt "@action:inmenu layer style"
-msgid "Copy"
-msgstr "Kopiatu"
-
-msgctxt "@action:inmenu"
-msgid "Alpha into Mask"
-msgstr "Alfa maskaran"
-
-msgctxt "@action:inmenu"
-msgid "Write as Alpha"
-msgstr "Idatzi alfa gisa"
-
-msgctxt "@action:inmenu"
-msgid "Flatten Layer"
-msgstr "Berdindu geruza"
-
-msgctxt "@action:inmenu"
-msgid "Flatten Image"
-msgstr "Berdindu irudia"
-
-msgctxt "@action:inmenu"
-msgid "Pin to Timeline"
-msgstr "Iltzatu denbora-lerroan"
+msgctxt "@action:button new layers, in a layer's card"
+msgid "New"
+msgstr "Berria"
 
 msgctxt "a layer's eye when the layer shows"
 msgid "Visible"
@@ -706,6 +906,14 @@ msgstr "Ikusgai"
 msgctxt "@info:tooltip a layer's opacity"
 msgid "Opacity"
 msgstr "Opakutasuna"
+
+msgctxt "@action:button a new palette"
+msgid "New"
+msgstr "Berria"
+
+msgctxt "@action:button a palette from a file"
+msgid "Import"
+msgstr "Inportatu"
 
 msgctxt "@info:tooltip"
 msgid "Undo"
@@ -724,10 +932,6 @@ msgid "Edit"
 msgstr "Editatu"
 
 msgctxt "@info:tooltip"
-msgid "Lock"
-msgstr "Giltzatu"
-
-msgctxt "@info:tooltip"
 msgid "Save"
 msgstr "Gorde"
 
@@ -735,13 +939,9 @@ msgctxt "@info:tooltip"
 msgid "Add to palette"
 msgstr "Paletari gehitu"
 
-msgctxt "Save the time-lapse video"
-msgid "Save"
-msgstr "Gorde"
-
-msgctxt "frames at half the image's size"
-msgid "Half"
-msgstr "Erdia"
+msgctxt "@info:tooltip add a reference picture"
+msgid "Add"
+msgstr "Gehitu"
 
 msgctxt "settings page"
 msgid "Wide Gamut Selector"
@@ -774,9 +974,9 @@ msgctxt "color effect axis"
 msgid "Hue"
 msgstr "Tonua"
 
-msgctxt "color effect preset"
-msgid "Original"
-msgstr "Jatorrizkoa"
+msgctxt "color channel: opacity"
+msgid "Alpha"
+msgstr "Alfa"
 
 msgctxt "color effect preset"
 msgid "Auto"
@@ -870,10 +1070,6 @@ msgctxt "drawing effect setting: how many lines of equal lightness"
 msgid "Levels"
 msgstr "Mailak"
 
-msgctxt "shape effect look: nothing added"
-msgid "None"
-msgstr "Bat ere ez"
-
 msgctxt "shape effect: the outline's color"
 msgid "Color"
 msgstr "Kolorea"
@@ -910,17 +1106,13 @@ msgctxt "shape effect: how much the shape grows, or shrinks below 0"
 msgid "Grow"
 msgstr "Handitu"
 
-msgctxt "shape effect part"
-msgid "Grow"
-msgstr "Handitu"
-
 msgctxt "shape effect: the bevel across the edge"
 msgid "Emboss"
 msgstr "Bozeldu"
 
-msgctxt "light effect look: nothing added"
-msgid "None"
-msgstr "Bat ere ez"
+msgctxt "shape effect part"
+msgid "Grow"
+msgstr "Handitu"
 
 msgctxt "light effect: how far the glow reaches"
 msgid "Size"
@@ -957,6 +1149,10 @@ msgstr "Tamaina"
 msgctxt "lens blur: the direction of the band in focus"
 msgid "Angle"
 msgstr "Angelua"
+
+msgctxt "effect"
+msgid "Distance"
+msgstr "Distantzia"
 
 msgctxt "effect setting"
 msgid "Size"
@@ -1016,6 +1212,10 @@ msgstr "Kurba"
 msgctxt "@option:check snap the stroke to the image's guides (assistants)"
 msgid "Snap to guides"
 msgstr "Atxiki saretara"
+
+msgctxt "@info:tooltip the measure tool's value"
+msgid "Angle"
+msgstr "Angelua"
 
 msgctxt "@title:window"
 msgid "Skissa - Edit Text"

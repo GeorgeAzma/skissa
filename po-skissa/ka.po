@@ -42,6 +42,10 @@ msgstr "რესურსების მონაცემთა ბაზი�
 msgid "Skissa is running for the first time. Initialization will take some time."
 msgstr "Skissa პირველადაა გაშვებული. ინიციალიზაციას რაღაც დრო დასჭირდება."
 
+msgctxt "the tag holding every resource"
+msgid "All"
+msgstr "ყველა"
+
 msgctxt "@title:window"
 msgid "Skissa: Fatal error"
 msgstr "Skissa: ფატალური შეცდომა"
@@ -69,6 +73,26 @@ msgstr "Skissa-ის გაშვება სრულეკრანიან
 
 msgid "A location that overrides the configured location for Skissa's resources"
 msgstr "მდებარეობა, რომელიც Skissa-ის რესურსების მორგებულ მდებარეობას გადაფარავს"
+
+msgctxt "a kind of brush"
+msgid "Basic"
+msgstr "საწყისი"
+
+msgctxt "a kind of brush"
+msgid "Blend"
+msgstr "შერევა"
+
+msgctxt "a kind of brush"
+msgid "Texture"
+msgstr "ტექსტურა"
+
+msgctxt "a kind of brush: glow, sparkles, dodge and burn"
+msgid "Light"
+msgstr "მსუბუქი"
+
+msgctxt "a kind of brush"
+msgid "Pixel"
+msgstr "პიქსელი"
 
 msgctxt "@item:layer name: flat colors under line art"
 msgid "Colors"
@@ -142,6 +166,14 @@ msgctxt "gradient map: colors blended"
 msgid "Smooth"
 msgstr "რბილი"
 
+msgctxt "distance effect look: a line inside the paint's edge"
+msgid "Inline"
+msgstr "ხაზში"
+
+msgctxt "distance effect: the color of the chosen stop"
+msgid "Color"
+msgstr "ფერი"
+
 msgid "Permission denied. Skissa is not allowed to read or write to the file."
 msgstr "წვდომა აკრძალულია. Skissa-ს ფაილში ჩაწერის ან ფაილიდან წაკითხვის უფლება არ გააჩნია."
 
@@ -162,6 +194,10 @@ msgctxt "the argument is the ICC profile name"
 msgid "The image has a profile attached that Skissa cannot edit images in (\"%1\"), please select a space to convert to for editing: \n"
 msgstr "გამოსახულებას აქვს მიმაგრებული პროფილი, რომლითაც Skissa-ს გამოსახულებების ჩასწორება არ შეუძლია (\"%1\"). აირჩიეთ სივრცე, რომელშიც მისი გადაყვანა მოხდება: \n"
 
+msgctxt "canvas renderer: no acceleration"
+msgid "Basic"
+msgstr "საწყისი"
+
 msgctxt "brush outline"
 msgid "Circle"
 msgstr "წრე"
@@ -179,12 +215,24 @@ msgid "%1%"
 msgstr "%1%"
 
 msgctxt "canvas scaling"
-msgid "Bilinear"
-msgstr "ორხაზოვანი"
+msgid "Pixels"
+msgstr "პიქსელი"
+
+msgctxt "canvas scaling"
+msgid "Smooth"
+msgstr "რბილი"
 
 msgctxt "setting"
 msgid "Pressure"
 msgstr "წნევა"
+
+msgctxt "tablet area"
+msgid "Custom"
+msgstr "ხელით"
+
+msgctxt "tablet area"
+msgid "Height"
+msgstr "სიმაღლე"
 
 msgctxt "on start"
 msgid "Sessions"
@@ -210,22 +258,6 @@ msgctxt "a setting's value: not set"
 msgid "Default"
 msgstr "ნაგულისხმევი"
 
-msgctxt "symmetry mode"
-msgid "Mirror"
-msgstr "სარკე"
-
-msgctxt "symmetry mode"
-msgid "Radial"
-msgstr "რადიალური"
-
-msgctxt "mirror axis"
-msgid "Down"
-msgstr "ქვემოთ"
-
-msgctxt "tile spacing"
-msgid "Down"
-msgstr "ქვემოთ"
-
 msgctxt "brush part: a second tip that cuts into the first"
 msgid "Mask"
 msgstr "ნიღაბი"
@@ -246,6 +278,10 @@ msgctxt "brush part: how the line is laid down (smoothing, shapes)"
 msgid "Stroke"
 msgstr "გამოძრავება"
 
+msgctxt "@action save the brush over itself"
+msgid "Save"
+msgstr "შენახვა"
+
 msgctxt "@action:button add a brush setting"
 msgid "Add"
 msgstr "დამატება"
@@ -254,13 +290,21 @@ msgctxt "picker group of what is in no other"
 msgid "Other"
 msgstr "სხვა"
 
-msgctxt "@action:button save the brush over itself"
-msgid "Save"
-msgstr "შენახვა"
+msgctxt "@info:tooltip"
+msgid "Grid"
+msgstr "ბადე"
 
 msgctxt "zoom level, %1 is the percentage"
 msgid "%1%"
 msgstr "%1%"
+
+msgctxt "the canvas's height"
+msgid "Height"
+msgstr "სიმაღლე"
+
+msgctxt "@info:tooltip the current color's opacity"
+msgid "Opacity"
+msgstr "გაუმჭვირვალობა"
 
 msgctxt "@title:window"
 msgid "Color"
@@ -270,9 +314,17 @@ msgctxt "@item:inmenu color picker: HSV square"
 msgid "Square"
 msgstr "კვადრატი"
 
-msgctxt "a group of settings"
-msgid "Settings"
-msgstr "მორგება"
+msgctxt "@info:tooltip"
+msgid "Gradients"
+msgstr "გრადაციები"
+
+msgctxt "@item:inmenu color picker, the gradient strip"
+msgid "Gradient"
+msgstr "გრადაცია"
+
+msgctxt "@item:inmenu color picker, the opacity strip"
+msgid "Opacity"
+msgstr "გაუმჭვირვალობა"
 
 msgctxt "@info:tooltip"
 msgid "Preview"
@@ -311,12 +363,76 @@ msgid "Workspaces"
 msgstr "სამუშაო სივრცეები"
 
 msgctxt "@title find results"
-msgid "All"
-msgstr "ყველა"
+msgid "Patterns"
+msgstr "შაბლონები"
+
+msgctxt "@title find results"
+msgid "Gradients"
+msgstr "გრადაციები"
 
 msgctxt "find result detail: a button of the window, outside the panels"
 msgid "Window"
 msgstr "ფანჯარა"
+
+msgctxt "a brush's size"
+msgid "Size"
+msgstr "ზომა"
+
+msgctxt "a layer's name"
+msgid "Gradient"
+msgstr "გრადაცია"
+
+msgctxt "the size of the grid's squares"
+msgid "Size"
+msgstr "ზომა"
+
+msgctxt "how steep the lines of an isometric grid are"
+msgid "Angle"
+msgstr "კუთხე"
+
+msgctxt "a grid of squares"
+msgid "Square"
+msgstr "კვადრატი"
+
+msgctxt "@action:button close the image"
+msgid "Close"
+msgstr "დახურვა"
+
+msgctxt "@action:button a new image"
+msgid "New"
+msgstr "ახალი"
+
+msgctxt "@action:button open an image"
+msgid "Open"
+msgstr "გახსნა"
+
+msgctxt "an image's height"
+msgid "Height"
+msgstr "სიმაღლე"
+
+msgctxt "@action:button scale the image"
+msgid "Scale"
+msgstr "მასშტაბირება"
+
+msgctxt "an effect Krita doesn't have becomes"
+msgid "none"
+msgstr "არა"
+
+msgctxt "layer style"
+msgid "Size"
+msgstr "ზომა"
+
+msgctxt "layer style, how far a shadow falls"
+msgid "Distance"
+msgstr "მანძილი"
+
+msgctxt "layer style, where the light comes from"
+msgid "Angle"
+msgstr "კუთხე"
+
+msgctxt "layer style"
+msgid "Opacity"
+msgstr "გაუმჭვირვალობა"
 
 msgctxt "@info:tooltip"
 msgid "Opacity"
@@ -334,9 +450,29 @@ msgctxt "the elliptical selection tool, short"
 msgid "Ellipse"
 msgstr "ოვალი"
 
+msgctxt "the fill tool, short"
+msgid "Fill"
+msgstr "შევსება"
+
 msgctxt "the bezier curve selection tool, short"
 msgid "Curve"
 msgstr "მრუდი"
+
+msgctxt "@action transform mode"
+msgid "Perspective"
+msgstr "პერსპექტივა"
+
+msgctxt "@action transform mode"
+msgid "Warp"
+msgstr "მოკეცვა"
+
+msgctxt "@action transform mode"
+msgid "Cage"
+msgstr "გალია"
+
+msgctxt "@action transform mode"
+msgid "Mesh"
+msgstr "ბადე"
 
 msgctxt "pen input"
 msgid "Pressure"
@@ -362,22 +498,6 @@ msgctxt "pen input"
 msgid "Perspective"
 msgstr "პერსპექტივა"
 
-msgctxt "@label:textbox"
-msgid "Name"
-msgstr "სახელი"
-
-msgctxt "@info an empty slot of a ring"
-msgid "Add"
-msgstr "დამატება"
-
-msgctxt "settings section"
-msgid "Color"
-msgstr "ფერი"
-
-msgctxt "settings section"
-msgid "Speed"
-msgstr "სიჩქარე"
-
 msgctxt "glass"
 msgid "Blur"
 msgstr "ბუნდოვნება"
@@ -389,6 +509,14 @@ msgstr "გაუმჭვირვალობა"
 msgctxt "around the image"
 msgid "Color"
 msgstr "ფერი"
+
+msgctxt "around the image: the color the glow lights"
+msgid "Background"
+msgstr "ფონი"
+
+msgctxt "how large the interface is"
+msgid "Size"
+msgstr "ზომა"
 
 msgctxt "interface font"
 msgid "Size"
@@ -431,6 +559,10 @@ msgid "Animation"
 msgstr "ანიმაცია"
 
 msgctxt "settings card"
+msgid "Colors"
+msgstr "ფერები"
+
+msgctxt "settings card"
 msgid "Author"
 msgstr "ავტორი"
 
@@ -439,24 +571,12 @@ msgid "Authors"
 msgstr "ავტორები"
 
 msgctxt "settings card"
-msgid "Display"
-msgstr "ჩვენება"
+msgid "Speed"
+msgstr "სიჩქარე"
 
 msgctxt "proofing"
 msgid "White"
 msgstr "თეთრი"
-
-msgctxt "instant preview"
-msgid "Transform"
-msgstr "ტრასფორმირება"
-
-msgctxt "instant preview"
-msgid "Move"
-msgstr "გადატანა"
-
-msgctxt "@action:button"
-msgid "Import"
-msgstr "შემოტანა"
 
 msgctxt "@action:button undo the changes made since Settings opened"
 msgid "Undo"
@@ -478,10 +598,6 @@ msgctxt "@info:tooltip a new image's paper"
 msgid "Clear"
 msgstr "გაწმენდა"
 
-msgctxt "@action:button open an image"
-msgid "Open"
-msgstr "გახსნა"
-
 msgctxt "a new image's size"
 msgid "Square"
 msgstr "კვადრატი"
@@ -497,6 +613,102 @@ msgstr "გაცვლის ბუფერი"
 msgctxt "a new image: of a size of your own"
 msgid "Custom"
 msgstr "ხელით"
+
+msgctxt "an undo step"
+msgid "Stroke"
+msgstr "გამოძრავება"
+
+msgctxt "an undo step"
+msgid "Fill"
+msgstr "შევსება"
+
+msgctxt "an undo step"
+msgid "Select"
+msgstr "აირჩიეთ"
+
+msgctxt "an undo step"
+msgid "Curve"
+msgstr "მრუდი"
+
+msgctxt "an undo step"
+msgid "Opacity"
+msgstr "გაუმჭვირვალობა"
+
+msgctxt "an undo step"
+msgid "Resolution"
+msgstr "გარჩევადობა"
+
+msgctxt "an undo step: a selection made larger"
+msgid "Grow"
+msgstr "გაზრდა"
+
+msgctxt "an undo step"
+msgid "Move"
+msgstr "გადატანა"
+
+msgctxt "an undo step"
+msgid "Rectangle"
+msgstr "მართკუთხედი"
+
+msgctxt "an undo step"
+msgid "Ellipse"
+msgstr "ოვალი"
+
+msgctxt "an undo step: a selection's edge made soft"
+msgid "Soft"
+msgstr "რბილი"
+
+msgctxt "an undo step"
+msgid "Smooth"
+msgstr "რბილი"
+
+msgctxt "an undo step"
+msgid "Deselect"
+msgstr "მონიშვნის მოხსნა"
+
+msgctxt "an undo step"
+msgid "Shear"
+msgstr "დახრა"
+
+msgctxt "an undo step"
+msgid "Background color"
+msgstr "ფონის ფერი"
+
+msgctxt "an undo step"
+msgid "Resize"
+msgstr "ზომის შეცვლა"
+
+msgctxt "an undo step"
+msgid "Clear"
+msgstr "გაწმენდა"
+
+msgctxt "an undo step"
+msgid "Transform"
+msgstr "ტრასფორმირება"
+
+msgctxt "an undo step"
+msgid "Type"
+msgstr "ტიპი"
+
+msgctxt "an undo step"
+msgid "Text"
+msgstr "ტექსტი"
+
+msgctxt "symmetry mode"
+msgid "Mirror"
+msgstr "სარკე"
+
+msgctxt "symmetry mode"
+msgid "Radial"
+msgstr "რადიალური"
+
+msgctxt "mirror axis"
+msgid "Down"
+msgstr "ქვემოთ"
+
+msgctxt "tile spacing"
+msgid "Down"
+msgstr "ქვემოთ"
 
 msgctxt "@info:tooltip tool slot"
 msgid "Blend"
@@ -525,6 +737,22 @@ msgstr "მიმმართველები"
 msgctxt "@info:tooltip transform mode"
 msgid "Move"
 msgstr "გადატანა"
+
+msgctxt "transform: resample smoothly"
+msgid "Smooth"
+msgstr "რბილი"
+
+msgctxt "transform: resample as crisp pixels, for pixel art"
+msgid "Pixel"
+msgstr "პიქსელი"
+
+msgctxt "@info:tooltip Push mode: swell the picture out from the brush"
+msgid "Grow"
+msgstr "გაზრდა"
+
+msgctxt "@info:tooltip Push's brush size"
+msgid "Size"
+msgstr "ზომა"
 
 msgctxt "@info:tooltip a crop of any shape"
 msgid "Free"
@@ -581,6 +809,30 @@ msgstr "შევსება"
 msgctxt "@info:tooltip lines drawn are pulled onto the image's guides"
 msgid "Snap to guides"
 msgstr "მიმაგრება მიმმართველებზე"
+
+msgctxt "@info:tooltip a fill's color"
+msgid "Foreground color"
+msgstr "წინა პლანის ფერი"
+
+msgctxt "@info:tooltip a fill's color"
+msgid "Background color"
+msgstr "ფონის ფერი"
+
+msgctxt "@info:tooltip what a fill fills with"
+msgid "Pattern"
+msgstr "შაბლონი"
+
+msgctxt "@info:tooltip what a fill fills with"
+msgid "Gradient"
+msgstr "გრადაცია"
+
+msgctxt "@info:tooltip the text's size"
+msgid "Size"
+msgstr "ზომა"
+
+msgctxt "@info:tooltip the pattern a fill paints with"
+msgid "Pattern"
+msgstr "შაბლონი"
 
 msgctxt "@action:button"
 msgid "Close"
@@ -700,6 +952,26 @@ msgstr "ჩასწორება"
 msgid "New AppImage was downloaded to %1. To complete the update, close Skissa and run the new AppImage."
 msgstr "ახალი AppImage გადმოწერილია %1-ში. განახლების დასასრულებლად დახურეთ Skissa და გაუშვით ახალი AppImage."
 
+msgctxt "blend mode group: modes that darken the dark and lighten the light"
+msgid "Contrast"
+msgstr "კონტრასტი"
+
+msgctxt "blend mode group: modes that change color or mix paint"
+msgid "Color"
+msgstr "ფერი"
+
+msgctxt "blend mode group: modes that show how two pictures differ"
+msgid "Difference"
+msgstr "სხვაობა"
+
+msgctxt "blend mode group: the rest, mostly odd math"
+msgid "Other"
+msgstr "სხვა"
+
+msgctxt "@option:check blend modes worked out in linear light"
+msgid "Linear"
+msgstr "ხაზოვანი"
+
 msgctxt "curve preset"
 msgid "Linear"
 msgstr "ხაზოვანი"
@@ -730,21 +1002,17 @@ msgstr "ჩაკეტვა"
 msgid "Dropped frames are not available in this Skissa instance"
 msgstr "Skissa-ის ამ გაშვებულ ასლში გამოტოვებული კადრები ხელმისაწვდომი არაა"
 
-msgctxt "@title:menu"
-msgid "Select"
-msgstr "აირჩიეთ"
+msgctxt "@title:menu playback speed"
+msgid "Speed"
+msgstr "სიჩქარე"
 
-msgctxt "@action:inmenu select layers"
-msgid "All"
-msgstr "ყველა"
+msgctxt "@action:inmenu playback speed"
+msgid "%1%"
+msgstr "%1%"
 
-msgctxt "@action:inmenu select layers"
-msgid "Visible"
-msgstr "ხილული"
-
-msgctxt "@title:menu other kinds of layer"
-msgid "New"
-msgstr "ახალი"
+msgctxt "@info:tooltip"
+msgid "Lock"
+msgstr "ჩაკეტვა"
 
 msgctxt "@action:inmenu"
 msgid "Paint Layer"
@@ -774,33 +1042,9 @@ msgctxt "@action:inmenu"
 msgid "Transform Mask"
 msgstr "ნიღბის ტრასფორმირება"
 
-msgctxt "@action:inmenu"
-msgid "Cut"
-msgstr "ამოჭრა"
-
-msgctxt "@title:menu layer style"
-msgid "Style"
-msgstr "სტილი"
-
-msgctxt "@action:inmenu"
-msgid "Alpha into Mask"
-msgstr "ალფა ნიღაბში"
-
-msgctxt "@action:inmenu"
-msgid "Write as Alpha"
-msgstr "ჩაწერა ალფას სახით"
-
-msgctxt "@action:inmenu"
-msgid "Flatten Layer"
-msgstr "ფენის გაბრტყელება"
-
-msgctxt "@action:inmenu"
-msgid "Flatten Image"
-msgstr "გამოსახულების გაბრტყელება"
-
-msgctxt "@action:inmenu"
-msgid "Pin to Timeline"
-msgstr "დროის ხაზზე მიჭიკარტება"
+msgctxt "@action:button new layers, in a layer's card"
+msgid "New"
+msgstr "ახალი"
 
 msgctxt "a layer's eye when the layer shows"
 msgid "Visible"
@@ -809,6 +1053,14 @@ msgstr "ხილული"
 msgctxt "@info:tooltip a layer's opacity"
 msgid "Opacity"
 msgstr "გაუმჭვირვალობა"
+
+msgctxt "@action:button a new palette"
+msgid "New"
+msgstr "ახალი"
+
+msgctxt "@action:button a palette from a file"
+msgid "Import"
+msgstr "შემოტანა"
 
 msgctxt "@info:tooltip"
 msgid "Undo"
@@ -827,10 +1079,6 @@ msgid "Edit"
 msgstr "ჩასწორება"
 
 msgctxt "@info:tooltip"
-msgid "Lock"
-msgstr "ჩაკეტვა"
-
-msgctxt "@info:tooltip"
 msgid "Save"
 msgstr "შენახვა"
 
@@ -838,13 +1086,9 @@ msgctxt "@info:tooltip"
 msgid "Add to palette"
 msgstr "პალიტრაზე დამატება"
 
-msgctxt "Save the time-lapse video"
-msgid "Save"
-msgstr "შენახვა"
-
-msgctxt "frames at half the image's size"
-msgid "Half"
-msgstr "ნახევარი"
+msgctxt "@info:tooltip add a reference picture"
+msgid "Add"
+msgstr "დამატება"
 
 msgctxt "settings page"
 msgid "Wide Gamut Selector"
@@ -881,9 +1125,9 @@ msgctxt "color effect axis"
 msgid "Hue"
 msgstr "ტონი"
 
-msgctxt "color effect preset"
-msgid "Original"
-msgstr "ორიგინალი"
+msgctxt "color channel: opacity"
+msgid "Alpha"
+msgstr "ალფა"
 
 msgctxt "color effect preset"
 msgid "Fade"
@@ -1037,13 +1281,13 @@ msgctxt "shape effect: how much the shape grows, or shrinks below 0"
 msgid "Grow"
 msgstr "გაზრდა"
 
-msgctxt "shape effect part"
-msgid "Grow"
-msgstr "გაზრდა"
-
 msgctxt "shape effect: the bevel across the edge"
 msgid "Emboss"
 msgstr "ამოტვიფრვა"
+
+msgctxt "shape effect part"
+msgid "Grow"
+msgstr "გაზრდა"
 
 msgctxt "light effect: how far the glow reaches"
 msgid "Size"
@@ -1084,6 +1328,10 @@ msgstr "ზომა"
 msgctxt "lens blur: the direction of the band in focus"
 msgid "Angle"
 msgstr "კუთხე"
+
+msgctxt "effect"
+msgid "Distance"
+msgstr "მანძილი"
 
 msgctxt "effect"
 msgid "Light"
@@ -1156,6 +1404,10 @@ msgctxt "@option:check snap the stroke to the image's guides (assistants)"
 msgid "Snap to guides"
 msgstr "მიმაგრება მიმმართველებზე"
 
+msgctxt "@info:tooltip the measure tool's value"
+msgid "Angle"
+msgstr "კუთხე"
+
 msgctxt "@title:window"
 msgid "Skissa - Edit Text"
 msgstr "Skissa - ტექსტის ჩასწორება"
@@ -1163,4 +1415,8 @@ msgstr "Skissa - ტექსტის ჩასწორება"
 msgctxt "(qtundo-format)"
 msgid "Fill"
 msgstr "შევსება"
+
+msgctxt "(qtundo-format)"
+msgid "Pattern"
+msgstr "შაბლონი"
 

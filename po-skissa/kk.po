@@ -4,13 +4,13 @@ msgctxt "@item:inmenu color picker: HSV square"
 msgid "Square"
 msgstr "Шаршы"
 
+msgctxt "a grid of squares"
+msgid "Square"
+msgstr "Шаршы"
+
 msgctxt "settings card"
 msgid "Undo"
 msgstr "Амалдан қайту"
-
-msgctxt "instant preview"
-msgid "Move"
-msgstr "Жылжыту"
 
 msgctxt "@action:button undo the changes made since Settings opened"
 msgid "Undo"
@@ -19,6 +19,14 @@ msgstr "Амалдан қайту"
 msgctxt "a new image's size"
 msgid "Square"
 msgstr "Шаршы"
+
+msgctxt "an undo step"
+msgid "Move"
+msgstr "Жылжыту"
+
+msgctxt "an undo step"
+msgid "Type"
+msgstr "Түрі"
 
 msgctxt "@info:tooltip transform mode"
 msgid "Move"

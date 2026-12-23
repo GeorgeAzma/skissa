@@ -23,6 +23,10 @@ msgstr "Piksel"
 msgid "Skissa is running for the first time. Initialization will take some time."
 msgstr "Skissa pandi esimest korda tööle. Initsialiseerimine võtab pisut aega."
 
+msgctxt "the tag holding every resource"
+msgid "All"
+msgstr "Kõik"
+
 msgctxt "@title:window"
 msgid "Skissa: Fatal error"
 msgstr "Skissa: saatuslik tõrge"
@@ -50,6 +54,22 @@ msgstr "Skissa käivitamine puhtas lõuendirežiimis"
 
 msgid "Start Skissa in full-screen mode"
 msgstr "Skissa käivitamine täisekraanirežiimis"
+
+msgctxt "a kind of brush"
+msgid "Basic"
+msgstr "Põhiline"
+
+msgctxt "a kind of brush"
+msgid "Texture"
+msgstr "Tekstuur"
+
+msgctxt "a kind of brush: glow, sparkles, dodge and burn"
+msgid "Light"
+msgstr "Hele"
+
+msgctxt "a kind of brush"
+msgid "Pixel"
+msgstr "Piksel"
 
 msgctxt "@item:layer name: flat colors under line art"
 msgid "Colors"
@@ -95,6 +115,10 @@ msgctxt "gradient map: the color of the chosen stop"
 msgid "Color"
 msgstr "Värv"
 
+msgctxt "distance effect: the color of the chosen stop"
+msgid "Color"
+msgstr "Värv"
+
 msgid "Permission denied. Skissa is not allowed to read or write to the file."
 msgstr "Õigused puuduvad. Skissal pole lubatud faili lugeda ega kirjutada."
 
@@ -112,6 +136,10 @@ msgctxt "canvas renderer"
 msgid "Auto"
 msgstr "Automaatne"
 
+msgctxt "canvas renderer: no acceleration"
+msgid "Basic"
+msgstr "Põhiline"
+
 msgctxt "cursor"
 msgid "None"
 msgstr "Puudub"
@@ -124,13 +152,13 @@ msgctxt "color sampler preview"
 msgid "None"
 msgstr "Puudub"
 
-msgctxt "canvas scaling"
-msgid "Bilinear"
-msgstr "Bilineaarne"
-
 msgctxt "setting"
 msgid "Pressure"
 msgstr "Surve"
+
+msgctxt "tablet area"
+msgid "Custom"
+msgstr "Kohandatud"
 
 msgctxt "touch painting"
 msgid "Auto"
@@ -144,30 +172,6 @@ msgctxt "a setting's value: not set"
 msgid "Default"
 msgstr "Vaikimisi"
 
-msgctxt "@action"
-msgid "Check for updates"
-msgstr "Uuenduste kontrollimine"
-
-msgctxt "symmetry mode"
-msgid "Mirror"
-msgstr "Peegeldamine"
-
-msgctxt "symmetry mode"
-msgid "Radial"
-msgstr "Radiaalne"
-
-msgctxt "mirror axis"
-msgid "Down"
-msgstr "Alla"
-
-msgctxt "tile spacing of 0"
-msgid "None"
-msgstr "Puudub"
-
-msgctxt "tile spacing"
-msgid "Down"
-msgstr "Alla"
-
 msgctxt "brush part"
 msgid "Texture"
 msgstr "Tekstuur"
@@ -180,6 +184,10 @@ msgctxt "brush part"
 msgid "Filter"
 msgstr "Filter"
 
+msgctxt "@action save the brush over itself"
+msgid "Save"
+msgstr "Salvesta"
+
 msgctxt "@action:button add a brush setting"
 msgid "Add"
 msgstr "Lisamine"
@@ -187,10 +195,6 @@ msgstr "Lisamine"
 msgctxt "picker group of what is in no other"
 msgid "Other"
 msgstr "Muu"
-
-msgctxt "@action:button save the brush over itself"
-msgid "Save"
-msgstr "Salvesta"
 
 msgctxt "@title:window"
 msgid "Color"
@@ -200,9 +204,13 @@ msgctxt "@item:inmenu color picker: HSV square"
 msgid "Square"
 msgstr "Ruut"
 
-msgctxt "a group of settings"
-msgid "Settings"
-msgstr "Seadistused"
+msgctxt "@info:tooltip"
+msgid "Gradients"
+msgstr "Üleminekud"
+
+msgctxt "@item:inmenu color picker, the gradient strip"
+msgid "Gradient"
+msgstr "Üleminek"
 
 msgctxt "effect group"
 msgid "Color"
@@ -225,16 +233,52 @@ msgid "Workspaces"
 msgstr "Tööruumid"
 
 msgctxt "@title find results"
-msgid "All"
-msgstr "Kõik"
+msgid "Patterns"
+msgstr "Mustrid"
+
+msgctxt "@title find results"
+msgid "Gradients"
+msgstr "Üleminekud"
 
 msgctxt "find result detail: a button of the window, outside the panels"
 msgid "Window"
 msgstr "Aken"
 
+msgctxt "a layer's name"
+msgid "Gradient"
+msgstr "Üleminek"
+
+msgctxt "how steep the lines of an isometric grid are"
+msgid "Angle"
+msgstr "Nurk"
+
+msgctxt "a grid of squares"
+msgid "Square"
+msgstr "Ruut"
+
+msgctxt "@action:button close the image"
+msgid "Close"
+msgstr "Sulge"
+
+msgctxt "layer style, how far a shadow falls"
+msgid "Distance"
+msgstr "Vahemaa"
+
+msgctxt "layer style, where the light comes from"
+msgid "Angle"
+msgstr "Nurk"
+
 msgctxt "@title:window"
 msgid "Window"
 msgstr "Aken"
+
+msgctxt "the fill tool, short"
+msgid "Fill"
+msgstr "Täitmine"
+
+msgctxt "@action transform mode"
+msgid "Perspective"
+msgstr "Perspektiiv"
 
 msgctxt "pen input"
 msgid "Pressure"
@@ -260,25 +304,13 @@ msgctxt "pen input"
 msgid "Perspective"
 msgstr "Perspektiiv"
 
-msgctxt "@label:textbox"
-msgid "Name"
-msgstr "Nimi"
-
-msgctxt "@info an empty slot of a ring"
-msgid "Add"
-msgstr "Lisamine"
-
-msgctxt "settings section"
-msgid "Color"
-msgstr "Värv"
-
-msgctxt "settings section"
-msgid "Speed"
-msgstr "Kiirus"
-
 msgctxt "around the image"
 msgid "Color"
 msgstr "Värv"
+
+msgctxt "around the image: the color the glow lights"
+msgid "Background"
+msgstr "Taust"
 
 msgctxt "pixel grid"
 msgid "Color"
@@ -297,6 +329,10 @@ msgid "Layers"
 msgstr "Kihid"
 
 msgctxt "settings card"
+msgid "Colors"
+msgstr "Värvid"
+
+msgctxt "settings card"
 msgid "Author"
 msgstr "Autor"
 
@@ -308,13 +344,13 @@ msgctxt "@title:window"
 msgid "Authors"
 msgstr "Autorid"
 
+msgctxt "settings card"
+msgid "Speed"
+msgstr "Kiirus"
+
 msgctxt "proofing"
 msgid "White"
 msgstr "Valge"
-
-msgctxt "instant preview"
-msgid "Transform"
-msgstr "Teisendamine"
 
 msgctxt "@action:button undo the changes made since Settings opened"
 msgid "Undo"
@@ -340,6 +376,54 @@ msgctxt "a new image: of a size of your own"
 msgid "Custom"
 msgstr "Kohandatud"
 
+msgctxt "an undo step"
+msgid "Fill"
+msgstr "Täitmine"
+
+msgctxt "an undo step"
+msgid "Select"
+msgstr "Valimine"
+
+msgctxt "an undo step"
+msgid "Resolution"
+msgstr "Lahutus"
+
+msgctxt "an undo step"
+msgid "Deselect"
+msgstr "Tühista valik"
+
+msgctxt "an undo step"
+msgid "Shear"
+msgstr "Kallutamine"
+
+msgctxt "an undo step"
+msgid "Transform"
+msgstr "Teisendamine"
+
+msgctxt "an undo step"
+msgid "Type"
+msgstr "Tüüp"
+
+msgctxt "symmetry mode"
+msgid "Mirror"
+msgstr "Peegeldamine"
+
+msgctxt "symmetry mode"
+msgid "Radial"
+msgstr "Radiaalne"
+
+msgctxt "mirror axis"
+msgid "Down"
+msgstr "Alla"
+
+msgctxt "tile spacing of 0"
+msgid "None"
+msgstr "Puudub"
+
+msgctxt "tile spacing"
+msgid "Down"
+msgstr "Alla"
+
 msgctxt "@info:tooltip tool slot"
 msgid "Select"
 msgstr "Valimine"
@@ -351,6 +435,10 @@ msgstr "Teisendamine"
 msgctxt "@info:tooltip tool slot"
 msgid "Fill"
 msgstr "Täitmine"
+
+msgctxt "transform: resample as crisp pixels, for pixel art"
+msgid "Pixel"
+msgstr "Piksel"
 
 msgctxt "@info:tooltip a crop's shape"
 msgid "Square"
@@ -371,6 +459,18 @@ msgstr "Täitmine"
 msgctxt "@info:tooltip lines drawn are pulled onto the image's guides"
 msgid "Snap to guides"
 msgstr "Tõmme tõmbejoontele"
+
+msgctxt "@info:tooltip what a fill fills with"
+msgid "Pattern"
+msgstr "Muster"
+
+msgctxt "@info:tooltip what a fill fills with"
+msgid "Gradient"
+msgstr "Üleminek"
+
+msgctxt "@info:tooltip the pattern a fill paints with"
+msgid "Pattern"
+msgstr "Muster"
 
 msgid "Use the new template every time Skissa starts"
 msgstr "Uue malli kasutamine alati, kui Skissa käivitatakse"
@@ -435,6 +535,14 @@ msgstr "Teisendamine"
 msgid "New AppImage was downloaded to %1. To complete the update, close Skissa and run the new AppImage."
 msgstr "Uus AppImage laaditi alla asukohta %1. Uuendamise lõpetamiseks sulge Skissa ja käivita uus AppImage."
 
+msgctxt "blend mode group: modes that change color or mix paint"
+msgid "Color"
+msgstr "Värv"
+
+msgctxt "blend mode group: the rest, mostly odd math"
+msgid "Other"
+msgstr "Muu"
+
 msgctxt "resampling choice for pixel art"
 msgid "Pixel"
 msgstr "Piksel"
@@ -455,17 +563,9 @@ msgctxt "These are Elle Stone's notes on her profiles that we ship."
 msgid "<p><b>Extra notes on profiles by Elle Stone:</b></p><p><i>Skissa comes with a number of high quality profiles created by <a href=\"https://ninedegreesbelow.com\">Elle Stone</a>. This is a summary. Please check <a href=\"https://ninedegreesbelow.com/photography/lcms-make-icc-profiles.html\">the full documentation</a> as well.</i></p>"
 msgstr "<p><b>Lisamärkused Elle Stone'i profiilide kohta:</b></p><p><i>Skissa pakub hulka kõrge kvaliteediga profiile, mille on loonud <a href=\"https://ninedegreesbelow.com\">Elle Stone</a>. Siin on tegu kokkuvõttega. Palun uuri ka <a href=\"https://ninedegreesbelow.com/photography/lcms-make-icc-profiles.html\">põhjalikku dokumentatsiooni</a>.</i></p>"
 
-msgctxt "@title:menu"
-msgid "Select"
-msgstr "Valimine"
-
-msgctxt "@action:inmenu select layers"
-msgid "All"
-msgstr "Kõik"
-
-msgctxt "@action:inmenu select layers"
-msgid "Visible"
-msgstr "Nähtav"
+msgctxt "@title:menu playback speed"
+msgid "Speed"
+msgstr "Kiirus"
 
 msgctxt "@action:inmenu"
 msgid "Vector Layer"
@@ -482,22 +582,6 @@ msgstr "Toonimismask"
 msgctxt "@action:inmenu"
 msgid "Transform Mask"
 msgstr "Teisendamismask"
-
-msgctxt "@action:inmenu"
-msgid "Alpha into Mask"
-msgstr "Alfa maskile"
-
-msgctxt "@action:inmenu"
-msgid "Write as Alpha"
-msgstr "Kirjuta alfana"
-
-msgctxt "@action:inmenu"
-msgid "Flatten Image"
-msgstr "Pildi ühendamine"
-
-msgctxt "@action:inmenu"
-msgid "Pin to Timeline"
-msgstr "Kinnista ajateljele"
 
 msgctxt "a layer's eye when the layer shows"
 msgid "Visible"
@@ -519,9 +603,9 @@ msgctxt "@info:tooltip"
 msgid "Add to palette"
 msgstr "Lisatakse paletile"
 
-msgctxt "Save the time-lapse video"
-msgid "Save"
-msgstr "Salvesta"
+msgctxt "@info:tooltip add a reference picture"
+msgid "Add"
+msgstr "Lisamine"
 
 msgctxt "Caption of the dialog with Skissa usage log for bug reports"
 msgid "Skissa Usage Log: please paste this information to the bug report"
@@ -599,10 +683,6 @@ msgctxt "drawing effect setting: how many lines of equal lightness"
 msgid "Levels"
 msgstr "Tasemed"
 
-msgctxt "shape effect look: nothing added"
-msgid "None"
-msgstr "Puudub"
-
 msgctxt "shape effect: the outline's color"
 msgid "Color"
 msgstr "Värv"
@@ -627,10 +707,6 @@ msgctxt "shape effect: the bevel across the edge"
 msgid "Emboss"
 msgstr "Kohrutus"
 
-msgctxt "light effect look: nothing added"
-msgid "None"
-msgstr "Puudub"
-
 msgctxt "light effect: how the star is turned"
 msgid "Angle"
 msgstr "Nurk"
@@ -650,6 +726,10 @@ msgstr "Rasvane"
 msgctxt "lens blur: the direction of the band in focus"
 msgid "Angle"
 msgstr "Nurk"
+
+msgctxt "effect"
+msgid "Distance"
+msgstr "Vahemaa"
 
 msgctxt "effect"
 msgid "Light"
@@ -689,6 +769,10 @@ msgstr "Mustrid"
 msgctxt "@option:check snap the stroke to the image's guides (assistants)"
 msgid "Snap to guides"
 msgstr "Tõmme tõmbejoontele"
+
+msgctxt "@info:tooltip the measure tool's value"
+msgid "Angle"
+msgstr "Nurk"
 
 msgctxt "@title:window"
 msgid "Skissa - Edit Text"

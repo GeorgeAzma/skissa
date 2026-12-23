@@ -38,6 +38,10 @@ msgstr "Özkaynak veri tabanı şeması değişti. Skissa veri tabanınızı yed
 msgid "Skissa is running for the first time. Initialization will take some time."
 msgstr "Skissa ilk kez çalıştırılıyor. İlklendirme biraz zaman alacak."
 
+msgctxt "the tag holding every resource"
+msgid "All"
+msgstr "Tümü"
+
 msgctxt "@title:window"
 msgid "Skissa: Fatal error"
 msgstr "Skissa: Onulmaz Hata"
@@ -71,6 +75,22 @@ msgstr "Skissa’yı tam ekran kipinde başlat"
 
 msgid "A location that overrides the configured location for Skissa's resources"
 msgstr "Skissa’nın özkaynakları için yapılandırılan konumu geçersiz kılan bir konum"
+
+msgctxt "a kind of brush"
+msgid "Basic"
+msgstr "Temel"
+
+msgctxt "a kind of brush"
+msgid "Texture"
+msgstr "Doku"
+
+msgctxt "a kind of brush: glow, sparkles, dodge and burn"
+msgid "Light"
+msgstr "Işık"
+
+msgctxt "a kind of brush"
+msgid "Pixel"
+msgstr "Piksel"
 
 msgctxt "@item:layer name: flat colors under line art"
 msgid "Colors"
@@ -144,6 +164,14 @@ msgctxt "gradient map: the color of the chosen stop"
 msgid "Color"
 msgstr "Renk"
 
+msgctxt "distance effect look: a line inside the paint's edge"
+msgid "Inline"
+msgstr "Satır içi"
+
+msgctxt "distance effect: the color of the chosen stop"
+msgid "Color"
+msgstr "Renk"
+
 msgid "Permission denied. Skissa is not allowed to read or write to the file."
 msgstr "İzin reddedildi. Skissa’nın dosyayı okumasına veya yazmasına izin verilmiyor."
 
@@ -167,6 +195,10 @@ msgstr "Görsele, Skissa’nın içinde görselleri düzenleyemediği bir profil
 msgctxt "canvas renderer"
 msgid "Auto"
 msgstr "Kendiliğinden"
+
+msgctxt "canvas renderer: no acceleration"
+msgid "Basic"
+msgstr "Temel"
 
 msgctxt "cursor"
 msgid "None"
@@ -192,13 +224,17 @@ msgctxt "zoom"
 msgid "%1%"
 msgstr "%​%1"
 
-msgctxt "canvas scaling"
-msgid "Bilinear"
-msgstr "İki yönlü"
-
 msgctxt "setting"
 msgid "Pressure"
 msgstr "Basınç"
+
+msgctxt "tablet area"
+msgid "Custom"
+msgstr "Özel"
+
+msgctxt "tablet area"
+msgid "Height"
+msgstr "Yükseklik"
 
 msgctxt "touch painting"
 msgid "Auto"
@@ -232,26 +268,6 @@ msgctxt "a setting's value: not set"
 msgid "Default"
 msgstr "Öntanımlı"
 
-msgctxt "symmetry mode"
-msgid "Mirror"
-msgstr "Yansıt"
-
-msgctxt "symmetry mode"
-msgid "Radial"
-msgstr "Radyal"
-
-msgctxt "mirror axis"
-msgid "Down"
-msgstr "Aşağı"
-
-msgctxt "tile spacing of 0"
-msgid "None"
-msgstr "Yok"
-
-msgctxt "tile spacing"
-msgid "Down"
-msgstr "Aşağı"
-
 msgctxt "brush part: a second tip that cuts into the first"
 msgid "Mask"
 msgstr "Maske"
@@ -268,6 +284,10 @@ msgctxt "brush part: how the line is laid down (smoothing, shapes)"
 msgid "Stroke"
 msgstr "Vuruş"
 
+msgctxt "@action save the brush over itself"
+msgid "Save"
+msgstr "Kaydet"
+
 msgctxt "@action:button add a brush setting"
 msgid "Add"
 msgstr "Ekle"
@@ -276,13 +296,21 @@ msgctxt "picker group of what is in no other"
 msgid "Other"
 msgstr "Diğer"
 
-msgctxt "@action:button save the brush over itself"
-msgid "Save"
-msgstr "Kaydet"
+msgctxt "@info:tooltip"
+msgid "Grid"
+msgstr "Izgara"
 
 msgctxt "zoom level, %1 is the percentage"
 msgid "%1%"
 msgstr "%​%1"
+
+msgctxt "the canvas's height"
+msgid "Height"
+msgstr "Yükseklik"
+
+msgctxt "@info:tooltip the current color's opacity"
+msgid "Opacity"
+msgstr "Matlık"
 
 msgctxt "@title:window"
 msgid "Color"
@@ -292,9 +320,13 @@ msgctxt "@item:inmenu color picker: HSV square"
 msgid "Square"
 msgstr "Kare"
 
-msgctxt "a group of settings"
-msgid "Settings"
-msgstr "Ayarlar"
+msgctxt "@info:tooltip"
+msgid "Gradients"
+msgstr "Gradyanlar"
+
+msgctxt "@item:inmenu color picker, the opacity strip"
+msgid "Opacity"
+msgstr "Matlık"
 
 msgctxt "@info:tooltip"
 msgid "Preview"
@@ -337,12 +369,72 @@ msgid "Workspaces"
 msgstr "Çalışma alanları"
 
 msgctxt "@title find results"
-msgid "All"
-msgstr "Tümü"
+msgid "Patterns"
+msgstr "Desenler"
+
+msgctxt "@title find results"
+msgid "Gradients"
+msgstr "Gradyanlar"
 
 msgctxt "find result detail: a button of the window, outside the panels"
 msgid "Window"
 msgstr "Pencere"
+
+msgctxt "a brush's size"
+msgid "Size"
+msgstr "Boyut"
+
+msgctxt "the size of the grid's squares"
+msgid "Size"
+msgstr "Boyut"
+
+msgctxt "how steep the lines of an isometric grid are"
+msgid "Angle"
+msgstr "Açı"
+
+msgctxt "a grid of squares"
+msgid "Square"
+msgstr "Kare"
+
+msgctxt "@action:button close the image"
+msgid "Close"
+msgstr "Kapat"
+
+msgctxt "@action:button a new image"
+msgid "New"
+msgstr "Yeni"
+
+msgctxt "@action:button open an image"
+msgid "Open"
+msgstr "Aç"
+
+msgctxt "an image's height"
+msgid "Height"
+msgstr "Yükseklik"
+
+msgctxt "@action:button scale the image"
+msgid "Scale"
+msgstr "Ölçekle"
+
+msgctxt "an effect Krita doesn't have becomes"
+msgid "none"
+msgstr "yok"
+
+msgctxt "layer style"
+msgid "Size"
+msgstr "Boyut"
+
+msgctxt "layer style, how far a shadow falls"
+msgid "Distance"
+msgstr "Uzaklık"
+
+msgctxt "layer style, where the light comes from"
+msgid "Angle"
+msgstr "Açı"
+
+msgctxt "layer style"
+msgid "Opacity"
+msgstr "Matlık"
 
 msgctxt "@info:tooltip"
 msgid "Opacity"
@@ -360,9 +452,29 @@ msgctxt "the elliptical selection tool, short"
 msgid "Ellipse"
 msgstr "Elips"
 
+msgctxt "the fill tool, short"
+msgid "Fill"
+msgstr "Doldur"
+
 msgctxt "the bezier curve selection tool, short"
 msgid "Curve"
 msgstr "Eğri"
+
+msgctxt "@action transform mode"
+msgid "Perspective"
+msgstr "Perspektif"
+
+msgctxt "@action transform mode"
+msgid "Warp"
+msgstr "Çarpıt"
+
+msgctxt "@action transform mode"
+msgid "Cage"
+msgstr "Kafes"
+
+msgctxt "@action transform mode"
+msgid "Mesh"
+msgstr "Kafes"
 
 msgctxt "pen input"
 msgid "Pressure"
@@ -388,23 +500,7 @@ msgctxt "pen input"
 msgid "Perspective"
 msgstr "Perspektif"
 
-msgctxt "@label:textbox"
-msgid "Name"
-msgstr "Ad"
-
-msgctxt "@info an empty slot of a ring"
-msgid "Add"
-msgstr "Ekle"
-
-msgctxt "settings section"
-msgid "Color"
-msgstr "Renk"
-
-msgctxt "settings section"
-msgid "Speed"
-msgstr "Hız"
-
-msgctxt "@action:inmenu a theme"
+msgctxt "@info:tooltip"
 msgid "Reset"
 msgstr "Sıfırla"
 
@@ -423,6 +519,14 @@ msgstr "Matlık"
 msgctxt "around the image"
 msgid "Color"
 msgstr "Renk"
+
+msgctxt "around the image: the color the glow lights"
+msgid "Background"
+msgstr "Arka Plan"
+
+msgctxt "how large the interface is"
+msgid "Size"
+msgstr "Boyut"
 
 msgctxt "interface font"
 msgid "Size"
@@ -465,6 +569,10 @@ msgid "Animation"
 msgstr "Canlandırma"
 
 msgctxt "settings card"
+msgid "Colors"
+msgstr "Renkler"
+
+msgctxt "settings card"
 msgid "Author"
 msgstr "Çizer"
 
@@ -473,28 +581,16 @@ msgid "None"
 msgstr "Yok"
 
 msgctxt "settings card"
-msgid "Display"
-msgstr "Görüntü"
+msgid "Speed"
+msgstr "Hız"
 
 msgctxt "proofing"
 msgid "White"
 msgstr "Beyaz"
 
-msgctxt "instant preview"
-msgid "Transform"
-msgstr "Dönüştür"
-
-msgctxt "instant preview"
-msgid "Move"
-msgstr "Taşı"
-
 msgctxt "@action:inmenu"
 msgid "Reset"
 msgstr "Sıfırla"
-
-msgctxt "@action:button"
-msgid "Import"
-msgstr "İçe Aktar"
 
 msgctxt "@action:button undo the changes made since Settings opened"
 msgid "Undo"
@@ -516,10 +612,6 @@ msgctxt "@info:tooltip a new image's paper"
 msgid "Clear"
 msgstr "Temizle"
 
-msgctxt "@action:button open an image"
-msgid "Open"
-msgstr "Aç"
-
 msgctxt "a new image's size"
 msgid "Square"
 msgstr "Kare"
@@ -531,6 +623,98 @@ msgstr "Pano"
 msgctxt "a new image: of a size of your own"
 msgid "Custom"
 msgstr "Özel"
+
+msgctxt "an undo step"
+msgid "Stroke"
+msgstr "Vuruş"
+
+msgctxt "an undo step"
+msgid "Fill"
+msgstr "Doldur"
+
+msgctxt "an undo step"
+msgid "Curve"
+msgstr "Eğri"
+
+msgctxt "an undo step"
+msgid "Opacity"
+msgstr "Matlık"
+
+msgctxt "an undo step"
+msgid "Resolution"
+msgstr "Çözünürlük"
+
+msgctxt "an undo step: a selection made larger"
+msgid "Grow"
+msgstr "Genişlet"
+
+msgctxt "an undo step"
+msgid "Move"
+msgstr "Taşı"
+
+msgctxt "an undo step"
+msgid "Rectangle"
+msgstr "Dikdörtgen"
+
+msgctxt "an undo step"
+msgid "Ellipse"
+msgstr "Elips"
+
+msgctxt "an undo step: a selection's edge made soft"
+msgid "Soft"
+msgstr "Yumuşak"
+
+msgctxt "an undo step"
+msgid "Deselect"
+msgstr "Seçimi Kaldır"
+
+msgctxt "an undo step"
+msgid "Shear"
+msgstr "Kaydır"
+
+msgctxt "an undo step"
+msgid "Background color"
+msgstr "Arka plan rengi"
+
+msgctxt "an undo step"
+msgid "Resize"
+msgstr "Yeniden Boyutlandır"
+
+msgctxt "an undo step"
+msgid "Clear"
+msgstr "Temizle"
+
+msgctxt "an undo step"
+msgid "Transform"
+msgstr "Dönüştür"
+
+msgctxt "an undo step"
+msgid "Type"
+msgstr "Tür"
+
+msgctxt "an undo step"
+msgid "Text"
+msgstr "Metin"
+
+msgctxt "symmetry mode"
+msgid "Mirror"
+msgstr "Yansıt"
+
+msgctxt "symmetry mode"
+msgid "Radial"
+msgstr "Radyal"
+
+msgctxt "mirror axis"
+msgid "Down"
+msgstr "Aşağı"
+
+msgctxt "tile spacing of 0"
+msgid "None"
+msgstr "Yok"
+
+msgctxt "tile spacing"
+msgid "Down"
+msgstr "Aşağı"
 
 msgctxt "@info:tooltip tool slot"
 msgid "Transform"
@@ -551,6 +735,18 @@ msgstr "Kılavuzlar"
 msgctxt "@info:tooltip transform mode"
 msgid "Move"
 msgstr "Taşı"
+
+msgctxt "transform: resample as crisp pixels, for pixel art"
+msgid "Pixel"
+msgstr "Piksel"
+
+msgctxt "@info:tooltip Push mode: swell the picture out from the brush"
+msgid "Grow"
+msgstr "Genişlet"
+
+msgctxt "@info:tooltip Push's brush size"
+msgid "Size"
+msgstr "Boyut"
 
 msgctxt "@info:tooltip a crop of any shape"
 msgid "Free"
@@ -607,6 +803,30 @@ msgstr "Doldur"
 msgctxt "@info:tooltip lines drawn are pulled onto the image's guides"
 msgid "Snap to guides"
 msgstr "Kılavuzlara tuttur"
+
+msgctxt "fill: its options as they first were"
+msgid "Reset"
+msgstr "Sıfırla"
+
+msgctxt "@info:tooltip a fill's color"
+msgid "Background color"
+msgstr "Arka plan rengi"
+
+msgctxt "@info:tooltip what a fill fills with"
+msgid "Pattern"
+msgstr "Desen"
+
+msgctxt "@info:tooltip the text's size"
+msgid "Size"
+msgstr "Boyut"
+
+msgctxt "@info:tooltip the pattern a fill paints with"
+msgid "Pattern"
+msgstr "Desen"
+
+msgctxt "enclose and fill: its options as they first were"
+msgid "Reset"
+msgstr "Sıfırla"
 
 msgctxt "@action:button"
 msgid "Close"
@@ -720,6 +940,26 @@ msgstr "Dönüştür"
 msgid "New AppImage was downloaded to %1. To complete the update, close Skissa and run the new AppImage."
 msgstr "Yeni AppImage, %1 konumuna indirildi. Güncellemeyi tamamlamak için Skissa’yı kapatın ve yeni AppImage’i çalıştırın."
 
+msgctxt "blend mode group: modes that darken the dark and lighten the light"
+msgid "Contrast"
+msgstr "Karşıtlık"
+
+msgctxt "blend mode group: modes that change color or mix paint"
+msgid "Color"
+msgstr "Renk"
+
+msgctxt "blend mode group: modes that show how two pictures differ"
+msgid "Difference"
+msgstr "Fark"
+
+msgctxt "blend mode group: the rest, mostly odd math"
+msgid "Other"
+msgstr "Diğer"
+
+msgctxt "@option:check blend modes worked out in linear light"
+msgid "Linear"
+msgstr "Doğrusal"
+
 msgctxt "curve preset"
 msgid "Linear"
 msgstr "Doğrusal"
@@ -766,17 +1006,17 @@ msgstr "Kilitle"
 msgid "Dropped frames are not available in this Skissa instance"
 msgstr "Silinen kareler, bu Skissa örneğinde kullanılabilir değil"
 
-msgctxt "@action:inmenu select layers"
-msgid "All"
-msgstr "Tümü"
+msgctxt "@title:menu playback speed"
+msgid "Speed"
+msgstr "Hız"
 
-msgctxt "@action:inmenu select layers"
-msgid "Visible"
-msgstr "Görünür"
+msgctxt "@action:inmenu playback speed"
+msgid "%1%"
+msgstr "%​%1"
 
-msgctxt "@title:menu other kinds of layer"
-msgid "New"
-msgstr "Yeni"
+msgctxt "@info:tooltip"
+msgid "Lock"
+msgstr "Kilitle"
 
 msgctxt "@action:inmenu"
 msgid "Paint Layer"
@@ -802,37 +1042,13 @@ msgctxt "@action:inmenu"
 msgid "Transform Mask"
 msgstr "Dönüşüm Maskesi"
 
-msgctxt "@action:inmenu"
+msgctxt "@info:tooltip a layer's command"
 msgid "Copy"
 msgstr "Kopyala"
 
-msgctxt "@action:inmenu"
-msgid "Cut"
-msgstr "Kes"
-
-msgctxt "@title:menu layer style"
-msgid "Style"
-msgstr "Biçem"
-
-msgctxt "@action:inmenu layer style"
-msgid "Copy"
-msgstr "Kopyala"
-
-msgctxt "@action:inmenu"
-msgid "Alpha into Mask"
-msgstr "Alfayı Maskelere"
-
-msgctxt "@action:inmenu"
-msgid "Write as Alpha"
-msgstr "Alfa Olarak Yaz"
-
-msgctxt "@action:inmenu"
-msgid "Flatten Image"
-msgstr "Görseli Düzleştir"
-
-msgctxt "@action:inmenu"
-msgid "Pin to Timeline"
-msgstr "Zaman Akışına Sabitle"
+msgctxt "@action:button new layers, in a layer's card"
+msgid "New"
+msgstr "Yeni"
 
 msgctxt "a layer's eye when the layer shows"
 msgid "Visible"
@@ -841,6 +1057,14 @@ msgstr "Görünür"
 msgctxt "@info:tooltip a layer's opacity"
 msgid "Opacity"
 msgstr "Matlık"
+
+msgctxt "@action:button a new palette"
+msgid "New"
+msgstr "Yeni"
+
+msgctxt "@action:button a palette from a file"
+msgid "Import"
+msgstr "İçe Aktar"
 
 msgctxt "@info:tooltip"
 msgid "Undo"
@@ -855,10 +1079,6 @@ msgid "Palettes"
 msgstr "Paletler"
 
 msgctxt "@info:tooltip"
-msgid "Lock"
-msgstr "Kilitle"
-
-msgctxt "@info:tooltip"
 msgid "Save"
 msgstr "Kaydet"
 
@@ -866,13 +1086,9 @@ msgctxt "@info:tooltip"
 msgid "Add to palette"
 msgstr "Palete ekle"
 
-msgctxt "Save the time-lapse video"
-msgid "Save"
-msgstr "Kaydet"
-
-msgctxt "frames at half the image's size"
-msgid "Half"
-msgstr "Yarım"
+msgctxt "@info:tooltip add a reference picture"
+msgid "Add"
+msgstr "Ekle"
 
 msgctxt "settings page"
 msgid "Wide Gamut Selector"
@@ -913,9 +1129,9 @@ msgctxt "color effect axis"
 msgid "Hue"
 msgstr "Ton"
 
-msgctxt "color effect preset"
-msgid "Original"
-msgstr "Özgün"
+msgctxt "color channel: opacity"
+msgid "Alpha"
+msgstr "Alfa"
 
 msgctxt "color effect preset"
 msgid "Auto"
@@ -1037,10 +1253,6 @@ msgctxt "drawing effect setting: how many lines of equal lightness"
 msgid "Levels"
 msgstr "Düzeyler"
 
-msgctxt "shape effect look: nothing added"
-msgid "None"
-msgstr "Yok"
-
 msgctxt "shape effect: the outline's color"
 msgid "Color"
 msgstr "Renk"
@@ -1077,17 +1289,13 @@ msgctxt "shape effect: how much the shape grows, or shrinks below 0"
 msgid "Grow"
 msgstr "Genişlet"
 
-msgctxt "shape effect part"
-msgid "Grow"
-msgstr "Genişlet"
-
 msgctxt "shape effect: the bevel across the edge"
 msgid "Emboss"
 msgstr "Kabart"
 
-msgctxt "light effect look: nothing added"
-msgid "None"
-msgstr "Yok"
+msgctxt "shape effect part"
+msgid "Grow"
+msgstr "Genişlet"
 
 msgctxt "light effect: how far the glow reaches"
 msgid "Size"
@@ -1128,6 +1336,10 @@ msgstr "Boyut"
 msgctxt "lens blur: the direction of the band in focus"
 msgid "Angle"
 msgstr "Açı"
+
+msgctxt "effect"
+msgid "Distance"
+msgstr "Uzaklık"
 
 msgctxt "effect"
 msgid "Light"
@@ -1215,6 +1427,10 @@ msgctxt "@option:check snap the stroke to the image's guides (assistants)"
 msgid "Snap to guides"
 msgstr "Kılavuzlara tuttur"
 
+msgctxt "@info:tooltip the measure tool's value"
+msgid "Angle"
+msgstr "Açı"
+
 msgctxt "@title:window"
 msgid "Skissa - Edit Text"
 msgstr "Skissa — Metni Düzenle"
@@ -1225,4 +1441,8 @@ msgstr "Skissa GNU Bilimsel Kitaplığı desteği olmadan derlendiğinden seçim
 msgctxt "(qtundo-format)"
 msgid "Fill"
 msgstr "Doldur"
+
+msgctxt "(qtundo-format)"
+msgid "Pattern"
+msgstr "Desen"
 

@@ -8,6 +8,10 @@ msgctxt "resampling filter for pixel art"
 msgid "Pixel"
 msgstr "Piksel"
 
+msgctxt "a kind of brush"
+msgid "Pixel"
+msgstr "Piksel"
+
 msgctxt "color drop gap: sized from the lines"
 msgid "Auto"
 msgstr "Auto"
@@ -44,17 +48,25 @@ msgctxt "a setting's value: not set"
 msgid "Default"
 msgstr "Standard"
 
-msgctxt "tile spacing of 0"
-msgid "None"
-msgstr "Ingen"
-
 msgctxt "brush part"
 msgid "Filter"
 msgstr "Filter"
 
-msgctxt "@label:textbox"
-msgid "Name"
-msgstr "Navn"
+msgctxt "@info:tooltip"
+msgid "Grid"
+msgstr "Rutenett"
+
+msgctxt "@item:inmenu color picker, the gradient strip"
+msgid "Gradient"
+msgstr "Overgang"
+
+msgctxt "a layer's name"
+msgid "Gradient"
+msgstr "Overgang"
+
+msgctxt "settings section"
+msgid "Help"
+msgstr "Hjelp"
 
 msgctxt "settings card"
 msgid "Undo"
@@ -72,9 +84,9 @@ msgctxt "proofing"
 msgid "White"
 msgstr "Hvit"
 
-msgctxt "instant preview"
-msgid "Move"
-msgstr "Flytt"
+msgctxt "settings card"
+msgid "Help"
+msgstr "Hjelp"
 
 msgctxt "@action:button undo the changes made since Settings opened"
 msgid "Undo"
@@ -88,13 +100,41 @@ msgctxt "@info:tooltip a new image's paper"
 msgid "Clear"
 msgstr "Tøm"
 
+msgctxt "an undo step"
+msgid "Resolution"
+msgstr "Oppløsning"
+
+msgctxt "an undo step"
+msgid "Move"
+msgstr "Flytt"
+
+msgctxt "an undo step"
+msgid "Shear"
+msgstr "Skjær"
+
+msgctxt "an undo step"
+msgid "Clear"
+msgstr "Tøm"
+
+msgctxt "tile spacing of 0"
+msgid "None"
+msgstr "Ingen"
+
 msgctxt "@info:tooltip transform mode"
 msgid "Move"
 msgstr "Flytt"
 
+msgctxt "transform: resample as crisp pixels, for pixel art"
+msgid "Pixel"
+msgstr "Piksel"
+
 msgctxt "perspective guide: a grid on a plane"
 msgid "Grid"
 msgstr "Rutenett"
+
+msgctxt "@info:tooltip what a fill fills with"
+msgid "Gradient"
+msgstr "Overgang"
 
 msgctxt "shortcut set"
 msgid "Krita"
@@ -147,14 +187,6 @@ msgstr "Ingen"
 msgctxt "drawing effect: ink alone, see-through between"
 msgid "Clear"
 msgstr "Tøm"
-
-msgctxt "shape effect look: nothing added"
-msgid "None"
-msgstr "Ingen"
-
-msgctxt "light effect look: nothing added"
-msgid "None"
-msgstr "Ingen"
 
 msgctxt "picture brush tip adjustment"
 msgid "Brightness"

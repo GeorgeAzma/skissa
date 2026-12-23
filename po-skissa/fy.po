@@ -4,6 +4,10 @@ msgctxt "@item:inmenu color picker: HSV square"
 msgid "Square"
 msgstr "Fjouwerkant"
 
+msgctxt "a grid of squares"
+msgid "Square"
+msgstr "Fjouwerkant"
+
 msgctxt "a new image's size"
 msgid "Square"
 msgstr "Fjouwerkant"

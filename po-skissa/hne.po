@@ -12,11 +12,11 @@ msgctxt "color sampler preview"
 msgid "None"
 msgstr "कुछ नइ"
 
-msgctxt "tile spacing of 0"
-msgid "None"
-msgstr "कुछ नइ"
-
 msgctxt "@item:inmenu color picker: HSV square"
+msgid "Square"
+msgstr "वर्ग"
+
+msgctxt "a grid of squares"
 msgid "Square"
 msgstr "वर्ग"
 
@@ -27,6 +27,10 @@ msgstr "कुछ नइ"
 msgctxt "a new image's size"
 msgid "Square"
 msgstr "वर्ग"
+
+msgctxt "tile spacing of 0"
+msgid "None"
+msgstr "कुछ नइ"
 
 msgctxt "@info:tooltip a crop's shape"
 msgid "Square"
@@ -45,14 +49,6 @@ msgid "None"
 msgstr "कुछ नइ"
 
 msgctxt "no dithering"
-msgid "None"
-msgstr "कुछ नइ"
-
-msgctxt "shape effect look: nothing added"
-msgid "None"
-msgstr "कुछ नइ"
-
-msgctxt "light effect look: nothing added"
 msgid "None"
 msgstr "कुछ नइ"
 

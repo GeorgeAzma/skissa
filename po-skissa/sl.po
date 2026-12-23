@@ -26,6 +26,10 @@ msgstr "Shema zbirke podatkov virov se je spremenila. Skissa bo varnostno kopira
 msgid "Skissa is running for the first time. Initialization will take some time."
 msgstr "Program Skissa ste zagnali prvič. Inicializacija bo trajala malo dlje."
 
+msgctxt "the tag holding every resource"
+msgid "All"
+msgstr "Vse"
+
 msgctxt "@title:window"
 msgid "Skissa: Fatal error"
 msgstr "Skissa: usodna napaka"
@@ -47,6 +51,22 @@ msgstr "Ime postavitve okna, s katero se odpre Skissa"
 
 msgid "The name of the session to open Skissa with"
 msgstr "Ime seje, s katero se odpre Skissa"
+
+msgctxt "a kind of brush"
+msgid "Basic"
+msgstr "Osnovno"
+
+msgctxt "a kind of brush"
+msgid "Blend"
+msgstr "Zmešaj"
+
+msgctxt "a kind of brush"
+msgid "Texture"
+msgstr "Tekstura"
+
+msgctxt "a kind of brush"
+msgid "Pixel"
+msgstr "Slikovna točka"
 
 msgctxt "@item:layer name: flat colors under line art"
 msgid "Colors"
@@ -120,6 +140,14 @@ msgctxt "gradient map: the color of the chosen stop"
 msgid "Color"
 msgstr "Barva"
 
+msgctxt "distance effect look: a line inside the paint's edge"
+msgid "Inline"
+msgstr "Znotrajvrstično"
+
+msgctxt "distance effect: the color of the chosen stop"
+msgid "Color"
+msgstr "Barva"
+
 msgid "Permission denied. Skissa is not allowed to read or write to the file."
 msgstr "Dovoljenje zavrnjeno. Skissa ne sme brati ali pisati v datoteko."
 
@@ -144,6 +172,10 @@ msgctxt "canvas renderer"
 msgid "Auto"
 msgstr "Samodejno"
 
+msgctxt "canvas renderer: no acceleration"
+msgid "Basic"
+msgstr "Osnovno"
+
 msgctxt "brush outline"
 msgid "Circle"
 msgstr "Krog"
@@ -156,13 +188,17 @@ msgctxt "color sampler preview"
 msgid "Right"
 msgstr "Desno"
 
-msgctxt "canvas scaling"
-msgid "Bilinear"
-msgstr "Bilinearno"
-
 msgctxt "setting"
 msgid "Pressure"
 msgstr "Pritisk"
+
+msgctxt "tablet area"
+msgid "Custom"
+msgstr "Po meri"
+
+msgctxt "tablet area"
+msgid "Height"
+msgstr "Višina"
 
 msgctxt "touch painting"
 msgid "Auto"
@@ -196,22 +232,6 @@ msgctxt "a setting's value: not set"
 msgid "Default"
 msgstr "Privzeto"
 
-msgctxt "symmetry mode"
-msgid "Mirror"
-msgstr "Zrcali"
-
-msgctxt "symmetry mode"
-msgid "Radial"
-msgstr "Radialno"
-
-msgctxt "mirror axis"
-msgid "Down"
-msgstr "Navzdol"
-
-msgctxt "tile spacing"
-msgid "Down"
-msgstr "Navzdol"
-
 msgctxt "brush part: a second tip that cuts into the first"
 msgid "Mask"
 msgstr "Maska"
@@ -232,6 +252,10 @@ msgctxt "brush part: how the line is laid down (smoothing, shapes)"
 msgid "Stroke"
 msgstr "Poteza"
 
+msgctxt "@action save the brush over itself"
+msgid "Save"
+msgstr "Shrani"
+
 msgctxt "@action:button add a brush setting"
 msgid "Add"
 msgstr "Dodaj"
@@ -240,17 +264,33 @@ msgctxt "picker group of what is in no other"
 msgid "Other"
 msgstr "Drugo"
 
-msgctxt "@action:button save the brush over itself"
-msgid "Save"
-msgstr "Shrani"
+msgctxt "@info:tooltip"
+msgid "Grid"
+msgstr "Mreža"
+
+msgctxt "the canvas's height"
+msgid "Height"
+msgstr "Višina"
+
+msgctxt "@info:tooltip the current color's opacity"
+msgid "Opacity"
+msgstr "Prekrivnost"
 
 msgctxt "@title:window"
 msgid "Color"
 msgstr "Barva"
 
-msgctxt "a group of settings"
-msgid "Settings"
-msgstr "Nastavitve"
+msgctxt "@info:tooltip"
+msgid "Gradients"
+msgstr "Prelivi"
+
+msgctxt "@item:inmenu color picker, the gradient strip"
+msgid "Gradient"
+msgstr "Preliv"
+
+msgctxt "@item:inmenu color picker, the opacity strip"
+msgid "Opacity"
+msgstr "Prekrivnost"
 
 msgctxt "@info:tooltip"
 msgid "Preview"
@@ -293,12 +333,64 @@ msgid "Workspaces"
 msgstr "Delovne površine"
 
 msgctxt "@title find results"
-msgid "All"
-msgstr "Vse"
+msgid "Patterns"
+msgstr "Vzorci"
+
+msgctxt "@title find results"
+msgid "Gradients"
+msgstr "Prelivi"
 
 msgctxt "find result detail: a button of the window, outside the panels"
 msgid "Window"
 msgstr "Okno"
+
+msgctxt "a brush's size"
+msgid "Size"
+msgstr "Velikost"
+
+msgctxt "a layer's name"
+msgid "Gradient"
+msgstr "Preliv"
+
+msgctxt "the size of the grid's squares"
+msgid "Size"
+msgstr "Velikost"
+
+msgctxt "how steep the lines of an isometric grid are"
+msgid "Angle"
+msgstr "Kot"
+
+msgctxt "@action:button close the image"
+msgid "Close"
+msgstr "Zapri"
+
+msgctxt "@action:button open an image"
+msgid "Open"
+msgstr "Odpri"
+
+msgctxt "an image's height"
+msgid "Height"
+msgstr "Višina"
+
+msgctxt "an effect Krita doesn't have becomes"
+msgid "none"
+msgstr "brez"
+
+msgctxt "layer style"
+msgid "Size"
+msgstr "Velikost"
+
+msgctxt "layer style, how far a shadow falls"
+msgid "Distance"
+msgstr "Razdalja"
+
+msgctxt "layer style, where the light comes from"
+msgid "Angle"
+msgstr "Kot"
+
+msgctxt "layer style"
+msgid "Opacity"
+msgstr "Prekrivnost"
 
 msgctxt "@info:tooltip"
 msgid "Opacity"
@@ -319,6 +411,22 @@ msgstr "Elipsa"
 msgctxt "the bezier curve selection tool, short"
 msgid "Curve"
 msgstr "Krivulja"
+
+msgctxt "@action transform mode"
+msgid "Perspective"
+msgstr "Perspektiva"
+
+msgctxt "@action transform mode"
+msgid "Warp"
+msgstr "Ukrivi"
+
+msgctxt "@action transform mode"
+msgid "Cage"
+msgstr "Kletka"
+
+msgctxt "@action transform mode"
+msgid "Mesh"
+msgstr "Mreževina"
 
 msgctxt "pen input"
 msgid "Pressure"
@@ -344,23 +452,7 @@ msgctxt "pen input"
 msgid "Perspective"
 msgstr "Perspektiva"
 
-msgctxt "@label:textbox"
-msgid "Name"
-msgstr "Ime"
-
-msgctxt "@info an empty slot of a ring"
-msgid "Add"
-msgstr "Dodaj"
-
-msgctxt "settings section"
-msgid "Color"
-msgstr "Barva"
-
-msgctxt "settings section"
-msgid "Speed"
-msgstr "Hitrost"
-
-msgctxt "@action:inmenu a theme"
+msgctxt "@info:tooltip"
 msgid "Reset"
 msgstr "Ponastavi"
 
@@ -375,6 +467,14 @@ msgstr "Prekrivnost"
 msgctxt "around the image"
 msgid "Color"
 msgstr "Barva"
+
+msgctxt "around the image: the color the glow lights"
+msgid "Background"
+msgstr "Ozadje"
+
+msgctxt "how large the interface is"
+msgid "Size"
+msgstr "Velikost"
 
 msgctxt "interface font"
 msgid "Size"
@@ -417,6 +517,10 @@ msgid "Animation"
 msgstr "Animacija"
 
 msgctxt "settings card"
+msgid "Colors"
+msgstr "Barve"
+
+msgctxt "settings card"
 msgid "Author"
 msgstr "Avtor"
 
@@ -425,28 +529,16 @@ msgid "Authors"
 msgstr "Avtorji"
 
 msgctxt "settings card"
-msgid "Display"
-msgstr "Zaslon"
+msgid "Speed"
+msgstr "Hitrost"
 
 msgctxt "proofing"
 msgid "White"
 msgstr "Bela"
 
-msgctxt "instant preview"
-msgid "Transform"
-msgstr "Preoblikuj"
-
-msgctxt "instant preview"
-msgid "Move"
-msgstr "Premakni"
-
 msgctxt "@action:inmenu"
 msgid "Reset"
 msgstr "Ponastavi"
-
-msgctxt "@action:button"
-msgid "Import"
-msgstr "Uvozi"
 
 msgctxt "@action:button undo the changes made since Settings opened"
 msgid "Undo"
@@ -468,10 +560,6 @@ msgctxt "@info:tooltip a new image's paper"
 msgid "Clear"
 msgstr "Počisti"
 
-msgctxt "@action:button open an image"
-msgid "Open"
-msgstr "Odpri"
-
 msgctxt "a new image: from the image on the clipboard"
 msgid "Clipboard"
 msgstr "Odložišče"
@@ -479,6 +567,86 @@ msgstr "Odložišče"
 msgctxt "a new image: of a size of your own"
 msgid "Custom"
 msgstr "Po meri"
+
+msgctxt "an undo step"
+msgid "Stroke"
+msgstr "Poteza"
+
+msgctxt "an undo step"
+msgid "Curve"
+msgstr "Krivulja"
+
+msgctxt "an undo step"
+msgid "Opacity"
+msgstr "Prekrivnost"
+
+msgctxt "an undo step"
+msgid "Resolution"
+msgstr "Ločljivost"
+
+msgctxt "an undo step: a selection made larger"
+msgid "Grow"
+msgstr "Pusti rasti"
+
+msgctxt "an undo step"
+msgid "Move"
+msgstr "Premakni"
+
+msgctxt "an undo step"
+msgid "Rectangle"
+msgstr "Pravokotnik"
+
+msgctxt "an undo step"
+msgid "Ellipse"
+msgstr "Elipsa"
+
+msgctxt "an undo step: a selection's edge made soft"
+msgid "Soft"
+msgstr "Mehko"
+
+msgctxt "an undo step"
+msgid "Deselect"
+msgstr "Prekliči izbor"
+
+msgctxt "an undo step"
+msgid "Background color"
+msgstr "Barva ozadja"
+
+msgctxt "an undo step"
+msgid "Resize"
+msgstr "Spremeni velikost"
+
+msgctxt "an undo step"
+msgid "Clear"
+msgstr "Počisti"
+
+msgctxt "an undo step"
+msgid "Transform"
+msgstr "Preoblikuj"
+
+msgctxt "an undo step"
+msgid "Type"
+msgstr "Vrsta"
+
+msgctxt "an undo step"
+msgid "Text"
+msgstr "Besedilo"
+
+msgctxt "symmetry mode"
+msgid "Mirror"
+msgstr "Zrcali"
+
+msgctxt "symmetry mode"
+msgid "Radial"
+msgstr "Radialno"
+
+msgctxt "mirror axis"
+msgid "Down"
+msgstr "Navzdol"
+
+msgctxt "tile spacing"
+msgid "Down"
+msgstr "Navzdol"
 
 msgctxt "@info:tooltip tool slot"
 msgid "Blend"
@@ -499,6 +667,18 @@ msgstr "Vodila"
 msgctxt "@info:tooltip transform mode"
 msgid "Move"
 msgstr "Premakni"
+
+msgctxt "transform: resample as crisp pixels, for pixel art"
+msgid "Pixel"
+msgstr "Slikovna točka"
+
+msgctxt "@info:tooltip Push mode: swell the picture out from the brush"
+msgid "Grow"
+msgstr "Pusti rasti"
+
+msgctxt "@info:tooltip Push's brush size"
+msgid "Size"
+msgstr "Velikost"
 
 msgctxt "@info:tooltip a crop of any shape"
 msgid "Free"
@@ -547,6 +727,34 @@ msgstr "Plast"
 msgctxt "@info:tooltip lines drawn are pulled onto the image's guides"
 msgid "Snap to guides"
 msgstr "Pripni na vodila"
+
+msgctxt "fill: its options as they first were"
+msgid "Reset"
+msgstr "Ponastavi"
+
+msgctxt "@info:tooltip a fill's color"
+msgid "Background color"
+msgstr "Barva ozadja"
+
+msgctxt "@info:tooltip what a fill fills with"
+msgid "Pattern"
+msgstr "Vzorec"
+
+msgctxt "@info:tooltip what a fill fills with"
+msgid "Gradient"
+msgstr "Preliv"
+
+msgctxt "@info:tooltip the text's size"
+msgid "Size"
+msgstr "Velikost"
+
+msgctxt "@info:tooltip the pattern a fill paints with"
+msgid "Pattern"
+msgstr "Vzorec"
+
+msgctxt "enclose and fill: its options as they first were"
+msgid "Reset"
+msgstr "Ponastavi"
 
 msgctxt "@action:button"
 msgid "Close"
@@ -647,6 +855,26 @@ msgctxt "@action:inmenu"
 msgid "Edit"
 msgstr "Uredi"
 
+msgctxt "blend mode group: modes that darken the dark and lighten the light"
+msgid "Contrast"
+msgstr "Kontrast"
+
+msgctxt "blend mode group: modes that change color or mix paint"
+msgid "Color"
+msgstr "Barva"
+
+msgctxt "blend mode group: modes that show how two pictures differ"
+msgid "Difference"
+msgstr "Razlika"
+
+msgctxt "blend mode group: the rest, mostly odd math"
+msgid "Other"
+msgstr "Drugo"
+
+msgctxt "@option:check blend modes worked out in linear light"
+msgid "Linear"
+msgstr "Linearno"
+
 msgctxt "curve preset"
 msgid "Linear"
 msgstr "Linearno"
@@ -689,13 +917,13 @@ msgstr "Zakleni"
 msgid "Dropped frames are not available in this Skissa instance"
 msgstr "Izpuščene sličice niso na voljo v tem primerku Skissa"
 
-msgctxt "@action:inmenu select layers"
-msgid "All"
-msgstr "Vse"
+msgctxt "@title:menu playback speed"
+msgid "Speed"
+msgstr "Hitrost"
 
-msgctxt "@action:inmenu select layers"
-msgid "Visible"
-msgstr "Vidno"
+msgctxt "@info:tooltip"
+msgid "Lock"
+msgstr "Zakleni"
 
 msgctxt "@action:inmenu"
 msgid "Paint Layer"
@@ -721,41 +949,9 @@ msgctxt "@action:inmenu"
 msgid "Colorize Mask"
 msgstr "Maska barvanja"
 
-msgctxt "@action:inmenu"
+msgctxt "@info:tooltip a layer's command"
 msgid "Copy"
 msgstr "Kopiraj"
-
-msgctxt "@action:inmenu"
-msgid "Cut"
-msgstr "Izreži"
-
-msgctxt "@title:menu layer style"
-msgid "Style"
-msgstr "Slog"
-
-msgctxt "@action:inmenu layer style"
-msgid "Copy"
-msgstr "Kopiraj"
-
-msgctxt "@action:inmenu"
-msgid "Alpha into Mask"
-msgstr "Alfa v masko"
-
-msgctxt "@action:inmenu"
-msgid "Write as Alpha"
-msgstr "Zapiši kot alfo"
-
-msgctxt "@action:inmenu"
-msgid "Flatten Layer"
-msgstr "Splošči plast"
-
-msgctxt "@action:inmenu"
-msgid "Flatten Image"
-msgstr "Splošči sliko"
-
-msgctxt "@action:inmenu"
-msgid "Pin to Timeline"
-msgstr "Pripni na časovnico"
 
 msgctxt "a layer's eye when the layer shows"
 msgid "Visible"
@@ -764,6 +960,10 @@ msgstr "Vidno"
 msgctxt "@info:tooltip a layer's opacity"
 msgid "Opacity"
 msgstr "Prekrivnost"
+
+msgctxt "@action:button a palette from a file"
+msgid "Import"
+msgstr "Uvozi"
 
 msgctxt "@info:tooltip"
 msgid "Undo"
@@ -782,10 +982,6 @@ msgid "Edit"
 msgstr "Uredi"
 
 msgctxt "@info:tooltip"
-msgid "Lock"
-msgstr "Zakleni"
-
-msgctxt "@info:tooltip"
 msgid "Save"
 msgstr "Shrani"
 
@@ -793,13 +989,9 @@ msgctxt "@info:tooltip"
 msgid "Add to palette"
 msgstr "Dodaj k paleti"
 
-msgctxt "Save the time-lapse video"
-msgid "Save"
-msgstr "Shrani"
-
-msgctxt "frames at half the image's size"
-msgid "Half"
-msgstr "Polovično"
+msgctxt "@info:tooltip add a reference picture"
+msgid "Add"
+msgstr "Dodaj"
 
 msgctxt "settings page"
 msgid "Wide Gamut Selector"
@@ -824,9 +1016,9 @@ msgctxt "effect"
 msgid "Color"
 msgstr "Barva"
 
-msgctxt "color effect preset"
-msgid "Original"
-msgstr "Izvirnik"
+msgctxt "color channel: opacity"
+msgid "Alpha"
+msgstr "Alfa"
 
 msgctxt "color effect preset"
 msgid "Auto"
@@ -968,13 +1160,13 @@ msgctxt "shape effect: how much the shape grows, or shrinks below 0"
 msgid "Grow"
 msgstr "Pusti rasti"
 
-msgctxt "shape effect part"
-msgid "Grow"
-msgstr "Pusti rasti"
-
 msgctxt "shape effect: the bevel across the edge"
 msgid "Emboss"
 msgstr "Izboči"
+
+msgctxt "shape effect part"
+msgid "Grow"
+msgstr "Pusti rasti"
 
 msgctxt "light effect: how far the glow reaches"
 msgid "Size"
@@ -1015,6 +1207,10 @@ msgstr "Velikost"
 msgctxt "lens blur: the direction of the band in focus"
 msgid "Angle"
 msgstr "Kot"
+
+msgctxt "effect"
+msgid "Distance"
+msgstr "Razdalja"
 
 msgctxt "effect setting"
 msgid "Size"
@@ -1083,10 +1279,18 @@ msgctxt "@option:check snap the stroke to the image's guides (assistants)"
 msgid "Snap to guides"
 msgstr "Pripni na vodila"
 
+msgctxt "@info:tooltip the measure tool's value"
+msgid "Angle"
+msgstr "Kot"
+
 msgctxt "@title:window"
 msgid "Skissa - Edit Text"
 msgstr "Skissa - urejanje besedila"
 
 msgid "Skissa was built without the support of GNU Scientific Library, so you cannot scale the selection with handles. Please compile Skissa with GNU Scientific Library support, or use options widget for editing scale values manually."
 msgstr "Žal je bila Skissa zgrajena brez podpore knjižnice GNU Scientific Library, tako da ne morete spremeniti merila izbora z ročicami. Krito prevedite s podporo za knjižnico GNU Scientific Library ali pa uporabite možnosti gradnika za urejanje vrednosti spremembe merila ročno."
+
+msgctxt "(qtundo-format)"
+msgid "Pattern"
+msgstr "Vzorec"
 

@@ -30,6 +30,10 @@ msgstr "新版 Skissa 升级了数据库结构。Skissa 将备份之前的数据
 msgid "Skissa is running for the first time. Initialization will take some time."
 msgstr "这是 Skissa 的首次运行。程序的初始化需要一些时间。"
 
+msgctxt "the tag holding every resource"
+msgid "All"
+msgstr "全部"
+
 msgctxt "@title:window"
 msgid "Skissa: Fatal error"
 msgstr "Skissa：发生严重错误"
@@ -63,6 +67,14 @@ msgstr "以全屏模式启动 Skissa"
 
 msgid "A location that overrides the configured location for Skissa's resources"
 msgstr "用于覆盖已配置的 Skissa 资源位置的位置"
+
+msgctxt "a kind of brush"
+msgid "Blend"
+msgstr "混合"
+
+msgctxt "a kind of brush"
+msgid "Texture"
+msgstr "纹理"
 
 msgctxt "@item:layer name: flat colors under line art"
 msgid "Colors"
@@ -128,13 +140,17 @@ msgctxt "zoom"
 msgid "%1%"
 msgstr "%1%"
 
-msgctxt "canvas scaling"
-msgid "Bilinear"
-msgstr "双线性"
-
 msgctxt "setting"
 msgid "Pressure"
 msgstr "压力"
+
+msgctxt "tablet area"
+msgid "Custom"
+msgstr "自定义"
+
+msgctxt "tablet area"
+msgid "Height"
+msgstr "高度"
 
 msgctxt "rendering intent"
 msgid "Perceptual"
@@ -164,13 +180,29 @@ msgctxt "picker group of what is in no other"
 msgid "Other"
 msgstr "其他"
 
+msgctxt "@info:tooltip"
+msgid "Grid"
+msgstr "网格"
+
 msgctxt "zoom level, %1 is the percentage"
 msgid "%1%"
 msgstr "%1%"
 
-msgctxt "a group of settings"
-msgid "Settings"
-msgstr "设置"
+msgctxt "the canvas's height"
+msgid "Height"
+msgstr "高度"
+
+msgctxt "@info:tooltip the current color's opacity"
+msgid "Opacity"
+msgstr "不透明度"
+
+msgctxt "@info:tooltip"
+msgid "Gradients"
+msgstr "渐变"
+
+msgctxt "@item:inmenu color picker, the opacity strip"
+msgid "Opacity"
+msgstr "不透明度"
 
 msgctxt "@info:tooltip back to the effect's defaults"
 msgid "Reset"
@@ -205,12 +237,52 @@ msgid "Workspaces"
 msgstr "工作区"
 
 msgctxt "@title find results"
-msgid "All"
-msgstr "全部"
+msgid "Patterns"
+msgstr "图案"
+
+msgctxt "@title find results"
+msgid "Gradients"
+msgstr "渐变"
 
 msgctxt "find result detail: a button of the window, outside the panels"
 msgid "Window"
 msgstr "窗口"
+
+msgctxt "a brush's size"
+msgid "Size"
+msgstr "大小"
+
+msgctxt "the size of the grid's squares"
+msgid "Size"
+msgstr "大小"
+
+msgctxt "@action:button a new image"
+msgid "New"
+msgstr "新建"
+
+msgctxt "@action:button open an image"
+msgid "Open"
+msgstr "打开"
+
+msgctxt "an image's height"
+msgid "Height"
+msgstr "高度"
+
+msgctxt "@action:button scale the image"
+msgid "Scale"
+msgstr "缩放"
+
+msgctxt "layer style"
+msgid "Size"
+msgstr "大小"
+
+msgctxt "layer style, how far a shadow falls"
+msgid "Distance"
+msgstr "距离"
+
+msgctxt "layer style"
+msgid "Opacity"
+msgstr "不透明度"
 
 msgctxt "@info:tooltip"
 msgid "Opacity"
@@ -224,9 +296,25 @@ msgctxt "the rectangular selection tool, short"
 msgid "Rectangle"
 msgstr "矩形"
 
+msgctxt "the fill tool, short"
+msgid "Fill"
+msgstr "填充"
+
 msgctxt "the bezier curve selection tool, short"
 msgid "Curve"
 msgstr "曲线"
+
+msgctxt "@action transform mode"
+msgid "Warp"
+msgstr "操控变形 - 网格"
+
+msgctxt "@action transform mode"
+msgid "Cage"
+msgstr "操控变形 - 外框"
+
+msgctxt "@action transform mode"
+msgid "Mesh"
+msgstr "曲线网格变形"
 
 msgctxt "pen input"
 msgid "Pressure"
@@ -240,19 +328,7 @@ msgctxt "pen input"
 msgid "Distance"
 msgstr "距离"
 
-msgctxt "@label:textbox"
-msgid "Name"
-msgstr "名称"
-
-msgctxt "@info an empty slot of a ring"
-msgid "Add"
-msgstr "添加"
-
-msgctxt "settings section"
-msgid "Speed"
-msgstr "速度"
-
-msgctxt "@action:inmenu a theme"
+msgctxt "@info:tooltip"
 msgid "Reset"
 msgstr "重置"
 
@@ -263,6 +339,10 @@ msgstr "模糊"
 msgctxt "glass"
 msgid "Opacity"
 msgstr "不透明度"
+
+msgctxt "how large the interface is"
+msgid "Size"
+msgstr "大小"
 
 msgctxt "interface font"
 msgid "Size"
@@ -288,33 +368,25 @@ msgctxt "a layer's name, in an example"
 msgid "Layer"
 msgstr "图层"
 
+msgctxt "settings card"
+msgid "Colors"
+msgstr "颜色"
+
 msgctxt "@title:window"
 msgid "Authors"
 msgstr "作者"
 
 msgctxt "settings card"
-msgid "Display"
-msgstr "显示"
+msgid "Speed"
+msgstr "速度"
 
 msgctxt "proofing"
 msgid "White"
 msgstr "白点"
 
-msgctxt "instant preview"
-msgid "Transform"
-msgstr "变形"
-
-msgctxt "instant preview"
-msgid "Move"
-msgstr "移动"
-
 msgctxt "@action:inmenu"
 msgid "Reset"
 msgstr "重置"
-
-msgctxt "@action:button"
-msgid "Import"
-msgstr "导入"
 
 msgctxt "@action:button undo the changes made since Settings opened"
 msgid "Undo"
@@ -332,13 +404,69 @@ msgctxt "@info:tooltip a new image's paper"
 msgid "Clear"
 msgstr "清除"
 
-msgctxt "@action:button open an image"
-msgid "Open"
-msgstr "打开"
-
 msgctxt "a new image: of a size of your own"
 msgid "Custom"
 msgstr "自定义"
+
+msgctxt "an undo step"
+msgid "Fill"
+msgstr "填充"
+
+msgctxt "an undo step"
+msgid "Select"
+msgstr "选择"
+
+msgctxt "an undo step"
+msgid "Curve"
+msgstr "曲线"
+
+msgctxt "an undo step"
+msgid "Opacity"
+msgstr "不透明度"
+
+msgctxt "an undo step"
+msgid "Resolution"
+msgstr "分辨率"
+
+msgctxt "an undo step"
+msgid "Move"
+msgstr "移动"
+
+msgctxt "an undo step"
+msgid "Rectangle"
+msgstr "矩形"
+
+msgctxt "an undo step: a selection's edge made soft"
+msgid "Soft"
+msgstr "柔和"
+
+msgctxt "an undo step"
+msgid "Deselect"
+msgstr "取消选择"
+
+msgctxt "an undo step"
+msgid "Shear"
+msgstr "斜切"
+
+msgctxt "an undo step"
+msgid "Background color"
+msgstr "背景色"
+
+msgctxt "an undo step"
+msgid "Resize"
+msgstr "调整大小"
+
+msgctxt "an undo step"
+msgid "Clear"
+msgstr "清除"
+
+msgctxt "an undo step"
+msgid "Transform"
+msgstr "变形"
+
+msgctxt "an undo step"
+msgid "Type"
+msgstr "类型"
 
 msgctxt "@info:tooltip tool slot"
 msgid "Blend"
@@ -363,6 +491,10 @@ msgstr "参考线"
 msgctxt "@info:tooltip transform mode"
 msgid "Move"
 msgstr "移动"
+
+msgctxt "@info:tooltip Push's brush size"
+msgid "Size"
+msgstr "大小"
 
 msgctxt "@info:tooltip a crop of any shape"
 msgid "Free"
@@ -395,6 +527,26 @@ msgstr "填充"
 msgctxt "@info:tooltip lines drawn are pulled onto the image's guides"
 msgid "Snap to guides"
 msgstr "吸附到参考线"
+
+msgctxt "fill: its options as they first were"
+msgid "Reset"
+msgstr "重置"
+
+msgctxt "@info:tooltip a fill's color"
+msgid "Foreground color"
+msgstr "前景色"
+
+msgctxt "@info:tooltip a fill's color"
+msgid "Background color"
+msgstr "背景色"
+
+msgctxt "@info:tooltip the text's size"
+msgid "Size"
+msgstr "大小"
+
+msgctxt "enclose and fill: its options as they first were"
+msgid "Reset"
+msgstr "重置"
 
 msgctxt "a shape"
 msgid "Rectangle"
@@ -488,6 +640,14 @@ msgstr "编辑"
 msgid "New AppImage was downloaded to %1. To complete the update, close Skissa and run the new AppImage."
 msgstr "新版 AppImage 软件包已下载到 %1 。要完成更新，请关闭 Skissa 并运行该新版 AppImage 软件包。"
 
+msgctxt "blend mode group: modes that darken the dark and lighten the light"
+msgid "Contrast"
+msgstr "对比度"
+
+msgctxt "blend mode group: the rest, mostly odd math"
+msgid "Other"
+msgstr "其他"
+
 msgctxt "resampling choice: Krita's bicubic"
 msgid "Soft"
 msgstr "柔和"
@@ -518,21 +678,13 @@ msgstr "选中的文件名没有包含 Skissa 能解析的扩展名。\n请确�
 msgid "Dropped frames are not available in this Skissa instance"
 msgstr "跳帧在此 Skissa 实例中不可用。"
 
-msgctxt "@title:menu"
-msgid "Select"
-msgstr "选择"
+msgctxt "@title:menu playback speed"
+msgid "Speed"
+msgstr "速度"
 
-msgctxt "@action:inmenu select layers"
-msgid "All"
-msgstr "全部"
-
-msgctxt "@action:inmenu select layers"
-msgid "Visible"
-msgstr "可见"
-
-msgctxt "@title:menu other kinds of layer"
-msgid "New"
-msgstr "新建"
+msgctxt "@action:inmenu playback speed"
+msgid "%1%"
+msgstr "%1%"
 
 msgctxt "@action:inmenu"
 msgid "Paint Layer"
@@ -562,33 +714,13 @@ msgctxt "@action:inmenu"
 msgid "Transform Mask"
 msgstr "变形蒙版"
 
-msgctxt "@action:inmenu"
+msgctxt "@info:tooltip a layer's command"
 msgid "Copy"
 msgstr "复制"
 
-msgctxt "@action:inmenu"
-msgid "Cut"
-msgstr "剪切"
-
-msgctxt "@action:inmenu layer style"
-msgid "Copy"
-msgstr "复制"
-
-msgctxt "@action:inmenu"
-msgid "Alpha into Mask"
-msgstr "拆分透明度到蒙版"
-
-msgctxt "@action:inmenu"
-msgid "Write as Alpha"
-msgstr "作为透明度写入"
-
-msgctxt "@action:inmenu"
-msgid "Flatten Image"
-msgstr "合并整个图像"
-
-msgctxt "@action:inmenu"
-msgid "Pin to Timeline"
-msgstr "固定到动画时间轴"
+msgctxt "@action:button new layers, in a layer's card"
+msgid "New"
+msgstr "新建"
 
 msgctxt "a layer's eye when the layer shows"
 msgid "Visible"
@@ -597,6 +729,14 @@ msgstr "可见"
 msgctxt "@info:tooltip a layer's opacity"
 msgid "Opacity"
 msgstr "不透明度"
+
+msgctxt "@action:button a new palette"
+msgid "New"
+msgstr "新建"
+
+msgctxt "@action:button a palette from a file"
+msgid "Import"
+msgstr "导入"
 
 msgctxt "@info:tooltip"
 msgid "Undo"
@@ -618,9 +758,9 @@ msgctxt "@info:tooltip"
 msgid "Add to palette"
 msgstr "添加到色板"
 
-msgctxt "frames at half the image's size"
-msgid "Half"
-msgstr "减半"
+msgctxt "@info:tooltip add a reference picture"
+msgid "Add"
+msgstr "添加"
 
 msgctxt "settings page"
 msgid "Wide Gamut Selector"
@@ -653,9 +793,9 @@ msgctxt "color effect axis"
 msgid "Hue"
 msgstr "色相"
 
-msgctxt "color effect preset"
-msgid "Original"
-msgstr "原始"
+msgctxt "color channel: opacity"
+msgid "Alpha"
+msgstr "透明度"
 
 msgctxt "color effect tab: the gradient map"
 msgid "Map"
@@ -760,6 +900,10 @@ msgstr "大小"
 msgctxt "lens blur: how far a point spreads"
 msgid "Size"
 msgstr "大小"
+
+msgctxt "effect"
+msgid "Distance"
+msgstr "距离"
 
 msgctxt "effect setting"
 msgid "Size"

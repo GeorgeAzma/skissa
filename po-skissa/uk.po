@@ -68,6 +68,14 @@ msgstr "Запустити Skissa у повноекранному режимі"
 msgid "A location that overrides the configured location for Skissa's resources"
 msgstr "Це місце матиме вищий пріоритет за налаштоване місце для ресурсів Skissa"
 
+msgctxt "a kind of brush"
+msgid "Blend"
+msgstr "Змішати"
+
+msgctxt "a kind of brush"
+msgid "Texture"
+msgstr "Текстура"
+
 msgctxt "@item:layer name: flat colors under line art"
 msgid "Colors"
 msgstr "Кольори"
@@ -128,6 +136,10 @@ msgctxt "gradient map: the color of the chosen stop"
 msgid "Color"
 msgstr "Колір"
 
+msgctxt "distance effect: the color of the chosen stop"
+msgid "Color"
+msgstr "Колір"
+
 msgid "Permission denied. Skissa is not allowed to read or write to the file."
 msgstr "Відмовлено у доступі. Skissa заборонено читати файл або записувати до нього дані."
 
@@ -160,9 +172,17 @@ msgctxt "zoom"
 msgid "%1%"
 msgstr "%1%"
 
+msgctxt "canvas scaling"
+msgid "Pixels"
+msgstr "Пікселі"
+
 msgctxt "setting"
 msgid "Pressure"
 msgstr "Натиск"
+
+msgctxt "tablet area"
+msgid "Height"
+msgstr "Висота"
 
 msgctxt "touch painting"
 msgid "Auto"
@@ -188,26 +208,6 @@ msgctxt "setting"
 msgid "Frame rate limit"
 msgstr "Обмеження частоти кадрів"
 
-msgctxt "@action"
-msgid "Check for updates"
-msgstr "Шукати оновлення"
-
-msgctxt "symmetry mode"
-msgid "Mirror"
-msgstr "Віддзеркалити"
-
-msgctxt "symmetry mode"
-msgid "Radial"
-msgstr "Радіальний"
-
-msgctxt "mirror axis"
-msgid "Down"
-msgstr "Вниз"
-
-msgctxt "tile spacing"
-msgid "Down"
-msgstr "Вниз"
-
 msgctxt "brush part: a second tip that cuts into the first"
 msgid "Mask"
 msgstr "Маска"
@@ -224,25 +224,41 @@ msgctxt "brush part: how the line is laid down (smoothing, shapes)"
 msgid "Stroke"
 msgstr "Штрих"
 
+msgctxt "@action save the brush over itself"
+msgid "Save"
+msgstr "Зберегти"
+
 msgctxt "@action:button add a brush setting"
 msgid "Add"
 msgstr "Додати"
 
-msgctxt "@action:button save the brush over itself"
-msgid "Save"
-msgstr "Зберегти"
+msgctxt "@info:tooltip"
+msgid "Grid"
+msgstr "Ґратка"
 
 msgctxt "zoom level, %1 is the percentage"
 msgid "%1%"
 msgstr "%1%"
 
+msgctxt "the canvas's height"
+msgid "Height"
+msgstr "Висота"
+
+msgctxt "@info:tooltip the current color's opacity"
+msgid "Opacity"
+msgstr "Непрозорість"
+
 msgctxt "@title:window"
 msgid "Color"
 msgstr "Колір"
 
-msgctxt "a group of settings"
-msgid "Settings"
-msgstr "Параметри"
+msgctxt "@info:tooltip"
+msgid "Gradients"
+msgstr "Градієнти"
+
+msgctxt "@item:inmenu color picker, the opacity strip"
+msgid "Opacity"
+msgstr "Непрозорість"
 
 msgctxt "@info:tooltip"
 msgid "Preview"
@@ -280,9 +296,57 @@ msgctxt "@title find results"
 msgid "Workspaces"
 msgstr "Робочі простори"
 
+msgctxt "@title find results"
+msgid "Patterns"
+msgstr "Візерунки"
+
+msgctxt "@title find results"
+msgid "Gradients"
+msgstr "Градієнти"
+
 msgctxt "find result detail: a button of the window, outside the panels"
 msgid "Window"
 msgstr "Вікно"
+
+msgctxt "a brush's size"
+msgid "Size"
+msgstr "Розмір"
+
+msgctxt "the size of the grid's squares"
+msgid "Size"
+msgstr "Розмір"
+
+msgctxt "@action:button close the image"
+msgid "Close"
+msgstr "Закрити"
+
+msgctxt "@action:button a new image"
+msgid "New"
+msgstr "Створити"
+
+msgctxt "@action:button open an image"
+msgid "Open"
+msgstr "Відкрити"
+
+msgctxt "an image's height"
+msgid "Height"
+msgstr "Висота"
+
+msgctxt "an effect Krita doesn't have becomes"
+msgid "none"
+msgstr "немає"
+
+msgctxt "layer style"
+msgid "Size"
+msgstr "Розмір"
+
+msgctxt "layer style, how far a shadow falls"
+msgid "Distance"
+msgstr "Відстань"
+
+msgctxt "layer style"
+msgid "Opacity"
+msgstr "Непрозорість"
 
 msgctxt "@info:tooltip"
 msgid "Opacity"
@@ -303,6 +367,22 @@ msgstr "Еліпс"
 msgctxt "the bezier curve selection tool, short"
 msgid "Curve"
 msgstr "Крива"
+
+msgctxt "@action transform mode"
+msgid "Perspective"
+msgstr "Перспектива"
+
+msgctxt "@action transform mode"
+msgid "Warp"
+msgstr "Викривлення"
+
+msgctxt "@action transform mode"
+msgid "Cage"
+msgstr "Клітка"
+
+msgctxt "@action transform mode"
+msgid "Mesh"
+msgstr "Сітка"
 
 msgctxt "pen input"
 msgid "Pressure"
@@ -328,23 +408,7 @@ msgctxt "pen input"
 msgid "Perspective"
 msgstr "Перспектива"
 
-msgctxt "@label:textbox"
-msgid "Name"
-msgstr "Назва"
-
-msgctxt "@info an empty slot of a ring"
-msgid "Add"
-msgstr "Додати"
-
-msgctxt "settings section"
-msgid "Color"
-msgstr "Колір"
-
-msgctxt "settings section"
-msgid "Speed"
-msgstr "Швидкість"
-
-msgctxt "@action:inmenu a theme"
+msgctxt "@info:tooltip"
 msgid "Reset"
 msgstr "Скинути"
 
@@ -363,6 +427,14 @@ msgstr "Непрозорість"
 msgctxt "around the image"
 msgid "Color"
 msgstr "Колір"
+
+msgctxt "around the image: the color the glow lights"
+msgid "Background"
+msgstr "Тло"
+
+msgctxt "how large the interface is"
+msgid "Size"
+msgstr "Розмір"
 
 msgctxt "interface font"
 msgid "Size"
@@ -405,12 +477,20 @@ msgid "Animation"
 msgstr "Анімація"
 
 msgctxt "settings card"
+msgid "Colors"
+msgstr "Кольори"
+
+msgctxt "settings card"
 msgid "Author"
 msgstr "Автор"
 
 msgctxt "@title:window"
 msgid "Authors"
 msgstr "Автори"
+
+msgctxt "settings card"
+msgid "Speed"
+msgstr "Швидкість"
 
 msgctxt "proofing"
 msgid "White"
@@ -419,10 +499,6 @@ msgstr "Білий"
 msgctxt "@action:inmenu"
 msgid "Reset"
 msgstr "Скинути"
-
-msgctxt "@action:button"
-msgid "Import"
-msgstr "Імпортувати"
 
 msgctxt "@action:button undo the changes made since Settings opened"
 msgid "Undo"
@@ -436,13 +512,61 @@ msgctxt "a new image's color model and depth"
 msgid "Color"
 msgstr "Колір"
 
-msgctxt "@action:button open an image"
-msgid "Open"
-msgstr "Відкрити"
-
 msgctxt "a new image: from the image on the clipboard"
 msgid "Clipboard"
 msgstr "Буфер"
+
+msgctxt "an undo step"
+msgid "Stroke"
+msgstr "Штрих"
+
+msgctxt "an undo step"
+msgid "Curve"
+msgstr "Крива"
+
+msgctxt "an undo step"
+msgid "Opacity"
+msgstr "Непрозорість"
+
+msgctxt "an undo step: a selection made larger"
+msgid "Grow"
+msgstr "Збільшити"
+
+msgctxt "an undo step"
+msgid "Rectangle"
+msgstr "Прямокутник"
+
+msgctxt "an undo step"
+msgid "Ellipse"
+msgstr "Еліпс"
+
+msgctxt "an undo step"
+msgid "Background color"
+msgstr "Колір тла"
+
+msgctxt "an undo step"
+msgid "Type"
+msgstr "Тип"
+
+msgctxt "an undo step"
+msgid "Text"
+msgstr "Текст"
+
+msgctxt "symmetry mode"
+msgid "Mirror"
+msgstr "Віддзеркалити"
+
+msgctxt "symmetry mode"
+msgid "Radial"
+msgstr "Радіальний"
+
+msgctxt "mirror axis"
+msgid "Down"
+msgstr "Вниз"
+
+msgctxt "tile spacing"
+msgid "Down"
+msgstr "Вниз"
 
 msgctxt "@info:tooltip tool slot"
 msgid "Blend"
@@ -455,6 +579,14 @@ msgstr "Текст"
 msgctxt "@info:tooltip tool slot"
 msgid "Guides"
 msgstr "Напрямні"
+
+msgctxt "@info:tooltip Push mode: swell the picture out from the brush"
+msgid "Grow"
+msgstr "Збільшити"
+
+msgctxt "@info:tooltip Push's brush size"
+msgid "Size"
+msgstr "Розмір"
 
 msgctxt "@info:tooltip a crop of any shape"
 msgid "Free"
@@ -499,6 +631,30 @@ msgstr "Шар"
 msgctxt "@info:tooltip lines drawn are pulled onto the image's guides"
 msgid "Snap to guides"
 msgstr "Прилипання до напрямних"
+
+msgctxt "fill: its options as they first were"
+msgid "Reset"
+msgstr "Скинути"
+
+msgctxt "@info:tooltip a fill's color"
+msgid "Background color"
+msgstr "Колір тла"
+
+msgctxt "@info:tooltip what a fill fills with"
+msgid "Pattern"
+msgstr "Візерунок"
+
+msgctxt "@info:tooltip the text's size"
+msgid "Size"
+msgstr "Розмір"
+
+msgctxt "@info:tooltip the pattern a fill paints with"
+msgid "Pattern"
+msgstr "Візерунок"
+
+msgctxt "enclose and fill: its options as they first were"
+msgid "Reset"
+msgstr "Скинути"
 
 msgctxt "@action:button"
 msgid "Close"
@@ -592,6 +748,18 @@ msgstr "Зміни"
 msgid "New AppImage was downloaded to %1. To complete the update, close Skissa and run the new AppImage."
 msgstr "Новий пакунок AppImage було збережено до %1. Щоб завершити оновлення, закрийте вікно Skissa і запустіть новий AppImage."
 
+msgctxt "blend mode group: modes that darken the dark and lighten the light"
+msgid "Contrast"
+msgstr "Контрастність"
+
+msgctxt "blend mode group: modes that change color or mix paint"
+msgid "Color"
+msgstr "Колір"
+
+msgctxt "blend mode group: modes that show how two pictures differ"
+msgid "Difference"
+msgstr "Різниця"
+
 msgctxt "color field: how see-through the color is"
 msgid "Opacity"
 msgstr "Непрозорість"
@@ -622,9 +790,17 @@ msgstr "Заблокувати"
 msgid "Dropped frames are not available in this Skissa instance"
 msgstr "Пропущені кадри у цьому екземплярі Skissa не є доступними"
 
-msgctxt "@title:menu other kinds of layer"
-msgid "New"
-msgstr "Створити"
+msgctxt "@title:menu playback speed"
+msgid "Speed"
+msgstr "Швидкість"
+
+msgctxt "@action:inmenu playback speed"
+msgid "%1%"
+msgstr "%1%"
+
+msgctxt "@info:tooltip"
+msgid "Lock"
+msgstr "Заблокувати"
 
 msgctxt "@action:inmenu"
 msgid "Paint Layer"
@@ -650,25 +826,21 @@ msgctxt "@action:inmenu"
 msgid "Transform Mask"
 msgstr "Маска перетворення"
 
-msgctxt "@title:menu layer style"
-msgid "Style"
-msgstr "Стиль"
-
-msgctxt "@action:inmenu"
-msgid "Alpha into Mask"
-msgstr "Прозорість у маску"
-
-msgctxt "@action:inmenu"
-msgid "Write as Alpha"
-msgstr "Записати як канал прозорості"
-
-msgctxt "@action:inmenu"
-msgid "Pin to Timeline"
-msgstr "Пришпилити до монтажного столу"
+msgctxt "@action:button new layers, in a layer's card"
+msgid "New"
+msgstr "Створити"
 
 msgctxt "@info:tooltip a layer's opacity"
 msgid "Opacity"
 msgstr "Непрозорість"
+
+msgctxt "@action:button a new palette"
+msgid "New"
+msgstr "Створити"
+
+msgctxt "@action:button a palette from a file"
+msgid "Import"
+msgstr "Імпортувати"
 
 msgctxt "@info:tooltip"
 msgid "Undo"
@@ -687,10 +859,6 @@ msgid "Edit"
 msgstr "Зміни"
 
 msgctxt "@info:tooltip"
-msgid "Lock"
-msgstr "Заблокувати"
-
-msgctxt "@info:tooltip"
 msgid "Save"
 msgstr "Зберегти"
 
@@ -698,13 +866,9 @@ msgctxt "@info:tooltip"
 msgid "Add to palette"
 msgstr "Додати до палітри"
 
-msgctxt "Save the time-lapse video"
-msgid "Save"
-msgstr "Зберегти"
-
-msgctxt "frames at half the image's size"
-msgid "Half"
-msgstr "Половина"
+msgctxt "@info:tooltip add a reference picture"
+msgid "Add"
+msgstr "Додати"
 
 msgctxt "settings page"
 msgid "Wide Gamut Selector"
@@ -744,6 +908,10 @@ msgstr "Освітленість"
 msgctxt "color effect axis"
 msgid "Hue"
 msgstr "Відтінок"
+
+msgctxt "color channel: opacity"
+msgid "Alpha"
+msgstr "Альфа"
 
 msgctxt "color effect preset"
 msgid "Auto"
@@ -861,13 +1029,13 @@ msgctxt "shape effect: how much the shape grows, or shrinks below 0"
 msgid "Grow"
 msgstr "Збільшити"
 
-msgctxt "shape effect part"
-msgid "Grow"
-msgstr "Збільшити"
-
 msgctxt "shape effect: the bevel across the edge"
 msgid "Emboss"
 msgstr "Барельєф"
+
+msgctxt "shape effect part"
+msgid "Grow"
+msgstr "Збільшити"
 
 msgctxt "light effect: how far the glow reaches"
 msgid "Size"
@@ -892,6 +1060,10 @@ msgstr "Розмір"
 msgctxt "lens blur: how far a point spreads"
 msgid "Size"
 msgstr "Розмір"
+
+msgctxt "effect"
+msgid "Distance"
+msgstr "Відстань"
 
 msgctxt "effect setting"
 msgid "Size"
@@ -969,4 +1141,8 @@ msgstr "Skissa — Редагування тексту"
 
 msgid "Skissa was built without the support of GNU Scientific Library, so you cannot scale the selection with handles. Please compile Skissa with GNU Scientific Library support, or use options widget for editing scale values manually."
 msgstr "Skissa було зібрано без підтримки GNU Scientific Library, отже ви не зможете масштабувати позначене за допомогою елементів керування на полотні. Будь ласка, зберіть Skissa з підтримкою GNU Scientific Library або скористайтеся віджетом параметрів для редагування значень масштабування вручну."
+
+msgctxt "(qtundo-format)"
+msgid "Pattern"
+msgstr "Візерунок"
 

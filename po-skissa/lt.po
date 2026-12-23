@@ -1,9 +1,5 @@
 # Skissa: its own text, with translations Krita already has (packaging/skissa-translations.py)
 
-msgctxt "a group of settings"
-msgid "Settings"
-msgstr "Nuostatos"
-
 msgctxt "@title find results"
 msgid "Settings"
 msgstr "Nuostatos"
@@ -12,13 +8,13 @@ msgctxt "settings card"
 msgid "Undo"
 msgstr "Atšaukti"
 
-msgctxt "instant preview"
-msgid "Move"
-msgstr "Perkelti"
-
 msgctxt "@action:button undo the changes made since Settings opened"
 msgid "Undo"
 msgstr "Atšaukti"
+
+msgctxt "an undo step"
+msgid "Move"
+msgstr "Perkelti"
 
 msgctxt "@info:tooltip transform mode"
 msgid "Move"

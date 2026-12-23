@@ -12,11 +12,11 @@ msgctxt "color sampler preview"
 msgid "None"
 msgstr "Keen"
 
-msgctxt "tile spacing of 0"
-msgid "None"
-msgstr "Keen"
-
 msgctxt "@item:inmenu color picker: HSV square"
+msgid "Square"
+msgstr "Quadraat"
+
+msgctxt "a grid of squares"
 msgid "Square"
 msgstr "Quadraat"
 
@@ -28,10 +28,6 @@ msgctxt "author"
 msgid "None"
 msgstr "Keen"
 
-msgctxt "instant preview"
-msgid "Move"
-msgstr "Verschuven"
-
 msgctxt "@action:button undo the changes made since Settings opened"
 msgid "Undo"
 msgstr "Torüchnehmen"
@@ -39,6 +35,14 @@ msgstr "Torüchnehmen"
 msgctxt "a new image's size"
 msgid "Square"
 msgstr "Quadraat"
+
+msgctxt "an undo step"
+msgid "Move"
+msgstr "Verschuven"
+
+msgctxt "tile spacing of 0"
+msgid "None"
+msgstr "Keen"
 
 msgctxt "@info:tooltip transform mode"
 msgid "Move"
@@ -69,14 +73,6 @@ msgid "None"
 msgstr "Keen"
 
 msgctxt "no dithering"
-msgid "None"
-msgstr "Keen"
-
-msgctxt "shape effect look: nothing added"
-msgid "None"
-msgstr "Keen"
-
-msgctxt "light effect look: nothing added"
 msgid "None"
 msgstr "Keen"
 

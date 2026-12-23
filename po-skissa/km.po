@@ -12,11 +12,11 @@ msgctxt "color sampler preview"
 msgid "None"
 msgstr "គ្មាន"
 
-msgctxt "tile spacing of 0"
-msgid "None"
-msgstr "គ្មាន"
-
 msgctxt "@item:inmenu color picker: HSV square"
+msgid "Square"
+msgstr "ការេ"
+
+msgctxt "a grid of squares"
 msgid "Square"
 msgstr "ការេ"
 
@@ -27,6 +27,10 @@ msgstr "គ្មាន"
 msgctxt "a new image's size"
 msgid "Square"
 msgstr "ការេ"
+
+msgctxt "tile spacing of 0"
+msgid "None"
+msgstr "គ្មាន"
 
 msgctxt "@info:tooltip a crop's shape"
 msgid "Square"
@@ -41,14 +45,6 @@ msgid "None"
 msgstr "គ្មាន"
 
 msgctxt "no dithering"
-msgid "None"
-msgstr "គ្មាន"
-
-msgctxt "shape effect look: nothing added"
-msgid "None"
-msgstr "គ្មាន"
-
-msgctxt "light effect look: nothing added"
 msgid "None"
 msgstr "គ្មាន"
 

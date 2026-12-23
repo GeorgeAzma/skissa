@@ -12,10 +12,6 @@ msgctxt "color sampler preview"
 msgid "None"
 msgstr "काही नाही"
 
-msgctxt "tile spacing of 0"
-msgid "None"
-msgstr "काही नाही"
-
 msgctxt "settings card"
 msgid "Undo"
 msgstr "पूर्ववत करा"
@@ -24,13 +20,17 @@ msgctxt "author"
 msgid "None"
 msgstr "काही नाही"
 
-msgctxt "instant preview"
-msgid "Move"
-msgstr "हलवा"
-
 msgctxt "@action:button undo the changes made since Settings opened"
 msgid "Undo"
 msgstr "पूर्ववत करा"
+
+msgctxt "an undo step"
+msgid "Move"
+msgstr "हलवा"
+
+msgctxt "tile spacing of 0"
+msgid "None"
+msgstr "काही नाही"
 
 msgctxt "@info:tooltip transform mode"
 msgid "Move"
@@ -57,14 +57,6 @@ msgid "None"
 msgstr "काही नाही"
 
 msgctxt "no dithering"
-msgid "None"
-msgstr "काही नाही"
-
-msgctxt "shape effect look: nothing added"
-msgid "None"
-msgstr "काही नाही"
-
-msgctxt "light effect look: nothing added"
 msgid "None"
 msgstr "काही नाही"
 

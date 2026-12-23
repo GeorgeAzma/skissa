@@ -34,6 +34,10 @@ msgstr "The resource database scheme has changed. Skissa will backup your databa
 msgid "Skissa is running for the first time. Initialization will take some time."
 msgstr "Skissa is running for the first time. Initialisation will take some time."
 
+msgctxt "the tag holding every resource"
+msgid "All"
+msgstr "All"
+
 msgctxt "@title:window"
 msgid "Skissa: Fatal error"
 msgstr "Skissa: Fatal error"
@@ -67,6 +71,26 @@ msgstr "Start Skissa in full-screen mode"
 
 msgid "A location that overrides the configured location for Skissa's resources"
 msgstr "A location that overrides the configured location for Skissa's resources"
+
+msgctxt "a kind of brush"
+msgid "Basic"
+msgstr "Basic"
+
+msgctxt "a kind of brush"
+msgid "Blend"
+msgstr "Blend"
+
+msgctxt "a kind of brush"
+msgid "Texture"
+msgstr "Texture"
+
+msgctxt "a kind of brush: glow, sparkles, dodge and burn"
+msgid "Light"
+msgstr "Light"
+
+msgctxt "a kind of brush"
+msgid "Pixel"
+msgstr "Pixel"
 
 msgctxt "@item:layer name: flat colors under line art"
 msgid "Colors"
@@ -148,6 +172,10 @@ msgctxt "gradient map: colors blended"
 msgid "Smooth"
 msgstr "Smooth"
 
+msgctxt "distance effect: the color of the chosen stop"
+msgid "Color"
+msgstr "Colour"
+
 msgid "Permission denied. Skissa is not allowed to read or write to the file."
 msgstr "Permission denied. Skissa is not allowed to read or write to the file."
 
@@ -171,6 +199,10 @@ msgstr "The image has a profile attached that Skissa cannot edit images in (\"%1
 msgctxt "canvas renderer"
 msgid "Auto"
 msgstr "Auto"
+
+msgctxt "canvas renderer: no acceleration"
+msgid "Basic"
+msgstr "Basic"
 
 msgctxt "cursor"
 msgid "None"
@@ -197,12 +229,24 @@ msgid "%1%"
 msgstr "%1%"
 
 msgctxt "canvas scaling"
-msgid "Bilinear"
-msgstr "Bilinear"
+msgid "Pixels"
+msgstr "Pixels"
+
+msgctxt "canvas scaling"
+msgid "Smooth"
+msgstr "Smooth"
 
 msgctxt "setting"
 msgid "Pressure"
 msgstr "Pressure"
+
+msgctxt "tablet area"
+msgid "Custom"
+msgstr "Custom"
+
+msgctxt "tablet area"
+msgid "Height"
+msgstr "Height"
 
 msgctxt "touch painting"
 msgid "Auto"
@@ -228,29 +272,9 @@ msgctxt "a setting's value: not set"
 msgid "Default"
 msgstr "Default"
 
-msgctxt "@action"
-msgid "Check for updates"
-msgstr "Check for updates"
-
-msgctxt "symmetry mode"
-msgid "Mirror"
-msgstr "Mirror"
-
-msgctxt "symmetry mode"
-msgid "Radial"
-msgstr "Radial"
-
-msgctxt "mirror axis"
-msgid "Down"
-msgstr "Down"
-
-msgctxt "tile spacing of 0"
-msgid "None"
-msgstr "None"
-
-msgctxt "tile spacing"
-msgid "Down"
-msgstr "Down"
+msgctxt "@title a group of tools, brushes and colors over the canvas"
+msgid "Group"
+msgstr "Group"
 
 msgctxt "brush part: a second tip that cuts into the first"
 msgid "Mask"
@@ -272,6 +296,10 @@ msgctxt "brush part: how the line is laid down (smoothing, shapes)"
 msgid "Stroke"
 msgstr "Stroke"
 
+msgctxt "@action save the brush over itself"
+msgid "Save"
+msgstr "Save"
+
 msgctxt "@action:button add a brush setting"
 msgid "Add"
 msgstr "Add"
@@ -280,13 +308,21 @@ msgctxt "picker group of what is in no other"
 msgid "Other"
 msgstr "Other"
 
-msgctxt "@action:button save the brush over itself"
-msgid "Save"
-msgstr "Save"
+msgctxt "@info:tooltip"
+msgid "Grid"
+msgstr "Grid"
 
 msgctxt "zoom level, %1 is the percentage"
 msgid "%1%"
 msgstr "%1%"
+
+msgctxt "the canvas's height"
+msgid "Height"
+msgstr "Height"
+
+msgctxt "@info:tooltip the current color's opacity"
+msgid "Opacity"
+msgstr "Opacity"
 
 msgctxt "@title:window"
 msgid "Color"
@@ -296,9 +332,17 @@ msgctxt "@item:inmenu color picker: HSV square"
 msgid "Square"
 msgstr "Square"
 
-msgctxt "a group of settings"
-msgid "Settings"
-msgstr "Settings"
+msgctxt "@info:tooltip"
+msgid "Gradients"
+msgstr "Gradients"
+
+msgctxt "@item:inmenu color picker, the gradient strip"
+msgid "Gradient"
+msgstr "Gradient"
+
+msgctxt "@item:inmenu color picker, the opacity strip"
+msgid "Opacity"
+msgstr "Opacity"
 
 msgctxt "@info:tooltip"
 msgid "Preview"
@@ -341,12 +385,76 @@ msgid "Workspaces"
 msgstr "Workspaces"
 
 msgctxt "@title find results"
-msgid "All"
-msgstr "All"
+msgid "Patterns"
+msgstr "Patterns"
+
+msgctxt "@title find results"
+msgid "Gradients"
+msgstr "Gradients"
 
 msgctxt "find result detail: a button of the window, outside the panels"
 msgid "Window"
 msgstr "Window"
+
+msgctxt "a brush's size"
+msgid "Size"
+msgstr "Size"
+
+msgctxt "a layer's name"
+msgid "Gradient"
+msgstr "Gradient"
+
+msgctxt "the size of the grid's squares"
+msgid "Size"
+msgstr "Size"
+
+msgctxt "how steep the lines of an isometric grid are"
+msgid "Angle"
+msgstr "Angle"
+
+msgctxt "a grid of squares"
+msgid "Square"
+msgstr "Square"
+
+msgctxt "@action:button close the image"
+msgid "Close"
+msgstr "Close"
+
+msgctxt "@action:button a new image"
+msgid "New"
+msgstr "New"
+
+msgctxt "@action:button open an image"
+msgid "Open"
+msgstr "Open"
+
+msgctxt "an image's height"
+msgid "Height"
+msgstr "Height"
+
+msgctxt "@action:button scale the image"
+msgid "Scale"
+msgstr "Scale"
+
+msgctxt "an effect Krita doesn't have becomes"
+msgid "none"
+msgstr "none"
+
+msgctxt "layer style"
+msgid "Size"
+msgstr "Size"
+
+msgctxt "layer style, how far a shadow falls"
+msgid "Distance"
+msgstr "Distance"
+
+msgctxt "layer style, where the light comes from"
+msgid "Angle"
+msgstr "Angle"
+
+msgctxt "layer style"
+msgid "Opacity"
+msgstr "Opacity"
 
 msgctxt "@info:tooltip"
 msgid "Opacity"
@@ -364,9 +472,29 @@ msgctxt "the elliptical selection tool, short"
 msgid "Ellipse"
 msgstr "Ellipse"
 
+msgctxt "the fill tool, short"
+msgid "Fill"
+msgstr "Fill"
+
 msgctxt "the bezier curve selection tool, short"
 msgid "Curve"
 msgstr "Curve"
+
+msgctxt "@action transform mode"
+msgid "Perspective"
+msgstr "Perspective"
+
+msgctxt "@action transform mode"
+msgid "Warp"
+msgstr "Warp"
+
+msgctxt "@action transform mode"
+msgid "Cage"
+msgstr "Cage"
+
+msgctxt "@action transform mode"
+msgid "Mesh"
+msgstr "Mesh"
 
 msgctxt "pen input"
 msgid "Pressure"
@@ -388,23 +516,7 @@ msgctxt "pen input"
 msgid "Perspective"
 msgstr "Perspective"
 
-msgctxt "@label:textbox"
-msgid "Name"
-msgstr "Name"
-
-msgctxt "@info an empty slot of a ring"
-msgid "Add"
-msgstr "Add"
-
-msgctxt "settings section"
-msgid "Color"
-msgstr "Colour"
-
-msgctxt "settings section"
-msgid "Speed"
-msgstr "Speed"
-
-msgctxt "@action:inmenu a theme"
+msgctxt "@info:tooltip"
 msgid "Reset"
 msgstr "Reset"
 
@@ -423,6 +535,14 @@ msgstr "Opacity"
 msgctxt "around the image"
 msgid "Color"
 msgstr "Colour"
+
+msgctxt "around the image: the color the glow lights"
+msgid "Background"
+msgstr "Background"
+
+msgctxt "how large the interface is"
+msgid "Size"
+msgstr "Size"
 
 msgctxt "interface font"
 msgid "Size"
@@ -465,6 +585,10 @@ msgid "Animation"
 msgstr "Animation"
 
 msgctxt "settings card"
+msgid "Colors"
+msgstr "Colours"
+
+msgctxt "settings card"
 msgid "Author"
 msgstr "Author"
 
@@ -477,28 +601,16 @@ msgid "Authors"
 msgstr "Authors"
 
 msgctxt "settings card"
-msgid "Display"
-msgstr "Display"
+msgid "Speed"
+msgstr "Speed"
 
 msgctxt "proofing"
 msgid "White"
 msgstr "White"
 
-msgctxt "instant preview"
-msgid "Transform"
-msgstr "Transform"
-
-msgctxt "instant preview"
-msgid "Move"
-msgstr "Move"
-
 msgctxt "@action:inmenu"
 msgid "Reset"
 msgstr "Reset"
-
-msgctxt "@action:button"
-msgid "Import"
-msgstr "Import"
 
 msgctxt "@action:button undo the changes made since Settings opened"
 msgid "Undo"
@@ -520,10 +632,6 @@ msgctxt "@info:tooltip a new image's paper"
 msgid "Clear"
 msgstr "Clear"
 
-msgctxt "@action:button open an image"
-msgid "Open"
-msgstr "Open"
-
 msgctxt "a new image's size"
 msgid "Square"
 msgstr "Square"
@@ -535,6 +643,110 @@ msgstr "Portrait"
 msgctxt "a new image: of a size of your own"
 msgid "Custom"
 msgstr "Custom"
+
+msgctxt "an undo step"
+msgid "Stroke"
+msgstr "Stroke"
+
+msgctxt "an undo step"
+msgid "Fill"
+msgstr "Fill"
+
+msgctxt "an undo step"
+msgid "Select"
+msgstr "Select"
+
+msgctxt "an undo step"
+msgid "Curve"
+msgstr "Curve"
+
+msgctxt "an undo step"
+msgid "Opacity"
+msgstr "Opacity"
+
+msgctxt "an undo step"
+msgid "Resolution"
+msgstr "Resolution"
+
+msgctxt "an undo step: a selection made larger"
+msgid "Grow"
+msgstr "Grow"
+
+msgctxt "an undo step"
+msgid "Group"
+msgstr "Group"
+
+msgctxt "an undo step"
+msgid "Move"
+msgstr "Move"
+
+msgctxt "an undo step"
+msgid "Rectangle"
+msgstr "Rectangle"
+
+msgctxt "an undo step"
+msgid "Ellipse"
+msgstr "Ellipse"
+
+msgctxt "an undo step: a selection's edge made soft"
+msgid "Soft"
+msgstr "Soft"
+
+msgctxt "an undo step"
+msgid "Smooth"
+msgstr "Smooth"
+
+msgctxt "an undo step"
+msgid "Deselect"
+msgstr "Deselect"
+
+msgctxt "an undo step"
+msgid "Shear"
+msgstr "Shear"
+
+msgctxt "an undo step"
+msgid "Background color"
+msgstr "Background colour"
+
+msgctxt "an undo step"
+msgid "Resize"
+msgstr "Resize"
+
+msgctxt "an undo step"
+msgid "Clear"
+msgstr "Clear"
+
+msgctxt "an undo step"
+msgid "Transform"
+msgstr "Transform"
+
+msgctxt "an undo step"
+msgid "Type"
+msgstr "Type"
+
+msgctxt "an undo step"
+msgid "Text"
+msgstr "Text"
+
+msgctxt "symmetry mode"
+msgid "Mirror"
+msgstr "Mirror"
+
+msgctxt "symmetry mode"
+msgid "Radial"
+msgstr "Radial"
+
+msgctxt "mirror axis"
+msgid "Down"
+msgstr "Down"
+
+msgctxt "tile spacing of 0"
+msgid "None"
+msgstr "None"
+
+msgctxt "tile spacing"
+msgid "Down"
+msgstr "Down"
 
 msgctxt "@info:tooltip tool slot"
 msgid "Blend"
@@ -563,6 +775,22 @@ msgstr "Guides"
 msgctxt "@info:tooltip transform mode"
 msgid "Move"
 msgstr "Move"
+
+msgctxt "transform: resample smoothly"
+msgid "Smooth"
+msgstr "Smooth"
+
+msgctxt "transform: resample as crisp pixels, for pixel art"
+msgid "Pixel"
+msgstr "Pixel"
+
+msgctxt "@info:tooltip Push mode: swell the picture out from the brush"
+msgid "Grow"
+msgstr "Grow"
+
+msgctxt "@info:tooltip Push's brush size"
+msgid "Size"
+msgstr "Size"
 
 msgctxt "@info:tooltip a crop of any shape"
 msgid "Free"
@@ -619,6 +847,38 @@ msgstr "Fill"
 msgctxt "@info:tooltip lines drawn are pulled onto the image's guides"
 msgid "Snap to guides"
 msgstr "Snap to guides"
+
+msgctxt "fill: its options as they first were"
+msgid "Reset"
+msgstr "Reset"
+
+msgctxt "@info:tooltip a fill's color"
+msgid "Foreground color"
+msgstr "Foreground colour"
+
+msgctxt "@info:tooltip a fill's color"
+msgid "Background color"
+msgstr "Background colour"
+
+msgctxt "@info:tooltip what a fill fills with"
+msgid "Pattern"
+msgstr "Pattern"
+
+msgctxt "@info:tooltip what a fill fills with"
+msgid "Gradient"
+msgstr "Gradient"
+
+msgctxt "@info:tooltip the text's size"
+msgid "Size"
+msgstr "Size"
+
+msgctxt "@info:tooltip the pattern a fill paints with"
+msgid "Pattern"
+msgstr "Pattern"
+
+msgctxt "enclose and fill: its options as they first were"
+msgid "Reset"
+msgstr "Reset"
 
 msgctxt "a shape"
 msgid "Rectangle"
@@ -741,6 +1001,22 @@ msgstr "Edit"
 msgid "New AppImage was downloaded to %1. To complete the update, close Skissa and run the new AppImage."
 msgstr "New AppImage was downloaded to %1. To complete the update, close Skissa and run the new AppImage."
 
+msgctxt "blend mode group: modes that change color or mix paint"
+msgid "Color"
+msgstr "Colour"
+
+msgctxt "blend mode group: modes that show how two pictures differ"
+msgid "Difference"
+msgstr "Difference"
+
+msgctxt "blend mode group: the rest, mostly odd math"
+msgid "Other"
+msgstr "Other"
+
+msgctxt "@option:check blend modes worked out in linear light"
+msgid "Linear"
+msgstr "Linear"
+
 msgctxt "curve preset"
 msgid "Linear"
 msgstr "Linear"
@@ -791,21 +1067,17 @@ msgstr "Lock"
 msgid "Dropped frames are not available in this Skissa instance"
 msgstr "Dropped frames are not available in this Skissa instance"
 
-msgctxt "@title:menu"
-msgid "Select"
-msgstr "Select"
+msgctxt "@title:menu playback speed"
+msgid "Speed"
+msgstr "Speed"
 
-msgctxt "@action:inmenu select layers"
-msgid "All"
-msgstr "All"
+msgctxt "@action:inmenu playback speed"
+msgid "%1%"
+msgstr "%1%"
 
-msgctxt "@action:inmenu select layers"
-msgid "Visible"
-msgstr "Visible"
-
-msgctxt "@title:menu other kinds of layer"
-msgid "New"
-msgstr "New"
+msgctxt "@info:tooltip"
+msgid "Lock"
+msgstr "Lock"
 
 msgctxt "@action:inmenu"
 msgid "Paint Layer"
@@ -835,37 +1107,21 @@ msgctxt "@action:inmenu"
 msgid "Transform Mask"
 msgstr "Transform Mask"
 
-msgctxt "@action:inmenu"
+msgctxt "@info:tooltip a layer's command"
+msgid "Group"
+msgstr "Group"
+
+msgctxt "@info:tooltip a layer's command"
 msgid "Copy"
 msgstr "Copy"
 
-msgctxt "@action:inmenu"
-msgid "Cut"
-msgstr "Cut"
+msgctxt "@action:button new layers, in a layer's card"
+msgid "New"
+msgstr "New"
 
-msgctxt "@action:inmenu layer style"
-msgid "Copy"
-msgstr "Copy"
-
-msgctxt "@action:inmenu"
-msgid "Alpha into Mask"
-msgstr "Alpha into Mask"
-
-msgctxt "@action:inmenu"
-msgid "Write as Alpha"
-msgstr "Write as Alpha"
-
-msgctxt "@action:inmenu"
-msgid "Flatten Layer"
-msgstr "Flatten Layer"
-
-msgctxt "@action:inmenu"
-msgid "Flatten Image"
-msgstr "Flatten Image"
-
-msgctxt "@action:inmenu"
-msgid "Pin to Timeline"
-msgstr "Pin to Timeline"
+msgctxt "@action:inmenu convert to"
+msgid "Group"
+msgstr "Group"
 
 msgctxt "a layer's eye when the layer shows"
 msgid "Visible"
@@ -874,6 +1130,14 @@ msgstr "Visible"
 msgctxt "@info:tooltip a layer's opacity"
 msgid "Opacity"
 msgstr "Opacity"
+
+msgctxt "@action:button a new palette"
+msgid "New"
+msgstr "New"
+
+msgctxt "@action:button a palette from a file"
+msgid "Import"
+msgstr "Import"
 
 msgctxt "@info:tooltip"
 msgid "Undo"
@@ -892,10 +1156,6 @@ msgid "Edit"
 msgstr "Edit"
 
 msgctxt "@info:tooltip"
-msgid "Lock"
-msgstr "Lock"
-
-msgctxt "@info:tooltip"
 msgid "Save"
 msgstr "Save"
 
@@ -903,13 +1163,9 @@ msgctxt "@info:tooltip"
 msgid "Add to palette"
 msgstr "Add to palette"
 
-msgctxt "Save the time-lapse video"
-msgid "Save"
-msgstr "Save"
-
-msgctxt "frames at half the image's size"
-msgid "Half"
-msgstr "Half"
+msgctxt "@info:tooltip add a reference picture"
+msgid "Add"
+msgstr "Add"
 
 msgctxt "settings page"
 msgid "Wide Gamut Selector"
@@ -946,9 +1202,9 @@ msgctxt "color effect axis"
 msgid "Hue"
 msgstr "Hue"
 
-msgctxt "color effect preset"
-msgid "Original"
-msgstr "Original"
+msgctxt "color channel: opacity"
+msgid "Alpha"
+msgstr "Alpha"
 
 msgctxt "color effect preset"
 msgid "Auto"
@@ -1074,10 +1330,6 @@ msgctxt "drawing effect setting: how many lines of equal lightness"
 msgid "Levels"
 msgstr "Levels"
 
-msgctxt "shape effect look: nothing added"
-msgid "None"
-msgstr "None"
-
 msgctxt "shape effect: the outline's color"
 msgid "Color"
 msgstr "Colour"
@@ -1114,10 +1366,6 @@ msgctxt "shape effect: how much the shape grows, or shrinks below 0"
 msgid "Grow"
 msgstr "Grow"
 
-msgctxt "shape effect part"
-msgid "Grow"
-msgstr "Grow"
-
 msgctxt "shape effect: outline on the edge"
 msgid "Center"
 msgstr "Centre"
@@ -1126,9 +1374,9 @@ msgctxt "shape effect: the bevel across the edge"
 msgid "Emboss"
 msgstr "Emboss"
 
-msgctxt "light effect look: nothing added"
-msgid "None"
-msgstr "None"
+msgctxt "shape effect part"
+msgid "Grow"
+msgstr "Grow"
 
 msgctxt "light effect: how far the glow reaches"
 msgid "Size"
@@ -1169,6 +1417,10 @@ msgstr "Size"
 msgctxt "lens blur: the direction of the band in focus"
 msgid "Angle"
 msgstr "Angle"
+
+msgctxt "effect"
+msgid "Distance"
+msgstr "Distance"
 
 msgctxt "effect"
 msgid "Light"
@@ -1247,6 +1499,10 @@ msgstr "Curve"
 msgctxt "@option:check snap the stroke to the image's guides (assistants)"
 msgid "Snap to guides"
 msgstr "Snap to guides"
+
+msgctxt "@info:tooltip the measure tool's value"
+msgid "Angle"
+msgstr "Angle"
 
 msgctxt "@title:window"
 msgid "Skissa - Edit Text"

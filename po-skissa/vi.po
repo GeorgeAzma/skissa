@@ -28,6 +28,10 @@ msgctxt "keys group"
 msgid "Other"
 msgstr "Khác"
 
+msgctxt "blend mode group: the rest, mostly odd math"
+msgid "Other"
+msgstr "Khác"
+
 msgctxt "@info:tooltip"
 msgid "Add to palette"
 msgstr "Thêm vào bảng màu"
