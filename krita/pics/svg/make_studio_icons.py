@@ -286,6 +286,8 @@ ICONS = {
     'channels': c(12, 8.5, 5) + c(8.5, 15, 5) + c(15.5, 15, 5),
     # saved looks of the layers: cards one on another
     'compositions': p('M7.5 8.5V6a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2.5') + sq(3.5, 8.5, 12, 12, 2),
+    # pixels seen close, one painted
+    'pixel_grid': p('M9 3v18M15 3v18M3 9h18M3 15h18') + box(9.9, 9.9, 4.2, 4.2),
     'grid': sq(3.5, 3.5, 17, 17, 2.6) + p('M9.2 3.5v17M14.8 3.5v17M3.5 9.2h17M3.5 14.8h17'),
     'histogram': p('M3.5 20.5h17') + p('M6.5 20.5v-5M10 20.5v-10M13.5 20.5V6M17 20.5v-8'),
     # the screen, half of it the colors as seen through the display's transform

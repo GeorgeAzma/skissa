@@ -783,7 +783,8 @@ void KisStudioToolRail::fold(int columns)
 
 void KisStudioToolRail::fitTo(int room, const std::function<int()> &height)
 {
-    if (d->flat) return;
+    // the room made for what is held is no reason to fold
+    if (d->flat || d->itemsLayout->isOpen()) return;
     // each number of columns is tried at most once each way
     for (int i = 0; i < 2 * mostColumns; i++) {
         d->heightAt[d->folded] = height();
@@ -1093,38 +1094,28 @@ void KisStudioToolRail::startDrag(int index, const QPixmap &pixmap)
     drag->setMimeData(mime);
     if (!pixmap.isNull()) {
         drag->setPixmap(pixmap);
+        drag->setHotSpot(QPoint(pixmap.width(), pixmap.height()) / (2 * pixmap.devicePixelRatio()));
     }
-    // dropping it off the rail removes it, unless the drag was cancelled with Esc (or a color was dropped as paint)
-    if (color) drag->setHotSpot(QPoint(pixmap.width(), pixmap.height()) / (2 * pixmap.devicePixelRatio()));
+    // it leaves its place, which stands empty until it is carried away
+    if (const int w = d->widgetItem.indexOf(index); w >= 0) {
+        d->itemsLayout->setLifted(w);
+        d->itemsLayout->open(w, d->widgets[w]->size(), d->itemsLayout->thickness());
+        d->widgets[w]->hide();
+    }
     KisStudioItems::carried() = {this, index, nullptr, false};
-    const Qt::DropAction done = drag->exec(Qt::MoveAction | Qt::CopyAction, Qt::MoveAction);
+    const Qt::DropAction done = KisStudioItems::carry(drag);
     drag->deleteLater();
-    // a color stays only where it was put to use, the picture (it filled there) or the rail (it moved); dropped
-    // anywhere else, a panel taking colors among them, it goes
-    bool goes = KisStudioItems::leaves(this, done);
-    const bool landed = KisStudioItems::carried().landed;
+    const bool goes = KisStudioItems::leaves(this, done);
+    const bool moved = KisStudioItems::carried().landed == this;
     KisStudioItems::carried() = {};
-    if (color && !landed && !KisModernStyle::pointerHeld()) {
-        const QPoint at = QCursor::pos();
-        // on the picture itself: the canvas widget spans the window, under the panels and around the image
-        bool onPicture = false;
-        KisView *view = d->mainWindow->activeView();
-        KisCanvas2 *canvas = view ? view->canvasBase() : nullptr;
-        QWidget *canvasWidget = canvas ? canvas->canvasWidget() : nullptr;
-        QWidget *under = QApplication::widgetAt(at);
-        if (canvasWidget && canvasWidget->isVisible() && under && (under == canvasWidget || canvasWidget->isAncestorOf(under))) {
-            const QPointF pixel = canvas->coordinatesConverter()->widgetToImage(QPointF(canvasWidget->mapFromGlobal(at)));
-            onPicture = canvas->image() && QRectF(canvas->image()->bounds()).contains(pixel);
-        }
-        goes = !onPicture && !rect().contains(mapFromGlobal(at));
-    }
-    if (goes) {
-        QStringList items = d->items;
-        if (index < items.size() && items[index] == dragged) {
-            items.removeAt(index);
-        }
-        QTimer::singleShot(0, this, [this, items]() { setItems(items); });
-    }
+    // moved within the rail, its new place comes with the items as dropped
+    if (moved) return;
+    QStringList items = d->items;
+    if (goes && index < items.size() && items[index] == dragged) items.removeAt(index);
+    QTimer::singleShot(0, this, [this, items]() {
+        if (items != d->items) setItems(items);
+        else refresh();
+    });
 }
 
 void KisStudioToolRail::changeEvent(QEvent *event)
@@ -1194,7 +1185,7 @@ void KisStudioToolRail::rebuild()
             connect(value, &KisStudioValueRow::pinClicked, this, [this, key]() {
                 QTimer::singleShot(0, this, [this, key]() { removeItem(key); });
             });
-            connect(value, &KisStudioValueRow::pulledOut, this, [this, index, value]() { startDrag(index, value->grab()); });
+            connect(value, &KisStudioValueRow::pulledOut, this, [this, index, value]() { startDrag(index, KisStudioItems::lifted(value)); });
             value->installEventFilter(this);
             d->itemsLayout->addWidget(value);
             d->widgets << value;
@@ -1218,7 +1209,8 @@ void KisStudioToolRail::rebuild()
         const int place = int(std::count_if(d->widgets.begin(), d->widgets.end(), [](QWidget *w) { return dynamic_cast<KisStudioItemButton *>(w); })) + 1;
         button->placeAction = [this, place]() { return place <= d->railKeys.size() ? d->railKeys[place - 1].data() : nullptr; };
         button->onCard = [this, index](bool touch) { showCard(index, touch); };
-        button->onDrag = [this, index, button]() { startDrag(index, button->icon().pixmap(32, 32)); };
+        const bool color = key.startsWith(colorPrefix);
+        button->onDrag = [this, index, button, color]() { startDrag(index, color ? button->icon().pixmap(32, 32) : KisStudioItems::lifted(button)); };
         connect(button, &QToolButton::clicked, this, [this, key, button]() { runItem(key, button, Qt::RightEdge); });
         button->installEventFilter(this);
         d->itemsLayout->addWidget(button);
@@ -1642,7 +1634,7 @@ void KisStudioToolRail::dragMoveEvent(QDragMoveEvent *event)
     event->acceptProposedAction();
     // a color over a button colors it; between buttons it is pinned
     if (KisStudioItems::isPaint(event->mimeData()) && tintTargetAt(event->pos()) >= 0) {
-        d->indicator->hide();
+        hideDropMark();
         return;
     }
     showDropMark(event->pos());
@@ -1650,12 +1642,22 @@ void KisStudioToolRail::dragMoveEvent(QDragMoveEvent *event)
 
 void KisStudioToolRail::showDropMark(const QPoint &pos)
 {
-    showIndicator(dropIndex(pos), 2);
+    // the tools glide aside for it
+    int before = 0;
+    const int index = dropIndex(pos);
+    while (before < d->widgets.size() && d->widgetItem[before] < index) before++;
+    d->itemsLayout->open(before, QSize(railSide, railSide), d->itemsLayout->thickness());
+    updateGeometry();
+    d->itemsLayout->activate();
 }
 
 void KisStudioToolRail::hideDropMark()
 {
     d->indicator->hide();
+    if (!d->itemsLayout->isOpen()) return;
+    d->itemsLayout->close();
+    updateGeometry();
+    d->itemsLayout->activate();
 }
 
 void KisStudioToolRail::takeIn(const QStringList &items, const QPoint &pos)
@@ -1666,7 +1668,7 @@ void KisStudioToolRail::takeIn(const QStringList &items, const QPoint &pos)
 
 void KisStudioToolRail::dragLeaveEvent(QDragLeaveEvent *)
 {
-    d->indicator->hide();
+    hideDropMark();
 }
 
 void KisStudioToolRail::dropEvent(QDropEvent *event)
@@ -1676,6 +1678,7 @@ void KisStudioToolRail::dropEvent(QDropEvent *event)
     if (key.isEmpty()) return;
     const int target = KisStudioItems::isPaint(event->mimeData()) ? tintTargetAt(event->pos()) : -1;
     if (target >= 0) {
+        hideDropMark();
         event->setDropAction(Qt::CopyAction);
         event->accept();
         const QString item = d->items.value(target);
@@ -1684,7 +1687,10 @@ void KisStudioToolRail::dropEvent(QDropEvent *event)
     }
     const QStringList items = KisStudioItems::dropped(this, d->items, key, dropIndex(event->pos()), event);
     // deferred: the dragged widget is still in use by its drag
-    QTimer::singleShot(0, this, [this, items]() { setItems(items); });
+    QTimer::singleShot(0, this, [this, items]() {
+        setItems(items);
+        hideDropMark();
+    });
 }
 
 void KisStudioToolRail::activateSlot(const QString &slotId)

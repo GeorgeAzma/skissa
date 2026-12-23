@@ -1149,8 +1149,10 @@ void KisView::dragMoveEvent(QDragMoveEvent *event)
           << "Urls: " << event->mimeData()->urls()
           << "Has images: " << event->mimeData()->hasImage();
 
+    KisStudioGroups *groups = KisStudioGroups::of(mainWindow());
     if (KisStudioGroups::takes(event)) {
         d->colorDrop->leave();
+        if (groups) groups->hold(mapToGlobal(event->pos()), event->mimeData());
         event->acceptProposedAction();
     } else if (shouldAcceptDrag(event)) {
         KoColor color;
@@ -1172,6 +1174,7 @@ void KisView::dragMoveEvent(QDragMoveEvent *event)
 void KisView::dragLeaveEvent(QDragLeaveEvent *event)
 {
     d->colorDrop->leave();
+    if (KisStudioGroups *groups = KisStudioGroups::of(mainWindow())) groups->letGo();
     QWidget::dragLeaveEvent(event);
 }
 

@@ -5,8 +5,10 @@
  */
 #include "KisStudioItems.h"
 
+#include <QCursor>
 #include <QAction>
 #include <QApplication>
+#include <QDrag>
 #include <QDropEvent>
 #include <QMimeData>
 #include <QPainter>
@@ -150,8 +152,35 @@ bool KisStudioItems::leaves(const QWidget *strip, Qt::DropAction done)
 {
     const Carried item = carried();
     if (item.landed) return item.landed != strip && !item.copied;
-    // let go over nothing that takes it, not cancelled with Esc
-    return done == Qt::IgnoreAction && !KisModernStyle::pointerHeld();
+    // carried out of the window and let go there, not cancelled with Esc; let go on anything in it that takes nothing,
+    // it goes back: a slip never loses an item
+    return done == Qt::IgnoreAction && !KisModernStyle::pointerHeld() && !strip->window()->frameGeometry().contains(QCursor::pos());
+}
+
+Qt::DropAction KisStudioItems::carry(QDrag *drag)
+{
+    return carryInstead() ? carryInstead()(drag) : drag->exec(Qt::MoveAction | Qt::CopyAction, Qt::MoveAction);
+}
+
+std::function<Qt::DropAction(QDrag *)> &KisStudioItems::carryInstead()
+{
+    static std::function<Qt::DropAction(QDrag *)> run;
+    return run;
+}
+
+QPixmap KisStudioItems::lifted(QWidget *source)
+{
+    const qreal ratio = source->devicePixelRatioF();
+    QPixmap picture(source->size() * ratio);
+    picture.setDevicePixelRatio(ratio);
+    picture.fill(Qt::transparent);
+    QPainter painter(&picture);
+    painter.setRenderHint(QPainter::Antialiasing, true);
+    QColor ground = source->palette().color(QPalette::Window);
+    ground.setAlphaF(0.9);
+    painter.fillPath(KisModernStyle::squircle(QRectF(source->rect()), qMin<qreal>(KisModernStyle::tileRadius, source->height() / 3.0)), ground);
+    source->render(&painter, QPoint(), QRegion(), QWidget::DrawChildren);
+    return picture;
 }
 
 bool KisStudioItems::find(KisMainWindow *window, const QString &key, KisStudioFind::Item *item)

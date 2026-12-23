@@ -159,7 +159,7 @@ KisStudioGap::KisStudioGap(const QString &name, bool flat, int side, QWidget *pa
     setAttribute(Qt::WA_Hover);
     setCursor(Qt::PointingHandCursor);
     setProperty("ownContextMenu", true);
-    setToolTip(name.isEmpty() ? i18nc("@info:tooltip a gap between groups of tools", "Gap\nDouble-click: name\nDrag off: remove")
+    setToolTip(name.isEmpty() ? i18nc("@info:tooltip a gap between groups of tools", "Gap\nDouble-click: name")
                               : name);
 }
 

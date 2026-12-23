@@ -20,6 +20,8 @@
 #include <QBackingStore>
 #include <QDir>
 #include <QDockWidget>
+#include <QDrag>
+#include <QEventLoop>
 #include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -42,6 +44,7 @@
 #include <KoColorSpaceRegistry.h>
 #include <KisColorDrop.h>
 #include <KisStudioItemCard.h>
+#include <KisStudioItems.h>
 #include <KisDocument.h>
 #include <KisMainWindow.h>
 #include <KisPart.h>
@@ -74,7 +77,7 @@ public:
         static const UINT actionMessage = RegisterWindowMessageW(L"KritaDevAction");
         const MSG *msg = static_cast<MSG *>(message);
         if (msg->message == colorDropMessage) {
-            // the low byte: 0 over the canvas, 1 dropped, 2 left, 3 auto flats, 4 recolor the active layer, 5-7 a drag over widgets, 8-10 the same drag of an item (KRITA_DEV_ITEMS, its number the last two digits); the rest is the color as 0xRRGGBB
+            // the low byte: 0 over the canvas, 1 dropped, 2 left, 3 auto flats, 4 recolor the active layer, 5-7 a drag over widgets, 8-10 the same drag of an item (KRITA_DEV_ITEMS, its number the last two digits), 11-13 the drag begun by a press on a strip; the rest is the color as 0xRRGGBB
             colorDrop(int(msg->wParam & 0xff), QColor::fromRgb(QRgb(quint64(msg->wParam) >> 8)),
                       QPoint(GET_X_LPARAM(msg->lParam), GET_Y_LPARAM(msg->lParam)));
             return true;
@@ -160,6 +163,30 @@ private:
         else view->colorDrop()->leave();
     }
 
+    /// A drag begun by a press on a strip, waiting for the messages that move and drop it
+    struct Carrying {
+        QEventLoop *loop {nullptr};
+        const QMimeData *mime {nullptr};
+        Qt::DropAction done {Qt::IgnoreAction};
+    };
+    static Carrying &carrying()
+    {
+        static Carrying carrying;
+        return carrying;
+    }
+
+public:
+    static Qt::DropAction carry(QDrag *drag)
+    {
+        QEventLoop loop;
+        carrying() = {&loop, drag->mimeData(), Qt::IgnoreAction};
+        loop.exec();
+        const Qt::DropAction done = carrying().done;
+        carrying() = {};
+        return done;
+    }
+
+private:
     /// A color dragged over the window's widgets as Qt delivers a drag: 5 moves to \p windowPos (entering the widget
     /// there), 6 drops there, 7 leaves
     static void colorDrag(KisMainWindow *window, int phase, const QColor &rgb, const QPoint &windowPos)
@@ -168,7 +195,13 @@ private:
         static QMimeData data;
         data.clear();
         Qt::KeyboardModifiers held = Qt::NoModifier;
-        if (phase >= 8) {
+        if (phase >= 11) {
+            if (!carrying().loop) return;
+            phase -= 6;
+            for (const QString &format : carrying().mime->formats()) data.setData(format, carrying().mime->data(format));
+            if (carrying().mime->hasColor()) data.setColorData(carrying().mime->colorData());
+            if (phase != 5) carrying().loop->quit();
+        } else if (phase >= 8) {
             phase -= 3;
             const QStringList items = qEnvironmentVariable("KRITA_DEV_ITEMS").split(QLatin1Char(';'));
             QString item = items.value(rgb.blue());
@@ -209,7 +242,10 @@ private:
             QApplication::sendEvent(target, &move);
         } else {
             QDropEvent drop(pos, Qt::CopyAction | Qt::MoveAction, &data, Qt::LeftButton, held);
+            drop.setDropAction(Qt::MoveAction);
+            drop.ignore();
             QApplication::sendEvent(target, &drop);
+            if (drop.isAccepted()) carrying().done = drop.dropAction();
             target = nullptr;
         }
     }
@@ -517,4 +553,5 @@ private:
 void KisDevHooks::install(QCoreApplication &app)
 {
     app.installNativeEventFilter(new DevCaptureFilter);
+    if (qEnvironmentVariableIsSet("KRITA_DEV_ITEMS")) KisStudioItems::carryInstead() = &DevCaptureFilter::carry;
 }

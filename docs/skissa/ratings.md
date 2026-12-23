@@ -11,7 +11,7 @@ Verdicts: **keep** · **polish** (small fixes) · **rework** (right idea, wrong 
 | System | F | P | U | I | M | Verdict, why |
 |---|---|---|---|---|---|---|
 | Studio layout (rails, top bar, canvas-only peek) | 5 | 4 | 5 | 4 | 3 | rework via groups: rail, top bar and pill are one idea built three times |
-| Zoom pill | 4 | 3 | 4 | 3 | 2 | rework: zoom, rotation, pixel grid, onion skins, four badges, selection outline, guides, mirror, values, squint. A drawer for whatever had no home; the "view" idea (`ui-review.md`) should own the view looks, the badges should live on what they describe |
+| Modes pill and Zoom | 4 | 4 | 4 | 4 | 4 | done (Dec 23): zoom is an item and mirror, values and squint are a group; the pill holds only modes that are on, and goes when none is |
 | Panel columns and flyouts | 4 | 4 | 4 | 4 | 4 | keep |
 | Krita panels not restyled (grid, LUT, compositions, digital mixer) | 2 | 1 | 2 | 2 | 1 | retire mixer and LUT (Settings only); grid onto the pill's card; compositions as thumbnails or retire |
 | Start page | 4 | 4 | 4 | 5 | 4 | polish: blurry preview after a crash (open request) |

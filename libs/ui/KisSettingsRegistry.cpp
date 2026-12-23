@@ -425,7 +425,6 @@ QVector<Setting> describeAll()
         }
         all << itemList(QStringLiteral("StudioRailItems"), i18nc("setting", "Tools"));
         all << itemList(QStringLiteral("StudioBarItems"), i18nc("setting", "Top bar buttons"));
-        all << itemList(QStringLiteral("StudioViewPillItems"), i18nc("setting", "Zoom pill buttons"));
         // the groups floating over the canvas (KisStudioGroups)
         all << make(Kind::Text, QStringLiteral("StudioGroups"), QString(), i18nc("setting", "Floating groups"),
                     KisSettingsRegistry::Fork | KisSettingsRegistry::OwnNotice | KisSettingsRegistry::Arranged);
@@ -689,7 +688,6 @@ QVector<Setting> describeAll()
         all << toggle(QStringLiteral("StrokeShapeSnap"), false, i18nc("setting", "Hold to make a shape"), R::Fork | R::OwnNotice);
         all << toggle(QStringLiteral("StrokeInsideLines"), false, i18nc("setting", "Stay inside the lines"), R::Fork | R::OwnNotice);
         all << toggle(KisStudioBrushMemory::fillInsideLinesKey(), true, i18nc("setting", "Fills stay inside the lines"), R::Fork | R::OwnNotice);
-        all << toggle(QStringLiteral("StudioViewPill"), true, i18nc("setting", "Zoom pill"), R::Fork | R::OwnNotice);
         all << toggle(QStringLiteral("StudioColorIntensity"), true, i18nc("setting", "Brighter than white"), R::Fork | R::OwnNotice);
         all << toggle(QStringLiteral("StudioTooltips"), true, i18nc("setting", "Tooltips"), R::Fork | R::OwnNotice);
         {
@@ -1391,7 +1389,9 @@ bool KisSettingsRegistry::setValue(const QString &id, const QVariant &newValue)
     const QVariant before = value(id);
     if (sameValue(*s, v, before)) return true;
     const bool recorded = !d->replaying;
-    if (!d->replaying && (d->writing > 0 || (d->batch && d->batchStarted)) && !d->undo.isEmpty()) {
+    // what one gesture changes is one step, wherever it is kept: an item carried from one strip to another
+    const bool joins = !d->undo.isEmpty() && d->gestures->now > 0 && d->undo.last().gesture == d->gestures->now && d->undo.last().id != id;
+    if (!d->replaying && (d->writing > 0 || (d->batch && d->batchStarted) || joins) && !d->undo.isEmpty()) {
         // written again within the step (a theme's list at every move of a drag): only where it ends changes
         Private::Change &step = d->undo.last();
         QVector<Private::Follower> &followers = step.followers;
@@ -1399,6 +1399,10 @@ bool KisSettingsRegistry::setValue(const QString &id, const QVariant &newValue)
         if (step.id == id) step.after = v;
         else if (known != followers.end()) known->after = v;
         else followers << Private::Follower{id, before, v};
+        if (joins) {
+            step.stamp = KisSettingsUndo::nextStamp();
+            d->redo.clear();
+        }
     } else if (!d->replaying) {
         if (d->batch) d->batchStarted = true;
         // one setting's changes in one gesture (a slider dragged, a field typed in) are one step

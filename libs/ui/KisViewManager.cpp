@@ -16,6 +16,7 @@
 
 #include "KisViewManager.h"
 #include "KisStudioFlash.h"
+#include "KisStudioZoomButton.h"
 #include "KisSettingsRegistry.h"
 #include <QPrinter>
 
@@ -1615,8 +1616,8 @@ void KisViewManager::showFloatingRotationMessage(const QString &message)
 
 void KisViewManager::handleFloatingZoomRotationMessage(QString &messageToClear)
 {
-    // the zoom pill shows both, when it is there
-    if (KisStudioFlash::shown(mainWindow(), "studioCanvasHud")) return;
+    // the zoom's button shows both, when it is there
+    if (KisStudioFlash::shown(mainWindow(), KisStudioZoomButton::name)) return;
     int timeoutMsec = 500;
 
     if (d->zoomRotationMessageTimer.hasExpired()) {

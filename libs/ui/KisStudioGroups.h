@@ -16,12 +16,14 @@ class KisMainWindow;
 class KisStudioBarButtons;
 class KisStudioItemCard;
 class QDropEvent;
+class QMimeData;
 class QEvent;
 class QWidget;
 
 /**
  * The artist's own groups of items (tools, brushes, colors, switches, values) floating over the canvas. One is made by
- * dropping an item on the canvas with Alt held, or from an item's card; empty, it is gone. All of them are one arranged
+ * dropping an item on the canvas, or from an item's card;
+ * what is let go on a group or close by joins it. Empty, it is gone. All of them are one arranged
  * setting, a JSON list, so each change is a step of the undo history. A panel is a group too: items dropped on it stand
  * at its foot and go where it goes (another setting, by the panel's name).
  */
@@ -36,7 +38,11 @@ public:
     static KisStudioGroups *of(KisMainWindow *mainWindow);
     /// Whether \p event over the canvas makes a group: it carries an item that does nothing to the picture, or any with Alt held
     static bool takes(const QDropEvent *event);
-    /// Floats what \p event drops at \p globalPos; with Alt or Ctrl held its strip keeps it too
+    /// The group at \p globalPos, or close by, makes room for the item \p mime carries; false when there is none
+    bool hold(const QPoint &globalPos, const QMimeData *mime);
+    /// What was held went on, or was let go
+    void letGo();
+    /// Puts what \p event drops in the group at \p globalPos or close by, or else floats it at \p globalPos; with Alt or Ctrl held its strip keeps it too
     void drop(QDropEvent *event, const QPoint &globalPos);
     /// Adds "New group" to the card of the item \p key, which floats it beside \p strip as well
     static void addNewGroup(KisStudioItemCard *card, KisMainWindow *mainWindow, const QString &key, QWidget *strip);
@@ -64,6 +70,8 @@ protected:
 
 private:
     class Overlay;
+    /// The view's zoom and looks, once: the group everyone starts with
+    void addViewGroup();
     /// Makes the overlays what the setting says
     void sync();
     void save();

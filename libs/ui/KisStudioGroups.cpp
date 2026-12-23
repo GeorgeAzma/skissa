@@ -11,12 +11,14 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QMimeData>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPointer>
 #include <QTimer>
 #include <QVBoxLayout>
 
+#include <limits>
 #include <optional>
 
 #include <KisModernStyle.h>
@@ -128,6 +130,8 @@ public:
             });
         };
         layout->addWidget(m_buttons);
+        // the group takes what is let go anywhere on it or close by
+        m_buttons->setAcceptDrops(false);
         setAcceptDrops(true);
         m_glide = new KisStudioGlide(this);
     }
@@ -172,6 +176,7 @@ public:
         const QRect room = this->room();
         const QSize grown = roomGrowth(this);
         const QPoint wanted = m_byPointer ? m_wanted
+            : m_held ? cornerFor(m_held->from, size())
                                           : QPoint(room.left() + offsetOf(group.spot.x(), room.width(), grown.width()),
                                                    room.top() + offsetOf(group.spot.y(), room.height(), grown.height()));
         m_glide->moveTo(KisStudioLayout::clearOfOthers(this, QRect(wanted, size()), room).topLeft(), m_byPointer);
@@ -184,6 +189,77 @@ public:
         const QRect room = this->room();
         const QSize grown = roomGrowth(this);
         group.spot = QPointF(shareOf(at.x() - room.left(), room.width(), grown.width()), shareOf(at.y() - room.top(), room.height(), grown.height()));
+    }
+
+    /// How far \p pos (in the canvas area) is from it as it stands closed, or as opened for what is held over it
+    int distanceTo(const QPoint &pos) const
+    {
+        // a lone item in the hand leaves no group behind
+        if (isHidden() || (!group.folded && m_buttons->standing() == 0)) return std::numeric_limits<int>::max();
+        auto distance = [&pos](const QRect &to) {
+            return qMax(qMax(to.left() - pos.x(), pos.x() - to.right()), qMax(qMax(to.top() - pos.y(), pos.y() - to.bottom()), 0));
+        };
+        const int now = distance(QRect(m_glide->target(), size()));
+        return m_held ? qMin(now, distance(closed())) : now;
+    }
+
+    /// \p key is held at \p pos (in the canvas area), on it or close by: the group makes room where it would go
+    void hold(const QPoint &pos, const QMimeData *mime)
+    {
+        const QString key = KisStudioItems::keyOf(mime);
+        if (group.folded) {
+            m_filling = true;
+            update();
+            return;
+        }
+        if (!m_held) m_held = Held{QRect(m_glide->target(), size()), 0, group.columns};
+        if (m_buttons->colors(mime, m_buttons->mapFrom(parentWidget(), pos))) {
+            m_buttons->close();
+        } else {
+            aim(pos);
+            m_buttons->open(m_held->index, m_held->columns, key);
+        }
+        resized();
+    }
+
+    /// What was held over it went on
+    void leave()
+    {
+        m_filling = false;
+        if (m_held) {
+            m_held.reset();
+            m_buttons->close();
+            resized();
+        }
+        update();
+    }
+
+    /// Takes in what \p event lets go at \p pos (in the canvas area)
+    void take(QDropEvent *event, const QPoint &pos)
+    {
+        const QPoint at = m_buttons->mapFrom(parentWidget(), pos);
+        if (!group.folded && m_buttons->colors(event->mimeData(), at)) {
+            event->setDropAction(Qt::CopyAction);
+            event->accept();
+            m_buttons->color(event->mimeData(), at);
+            leave();
+            return;
+        }
+        int index = group.items.size();
+        if (!group.folded) {
+            hold(pos, event->mimeData());
+            index = m_held->index;
+            group.columns = m_held->columns;
+            // as it is now it stays: the room becomes the item
+            m_held.reset();
+        }
+        m_filling = false;
+        const QStringList next = KisStudioItems::dropped(m_buttons, group.items, KisStudioItems::keyOf(event->mimeData()), index, event);
+        // deferred: the dragged widget is still in use by its drag
+        QTimer::singleShot(0, m_buttons, [this, next]() {
+            m_buttons->setColumns(group.columns);
+            m_buttons->setItems(next);
+        });
     }
 
     /// Grown or shrunk by its items or its edge, it stays where it was \p before, from the side it is on
@@ -290,29 +366,19 @@ protected:
 
     void dragEnterEvent(QDragEnterEvent *event) override
     {
-        if (!group.folded || KisStudioItems::keyOf(event->mimeData()).isEmpty()) {
-            event->ignore();
-            return;
-        }
+        if (m_buttons->takes(KisStudioItems::keyOf(event->mimeData()))) event->acceptProposedAction();
+        else event->ignore();
+    }
+
+    void dragMoveEvent(QDragMoveEvent *event) override
+    {
+        m_groups->hold(mapToGlobal(event->pos()), event->mimeData());
         event->acceptProposedAction();
-        m_filling = true;
-        update();
     }
 
-    void dragLeaveEvent(QDragLeaveEvent *) override
-    {
-        m_filling = false;
-        update();
-    }
+    void dragLeaveEvent(QDragLeaveEvent *) override { m_groups->letGo(); }
 
-    void dropEvent(QDropEvent *event) override
-    {
-        m_filling = false;
-        update();
-        const QStringList next = KisStudioItems::dropped(this, group.items, KisStudioItems::keyOf(event->mimeData()), group.items.size(), event);
-        // deferred: the dragged widget is still in use by its drag
-        QTimer::singleShot(0, m_buttons, [this, next]() { m_buttons->setItems(next); });
-    }
+    void dropEvent(QDropEvent *event) override { m_groups->drop(event, mapToGlobal(event->pos())); }
 
     void mouseReleaseEvent(QMouseEvent *event) override
     {
@@ -339,7 +405,20 @@ protected:
         if (group.folded) {
             tile(body());
             paintFolded(painter);
-        } else for (QObject *child : m_buttons->children()) {
+        } else {
+            // the room for what is held, lit
+            const QRect room = m_buttons->room();
+            if (room.isValid()) {
+                const QPainterPath shape = KisModernStyle::squircle(room.translated(m_buttons->pos()), KisModernStyle::tileRadius);
+                QColor light = palette().color(QPalette::WindowText);
+                light.setAlphaF(0.16);
+                ground.setAlphaF(0.5);
+                painter.fillPath(shape, ground);
+                painter.fillPath(shape, light);
+                ground.setAlphaF(0.86);
+            }
+        }
+        if (!group.folded) for (QObject *child : m_buttons->children()) {
             auto *item = qobject_cast<QWidget *>(child);
             // the drop bar is the one frame among them
             if (item && !item->isHidden() && !item->property("dropMark").toBool()) tile(item->geometry().translated(m_buttons->pos()));
@@ -373,6 +452,60 @@ protected:
     }
 
 private:
+    /// What is held over the group: where the group was then, the item it would go before, and how many side by side
+    struct Held {
+        QRect from;
+        int index;
+        int columns;
+    };
+
+    /// The corner of the group at \p size, grown or shrunk from \p before: the side it is on stays
+    QPoint cornerFor(const QRect &before, const QSize &size) const
+    {
+        const bool left = before.center().x() < parentWidget()->width() / 2;
+        return QPoint(left ? before.x() : before.right() + 1 - size.width(), before.y());
+    }
+
+    /// The group as it stands without the room made
+    QRect closed() const
+    {
+        const QSize size = m_buttons->closedSize() + QSize(2 * margin, m_buttons->y() + margin + KisModernStyle::hairline);
+        return QRect(cornerFor(m_held->from, size), size);
+    }
+
+    void resized()
+    {
+        layout()->activate();
+        adjustSize();
+        place();
+        update();
+    }
+
+    /// Where something let go at \p pos goes: along a row it makes the row longer, below it starts a line. One
+    /// item alone is a row or a column yet to be
+    void aim(const QPoint &pos)
+    {
+        const QPoint at = pos - closed().topLeft() - m_buttons->pos();
+        const QRect strip(QPoint(), m_buttons->closedSize());
+        const int standing = m_buttons->standing();
+        m_held->columns = group.columns;
+        m_held->index = m_buttons->dropIndex(at);
+        if (m_buttons->hasWide()) return;
+        if (standing == 1) {
+            const QPoint off = at - strip.center();
+            const bool beside = qAbs(off.x()) > qAbs(off.y());
+            m_held->columns = beside ? 2 : 1;
+            const bool before = beside ? off.x() < 0 : off.y() < 0;
+            m_held->index = before ? m_buttons->dropIndex(QPoint(0, -2 * step)) : group.items.size();
+            return;
+        }
+        if (group.columns < standing) return;
+        // the grip over a row is still the row
+        const bool under = at.y() > strip.bottom();
+        if (!under) m_held->index = m_buttons->dropIndex(QPoint(at.x(), strip.center().y()));
+        m_held->columns = under ? standing : qMin(standing + 1, mostColumns);
+    }
+
     bool inLeftHalf() const { return geometry().center().x() < parentWidget()->width() / 2; }
 
     bool onFreeEdge(const QPoint &pos) const
@@ -550,6 +683,7 @@ private:
     QPoint m_overAt;
     /// An item is held over its folded tile
     bool m_filling {false};
+    std::optional<Held> m_held;
 };
 
 struct KisStudioGroups::Private {
@@ -557,6 +691,10 @@ struct KisStudioGroups::Private {
     /// In the setting's order
     QList<Overlay *> overlays;
     bool shown {false};
+    /// The group that makes room for what is held on it or close by
+    QPointer<Overlay> holding;
+    /// What was held over the canvas is gone, unless it shows up again at once over something beside
+    QTimer gone;
     /// What the panels hold, by their names, and the strips made to show it
     QHash<QString, QStringList> panelItems;
     QHash<QString, QPointer<KisStudioBarButtons>> panelStrips;
@@ -568,6 +706,13 @@ KisStudioGroups::KisStudioGroups(KisMainWindow *mainWindow, QObject *parent)
 {
     d->mainWindow = mainWindow;
     mainWindow->setProperty("studioGroups", QVariant::fromValue<QObject *>(this));
+    d->gone.setSingleShot(true);
+    d->gone.setInterval(60);
+    connect(&d->gone, &QTimer::timeout, this, [this]() {
+        if (d->holding) d->holding->leave();
+        d->holding.clear();
+    });
+    addViewGroup();
     connect(KisSettingsRegistry::instance(), &KisSettingsRegistry::valueChanged, this, [this](const QString &id) {
         if (id == floatingGroupsKey) sync();
         else if (id == panelItemsKey) syncPanels();
@@ -598,8 +743,38 @@ bool KisStudioGroups::takes(const QDropEvent *event)
     return KisStudioItems::carried().from || !KisStudioItemDrop::carries(event->mimeData());
 }
 
+bool KisStudioGroups::hold(const QPoint &globalPos, const QMimeData *mime)
+{
+    d->gone.stop();
+    QWidget *area = d->mainWindow->centralWidget();
+    const QPoint at = area->mapFromGlobal(globalPos);
+    // hands aim roughly: near is on it
+    int nearest = qMax(snapReach(area), KisStudioToolRail::side / 2) + 1;
+    Overlay *over = nullptr;
+    for (Overlay *overlay : qAsConst(d->overlays)) {
+        const int distance = overlay->distanceTo(at);
+        if (distance >= nearest) continue;
+        nearest = distance;
+        over = overlay;
+    }
+    if (d->holding && d->holding != over) d->holding->leave();
+    d->holding = over;
+    if (over) over->hold(at, mime);
+    return over;
+}
+
+void KisStudioGroups::letGo()
+{
+    d->gone.start();
+}
+
 void KisStudioGroups::drop(QDropEvent *event, const QPoint &globalPos)
 {
+    if (hold(globalPos, event->mimeData())) {
+        d->holding->take(event, d->mainWindow->centralWidget()->mapFromGlobal(globalPos));
+        d->holding.clear();
+        return;
+    }
     KisStudioItems::Carried &item = KisStudioItems::carried();
     item.landed = d->mainWindow->centralWidget();
     item.copied = event->keyboardModifiers() & (Qt::AltModifier | Qt::ControlModifier);
@@ -638,6 +813,26 @@ void KisStudioGroups::make(const QString &key, const QPoint &globalPos)
     d->overlays << overlay;
     // after the drop that made it is done with
     QTimer::singleShot(0, this, &KisStudioGroups::save);
+}
+
+void KisStudioGroups::addViewGroup()
+{
+    const QString madeKey = QStringLiteral("StudioViewGroupMade");
+    KisConfig cfg(false);
+    if (cfg.readEntry(madeKey, false)) return;
+    cfg.writeEntry(madeKey, true);
+    // an arrangement from before it was a group keeps its buttons and its place, or that it was hidden
+    if (!cfg.readEntry("StudioViewPill", true)) return;
+    Group view;
+    view.items = cfg.readEntry<QStringList>(QStringLiteral("StudioViewPillItems"), {QStringLiteral("action:mirror_canvas"),
+                                            QStringLiteral("action:studio_value_view"), QStringLiteral("action:studio_squint")});
+    view.items << KisStudioItems::zoomKey();
+    view.columns = qMin(int(view.items.size()), mostColumns);
+    const QStringList spot = cfg.readEntry<QString>(QStringLiteral("StudioLayoutViewPillSpot"), QString()).split(QLatin1Char(','));
+    view.spot = spot.size() == 2 ? QPointF(qBound(0.0, spot[0].toDouble(), 1.0), qBound(0.0, spot[1].toDouble(), 1.0)) : QPointF(1, 1);
+    QJsonArray groups = QJsonDocument::fromJson(cfg.readEntry<QString>(floatingGroupsKey, QString()).toUtf8()).array();
+    groups << view.json();
+    cfg.writeEntry(floatingGroupsKey, QString::fromUtf8(QJsonDocument(groups).toJson(QJsonDocument::Compact)));
 }
 
 void KisStudioGroups::setShown(bool shown)
@@ -698,7 +893,7 @@ void KisStudioGroups::sync()
         else d->overlays[i]->fit();
     }
     updateVisible();
-    // the zoom pill keeps off them
+    // the modes pill keeps off them
     QApplication::postEvent(area, new QEvent(QEvent::LayoutRequest));
 }
 
@@ -719,6 +914,8 @@ void KisStudioGroups::dropOnPanel(const QString &panel, QDropEvent *event)
 {
     const QStringList items = d->panelItems.value(panel);
     const QStringList next = KisStudioItems::dropped(panelItems(panel), items, KisStudioItems::keyOf(event->mimeData()), items.size(), event);
+    // a panel without a strip yet took it as well
+    if (!KisStudioItems::carried().landed) KisStudioItems::carried().landed = d->mainWindow;
     // deferred: the dragged widget is still in use by its drag
     QTimer::singleShot(0, this, [this, panel, next]() { setPanelItems(panel, next); });
 }

@@ -6,10 +6,13 @@
 #ifndef KISSTUDIOITEMS_H
 #define KISSTUDIOITEMS_H
 
+#include <functional>
+
 #include "KisStudioFind.h"
 #include "kritaui_export.h"
 
 class KisMainWindow;
+class QDrag;
 class QDropEvent;
 class QMimeData;
 class QPainter;
@@ -22,6 +25,8 @@ namespace KisStudioItems
 inline QString gapPrefix() { return QStringLiteral("space:"); }
 inline QString colorPrefix() { return QStringLiteral("color:"); }
 /// The symmetry switch, whose card is the menu of its modes
+/// The view's zoom and turn, shown as numbers (KisStudioZoomButton)
+inline QString zoomKey() { return QStringLiteral("action:studio_zoom"); }
 inline QString symmetryKey() { return QStringLiteral("bar:symmetry"); }
 /// What is picked rather than a place to be in: a color, a pattern, a gradient
 bool isPicked(const QString &key);
@@ -56,6 +61,12 @@ QStringList dropped(const QWidget *strip, const QStringList &items, const QStrin
 QStringList joined(const QStringList &items, const QStringList &more, int to);
 /// Whether \p strip lets go of the item carried from it, its drag having ended with \p done
 bool leaves(const QWidget *strip, Qt::DropAction done);
+/// Runs \p drag of an item from a strip; returns what the drop did
+Qt::DropAction carry(QDrag *drag);
+/// Runs drags in place of the system's when set: development tests have no real pointer to drag with
+KRITAUI_EXPORT std::function<Qt::DropAction(QDrag *)> &carryInstead();
+/// The control \p source itself on a tile of its own, to carry under the pointer
+QPixmap lifted(QWidget *source);
 
 /// Looks up \p key: anything Find knows, or a color ("color:#rrggbb"); false when it isn't there (yet)
 bool find(KisMainWindow *window, const QString &key, KisStudioFind::Item *item);

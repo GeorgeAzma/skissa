@@ -30,6 +30,7 @@ set(skissa_ui_SRCS
     KisStudioItems.cpp
     KisStudioSymmetryMenu.cpp
     KisStudioStripLayout.cpp
+    KisStudioZoomButton.cpp
     KisStudioRing.cpp
     KisStudioColorPanel.cpp
     KisStudioControls.cpp

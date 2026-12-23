@@ -13,9 +13,9 @@
 class KisMainWindow;
 
 /**
- * A pill over the canvas (its bottom-right corner, until dragged elsewhere) showing the view's state: zoom, rotation,
- * mirroring, modes that change what a stroke does, and the progress of long operations. It replaces the status bar.
- * Buttons can be added to it like the top bar's; its right click adds them or hides it.
+ * A pill over the canvas (its bottom-right corner, until dragged elsewhere) with the modes that are on and change what a
+ * stroke does or what is seen, each a click to turn off, and the progress of long operations. With none it isn't there.
+ * It also makes the view's commands (value view, squint, compare, fit). Zoom is an item (KisStudioZoomButton).
  */
 class KisStudioCanvasHud : public QWidget
 {
@@ -35,14 +35,12 @@ protected:
     void mousePressEvent(QMouseEvent *event) override;
     void mouseMoveEvent(QMouseEvent *event) override;
     void mouseReleaseEvent(QMouseEvent *event) override;
-    void contextMenuEvent(QContextMenuEvent *event) override;
 
 private:
     void viewChanged();
     /// Shows the badge of each mode that is on and hides the rest
     void updateBadges();
     void updateZoom(qreal zoom);
-    void updateRotation(qreal angle);
     /// The pill follows a drag begun on it or on one of its own buttons; true while it does
     bool drag(QMouseEvent *event, QWidget *from);
 

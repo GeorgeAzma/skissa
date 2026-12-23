@@ -526,6 +526,8 @@ void KisStudioLayout::enter()
         });
     }
 
+    // before the start page, which shows how far an update is
+    KisSkissaUpdater::addActions(d->mainWindow);
     showStartPage(true);
     if (!d->floatingGroups) d->floatingGroups = new KisStudioGroups(mainWindow, this);
     createRail();
@@ -549,7 +551,6 @@ void KisStudioLayout::enter()
     addPicker(QStringLiteral("studio_make_brush"), QStringLiteral("krita_tool_freehand"), i18nc("@action", "Make Brush from Selection"), [mainWindow]() {
         KisStudioMakeBrush::fromSelection(mainWindow->viewManager());
     });
-    KisSkissaUpdater::addActions(mainWindow);
     // brush tweaks not saved yet come back after a restart
     KisStudioBrushTweaks::watch(mainWindow);
     KisStudioBrushMemory::watch(mainWindow);

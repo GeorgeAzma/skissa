@@ -52,6 +52,7 @@
 #include "KisViewManager.h"
 #include "KisStudioSolo.h"
 #include "KisStudioViewGlide.h"
+#include "KisStudioZoomButton.h"
 #include "kis_node_manager.h"
 #include "kis_canvas_resource_provider.h"
 #include "kis_image.h"
@@ -67,7 +68,6 @@
 namespace {
 
 const QString spotKey = QStringLiteral("StudioLayoutViewPillSpot");
-const QString shownKey = QStringLiteral("StudioViewPill");
 /// Where the panels and bars are, the pill's place among them (see KisStudioLayout::arrangementNow())
 const QString arrangementKey = QStringLiteral("StudioLayoutArrangement");
 
@@ -89,91 +89,14 @@ QToolButton *hudButton(QWidget *parent)
     return button;
 }
 
-/// Shows a value as a semibold number with a smaller, fainter unit on the same baseline (the zoom's %, the turn's °)
-class NumberButton : public QToolButton
-{
-public:
-    using QToolButton::QToolButton;
-
-    QSize sizeHint() const override
-    {
-        const QSize plain = QToolButton::sizeHint();
-        const int padding = plain.width() - fontMetrics().horizontalAdvance(text());
-        return QSize(qMax(0, padding) + qCeil(textWidth(numberFont(), unitFont())), plain.height());
-    }
-
-protected:
-    void paintEvent(QPaintEvent *) override
-    {
-        QPainter painter(this);
-        QStyleOptionToolButton option;
-        initStyleOption(&option);
-        option.text.clear();
-        style()->drawComplexControl(QStyle::CC_ToolButton, &option, &painter, this);
-
-        const QFont number = numberFont();
-        const QFont unit = unitFont();
-        const QFontMetricsF numberMetrics(number);
-        const QFontMetricsF unitMetrics(unit);
-        // center on the digits' height rather than the font's
-        const qreal baseline = rect().center().y() + 0.5 + numberMetrics.capHeight() / 2;
-        qreal x = (width() - textWidth(number, unit)) / 2;
-        QColor ink = palette().color(QPalette::ButtonText);
-        const QColor faint = KisModernStyle::secondaryInk(ink);
-        for (const Run &run : runs()) {
-            painter.setFont(run.number ? number : unit);
-            painter.setPen(run.number ? ink : faint);
-            painter.drawText(QPointF(x, baseline), run.text);
-            x += (run.number ? numberMetrics : unitMetrics).horizontalAdvance(run.text) + (run.number ? 0 : 0.5);
-        }
-    }
-
-private:
-    struct Run {
-        QString text;
-        bool number;
-    };
-
-    /// Splits the text into number runs (digits and separators) and the rest
-    QList<Run> runs() const
-    {
-        QList<Run> runs;
-        Q_FOREACH (const QChar c, text()) {
-            const bool number = c.isDigit() || c == QLatin1Char('.') || c == QLatin1Char(',') || c == QLatin1Char('-') || c == QChar(0x2212);
-            if (runs.isEmpty() || runs.last().number != number) {
-                runs.append({QString(), number});
-            }
-            runs.last().text += c;
-        }
-        return runs;
-    }
-
-    qreal textWidth(const QFont &number, const QFont &unit) const
-    {
-        qreal sum = 0;
-        for (const Run &run : runs()) {
-            sum += QFontMetricsF(run.number ? number : unit).horizontalAdvance(run.text) + (run.number ? 0 : 0.5);
-        }
-        return sum;
-    }
-
-    QFont numberFont() const
-    {
-        return KisModernStyle::textFont(font(), 1.0, QFont::DemiBold);
-    }
-
-    QFont unitFont() const
-    {
-        return KisModernStyle::textFont(font(), 0.8);
-    }
-};
-
 } // namespace
 
 struct KisStudioCanvasHud::Private
 {
     KisMainWindow *mainWindow {nullptr};
     bool active {false};
+    /// An image is in view, so a mode that is on shows
+    bool onImage {false};
     /// The view's zoom as shown, 1 at 100%
     qreal zoomLevel {1.0};
 
@@ -203,24 +126,6 @@ struct KisStudioCanvasHud::Private
     QToolButton *guides {nullptr};
 
     QAction *valueView {nullptr};
-    /// The actions whose buttons show a look while held and keep it when clicked
-    QVector<QPointer<QAction>> peeks;
-    /// The look as it was when its button was pressed, and how long it has been held
-    bool peekWasOn {false};
-    QElapsedTimer peekHeld;
-
-    /// The look \p watched shows while held, if it is one of those buttons
-    QAction *peekOf(QObject *watched) const
-    {
-        auto *button = qobject_cast<QToolButton *>(watched);
-        QAction *action = button ? button->defaultAction() : nullptr;
-        return action && action->isEnabled() && peeks.contains(action) ? action : nullptr;
-    }
-    QToolButton *rotation {nullptr};
-    QToolButton *zoom {nullptr};
-    /// Buttons added to it
-    KisStudioBarButtons *buttons {nullptr};
-
     /// Where it was dragged to, as shares of the room it has (see KisStudioLayout::spotShare()); bottom right at first
     QPointF spot {1, 1};
     KisStudioGlide *glide {nullptr};
@@ -351,7 +256,7 @@ KisStudioCanvasHud::KisStudioCanvasHud(KisMainWindow *mainWindow)
     d->pixelGrid->setToolTip(i18nc("@info:tooltip", "Pixel grid"));
     d->pixelGrid->hide();
     if (QAction *show = d->action("view_pixel_grid")) {
-        d->pixelGrid->setIcon(show->icon());
+        d->pixelGrid->setIcon(KisIconUtils::loadIcon(QStringLiteral("studio_pixel_grid")));
         connect(d->pixelGrid, &QToolButton::clicked, show, [show]() { show->trigger(); });
         connect(show, &QAction::toggled, this, &KisStudioCanvasHud::updateBadges);
     }
@@ -392,6 +297,7 @@ KisStudioCanvasHud::KisStudioCanvasHud(KisMainWindow *mainWindow)
         connect(selections, &KisSelectionManager::displaySelectionChanged, this, &KisStudioCanvasHud::updateBadges);
     }
 
+    KisStudioZoomButton::addAction(mainWindow);
     // shows the image in grayscale, to judge its values
     auto *valueView = new QAction(KisIconUtils::loadIcon(QStringLiteral("studio_value")), i18nc("@action", "Value view"), mainWindow);
     valueView->setObjectName(QStringLiteral("studio_value_view"));
@@ -412,7 +318,6 @@ KisStudioCanvasHud::KisStudioCanvasHud(KisMainWindow *mainWindow)
             if (canvas) canvas->updateCanvas();
         }
     });
-    // a press shows it at once: let go quickly it stays, held it was only a look (eventFilter)
     KisStudioKeyHints::install();
     KisStudioPeek::springBack(valueView);
     if (QAction *mirror = d->action("mirror_canvas")) KisStudioPeek::springBack(mirror);
@@ -475,55 +380,14 @@ KisStudioCanvasHud::KisStudioCanvasHud(KisMainWindow *mainWindow)
     KisStudioPeek::springBack(fit);
     d->fit = fit;
     d->valueView = valueView;
-    // looks at the picture that go when let go, if held (eventFilter)
-    d->peeks = {valueView, squint};
-    if (QAction *mirror = d->action("mirror_canvas")) d->peeks << mirror;
-
-    // its buttons, pinned and unpinned as the top bar's (mirror, grayscale and squint by default); made once their
-    // actions are
-    d->buttons = new KisStudioBarButtons(mainWindow, this, KisStudioBarButtons::ViewPill);
-    d->buttons->installEventFilter(this);
-    for (QAbstractButton *button : d->buttons->findChildren<QAbstractButton *>(QString(), Qt::FindDirectChildrenOnly)) {
-        button->installEventFilter(this);
-    }
-    layout->addWidget(d->buttons);
-
-    // shown only while the canvas is rotated; a click resets the rotation
-    d->rotation = new NumberButton(this);
-    d->rotation->setAutoRaise(true);
-    d->rotation->setFocusPolicy(Qt::NoFocus);
-    d->rotation->setToolButtonStyle(Qt::ToolButtonTextOnly);
-    d->rotation->setObjectName(QStringLiteral("studio_hud_rotation"));
-    d->rotation->setToolTip(i18nc("@info:tooltip", "Rotation\nClick: straighten\nScroll: turn"));
-    connect(d->rotation, &QToolButton::clicked, this, [this]() {
-        KisStudioViewGlide::glide(d->mainWindow->activeView(), [this]() { d->trigger("reset_canvas_rotation"); });
-    });
-    layout->addWidget(d->rotation);
-
-    // no menu: a click goes to 100%, and from there to fit the window; the wheel zooms
-    d->zoom = new NumberButton(this);
-    d->zoom->setObjectName(QStringLiteral("studio_hud_zoom"));
-    d->zoom->setAutoRaise(true);
-    d->zoom->setFocusPolicy(Qt::NoFocus);
-    d->zoom->setToolButtonStyle(Qt::ToolButtonTextOnly);
-    d->zoom->setToolTip(i18nc("@info:tooltip", "Zoom\nClick: 100% ↔ fit\nScroll: zoom\nDrag: move"));
-    d->zoom->installEventFilter(this);
-    connect(d->zoom, &QToolButton::clicked, this, [this]() {
-        // what shows as 100% counts as 100%
-        const char *there = qRound(d->zoomLevel * 100.0) == 100 ? "zoom_to_fit" : "zoom_to_100pct";
-        KisStudioViewGlide::glide(d->mainWindow->activeView(), [this, there]() { d->trigger(there); });
-    });
-    layout->addWidget(d->zoom);
-
     // a drag on any of its own buttons moves the pill
     for (QToolButton *button : {d->alphaLock.button, d->mirrorX.button, d->mirrorY.button, d->isolateLayer.button, d->isolateGroup.button,
                                 d->wrapAround.button, d->softProof.button, d->grid.button, d->pixelGrid, d->onionSkins, d->selectionOutline,
-                                d->guides, d->rotation}) {
+                                d->guides}) {
         button->installEventFilter(this);
     }
     d->spot = savedSpot(d->spot);
     connect(KisSettingsRegistry::instance(), &KisSettingsRegistry::valueChanged, this, [this](const QString &id) {
-        if (id == shownKey) viewChanged();
         // an undo or redo of where the bars are
         if (id == arrangementKey && !d->moving) {
             const QPointF spot = savedSpot(QPointF(1, 1));
@@ -597,13 +461,14 @@ void KisStudioCanvasHud::viewChanged()
     }
     d->viewConnections.clear();
 
+    d->onImage = false;
     // while the last document closes the window's active view is still set, but the view manager has none
     KisViewManager *viewManager = d->mainWindow->viewManager();
     KisView *view = viewManager && viewManager->canvasBase() ? d->mainWindow->activeView() : nullptr;
     // canvas-only means only the canvas, and home (the start page) shows no canvas
     QAction *canvasOnly = d->action("view_show_canvas_only");
     if (!view || !d->active || (canvasOnly && canvasOnly->isChecked()) || d->mainWindow->isWelcomeScreenShown()
-        || !KisConfig(true).readEntry(shownKey, true)) {
+) {
         hide();
         return;
     }
@@ -612,8 +477,6 @@ void KisStudioCanvasHud::viewChanged()
     if (controller) {
         d->viewConnections << connect(controller->proxyObject, &KoCanvasControllerProxyObject::effectiveZoomChanged,
                                       this, &KisStudioCanvasHud::updateZoom);
-        d->viewConnections << connect(controller->proxyObject, &KoCanvasControllerProxyObject::documentRotationChanged,
-                                      this, &KisStudioCanvasHud::updateRotation);
         // moved on from the whole picture: the key shows it anew, from here
         auto moved = [this]() { d->leftWhole(); };
         d->viewConnections << connect(controller->proxyObject, &KoCanvasControllerProxyObject::effectiveZoomChanged, this, moved);
@@ -627,15 +490,12 @@ void KisStudioCanvasHud::viewChanged()
             d->viewConnections << connect(guides.data(), &KisPaintingAssistantsDecoration::assistantChanged, this, &KisStudioCanvasHud::updateBadges);
         }
         updateZoom(canvas->coordinatesConverter()->effectiveZoom());
-        updateRotation(canvas->rotationAngle());
         // the grayscale is drawn by the OpenGL canvas alone
         if (d->valueView) d->valueView->setEnabled(canvas->canvasIsOpenGL());
     }
 
+    d->onImage = true;
     updateBadges();
-    show();
-    KisStudioLayout::keepAbove(this);
-    reposition();
 }
 
 void KisStudioCanvasHud::updateBadges()
@@ -674,7 +534,16 @@ void KisStudioCanvasHud::updateBadges()
         d->guides->setToolTip(show->isChecked() ? i18nc("@info:tooltip the guides button, while they show", "Guides\nClick: hide")
                                                 : i18nc("@info:tooltip the guides button, while hidden", "Guides hidden\nClick: show"));
     }
-    if (changed && isVisible()) reposition();
+    // nothing on, nothing there
+    const QObjectList all = children();
+    const bool any = std::any_of(all.cbegin(), all.cend(), [](QObject *child) {
+        auto *widget = qobject_cast<QWidget *>(child);
+        return widget && !widget->isHidden();
+    });
+    const bool shows = d->onImage && any;
+    const bool turned = shows == isHidden();
+    setVisible(shows);
+    if (shows && (changed || turned)) reposition();
 }
 
 void KisStudioCanvasHud::updateZoom(qreal zoom)
@@ -683,24 +552,6 @@ void KisStudioCanvasHud::updateZoom(qreal zoom)
     d->zoomLevel = zoom;
     // the pixel grid's button comes and goes with the zoom it shows at
     if ((zoom >= KisConfig(true).getPixelGridDrawingThreshold()) != pixelsBefore) updateBadges();
-    // a zoom gesture reports every step, most of them showing the same number
-    const QString text = i18nc("zoom level, %1 is the percentage", "%1%", QString::number(zoom * 100.0, 'f', zoom < 0.1 ? 1 : 0));
-    if (text == d->zoom->text()) return;
-    d->zoom->setText(text);
-    reposition();
-}
-
-void KisStudioCanvasHud::updateRotation(qreal angle)
-{
-    qreal normalized = std::fmod(angle, 360.0);
-    if (normalized > 180.0) normalized -= 360.0;
-    if (normalized < -180.0) normalized += 360.0;
-    const bool rotated = qAbs(normalized) > 0.05;
-    const QString text = i18nc("canvas rotation, %1 is the angle", "%1°", QString::number(normalized, 'f', 0));
-    if (rotated == d->rotation->isVisibleTo(this) && text == d->rotation->text()) return;
-    d->rotation->setVisible(rotated);
-    d->rotation->setText(text);
-    reposition();
 }
 
 void KisStudioCanvasHud::reposition()
@@ -784,74 +635,21 @@ void KisStudioCanvasHud::mouseReleaseEvent(QMouseEvent *event)
     drag(event, this);
 }
 
-void KisStudioCanvasHud::contextMenuEvent(QContextMenuEvent *event)
-{
-    event->accept();
-    d->buttons->showRestoreCard(event->globalPos(), {[](KisStudioItemCard *card) {
-        card->addHeaderCommand({KisIconUtils::loadIcon(QStringLiteral("studio_hidden")), i18nc("@info:tooltip", "Hide"),
-                          []() { KisSettingsRegistry::instance()->setValue(shownKey, false); }});
-    }});
-}
-
 bool KisStudioCanvasHud::eventFilter(QObject *watched, QEvent *event)
 {
     if (watched == parentWidget() && (event->type() == QEvent::Resize || event->type() == QEvent::LayoutRequest)) {
         reposition();
-    } else if (watched == d->buttons) {
-        // its buttons came or went
-        if (event->type() == QEvent::LayoutRequest) QTimer::singleShot(0, this, &KisStudioCanvasHud::reposition);
-        // a drag on one moves the pill, as on the pill's own buttons, before the button picks itself up
-        if (event->type() == QEvent::ChildAdded) {
-            if (auto *button = qobject_cast<QAbstractButton *>(static_cast<QChildEvent *>(event)->child())) button->installEventFilter(this);
-        }
     } else if (watched != parentWidget()
                && (event->type() == QEvent::MouseButtonPress || event->type() == QEvent::MouseMove || event->type() == QEvent::MouseButtonRelease)
                && drag(static_cast<QMouseEvent *>(event), qobject_cast<QWidget *>(watched))) {
         // only on itself: a press another pill let through to the canvas area isn't its drag
-        // a press on a look that became a move of the pill was no click: what it showed goes
-        QAction *peek = d->peekOf(watched);
-        if (peek && event->type() == QEvent::MouseButtonRelease && !d->peekWasOn) peek->setChecked(false);
-        return true;
-    } else if (d->peekOf(watched)
-               && (event->type() == QEvent::MouseButtonPress || event->type() == QEvent::MouseButtonDblClick || event->type() == QEvent::MouseButtonRelease)
-               && static_cast<QMouseEvent *>(event)->button() == Qt::LeftButton) {
-        // a press shows it at once: let go quickly it stays, held it was only a look; a second quick press is a press
-        // too, let through the button would go down and never come up
-        QAction *peek = d->peekOf(watched);
-        if (event->type() != QEvent::MouseButtonRelease) {
-            d->peekWasOn = peek->isChecked();
-            d->peekHeld.start();
-            if (!d->peekWasOn) peek->setChecked(true);
-        } else if (d->peekWasOn || d->peekHeld.elapsed() >= KisModernStyle::holdInterval()) {
-            // a click while on turns it off; held, it was a look
-            peek->setChecked(false);
-        }
-        return true;
-    } else if (watched == d->rotation && event->type() == QEvent::Wheel) {
-        // to the next whole 15° each notch, 1° with Shift
-        auto *wheel = static_cast<QWheelEvent *>(event);
-        const int steps = KisModernStyle::wheelSteps(wheel, watched);
-        KisView *view = d->mainWindow->activeView();
-        KisCanvasController *controller = view ? view->canvasController() : nullptr;
-        if (steps && controller && view->canvasBase()) {
-            const qreal step = wheel->modifiers() & Qt::ShiftModifier ? 1.0 : 15.0;
-            const qreal angle = view->canvasBase()->rotationAngle();
-            const qreal from = steps > 0 ? std::floor(angle / step + 0.001) : std::ceil(angle / step - 0.001);
-            controller->rotateCanvas((from + steps) * step - angle);
-        }
-        return true;
-    } else if (watched == d->zoom && event->type() == QEvent::Wheel) {
-        // one zoom step per wheel notch, however fine the wheel
-        const int steps = KisModernStyle::wheelSteps(static_cast<QWheelEvent *>(event), watched);
-        for (int i = 0; i < qAbs(steps); i++) {
-            d->trigger(steps > 0 ? "view_zoom_in" : "view_zoom_out");
-        }
         return true;
     } else if (qobject_cast<QProgressBar *>(watched)
                && (event->type() == QEvent::ShowToParent || event->type() == QEvent::HideToParent)) {
         // ShowToParent, because Show only arrives while the box is already visible
         d->progressBox->setVisible(event->type() == QEvent::ShowToParent);
-        reposition();
+        updateBadges();
+        if (!isHidden()) reposition();
     }
     return QWidget::eventFilter(watched, event);
 }
