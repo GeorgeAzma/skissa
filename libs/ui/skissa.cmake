@@ -122,6 +122,7 @@ set(skissa_ui_SRCS
     KisStudioLayerStyles.cpp
     KisStudioPeek.cpp
     KisStudioViewGlide.cpp
+    KisStudioGridCard.cpp
     KisStudioUndoPlace.cpp
     KisStudioGiveWay.cpp
     KisStudioStepName.cpp

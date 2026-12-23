@@ -12,6 +12,7 @@
 #include <kis_image.h>
 #include <kis_image_animation_interface.h>
 #include "KisStudioGlide.h"
+#include "KisStudioGridCard.h"
 
 #include <QAction>
 #include <QApplication>
@@ -339,6 +340,10 @@ KisStudioCanvasHud::KisStudioCanvasHud(KisMainWindow *mainWindow)
         }
         layout->addWidget(badge->button);
     }
+    d->grid.button->setContextMenuPolicy(Qt::CustomContextMenu);
+    connect(d->grid.button, &QWidget::customContextMenuRequested, this, [this]() {
+        KisStudioGridCard::show(d->mainWindow ? d->mainWindow->viewManager() : nullptr, d->grid.button);
+    });
     // what is only seen sometimes: shown when it can be, lit while on
     d->pixelGrid = hudButton(this);
     d->pixelGrid->setToolButtonStyle(Qt::ToolButtonIconOnly);

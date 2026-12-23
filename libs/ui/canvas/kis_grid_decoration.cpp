@@ -53,7 +53,9 @@ void KisGridDecoration::drawDecoration(QPainter& gc, const QRectF& updateArea, c
 
     const qreal scale = KoUnit::approxTransformScale(transform);
     const int minWidgetSize = 3;
-    const int effectiveSize = qMin(m_d->config.spacing().x(), m_d->config.spacing().y());
+    const int effectiveSize = m_d->config.gridType() == KisGridConfig::GRID_ISOMETRIC
+        ? qMax(1, m_d->config.cellSize())
+        : qMin(m_d->config.spacing().x(), m_d->config.spacing().y());
 
     int scaleCoeff = 1;
     quint32 subdivision = m_d->config.subdivision();
@@ -85,6 +87,11 @@ void KisGridDecoration::drawDecoration(QPainter& gc, const QRectF& updateArea, c
     const QRectF updateRectInImagePixels =
         converter->documentToImage(updateArea) &
         imageRectInImagePixels;
+    // a frame that touches none of the image: an empty clip would let the next one wipe the lines
+    if (updateRectInImagePixels.isEmpty()) {
+        gc.restore();
+        return;
+    }
 
     // for angles. This will later be a combobox to select different types of options
     // also add options to hide specific lines (vertical, horizontal, angle 1, etc
@@ -269,7 +276,10 @@ void KisGridDecoration::drawDecoration(QPainter& gc, const QRectF& updateArea, c
         xRight++;
         yBottom++;
 
-        const KisGridConfig::TrigoCache trigoCache = m_d->config.trigoCache();
+        KisGridConfig::TrigoCache trigoCache = m_d->config.trigoCache();
+        trigoCache.correctedAngleLeftCellSize *= scaleCoeff;
+        trigoCache.correctedAngleRightCellSize *= scaleCoeff;
+        trigoCache.verticalSpace *= scaleCoeff * subdivision / qreal(m_d->config.subdivision());
 
         int offsetX = 0;
         int offsetY = 0;

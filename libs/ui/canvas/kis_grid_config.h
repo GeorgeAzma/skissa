@@ -166,6 +166,7 @@ public:
     }
     void setSubdivision(int value) {
         m_subdivision = value;
+        updateTrigoCache();
     }
 
     qreal angleLeft() const {
