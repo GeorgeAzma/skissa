@@ -272,6 +272,7 @@ protected:
         if (!m_moving) {
             if ((global - m_pressPos).manhattanLength() < KisModernStyle::dragDistance(event)) return;
             m_moving = true;
+            setProperty(heldProperty, true);
             raise();
             setCursor(Qt::ClosedHandCursor);
         }
@@ -469,6 +470,11 @@ private:
         m_pressed = false;
         m_moving = false;
         m_widening = false;
+        if (property(heldProperty).toBool()) {
+            setProperty(heldProperty, QVariant());
+            // whatever it was let go on or beside makes way now
+            QApplication::postEvent(parentWidget(), new QEvent(QEvent::LayoutRequest));
+        }
         setCursor(group.folded ? Qt::PointingHandCursor : Qt::ArrowCursor);
         if (!underMouse()) m_grip->hide();
         update();

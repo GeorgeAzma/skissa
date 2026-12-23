@@ -53,6 +53,8 @@ public:
 
     /// A group's place among the groups, on its widget
     static constexpr const char *orderProperty = "studioGroupOrder";
+    /// Set while a group is in the hand: nothing makes way for it before it is let go, so it can be dropped on it
+    static constexpr const char *heldProperty = "studioGroupHeld";
 
 Q_SIGNALS:
     void panelItemsChanged();

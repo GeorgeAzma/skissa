@@ -209,7 +209,7 @@ QRect KisStudioLayout::clearOfOthers(const QWidget *overlay, const QRect &wanted
     const QVariant own = overlay->property(KisStudioGroups::orderProperty);
     for (QObject *child : overlay->parentWidget()->children()) {
         auto *widget = qobject_cast<QWidget *>(child);
-        if (!widget || widget == overlay || widget->isHidden()) continue;
+        if (!widget || widget == overlay || widget->isHidden() || widget->property(KisStudioGroups::heldProperty).toBool()) continue;
         const QString name = widget->objectName();
         const QVariant order = widget->property(KisStudioGroups::orderProperty);
         const bool group = order.isValid() && (!own.isValid() || order.toInt() < own.toInt());

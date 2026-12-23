@@ -4,15 +4,11 @@ Only what is still open, grouped by area; finished items live in git history and
 
 ## Next, by importance (Dec 23)
 The owner: do everything left here in this order, without waiting for builds or for them.
-1. Groups (`groups-plan.md`): steps 1 to 5 are built (Dec 23). Step 6, retiring the rail, bar and pill as special cases, with decision 6 (tool bars as item groups), waits until the owner has used groups for a while. Dragging an item with a real pointer is not yet seen: drops were simulated.
+1. Groups (`groups-plan.md`): steps 1 to 5 are built (Dec 23). Step 6, retiring the rail, bar and pill as special cases, with decision 6 (tool bars as item groups), waits until the owner has used groups for a while. Groups dragged by their grip onto the top bar, the pill and each other are seen (Dec 23); an item dragged out of a strip with a real pointer is not (drops were simulated).
 2. Tools by intent (decision 8, `tools-plan.md` step 5): done (Dec 23). The owner to say whether Crop should stay a tool of its own (it does for now, why is in the plan).
-3. A fresh UI tour and the old UI it found: done (Dec 23; what it found, fixed and left is in `ui-review.md`). Krita's color selector popups are gone (one Color picker, `small-systems.md`). Built but not seen: "Stroke ending" in the smoothing options, the language button's "American English", "Select all" in a text field's menu; the tour's last part, paging through tool panels, was stopped.
+3. A fresh UI tour and the old UI it found: done (Dec 23; what it found, fixed and left is in `ui-review.md`). Krita's color selector popups are gone (one Color picker, `small-systems.md`). Built but not seen: the language button's "American English" and "Select all" in a text field's menu.
 4. Never seen working: all seen (Dec 23): the timeline (edge, flat rail and top bar at the bottom), recording a mouse button on the Keys page, a pinned "Record time-lapse" button while recording, an old profile tidied at first load.
 5. Canvas speed: panels repainting whole in canvas frames while the overview's view box moves: done (Dec 23; a pan had 100 such frames in 665, now 3 in 744, each the overview's own).
-
-Now (Dec 23, the owner: finish everything, improve any UI that could look sleeker in Skissa's own style, archive finished sessions, then release without asking):
-- [ ] The tour's last part, paging through tool panels, and the three small texts not seen (item 3).
-- [ ] Release once the groups session has committed and the tree is clean: notes in `C:\code\krita-deps\release\notes-next.md` (add the groups work), `devtools\release.ps1 -NotesFile`.
 
 Waits for the owner:
 - The pressure filter (decision 3), tuned offline on the owner's strokes: waits for them to switch on Settings > Pen > Record pen strokes, draw for some days (slow and fast, light and heavy) and say so. The file is `pen-strokes.csv` in the profile folder (`small-systems.md`, Pen recording).
