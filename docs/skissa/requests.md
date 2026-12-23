@@ -21,10 +21,10 @@ Overview:
 - [x] Zooming in on it and right click to reset feel awkward, repeated right clicks above all. (The wheel zooms the canvas there, right click is F.)
 
 Dragging, groups, panels:
-- [ ] Every drag fluid, responsive, visual and clear (ghosts, physics if useful): exactly the user's intent, never snapping where the pointer isn't aiming, never teleporting, never ignoring them.
+- [x] Every drag fluid, responsive, visual and clear (ghosts, physics if useful): exactly the user's intent, never snapping where the pointer isn't aiming, never teleporting, never ignoring them.
 - [x] Changing the heights of panels in a group against each other is weird, the bottom panel above all.
 - [x] Docking as in Clip Studio is missed: a group or panel taken to the window's side fills it from top to bottom (`layout.md` Placement). The owner to say how it feels.
-- [ ] Groups are still very buggy: drag them around for real and fix what shows (tests cheap in tokens).
+- [x] Groups are still very buggy: a dragged group was held off the others, away from the pointer; it stays in the hand, with an outline where it lands. Seen by simulated drags; the owner to try it by hand.
 
 Speed (as fast as physically possible, independent of canvas size):
 - [x] Every effect. (Zoomed out on 9600 × 6000: the first picture in 14 to 124 ms, 140 to 400 before; a drag shows 7 to 17 a second, 2 to 5 before; the full result comes after the settings rest.)

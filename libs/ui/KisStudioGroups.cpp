@@ -356,22 +356,28 @@ public:
         const QVariant before = property("studioTarget");
         // while its edge or corner is pulled it stays under the pointer, and makes way once let go
         const bool pulled = m_widening || m_sizing;
-        const QPoint target = pulled ? wanted : KisStudioLayout::clearOfOthers(this, QRect(wanted, size()), room).topLeft();
+        // dragged it stays in the hand, over whatever it passes
+        const QPoint target = pulled || m_moving ? wanted : KisStudioLayout::clearOfOthers(this, QRect(wanted, size()), room).topLeft();
         m_glide->moveTo(target, pulled ? std::optional<QPoint>(wanted) : m_byPointer);
         KisStudioLayout::keepAbove(this, m_moving ? KisStudioLayout::Level::Held : group.box ? KisStudioLayout::Level::Bars : KisStudioLayout::Level::Floating);
         updatePlus();
-        if (group.box) m_groups->updateReach(!m_byPointer && !pulled);
+        if (group.box && !m_moving) m_groups->updateReach(!pulled);
         fitSoon();
         // the modes pill keeps off where it goes
         if (!m_byPointer && property("studioTarget") != before) QApplication::postEvent(parentWidget(), new QEvent(QEvent::LayoutRequest));
     }
 
-    /// Its corner at \p at, as near as there is room
-    void setCorner(const QPoint &at)
+    /// Where it goes let go now: off everything in its way
+    QRect landing() const { return KisStudioLayout::clearOfOthers(this, QRect(m_wanted, size()), room()); }
+
+    /// Its corner at \p at, as near as there is room; \p caught by the edges and the middle
+    void setCorner(const QPoint &at, bool caught = true)
     {
         const QRect room = this->room();
         const QSize grown = roomGrowth(this);
-        group.spot = QPointF(shareOf(at.x() - room.left(), room.width(), grown.width()), shareOf(at.y() - room.top(), room.height(), grown.height()));
+        const QPoint from = at - room.topLeft();
+        group.spot = caught ? QPointF(shareOf(from.x(), room.width(), grown.width()), shareOf(from.y(), room.height(), grown.height()))
+                            : QPointF(shareAt(from.x(), room.width(), grown.width()), shareAt(from.y(), room.height(), grown.height()));
     }
 
     /// How far \p pos (in the canvas area) is from it as it stands closed, or as opened for what is held over it
@@ -584,6 +590,11 @@ protected:
         m_groups->placeAll();
         m_byPointer.reset();
         aimAt(global);
+        // where it goes to make way, seen before it is let go
+        const QRect landing = this->landing();
+        if (!m_landing) m_landing = new DropMark(parentWidget());
+        if (m_overBar || landing.topLeft() == m_wanted) m_landing->hide();
+        else m_landing->showAt(landing);
     }
 
     void dragEnterEvent(QDragEnterEvent *event) override
@@ -1033,6 +1044,12 @@ private:
     {
         const bool changed = m_moving || (m_widening && group.columns != m_setColumns) || (m_sizing && group.side != m_startSide);
         const bool tapped = !changed && m_onGrip;
+        if (m_moving && !m_overBar) {
+            // the one moved last makes way for the others, and that is its place
+            const QPoint to = landing().topLeft();
+            if (to != m_wanted) setCorner(to, false);
+        }
+        if (m_landing) m_landing->hide();
         m_pressed = false;
         m_moving = false;
         const bool pulled = m_widening || m_sizing;
@@ -1134,6 +1151,7 @@ private:
     /// Where the pointer alone puts it, while dragged, and where the catches do
     std::optional<QPoint> m_byPointer;
     QPoint m_wanted;
+    QPointer<DropMark> m_landing;
     /// The strip under the pointer while dragged, and where on it
     QPointer<KisStudioBarButtons> m_overBar;
     QPoint m_overAt;

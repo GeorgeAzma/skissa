@@ -261,13 +261,15 @@ QRect KisStudioLayout::clearOfOthers(const QWidget *overlay, const QRect &wanted
     // all. The panels keep off a box, not a box off them
     const QVariant own = overlay->property(KisStudioGroups::orderProperty);
     const bool inBox = own.isValid() && overlay->property(KisStudioGroups::boxProperty).toBool();
+    // in the hand, off them all: what is put down makes way, not what is there
+    const bool held = overlay->property(KisStudioGroups::heldProperty).toBool();
     for (QObject *child : overlay->parentWidget()->children()) {
         auto *widget = qobject_cast<QWidget *>(child);
         if (!widget || widget == overlay || widget->isHidden() || widget->property(KisStudioGroups::heldProperty).toBool()) continue;
         const QString name = widget->objectName();
         const QVariant order = widget->property(KisStudioGroups::orderProperty);
         const bool box = widget->property(KisStudioGroups::boxProperty).toBool();
-        const bool group = order.isValid() && (!own.isValid() || (box == inBox ? order.toInt() < own.toInt() : box));
+        const bool group = order.isValid() && (!own.isValid() || (box == inBox ? held || order.toInt() < own.toInt() : box));
         if (inBox && !group) continue;
         if (!group && !pills.contains(name) && !name.startsWith(QLatin1String("studioPanelGroup"))) continue;
         // a group gliding somewhere is already there
