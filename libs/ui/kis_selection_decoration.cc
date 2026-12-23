@@ -40,6 +40,7 @@
 #include <KisScreenMigrationTracker.h>
 #include <kis_display_color_converter.h>
 #include <KisFrameRate.h>
+#include "KisSelectionEdgePicture.h"
 #include "KisSelectionSoftness.h"
 
 static const unsigned int ANT_LENGTH = 4;
@@ -52,6 +53,11 @@ KisSelectionDecoration::KisSelectionDecoration(QPointer<KisView>_view)
       m_offset(0),
       m_mode(Ants)
 {
+    m_edgePicture = new KisSelectionEdgePicture(this);
+    connect(m_edgePicture, &KisSelectionEdgePicture::made, this, [this]() {
+        if (this->view() && this->view()->canvasBase()) this->view()->canvasBase()->updateCanvas();
+    });
+
     initializePens();
     connect(this->view()->canvasBase()->resourceManager(), SIGNAL(canvasResourceChanged(int, const QVariant&)), this, SLOT(slotCanvasResourcesChanged(int, const QVariant&)));
 
@@ -133,6 +139,7 @@ void KisSelectionDecoration::selectionChanged()
 
             if (m_mode == Ants) {
                 m_outlinePath = selection->outlineCache();
+                if (KisSelectionEdgePicture::needed(m_outlinePath)) m_edgePicture->setOutline(m_outlinePath);
                 m_antsTimer->start();
                 KisSelectionSoftness::start(view()->image(), selection, qApp->palette().color(QPalette::Highlight), this,
                                             [this](const QImage &band, const QTransform &at) {
@@ -289,7 +296,9 @@ void KisSelectionDecoration::drawDecoration(QPainter& gc, const QRectF& updateRe
 
         gc.setOpacity(m_opacity);
 
-        if (KisConfig(true).readEntry("StudioSelectionSoft", true)) {
+        if (KisSelectionEdgePicture::needed(m_outlinePath)) {
+            m_edgePicture->draw(gc, transform, canvas->canvasWidget()->size(), canvas->canvasWidget()->devicePixelRatioF());
+        } else if (KisConfig(true).readEntry("StudioSelectionSoft", true)) {
             // Skissa: a still edge, a shadow outside it fading over a few dozen screen pixels, so the edge reads on
             // any picture without crawling and the rest of the picture keeps its colors
             gc.save();
@@ -328,7 +337,7 @@ void KisSelectionDecoration::drawDecoration(QPainter& gc, const QRectF& updateRe
         }
     }
 
-    if (flashing && !m_outlinePath.isEmpty()) {
+    if (flashing && !m_outlinePath.isEmpty() && !KisSelectionEdgePicture::needed(m_outlinePath)) {
         // a glow that fades out
         const qreal left = 1.0 - m_flashing.elapsed() / flashTime;
         QColor glow = qApp->palette().color(QPalette::Highlight);

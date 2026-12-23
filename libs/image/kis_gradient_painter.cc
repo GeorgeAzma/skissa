@@ -9,7 +9,13 @@
 #include "kis_gradient_painter.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cfloat>
+#include <thread>
+#include <vector>
+
+#include <QThread>
+#include <QtMath>
 
 #include <KoColorSpace.h>
 #include <resources/KoAbstractGradient.h>
@@ -1354,10 +1360,6 @@ bool KisGradientPainter::paintGradient(const QPointF& gradientVectorStart,
     const KoColorSpace *mixCs = KoColorSpaceRegistry::instance()->colorSpace(destCs->colorModelId().id(), depthId.id(), destCs->profile());
     const quint32 mixPixelSize = mixCs->pixelSize();
 
-    KisPaintDeviceSP tmp(new KisPaintDevice(mixCs));
-    tmp->setDefaultBounds(dev->defaultBounds());
-    tmp->clear();
-
     const KisDitherOp* op = mixCs->ditherOp(destCs->colorDepthId().id(), dither == DitherBlueNoise ? DITHER_BEST : DITHER_NONE);
 
     Q_FOREACH (const Private::ProcessRegion &r, m_d->processRegions) {
@@ -1365,8 +1367,6 @@ bool KisGradientPainter::paintGradient(const QPointF& gradientVectorStart,
         QSharedPointer<KisGradientShapeStrategy> shapeStrategy = r.precalculatedShapeStrategy;
 
         KoCachedGradient cachedGradient(gradient(), qMax(processRect.width(), processRect.height()), mixCs);
-
-        KisSequentialIteratorProgress it(tmp, processRect, progressUpdater());
 
         paintPolicy.setup(gradientVectorStart,
                           gradientVectorEnd,
@@ -1376,34 +1376,49 @@ bool KisGradientPainter::paintGradient(const QPointF& gradientVectorStart,
                           reverseGradient,
                           &cachedGradient);
 
-        while (it.nextPixel()) {
-            const quint8 *const pixel {paintPolicy.colorAt(it.x(), it.y())};
-            memcpy(it.rawData(), pixel, mixPixelSize);
-        }
-
-        KisRandomAccessorSP dstIt = dev->createRandomAccessorNG();
-        KisRandomConstAccessorSP srcIt = tmp->createRandomConstAccessorNG();
-
-        int rows = 1;
-        int columns = 1;
-
-        for (int y = processRect.y(); y <= processRect.bottom(); y += rows) {
-            rows = qMin(srcIt->numContiguousRows(y), qMin(dstIt->numContiguousRows(y), processRect.bottom() - y + 1));
-
-            for (int x = processRect.x(); x <= processRect.right(); x += columns) {
-                columns = qMin(srcIt->numContiguousColumns(x), qMin(dstIt->numContiguousColumns(x), processRect.right() - x + 1));
-
-                srcIt->moveTo(x, y);
-                dstIt->moveTo(x, y);
-
-                const qint32 srcRowStride = srcIt->rowStride(x, y);
-                const qint32 dstRowStride = dstIt->rowStride(x, y);
-                const quint8 *srcPtr = srcIt->rawDataConst();
-                quint8 *dstPtr = dstIt->rawData();
-
-                op->dither(srcPtr, srcRowStride, dstPtr, dstRowStride, x, y, columns, rows);
+        const auto paintRows = [&](const QRect &rows) {
+            // each thread its own: a policy keeps the color it mixes
+            T policy(paintPolicy);
+            // mixed a tile at a time, then dithered into the device: a copy of the whole at the finer depth would take
+            // longer to allocate than the gradient to compute
+            std::vector<quint8> mixed;
+            KisRandomAccessorSP it = dev->createRandomAccessorNG();
+            int height = 1;
+            int width = 1;
+            for (int y = rows.top(); y <= rows.bottom(); y += height) {
+                height = qMin(it->numContiguousRows(y), rows.bottom() - y + 1);
+                for (int x = rows.left(); x <= rows.right(); x += width) {
+                    width = qMin(it->numContiguousColumns(x), rows.right() - x + 1);
+                    mixed.resize(size_t(width) * height * mixPixelSize);
+                    quint8 *pixel = mixed.data();
+                    for (int row = y; row < y + height; row++) {
+                        for (int column = x; column < x + width; column++, pixel += mixPixelSize) {
+                            memcpy(pixel, policy.colorAt(column, row), mixPixelSize);
+                        }
+                    }
+                    it->moveTo(x, y);
+                    op->dither(mixed.data(), width * mixPixelSize, it->rawData(), it->rowStride(x, y), x, y, width, height);
+                }
             }
-        }
+        };
+
+        // in bands of whole tile rows, a thread a core (a polygon's shape is read through a cache of its own)
+        const int band = 64;
+        const int firstBand = qFloor(qreal(processRect.top()) / band);
+        const int lastBand = qFloor(qreal(processRect.bottom()) / band);
+        const int threadCount = m_d->shape == GradientShapePolygonal ? 1 : qBound(1, QThread::idealThreadCount(), qMax(1, lastBand - firstBand + 1));
+        std::atomic<int> next {firstBand};
+        const auto work = [&]() {
+            for (int i = next++; i <= lastBand; i = next++) {
+                const QRect rows = processRect & QRect(processRect.left(), i * band, processRect.width(), band);
+                if (!rows.isEmpty()) paintRows(rows);
+            }
+        };
+        std::vector<std::thread> threads;
+        for (int i = 1; i < threadCount; i++) threads.emplace_back(work);
+        work();
+        for (std::thread &thread : threads) thread.join();
+        if (progressUpdater()) progressUpdater()->setProgress(100);
     }
 
     bitBlt(requestedRect.topLeft(), dev, requestedRect);

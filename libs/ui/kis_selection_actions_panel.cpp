@@ -634,7 +634,10 @@ QRectF KisSelectionActionsPanel::getWidgetSelectionRect() const
         return QRectF();
     }
 
-    QRectF selectionBoundsWidget = converter->imageToWidget(selectionOutline).boundingRect();
+    // moved piece by piece only while that takes no time: the same color everywhere can have millions of them
+    QRectF selectionBoundsWidget = selectionOutline.elementCount() > 4000
+        ? converter->imageToWidget(selectionOutline.boundingRect())
+        : converter->imageToWidget(selectionOutline).boundingRect();
 
     return selectionBoundsWidget;
 }

@@ -26,7 +26,16 @@ bool edgePoints(KisSelectionSP selection, QPointF *right, QPointF *bottom, QRect
 {
     QList<QPolygonF> rings;
     if (selection->outlineCacheValid()) {
-        rings = selection->outlineCache().toSubpathPolygons();
+        const QPainterPath outline = selection->outlineCache();
+        if (outline.elementCount() > 4000) {
+            // its points as they are: a polygon for each of a million pieces would hold the window
+            QPolygonF points;
+            points.reserve(outline.elementCount());
+            for (int i = 0; i < outline.elementCount(); i++) points << QPointF(outline.elementAt(i));
+            rings << points;
+        } else {
+            rings = outline.toSubpathPolygons();
+        }
     } else {
         for (const QPolygon &ring : selection->pixelSelection()->outline()) rings << QPolygonF(ring);
     }

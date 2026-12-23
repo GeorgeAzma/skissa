@@ -14,6 +14,7 @@ set(skissa_ui_SRCS
     KisLastStrokeReplay.cpp
     KisSafeSave.cpp
     KisSelectionSoftness.cpp
+    KisSelectionEdgePicture.cpp
     KisSettingsRegistry.cpp
     KisSettingsTransfer.cpp
     KisSettingsUndo.cpp

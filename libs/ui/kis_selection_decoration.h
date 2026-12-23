@@ -17,6 +17,7 @@
 #include "canvas/kis_canvas_decoration.h"
 #include "kis_selection_actions_panel.h"
 
+class KisSelectionEdgePicture;
 class KisView;
 class QWindow;
 class QScreen;
@@ -65,6 +66,8 @@ private:
 
     KisSignalCompressor m_signalCompressor;
     QPainterPath m_outlinePath;
+    /// The edge of an outline too detailed to stroke each frame
+    KisSelectionEdgePicture *m_edgePicture;
     QImage m_thumbnailImage;
     QTransform m_thumbnailImageTransform;
     /// Where the selection is soft, under the ants
