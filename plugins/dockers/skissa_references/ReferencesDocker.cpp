@@ -7,12 +7,14 @@
 #include <QApplication>
 #include <QBuffer>
 #include <QClipboard>
+#include <QCryptographicHash>
 #include <QCursor>
 #include <QFile>
 #include <cmath>
 #include <QDir>
 #include <QDockWidget>
 #include <QDragEnterEvent>
+#include <QElapsedTimer>
 #include <QFileInfo>
 #include <QImageReader>
 #include <QKeyEvent>
@@ -50,6 +52,8 @@
 #include <KisViewManager.h>
 #include <kis_canvas_resource_provider.h>
 #include <kis_config.h>
+
+#include "WebReference.h"
 
 namespace
 {
@@ -92,7 +96,8 @@ public:
 };
 
 /// The pictures to look at: the one shown fills the panel, pans and zooms in it; the tabs of little pictures float over
-/// its corner while the pointer is in the panel
+/// its corner while the pointer is in the panel. A page (WebReference) runs below the tabs, which stay, so nothing of it
+/// is covered
 class ReferencesView : public QWidget
 {
 public:
@@ -132,6 +137,9 @@ public:
         QObject::connect(&m_offerEnd, &QTimer::timeout, this, [this]() {
             if (!rect().contains(mapFromGlobal(QCursor::pos()))) m_fade.start();
         });
+        m_age.start();
+        m_startPage.setSingleShot(true);
+        QObject::connect(&m_startPage, &QTimer::timeout, this, [this]() { updatePage(); });
         const KConfigGroup group = KSharedConfig::openConfig()->group(QString());
         Q_FOREACH (const QString &path, group.readEntry(m_listKey, QStringList())) {
             if (QFileInfo::exists(path)) m_paths << path;
@@ -219,6 +227,7 @@ protected:
             return;
         }
         if (onOverview()) return;
+        if (onPage()) paintPage(painter);
         if (!m_image.isNull()) {
             painter.save();
             painter.setClipRect(pictureArea());
@@ -315,7 +324,9 @@ protected:
         if (event->type() == QEvent::Leave) {
             m_hoverTab = -1;
             m_fade.start();
+            if (onPage() && m_page) m_page->leave();
         }
+        if (event->type() == QEvent::Show || event->type() == QEvent::Hide) updatePage();
         if (event->type() == QEvent::DynamicPropertyChange
             && static_cast<QDynamicPropertyChangeEvent *>(event)->propertyName() == "studioOverview") {
             takeOverview(property("studioOverview").value<QWidget *>());
@@ -342,6 +353,14 @@ protected:
                 else if (tab < first()) showOverview();
                 else show(tab - first());
             }
+            return;
+        }
+        if (onPage()) {
+            // one that stopped starts again
+            m_stopped.clear();
+            updatePage();
+            m_pointerOnPage = m_page && pageArea().contains(event->pos());
+            if (m_pointerOnPage) m_page->mouse(event);
             return;
         }
         if (event->button() == Qt::RightButton) {
@@ -388,6 +407,12 @@ protected:
             if (QDockWidget *to = m_carryTo) movePanel(to, QStringLiteral("studioPanelDrag"), event->globalPos());
             return;
         }
+        if (onPage() && m_page && m_pressedTab < 0) {
+            updateCursor(event->pos());
+            if (m_pointerOnPage || pageArea().contains(event->pos())) m_page->mouse(event);
+            else m_page->leave();
+            return;
+        }
         if (!m_pressed) return;
         if (!m_panning && (event->pos() - m_pressAt).manhattanLength() < KisModernStyle::dragDistance(event)) return;
         m_panning = true;
@@ -414,6 +439,11 @@ protected:
             return;
         }
         m_pressedTab = -1;
+        if (m_pointerOnPage) {
+            if (m_page) m_page->mouse(event);
+            if (event->buttons() == Qt::NoButton) m_pointerOnPage = false;
+            return;
+        }
         if (!m_pressed || event->button() != Qt::LeftButton) return;
         m_pressed = false;
         // a click takes the color there
@@ -422,6 +452,11 @@ protected:
 
     void wheelEvent(QWheelEvent *event) override
     {
+        if (onPage()) {
+            if (m_page && pageArea().contains(event->position().toPoint())) m_page->wheel(event);
+            event->accept();
+            return;
+        }
         const int steps = KisModernStyle::wheelSteps(event, this);
         if (!steps || m_image.isNull()) return;
         // about the pointer: what is under it stays under it
@@ -533,8 +568,126 @@ private:
         update();
     }
 
+    /// Whether the reference shown is a page
+    bool onPage() const
+    {
+        return !onOverview() && m_current >= 0 && m_current < m_paths.size() && WebReference::isPage(m_paths[m_current]);
+    }
+
+    QRect pageArea() const
+    {
+        return rect().adjusted(0, tabRect(0).bottom() + 1 + KisModernStyle::space2, 0, 0);
+    }
+
+    /// Where the last picture of the page at \p path is kept: shown until it runs, and on its tab
+    static QString stillOf(const QString &path)
+    {
+        return folder() + QStringLiteral("/page-") + QString::fromLatin1(QCryptographicHash::hash(path.toUtf8(), QCryptographicHash::Md5).toHex())
+            + QStringLiteral(".png");
+    }
+
+    /// Starts the page shown, places it, and lets it rest while it isn't seen
+    void updatePage()
+    {
+        const QString path = onPage() ? m_paths[m_current] : QString();
+        if (m_page && path != m_pagePath) closePage();
+        if (path.isEmpty()) return;
+        const bool seen = isVisible();
+        if (!m_page) {
+            if (!seen || m_stopped.contains(path) || !WebReference::available()) return;
+            // while the program starts, everything else goes first
+            if (m_age.elapsed() < 3000) {
+                m_startPage.start(int(3000 - m_age.elapsed()));
+                return;
+            }
+            m_pagePath = path;
+            m_pageAge.start();
+            m_page = new WebReference(path, this);
+            m_page->painted = [this]() {
+                const bool first = m_still.isNull() || m_pageFrames == 0;
+                m_pageFrames++;
+                update(pageArea());
+                // its first pictures may still be loading
+                if (first) QTimer::singleShot(1500, m_page, [this]() { keepStill(); });
+            };
+            m_page->cursorChanged = [this]() { updateCursor(mapFromGlobal(QCursor::pos())); };
+            m_page->failed = [this]() {
+                // one that ran for a while starts again by itself, another with a click
+                const bool ran = m_pageAge.elapsed() > 10000;
+                const QString stopped = m_pagePath;
+                closePage();
+                if (!ran) m_stopped.insert(stopped);
+                updatePage();
+                update();
+            };
+        }
+        if (!seen) keepStill();
+        m_page->place(pageArea());
+        m_page->setShown(seen);
+    }
+
+    void keepStill()
+    {
+        if (!m_page || m_page->frame().isNull()) return;
+        m_still = m_page->frame().copy();
+        QDir().mkpath(folder());
+        m_still.save(stillOf(m_pagePath));
+        m_thumbs.insert(m_pagePath, thumbOf(m_still));
+        update();
+    }
+
+    static QImage thumbOf(const QImage &still)
+    {
+        return still.isNull() ? still : still.scaled(QSize(tabSize * 3, tabSize * 3), Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation);
+    }
+
+    void closePage()
+    {
+        if (!m_page) return;
+        keepStill();
+        // it may be the one calling
+        m_page->painted = nullptr;
+        m_page->cursorChanged = nullptr;
+        m_page->failed = nullptr;
+        m_page->setShown(false);
+        m_page->deleteLater();
+        m_page = nullptr;
+        m_pagePath.clear();
+        m_pageFrames = 0;
+        m_pointerOnPage = false;
+        unsetCursor();
+    }
+
+    void updateCursor(const QPoint &pos)
+    {
+        if (onPage() && m_page && (m_pointerOnPage || pageArea().contains(pos))) setCursor(m_page->cursor());
+        else if (!m_carrying) unsetCursor();
+    }
+
+    void paintPage(QPainter &painter)
+    {
+        const QRect area = pageArea();
+        QImage picture = m_page ? m_page->frame() : QImage();
+        if (picture.isNull()) picture = m_still;
+        painter.save();
+        const QPainterPath shape = KisModernStyle::squircle(QRectF(area), KisModernStyle::tileRadius);
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(withAlpha(palette().color(QPalette::Text), 0.06));
+        painter.drawPath(shape);
+        if (!picture.isNull()) {
+            // at its own size, so a page made larger or smaller doesn't stretch before it has laid itself out again
+            QBrush brush(picture);
+            brush.setTransform(QTransform::fromScale(1 / devicePixelRatioF(), 1 / devicePixelRatioF()) * QTransform::fromTranslate(area.x(), area.y()));
+            painter.setBrush(brush);
+            painter.setClipRect(QRectF(area.topLeft(), QSizeF(picture.size()) / devicePixelRatioF()));
+            painter.drawPath(shape);
+        }
+        painter.restore();
+    }
+
     void place()
     {
+        updatePage();
         if (!m_layer) return;
         const bool shown = onOverview();
         if (m_overview) {
@@ -574,13 +727,18 @@ private:
         m_offset = QPointF();
         for (const QString &path : m_paths) {
             if (m_thumbs.contains(path)) continue;
+            if (WebReference::isPage(path)) {
+                m_thumbs.insert(path, thumbOf(QImage(stillOf(path))));
+                continue;
+            }
             QImageReader reader(path);
             reader.setAutoTransform(true);
             const QSize size = reader.size();
             if (size.isValid()) reader.setScaledSize(size.scaled(QSize(tabSize * 3, tabSize * 3), Qt::KeepAspectRatioByExpanding));
             m_thumbs.insert(path, reader.read());
         }
-        if (m_current >= 0 && m_current < m_paths.size()) {
+        m_still = onPage() ? QImage(stillOf(m_paths[m_current])) : QImage();
+        if (m_current >= 0 && m_current < m_paths.size() && !WebReference::isPage(m_paths[m_current])) {
             QImageReader reader(m_paths[m_current]);
             reader.setAutoTransform(true);
             m_image = reader.read().convertToFormat(QImage::Format_ARGB32_Premultiplied);
@@ -592,6 +750,7 @@ private:
     {
         m_current = index;
         m_onOverview = false;
+        m_stopped.clear();
         save();
         load();
         place();
@@ -614,6 +773,7 @@ private:
     void removeAt(int index)
     {
         const QString path = take(index);
+        if (WebReference::isPage(path)) QFile::remove(stillOf(path));
         // pictures kept only here (pasted or dropped as data) go with their tab
         if (QFileInfo(path).absolutePath() == QDir(folder()).absolutePath()) QFile::remove(path);
     }
@@ -744,7 +904,10 @@ private:
         QStringList paths;
         if (data->hasUrls()) {
             Q_FOREACH (const QUrl &url, data->urls()) {
-                if (url.isLocalFile() && !QImageReader::imageFormat(url.toLocalFile()).isEmpty()) paths << url.toLocalFile();
+                if (url.isLocalFile() && WebReference::isPage(url.toLocalFile())) {
+                    if (WebReference::available()) paths << url.toLocalFile();
+                    else QToolTip::showText(QCursor::pos(), i18nc("@info:tooltip", "Web pages need Microsoft Edge WebView2"), this);
+                } else if (url.isLocalFile() && !QImageReader::imageFormat(url.toLocalFile()).isEmpty()) paths << url.toLocalFile();
             }
         }
         if (paths.isEmpty() && data->hasImage()) {
@@ -841,8 +1004,11 @@ private:
         KoFileDialog dialog(this, KoFileDialog::OpenFiles, QStringLiteral("SkissaReferences"));
         dialog.setCaption(i18nc("@title:window", "Add references"));
         dialog.setMimeTypeFilters({QStringLiteral("image/png"), QStringLiteral("image/jpeg"), QStringLiteral("image/webp"),
-                                   QStringLiteral("image/bmp"), QStringLiteral("image/gif"), QStringLiteral("image/tiff")});
-        add(dialog.filenames());
+                                   QStringLiteral("image/bmp"), QStringLiteral("image/gif"), QStringLiteral("image/tiff"),
+                                   QStringLiteral("text/html")});
+        QStringList paths = dialog.filenames();
+        if (!WebReference::available()) paths.erase(std::remove_if(paths.begin(), paths.end(), WebReference::isPage), paths.end());
+        add(paths);
     }
 
     void sample(const QPoint &pos)
@@ -878,6 +1044,15 @@ private:
     QPointF m_offset;
     int m_hoverTab {-1};
     qreal m_tabs {0}; ///< how much the tabs show over the picture
+    WebReference *m_page {nullptr}; ///< the page shown, once it runs
+    QString m_pagePath;
+    QImage m_still; ///< its last picture from before
+    int m_pageFrames {0};
+    bool m_pointerOnPage {false}; ///< a press that began on it, until it is let go
+    QSet<QString> m_stopped; ///< pages that couldn't run
+    QElapsedTimer m_age;
+    QElapsedTimer m_pageAge;
+    QTimer m_startPage;
     bool m_dropping {false}; ///< pictures are dragged over it
     QNetworkAccessManager *m_net {nullptr};
     int m_fetching {0}; ///< pictures on their way from the web

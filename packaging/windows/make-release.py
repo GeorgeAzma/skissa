@@ -31,7 +31,7 @@ HOMEPAGE = 'https://github.com/GeorgeAzma/skissa'
 
 # programs the app runs or that run it (krita.exe only starts skissa.exe, for what still points there)
 PROGRAMS = ['skissa.exe', 'krita.exe', 'krita_version.exe', 'ffmpeg.exe', 'ffprobe.exe']
-LOADED = ['libEGL.dll', 'libGLESv2.dll', 'exchndl.dll', 'mgwhelp.dll', 'dbghelp.dll', 'symsrv.dll', 'symsrv.yes']
+LOADED = ['WebView2Loader.dll', 'libEGL.dll', 'libGLESv2.dll', 'exchndl.dll', 'mgwhelp.dll', 'dbghelp.dll', 'symsrv.dll', 'symsrv.yes']
 # the release's version and files, read by the app's updater (KisSkissaUpdater)
 LIST = 'skissa-files.txt'
 # folders that only matter for building
@@ -167,7 +167,7 @@ def main():
         out.write('Skissa is an independent fork of Krita (https://invent.kde.org/graphics/krita), under the GNU GPL\n'
                   'version 3 or later. The libraries it ships are built by KDE for Krita; their sources and the exact\n'
                   'versions are listed at https://invent.kde.org/packaging/krita-deps-management, and the license of\n'
-                  'each is in licenses/third-party.\n')
+                  'each is in licenses/third-party. WebView2Loader.dll is from Microsoft.Web.WebView2 (https://www.nuget.org).\n')
 
     # what the updater checks an unpacked update against and tells from the user's own files in the folder
     files = sorted(os.path.relpath(os.path.join(root, f), release).replace(os.sep, '/') for root, _, names in os.walk(release) for f in names)
