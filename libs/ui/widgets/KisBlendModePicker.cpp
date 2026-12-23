@@ -277,25 +277,68 @@ QList<KoID> allOps(bool forBrush)
     return ops;
 }
 
-/// Modes not in the user's list, by category, without duplicates
+struct Intent {
+    QString id;
+    QString name;
+    /// The ones painters use, best known first; Krita's other modes of the kind follow by name
+    QStringList first;
+};
+
+/// Modes by what they do to the picture under them, most used first
+const QVector<Intent> &intents()
+{
+    static const QVector<Intent> all{
+        {QStringLiteral("dark"), i18nc("blend mode group: modes that darken", "Darker"),
+         {COMPOSITE_MULT, COMPOSITE_DARKEN, COMPOSITE_BURN, COMPOSITE_LINEAR_BURN, COMPOSITE_EASY_BURN, COMPOSITE_DARKER_COLOR, COMPOSITE_SUBTRACT}},
+        {QStringLiteral("light"), i18nc("blend mode group: modes that lighten", "Lighter"),
+         {COMPOSITE_SCREEN, COMPOSITE_ADD, KoGlow::dodgeId(), COMPOSITE_LUMINOSITY_SAI, COMPOSITE_DODGE, COMPOSITE_LIGHTEN, COMPOSITE_EASY_DODGE,
+          COMPOSITE_LINEAR_DODGE, COMPOSITE_LIGHTER_COLOR, COMPOSITE_DIVIDE}},
+        {QStringLiteral("contrast"), i18nc("blend mode group: modes that darken the dark and lighten the light", "Contrast"),
+         {COMPOSITE_OVERLAY, COMPOSITE_SOFT_LIGHT_PHOTOSHOP, COMPOSITE_HARD_LIGHT, COMPOSITE_VIVID_LIGHT, COMPOSITE_LINEAR_LIGHT, COMPOSITE_PIN_LIGHT,
+          COMPOSITE_HARD_MIX_PHOTOSHOP, COMPOSITE_GRAIN_MERGE, COMPOSITE_HARD_OVERLAY, COMPOSITE_FLAT_LIGHT, COMPOSITE_SUPER_LIGHT,
+          COMPOSITE_SOFT_LIGHT_SVG, COMPOSITE_SOFT_LIGHT_PEGTOP_DELPHI, COMPOSITE_SOFT_LIGHT_IFS_ILLUSIONS, COMPOSITE_HARD_MIX,
+          COMPOSITE_HARD_MIX_SOFTER_PHOTOSHOP, COMPOSITE_HARD_MIX_HDR, COMPOSITE_HARD_OVERLAY_HDR, COMPOSITE_VIVID_LIGHT_HDR}},
+        {QStringLiteral("color"), i18nc("blend mode group: modes that change color or mix paint", "Color"),
+         {COMPOSITE_COLOR, KoMixing::layerMode().id()}},
+        {QStringLiteral("difference"), i18nc("blend mode group: modes that show how two pictures differ", "Difference"),
+         {COMPOSITE_DIFF, COMPOSITE_EXCLUSION, COMPOSITE_GRAIN_EXTRACT}},
+        {QStringLiteral("cover"), i18nc("blend mode group: modes for what covers and what shows", "Cover"),
+         {COMPOSITE_OVER, COMPOSITE_BEHIND, COMPOSITE_ERASE, COMPOSITE_DISSOLVE, COMPOSITE_GREATER, COMPOSITE_MARKER, COMPOSITE_ALPHA_DARKEN,
+          COMPOSITE_COPY, COMPOSITE_COPY_RED, COMPOSITE_COPY_GREEN, COMPOSITE_COPY_BLUE, COMPOSITE_DESTINATION_IN, COMPOSITE_DESTINATION_ATOP}},
+        {QStringLiteral("other"), i18nc("blend mode group: the rest, mostly odd math", "Other"), {}},
+    };
+    return all;
+}
+
+/// Modes not in the user's list, by what they do, without duplicates
 QVector<Group> otherGroups(const QStringList &pinned, bool forBrush)
 {
     QVector<Group> groups;
-    QSet<QString> seen(pinned.begin(), pinned.end());
-    const auto ops = KoCompositeOpRegistry::instance().getCompositeOps();
-    Q_FOREACH (const KoID &category, KoCompositeOpRegistry::instance().getCategories()) {
-        Group group{category.name(), {}, category.id()};
-        Q_FOREACH (const KoID &op, ops.values(category)) {
-            if (!seen.contains(op.id()) && !KoMixing::isRetired(op.id()) && !(forBrush && KoMixing::isLayerOnly(op.id()))) {
-                seen.insert(op.id());
-                group.ids << op.id();
-            }
-        }
-        std::sort(group.ids.begin(), group.ids.end(), [](const QString &a, const QString &b) {
-            return nameOf(a).localeAwareCompare(nameOf(b)) < 0;
-        });
-        if (!group.ids.isEmpty()) groups << group;
+    QHash<QString, int> place;
+    for (const Intent &intent : intents()) {
+        Q_FOREACH (const QString &id, intent.first) place.insert(id, groups.size());
+        groups << Group{intent.name, {}, intent.id};
     }
+    const int other = groups.size() - 1;
+    // Krita's categories say it for the modes no one asks for by name
+    const QHash<QString, int> byCategory{{QStringLiteral("dark"), 0}, {QStringLiteral("light"), 1}, {QStringLiteral("negative"), 4}};
+    const auto ops = KoCompositeOpRegistry::instance().getCompositeOps();
+    for (auto it = ops.constBegin(); it != ops.constEnd(); ++it) {
+        const QString id = it.value().id();
+        if (place.contains(id)) continue;
+        place.insert(id, id.contains(QLatin1String("oklch")) ? 3 : byCategory.value(it.key().id(), other));
+    }
+    Q_FOREACH (const KoID &op, allOps(forBrush)) {
+        if (!pinned.contains(op.id())) groups[place.value(op.id(), other)].ids << op.id();
+    }
+    for (int i = 0; i < groups.size(); i++) {
+        const QStringList &first = intents()[i].first;
+        std::sort(groups[i].ids.begin(), groups[i].ids.end(), [&first](const QString &a, const QString &b) {
+            const uint placeA = uint(first.indexOf(a)), placeB = uint(first.indexOf(b));
+            return placeA != placeB ? placeA < placeB : nameOf(a).localeAwareCompare(nameOf(b)) < 0;
+        });
+    }
+    groups.erase(std::remove_if(groups.begin(), groups.end(), [](const Group &group) { return group.ids.isEmpty(); }), groups.end());
     return groups;
 }
 
@@ -316,7 +359,7 @@ KisStudioPicker::Source KisBlendModePicker::source(const Pictures &pictures, boo
         return pinned;
     };
     source.groupsKey = QStringLiteral("StudioBlendModeGroups");
-    // Krita's categories, as groups of the user's own: every mode, layers' too, so either picker keeps them
+    // groups of the user's own from the start: every mode, layers' too, so either picker keeps them
     source.initialGroups = []() { return otherGroups(QStringList(), false); };
     source.addedLater = QStringList{KoGlow::dodgeId()};
     // the names the glow blends have in other apps
