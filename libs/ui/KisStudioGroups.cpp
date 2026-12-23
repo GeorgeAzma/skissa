@@ -524,6 +524,7 @@ protected:
         m_moving = false;
         m_grab = event->pos();
         m_pressPos = globalMousePos(event);
+        m_pace.start();
         m_onGrip = m_grip->geometry().contains(event->pos()) || (group.folded && body().contains(event->pos()));
         m_sizing = !m_onGrip && onFreeCorner(event->pos());
         m_widening = !m_onGrip && !m_sizing && onFreeEdge(event->pos());
@@ -575,6 +576,7 @@ protected:
             KisStudioLayout::keepAbove(this, KisStudioLayout::Level::Held);
             setCursor(Qt::ClosedHandCursor);
         }
+        m_pace.follow(global);
         QRect room = this->room();
         QPoint at = parentWidget()->mapFromGlobal(global) - m_grab;
         if (group.box && turns(at, room)) {
@@ -584,7 +586,9 @@ protected:
             room = this->room();
         }
         m_byPointer = QPoint(qBound(room.left(), at.x(), room.left() + room.width()), qBound(room.top(), at.y(), room.top() + room.height()));
-        setCorner(caughtByGroups(at));
+        // brought in slowly it stands just where it is put, as the panels do
+        if (m_pace.isSlow()) setCorner(at, false);
+        else setCorner(caughtByGroups(at));
         const QSize grown = roomGrowth(this);
         m_wanted = QPoint(room.left() + offsetOf(group.spot.x(), room.width(), grown.width()),
                           room.top() + offsetOf(group.spot.y(), room.height(), grown.height()));
@@ -594,7 +598,8 @@ protected:
         // where it goes to make way, seen before it is let go
         const QRect landing = this->landing();
         if (!m_landing) m_landing = new DropMark(parentWidget());
-        if (m_overBar || landing.topLeft() == m_wanted) m_landing->hide();
+        if (m_joint) m_landing->showAt(m_joint->mark);
+        else if (m_overBar || m_overFolded || landing.topLeft() == m_wanted) m_landing->hide();
         else m_landing->showAt(landing);
     }
 
@@ -749,6 +754,15 @@ private:
         QRect from;
         int index;
         int columns;
+    };
+
+    /// Another group which this one joins at a side: what it then holds, how many side by side, where its corner goes
+    struct Joint {
+        QPointer<Overlay> to;
+        QStringList items;
+        int columns {1};
+        QPoint corner;
+        QRect mark;
     };
 
     /// The corner of the group at \p size, grown or shrunk from \p before: the side it is on stays
@@ -1013,9 +1027,130 @@ private:
         for (KisStudioBarButtons *strip : window()->findChildren<KisStudioBarButtons *>()) {
             if (strip != m_buttons && under(strip)) bar = strip;
         }
+        Overlay *folded = nullptr;
+        for (Overlay *other : m_groups->overlays()) {
+            if (other != this && other->group.folded && other->isVisible() && other->body().contains(other->mapFromGlobal(global))) folded = other;
+        }
+        if (m_overFolded && m_overFolded != folded) m_overFolded->leave();
+        m_overFolded = folded;
+        if (folded && !folded->m_filling) {
+            folded->m_filling = true;
+            folded->update();
+        }
+        m_joint = bar || folded || m_pace.isSlow() ? std::nullopt : jointAt(QRect(m_wanted, size()));
         if (m_overBar && m_overBar != bar) m_overBar->hideDropMark();
         m_overBar = bar;
         if (bar) bar->showDropMark(m_overAt = bar->mapFromGlobal(global));
+    }
+
+    /// Where its items are, with the group's corner at \p corner
+    QRect itemsAt(const QPoint &corner) const { return m_buttons->geometry().translated(corner); }
+
+    /// How many of its items stand side by side
+    int across() const { return qBound(1, m_columns, qMax(1, int(group.items.size()))); }
+
+    /**
+     * The group that this one, at \p me, touches or overlaps with a side it fits against, as bricks do: joined there,
+     * every item of both keeps its place. One that doesn't fit stands beside it instead.
+     */
+    std::optional<Joint> jointAt(const QRect &me) const
+    {
+        if (group.box || group.folded) return std::nullopt;
+        const int reach = snapReach(this);
+        std::optional<Joint> best;
+        int nearest = std::numeric_limits<int>::max();
+        for (Overlay *to : m_groups->overlays()) {
+            if (to == this || to->isHidden() || to->group.box || to->group.folded || to->group.with != group.with) continue;
+            const QRect them(to->m_glide->target(), to->size());
+            const QRect mine = itemsAt(me.topLeft());
+            const QRect theirs = to->itemsAt(them.topLeft());
+            // how far apart they are at each side, less than nothing where they overlap
+            const QList<QPair<Qt::Edge, int>> gaps = {
+                {Qt::LeftEdge, them.left() - me.right() - 1}, {Qt::RightEdge, me.left() - them.right() - 1},
+                {Qt::TopEdge, them.top() - me.bottom() - 1}, {Qt::BottomEdge, me.top() - them.bottom() - 1}};
+            const auto side = std::max_element(gaps.cbegin(), gaps.cend(), [](const auto &a, const auto &b) { return a.second < b.second; });
+            if (side->second > reach || qAbs(side->second) >= nearest) continue;
+            // along that side they have to meet, not only at a corner
+            const bool beside = side->first == Qt::LeftEdge || side->first == Qt::RightEdge;
+            const int shared = beside ? qMin(mine.bottom(), theirs.bottom()) - qMax(mine.top(), theirs.top())
+                                      : qMin(mine.right(), theirs.right()) - qMax(mine.left(), theirs.left());
+            if (2 * shared < (beside ? qMin(mine.height(), theirs.height()) : qMin(mine.width(), theirs.width()))) continue;
+            Joint joint;
+            joint.to = to;
+            if (!fits(to, side->first, &joint)) continue;
+            constexpr int bar = KisModernStyle::space1;
+            switch (side->first) {
+            case Qt::LeftEdge: joint.mark = QRect(theirs.left() - bar - 2, theirs.top(), bar, theirs.height()); break;
+            case Qt::RightEdge: joint.mark = QRect(theirs.right() + 3, theirs.top(), bar, theirs.height()); break;
+            case Qt::TopEdge: joint.mark = QRect(theirs.left(), theirs.top() - bar - 2, theirs.width(), bar); break;
+            case Qt::BottomEdge: joint.mark = QRect(theirs.left(), theirs.bottom() + 3, theirs.width(), bar); break;
+            }
+            nearest = qAbs(side->second);
+            best = joint;
+        }
+        return best;
+    }
+
+    /// Whether its items can stand at \p side of \p to's with every item of both in its place; \p joint gets how
+    bool fits(const Overlay *to, Qt::Edge side, Joint *joint) const
+    {
+        const QStringList &there = to->group.items;
+        const QStringList &here = group.items;
+        // one that is there already is not taken twice
+        if (KisStudioItems::joined(there, here, 0).size() != there.size() + here.size()) return false;
+        const int acrossThere = to->across();
+        const int acrossHere = across();
+        const bool wide = m_buttons->hasWide() || to->m_buttons->hasWide();
+        const int step = to->step();
+        const QPoint corner = to->m_glide->target();
+        if (side == Qt::TopEdge || side == Qt::BottomEdge) {
+            const bool above = side == Qt::TopEdge;
+            const QStringList &upper = above ? here : there;
+            // the last line may be short, no other
+            if (!wide && upper.size() % acrossThere != 0) return false;
+            const bool shortRow = !above && !wide && here.size() < acrossThere && acrossHere == here.size();
+            if (acrossHere != acrossThere && !shortRow) return false;
+            joint->items = above ? here + there : there + here;
+            joint->columns = acrossThere;
+            joint->corner = above ? corner - QPoint(0, wide ? m_buttons->height() + KisModernStyle::space1 : int(here.size()) / acrossHere * step) : corner;
+            return true;
+        }
+        if (wide || acrossHere + acrossThere > mostColumns) return false;
+        const bool before = side == Qt::LeftEdge;
+        const QStringList &left = before ? here : there;
+        const QStringList &right = before ? there : here;
+        const int acrossLeft = before ? acrossHere : acrossThere;
+        const int acrossRight = before ? acrossThere : acrossHere;
+        QStringList all;
+        for (int l = 0, r = 0; l < left.size() || r < right.size(); l += acrossLeft, r += acrossRight) {
+            // a gap in a line would pull in what comes after it
+            if (all.size() % (acrossLeft + acrossRight) != 0) return false;
+            const QStringList mine = left.mid(l, acrossLeft);
+            const QStringList theirs = right.mid(r, acrossRight);
+            if (!theirs.isEmpty() && mine.size() < acrossLeft) return false;
+            all << mine << theirs;
+        }
+        joint->items = all;
+        joint->columns = acrossLeft + acrossRight;
+        joint->corner = before ? corner - QPoint(acrossHere * step, 0) : corner;
+        return true;
+    }
+
+    /// Takes another group's items in, where they were let go
+    void take(const Joint &joint)
+    {
+        group.items = joint.items;
+        group.columns = joint.columns;
+        m_heights.clear();
+        layItems(group.columns);
+        fitLines();
+        layout()->activate();
+        adjustSize();
+        setCorner(joint.corner, false);
+        // its own items stay where they are on the screen
+        m_glide->moveTo(joint.corner, joint.corner);
+        place();
+        update();
     }
 
     void showGrip()
@@ -1045,7 +1180,7 @@ private:
     {
         const bool changed = m_moving || (m_widening && group.columns != m_setColumns) || (m_sizing && group.side != m_startSide);
         const bool tapped = !changed && m_onGrip;
-        if (m_moving && !m_overBar) {
+        if (m_moving && !m_overBar && !m_overFolded && !m_joint) {
             // the one moved last makes way for the others, and that is its place
             const QPoint to = landing().topLeft();
             if (to != m_wanted) setCorner(to, false);
@@ -1072,6 +1207,16 @@ private:
             m_overBar->takeIn(group.items, m_overAt);
             m_overBar = nullptr;
             m_groups->remove(this);
+        } else if (m_overFolded) {
+            m_overFolded->leave();
+            m_overFolded->group.items = KisStudioItems::joined(m_overFolded->group.items, group.items, m_overFolded->group.items.size());
+            m_overFolded->showFolded();
+            m_overFolded = nullptr;
+            m_groups->remove(this);
+        } else if (m_joint) {
+            if (m_joint->to) m_joint->to->take(*m_joint);
+            m_joint.reset();
+            m_groups->remove(this);
         } else if (changed) {
             m_groups->save();
         } else if (tapped) {
@@ -1082,7 +1227,7 @@ private:
     /// \p at, its edges in line with another group's or against it, when near enough
     QPoint caughtByGroups(QPoint at) const
     {
-        const int reach = snapReach(this) / 2;
+        const int reach = snapReach(this);
         int nearestX = reach + 1;
         int nearestY = reach + 1;
         const QPoint from = at;
@@ -1163,6 +1308,10 @@ private:
     /// The strip under the pointer while dragged, and where on it
     QPointer<KisStudioBarButtons> m_overBar;
     QPoint m_overAt;
+    /// The folded group under the pointer, and the side of another that this one is brought against
+    QPointer<Overlay> m_overFolded;
+    std::optional<Joint> m_joint;
+    DragPace m_pace;
     /// An item is held over its folded tile
     bool m_filling {false};
     std::optional<Held> m_held;
@@ -1357,6 +1506,11 @@ void KisStudioGroups::setShown(bool shown)
 bool KisStudioGroups::isShown() const
 {
     return d->shown;
+}
+
+QList<KisStudioGroups::Overlay *> KisStudioGroups::overlays() const
+{
+    return d->overlays;
 }
 
 KisStudioGroups::Overlay *KisStudioGroups::toolsGroup() const

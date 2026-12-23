@@ -672,6 +672,46 @@ inline QSize roomGrowth(const QWidget *widget)
     return window->screen()->availableGeometry().size() - window->size();
 }
 
+/**
+ * The pointer's speed over the last moments of a drag; while it creeps, nothing snaps. Kept as it was once the pointer
+ * rests, so a drag stopped to be let go is judged by how it came.
+ */
+class DragPace
+{
+public:
+    void start()
+    {
+        m_trail.clear();
+        m_slow = false;
+    }
+
+    void follow(const QPoint &global)
+    {
+        if (!m_clock.isValid()) m_clock.start();
+        const qint64 now = m_clock.elapsed();
+        m_trail.append({now, global});
+        while (m_trail.size() > 2 && now - m_trail[1].first > 200) m_trail.removeFirst();
+        const qint64 span = now - m_trail.first().first;
+        if (span < 60) return;
+        qreal path = 0;
+        for (int i = 1; i < m_trail.size(); i++) {
+            const QPoint step = m_trail[i].second - m_trail[i - 1].second;
+            path += std::hypot(step.x(), step.y());
+        }
+        // pixels per millisecond: a creep is under about 100 px a second, a reach over 200
+        const qreal speed = path / span;
+        if (speed < 0.10) m_slow = true;
+        else if (speed > 0.20) m_slow = false;
+    }
+
+    bool isSlow() const { return m_slow; }
+
+private:
+    QElapsedTimer m_clock;
+    QVector<QPair<qint64, QPoint>> m_trail; ///< where the pointer was, by time
+    bool m_slow {false};
+};
+
 /// Shows where something dragged would land: a bar between things, or the box it would take
 class DropMark : public QWidget
 {
@@ -695,7 +735,12 @@ protected:
     {
         QPainter painter(this);
         if (qMin(width(), height()) <= KisModernStyle::space1) {
-            painter.fillRect(rect(), palette().highlight());
+            // in the ink with an edge of its opposite: it lies over any picture
+            const qreal round = qMin(width(), height()) / 2.0;
+            painter.setRenderHint(QPainter::Antialiasing);
+            painter.setPen(QPen(palette().color(QPalette::Window), 1));
+            painter.setBrush(palette().color(QPalette::WindowText));
+            painter.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), round, round);
             return;
         }
         painter.setRenderHint(QPainter::Antialiasing);

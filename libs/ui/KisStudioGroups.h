@@ -105,6 +105,7 @@ private:
     /// Brings groups from before the tools and the view were groups, once
     void carryOver();
     Overlay *toolsGroup() const;
+    QList<Overlay *> overlays() const;
     void updateReach(bool done);
     /// Makes the overlays what the setting says
     void sync();

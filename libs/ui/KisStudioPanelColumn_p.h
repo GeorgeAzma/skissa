@@ -47,7 +47,7 @@ public:
     bool isDocking() const { return m_docking; }
     QPoint pointer() const { return m_pointer; }
     /// Whether the drag snaps: a slow approach places it exactly where it is let go
-    bool snapping() const { return !m_slow; }
+    bool snapping() const { return !m_pace.isSlow(); }
     /// The line before \p lane was clicked: the lanes from it on go apart
     std::function<void(int lane)> separated;
     /// Its group (see groupColumn())
@@ -394,8 +394,7 @@ protected:
         m_moving = false;
         m_grab = event->pos();
         m_pressPos = globalMousePos(event);
-        m_trail.clear();
-        m_slow = false;
+        m_pace.start();
         event->accept();
     }
 
@@ -427,7 +426,7 @@ protected:
             setCursor(Qt::ClosedHandCursor);
             update();
         }
-        followSpeed(global);
+        m_pace.follow(global);
         // caught by the edges and the middle as it goes, so it shows where it will stay
         const QWidget *area = parentWidget();
         m_pointer = area->mapFromGlobal(global);
@@ -446,7 +445,7 @@ protected:
         const QSize placed = placedSize(now);
         const QRect rect(QPoint(m_left ? at.x() : at.x() + now.width() - placed.width(), at.y()), placed);
         setSide(rect.center().x() < area->width() / 2);
-        m_spot = spotOf(rect, m_left, !m_slow);
+        m_spot = spotOf(rect, m_left, !m_pace.isSlow());
         m_refHeight = rect.height();
         place();
         if (joining) joining(this, false);
@@ -488,27 +487,6 @@ protected:
     }
 
 private:
-    /// The pointer's speed over the last moments of moving; while it creeps, nothing snaps.
-    /// Kept as it was once the pointer rests, so a drag stopped to be let go is judged by how it came.
-    void followSpeed(const QPoint &global)
-    {
-        if (!m_clock.isValid()) m_clock.start();
-        const qint64 now = m_clock.elapsed();
-        m_trail.append({now, global});
-        while (m_trail.size() > 2 && now - m_trail[1].first > 200) m_trail.removeFirst();
-        const qint64 span = now - m_trail.first().first;
-        if (span < 60) return;
-        qreal path = 0;
-        for (int i = 1; i < m_trail.size(); i++) {
-            const QPoint step = m_trail[i].second - m_trail[i - 1].second;
-            path += std::hypot(step.x(), step.y());
-        }
-        // pixels per millisecond: a creep is under about 100 px a second, a reach over 200
-        const qreal speed = path / span;
-        if (speed < 0.10) m_slow = true;
-        else if (speed > 0.20) m_slow = false;
-    }
-
     int laneWidth(int lane) const
     {
         // never narrower than its panels can be: a narrower one runs them past its edge, cut off
@@ -878,9 +856,7 @@ private:
     bool m_dockLeft {false};
     QPoint m_grab;
     QPoint m_pressPos;
-    QElapsedTimer m_clock;
-    QVector<QPair<qint64, QPoint>> m_trail; ///< where the pointer was while dragging, by time
-    bool m_slow {false};
+    DragPace m_pace;
     int m_cornerLane {-1}; ///< the lane whose last panel a corner drag sizes, or -1
     int m_cornerPressY {0};
 };

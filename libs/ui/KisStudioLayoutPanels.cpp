@@ -394,12 +394,12 @@ bool KisStudioLayout::joinAt(KisStudioPanelColumn *column, bool dropped)
         const int across = qMin(held.right(), them.right()) - qMax(held.left(), them.left());
         if (bare) {
             // what is dropped under them becomes their panels
-            consider(Qt::BottomEdge, over ? 0 : held.top() - them.bottom() - 1, across, 0, QRect(them.left() + 4, them.bottom() - 1, them.width() - 8, 3));
+            consider(Qt::BottomEdge, over ? 0 : held.top() - them.bottom() - 1, across, 0, QRect(them.left() + 4, them.bottom() - 2, them.width() - 8, KisModernStyle::space1));
         } else {
             consider(Qt::RightEdge, over ? them.right() - pointer.x() : held.left() - them.right() - 1, upright, 0,
-                     QRect(them.right() - 1, them.top() + 6, 3, them.height() - 12));
+                     QRect(them.right() - 2, them.top() + 6, KisModernStyle::space1, them.height() - 12));
             consider(Qt::LeftEdge, over ? pointer.x() - them.left() : them.left() - held.right() - 1, upright, 0,
-                     QRect(them.left() - 1, them.top() + 6, 3, them.height() - 12));
+                     QRect(them.left() - 2, them.top() + 6, KisModernStyle::space1, them.height() - 12));
         }
         if (!bare && single) {
             // into the lane it is over
@@ -411,9 +411,9 @@ bool KisStudioLayout::joinAt(KisStudioPanelColumn *column, bool dropped)
             }
             const QRect laneAt = other->laneRect(into).translated(them.topLeft() - other->geometry().topLeft());
             consider(Qt::BottomEdge, over ? them.bottom() - pointer.y() : held.top() - them.bottom() - 1, across, into,
-                     QRect(laneAt.left() + 4, them.bottom() - 1, laneAt.width() - 8, 3));
+                     QRect(laneAt.left() + 4, them.bottom() - 2, laneAt.width() - 8, KisModernStyle::space1));
             consider(Qt::TopEdge, over ? pointer.y() - them.top() : them.top() - held.bottom() - 1, across, into,
-                     QRect(laneAt.left() + 4, them.top() - 1, laneAt.width() - 8, 3));
+                     QRect(laneAt.left() + 4, them.top() - 2, laneAt.width() - 8, KisModernStyle::space1));
         }
         if (over) break;
     }
