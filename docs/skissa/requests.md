@@ -53,6 +53,8 @@ Docs:
   - Written, not built or tried: a group's corner, and the tool strip's, pulled makes its tiles larger or smaller (24 to 96 px, right click: back), the edge still sets how many side by side. Three scripts in `C:\code\krita-deps\pending-patches`, each run with `--apply` (rail, then chrome, then groups) once `KisStudioGroups.cpp`, `KisStudioLayoutChrome_p.h`, `KisStudioLayoutParts_p.h` and `KisStudioLayout.cpp` are committed by the session that has them; without `--apply` they only say whether they still fit.
 - [ ] No side bar as an idea of its own: a group that works pretty much the same way (step 6 of `groups-plan.md`; the owner has now asked for it).
   - What still sets the strip apart from a group: the current colors at its foot are no item (`ColorChip`), it has a glass box, it can't show with one kind of tool only, and there is one of it. Order: the colors as an item (`bar:colors`, as `bar:symmetry` is; a drag of it fills the picture and moves it only onto a strip or group, as a pinned color does), then the strip as the first group of a new profile and of an old one (its items, columns, size and place carried over), then `RailOverlay` goes. `KisStudioToolRail` stays as what knows the tools.
+- [ ] The color selector could take on choosing what to fill with, "and should it?" (owner; answered yes). A color, a pattern and a gradient are all what one paints with: the color selector picks any of them, the current one shows on the color chip, and Fill uses whatever is current. That takes the colors, pattern and gradient buttons off Fill's bar. "As a selection" is no paint: it stays on the bar as a switch. Picking a plain color stays as quick as it is. Settle first what a brush does while a pattern or gradient is current.
+- [ ] Fill feels very slow, possibly a bug. Found: the areas of the line art were worked out inside the first click (measured: 1.4 s on 3840 × 2160, 5.7 s on 6000 × 4500; later clicks 0.03 and 0.1 s), and earlier fills were read as part of the drawing. A brush kept inside the lines finds the same areas at the start of a stroke, on the window's thread (`KisToolFreehandHelper`): it needs them ahead too.
 - [x] Search shows "References" and "References 2": one References panel there, a second one still possible when wanted, without it being listed.
 
 ## Next, by importance (Dec 23)
@@ -94,6 +96,11 @@ Owner's words, in short: unify every tool that can be unified without losing fun
 - [ ] Check that pushed areas stay sharp. (Push in the brush list is the one list of items above; no special row.)
 - Owner's answers (Dec 13): masks and textures more intuitive (Krita-compatible) after the one tool system; one brush editor, settings as on-canvas widgets; smooth pressure and jumpy pen rotation are decision 3. Dropped: G-Pen comparison, opacity stacking (fine as is), textured MyPaint tips (if ever, rework the brush system on principle instead), replaying strokes with other brushes.
 - Skipped for now: editable vector strokes (a stroke layer kept as data: vector eraser, width by brushing, re-brushing).
+
+## Look and feel (Dec 23)
+- [ ] Motion that keeps its speed when caught or sent elsewhere, lists that glide on the wheel and coast after a flick. The owner wants it only if clean: never slower, less responsive, finicky or buggy. What is held sticks to the pointer, clicks act at once, a touch stops any motion.
+- [ ] Krita's old controls drawn as Skissa's: one value row, switch, picture choice and button everywhere (the slider boxes with arrows, checkboxes among switches).
+- Effect tiles keep one shared picture and their last values (the owner is split, leaning to that); no zoomed crops.
 
 ## Canvas speed (wanted, principled)
 - [ ] Transform's preview turns full quality once it rests (Krita's LoD strokes run full size only at the end): the whole image is in LoD for the stroke (`InplaceTransformStrokeStrategy`, `forceLodMode || slow` in `kis_tool_transform.cc`), so a sharp rest needs the LoD0 jobs run mid-stroke and the canvas switched back; a big engine change, not started. Worth little: up to 12 MP moved at once the preview is already full quality while dragging (`slowTransformPixels`).

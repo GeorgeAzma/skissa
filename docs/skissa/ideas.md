@@ -38,3 +38,14 @@ The owner asked for a look at everything with full freedom. The large shapes (gr
 - **Options that move forward with use:** breaks stable places (principle 11).
 - **Moving the view to what undo changed:** the view belongs to the hand; an arrow offers, it doesn't take.
 - **Unlocking a locked layer by painting on it:** the lock was put there to stop exactly that stroke.
+- **Painting an old moment back in** (a brush or loop that undoes one place): left to us, and left out. A moved layer, a resized canvas or a merge between then and now has no true answer, and it needs a mode of its own. If the need turns up: a step dragged from the history onto the canvas becomes a layer, which the eraser then trims.
+- **An endless desk** (images, references and versions around the canvas): panels would stay, so it is one more place, not one fewer.
+- Declined by the owner: a field of variations on the canvas, the picture's colors as handles, layers lifted apart in 3D, a mixing surface.
+
+## Fewer features (proposed, the owner to pick)
+
+1. **One way to keep a thing at hand.** Stars (brushes, effects, tips, patterns, blend modes), picker groups, rail pins, floating groups, panel items, tag items and rings of one's own all do it. Keep pins (in any group) and tags, and the one main ring.
+2. **One switch for line art.** Stay inside the lines, Fills stay inside the lines, Behind lines and the fill's Under lines are one wish: color goes under the lines and stays in its area.
+3. **One history.** The line, snapshots, recipes and Compare layers: keep the line with marks on it (snapshots), retire recipes and Compare.
+4. **Transform and Push as the only ways to reshape:** Bend's pins on Transform's own box instead of a mode.
+5. **Settings nobody should need:** ten cursor shapes twice, glass as five sliders, three instant preview switches, four canvas scalings.
