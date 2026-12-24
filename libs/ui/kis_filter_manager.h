@@ -15,6 +15,8 @@
 #include <kritaui_export.h>
 #include <kis_types.h>
 
+#include "tool/strokes/kis_filter_stroke_strategy.h"
+
 class KisViewManager;
 class KisKActionCollection;
 class KisActionManager;
@@ -64,6 +66,10 @@ public:
     bool editInline(KisNodeSP node);
 
     void apply(KisFilterConfigurationSP filterConfig);
+    /// What apply() filters in place of the layer's own pixels (KisFilterStrokeStrategy::setSource); null: those
+    void setSource(KisPaintDeviceSP source);
+    /// How the last stroke started left its layer
+    KisFilterStrokeStrategy::OutcomeSP outcome() const;
     void finish();
     //! Cancel current running stroke
     void cancelRunningStroke();

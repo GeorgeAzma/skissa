@@ -69,6 +69,8 @@ struct KisFilterManager::Private {
     KisFilterConfigurationSP lastConfiguration;
     /// the running preview's coarse pass and full pass (see KisFilterStrokeStrategy::setProgressivePreview)
     KisFilterStrokeStrategy::PreviewHandleSP preview;
+    KisFilterStrokeStrategy::OutcomeSP outcome;
+    KisPaintDeviceSP source;
     bool previewsSmaller = false;
     /// once the settings rest, a preview made at the canvas's level of detail is made at full size
     QTimer *rest = nullptr;
@@ -450,6 +452,8 @@ void KisFilterManager::start(KisFilterConfigurationSP _filterConfig, bool whole)
                                                                     KisFilterConfigurationSP(filterConfig),
                                                                     resources,
                                                                     d->externalCancelUpdatesStorage.toWeakRef());
+    strategy->setSource(d->source);
+    d->outcome = strategy->outcome();
     {
         KConfigGroup group( KSharedConfig::openConfig(), "filterdialog");
         // a large layer zoomed out is previewed at the canvas's own level of detail: on screen the same, at a cost that
@@ -459,7 +463,7 @@ void KisFilterManager::start(KisFilterConfigurationSP _filterConfig, bool whole)
         const KisLodPreferences lod = image->lodPreferences();
         const bool smaller = !whole && (group.readEntry("forceLodMode", false) || qreal(area.width()) * area.height() > 6.0e6);
         strategy->setForceLodModeIfPossible(smaller);
-        d->previewsSmaller = lod.lodSupported() && lod.desiredLevelOfDetail() > 0 && !whole && (smaller || lod.lodPreferred());
+        d->previewsSmaller = !d->source && lod.lodSupported() && lod.desiredLevelOfDetail() > 0 && !whole && (smaller || lod.lodPreferred());
     // at full resolution, a coarse pass first (shown at once), then the full one in its place. No coarser than
     // one level below what the canvas shows: a much coarser pass looks far softer than the result, which then
     // seems to undo the effect when it lands. Zoomed out, a pass at what the canvas shows comes between: on screen
@@ -498,6 +502,16 @@ void KisFilterManager::start(KisFilterConfigurationSP _filterConfig, bool whole)
     }
 
     d->currentlyAppliedConfiguration = filterConfig;
+}
+
+void KisFilterManager::setSource(KisPaintDeviceSP source)
+{
+    d->source = source;
+}
+
+KisFilterStrokeStrategy::OutcomeSP KisFilterManager::outcome() const
+{
+    return d->outcome;
 }
 
 void KisFilterManager::finish()

@@ -4,6 +4,7 @@
  *  SPDX-License-Identifier: GPL-2.0-or-later
  */
 #include "KisStudioEffectOverlay.h"
+#include "KisStudioReopen.h"
 #include "KisStudioLayout.h"
 #include "KisStudioTools.h"
 
@@ -672,10 +673,15 @@ struct KisStudioEffectOverlay::Private
 
     KisViewManager *viewManager() const { return mainWindow->viewManager(); }
     KisFilterManager *filterManager() const { return viewManager() ? viewManager()->filterManager() : nullptr; }
-    bool maskPossible() const { return node && filter && !editedWas && !node->inherits("KisMask") && filter->supportsAdjustmentLayers(); }
+    bool maskPossible() const { return node && filter && !editedWas && !reopened.config && !node->inherits("KisMask") && filter->supportsAdjustmentLayers(); }
 
     /// The settings the edited filter mask or filter layer had when the panel opened; null when not editing one
     KisFilterConfigurationSP editedWas;
+    /// The applied effect opened again; its config null when opening a new one
+    KisStudioReopen::Applied reopened;
+    /// The layer without the effect
+    KisPaintDeviceSP source;
+    KisSelectionSP selection;
     void setEdited(KisFilterConfigurationSP config)
     {
         auto *filtered = dynamic_cast<KisNodeFilterInterface *>(node.data());
@@ -969,6 +975,19 @@ bool KisStudioEffectOverlay::edit(KisNodeSP node)
     return begin(filter, config->cloneWithResourcesSnapshot(), node, source, true);
 }
 
+bool KisStudioEffectOverlay::reopen(KisNodeSP node)
+{
+    // what is open is kept, as on moving to another layer
+    if (isVisible()) accept();
+    const KisStudioReopen::Applied applied = KisStudioReopen::on(node);
+    KisFilterSP filter = applied.config ? KisFilterRegistry::instance()->value(applied.config->name()) : KisFilterSP();
+    KisViewManager *viewManager = d->viewManager();
+    if (!filter || !viewManager || !viewManager->canvasBase() || viewManager->activeNode() != node || !d->filterManager()) return false;
+    d->reopened = applied;
+    d->filterManager()->setSource(applied.before);
+    return begin(filter, applied.config->clone(), node, applied.before, false);
+}
+
 bool KisStudioEffectOverlay::begin(KisFilterSP filter, KisFilterConfigurationSP overrideDefaultConfig, KisNodeSP node,
                                    KisPaintDeviceSP source, bool editing)
 {
@@ -1062,6 +1081,12 @@ bool KisStudioEffectOverlay::begin(KisFilterSP filter, KisFilterConfigurationSP 
     KisStudioMotion::showFaded(this);
     reposition();
     setFocus();
+    if (!editing) {
+        // the layer whole, not in the middle of a stroke
+        viewManager->image()->waitForDone();
+        d->source = d->reopened.config ? d->reopened.before : KisPaintDeviceSP(new KisPaintDevice(*node->paintDevice()));
+        d->selection = viewManager->image()->globalSelection();
+    }
     // its tiles are shared with the image's until the preview changes them
     d->before = KisEffectPanels::fullSizeCopy(viewManager->image()->projection());
     // the settings it opened with are the first step back
@@ -1127,6 +1152,11 @@ void KisStudioEffectOverlay::accept()
         createMask(config);
         return;
     }
+    // nothing changed: nothing to undo either
+    if (d->reopened.config && config && config->toXML() == d->reopened.config->toXML()) {
+        reject();
+        return;
+    }
     // apply a pending change now; otherwise keep the last preview
     const bool pending = d->compressor.isActive();
     d->compressor.stop();
@@ -1140,7 +1170,14 @@ void KisStudioEffectOverlay::accept()
     if (filterManager->isStrokeRunning()) {
         // only the current frame: the overlay has no option for the other selected frames
         filterManager->setFilterAllSelectedFrames(false);
+        KisStudioReopen::Applied applied;
+        applied.node = d->node;
+        applied.config = config ? config->clone() : KisFilterConfigurationSP();
+        applied.before = d->source;
+        applied.selection = d->selection;
+        applied.outcome = filterManager->outcome();
         filterManager->finish();
+        KisStudioReopen::remember(applied);
     }
     // finish() saved the settings as the filter's last used ones; also list the effect as recent
     if (d->filter) {
@@ -1157,6 +1194,11 @@ void KisStudioEffectOverlay::reject()
         d->setEdited(d->editedWas);
     } else if (filterManager && filterManager->isStrokeRunning()) {
         filterManager->cancelRunningStroke();
+    }
+    // as it was: it can be opened again
+    if (d->reopened.config && filterManager && filterManager->outcome()) {
+        d->reopened.outcome = filterManager->outcome();
+        KisStudioReopen::remember(d->reopened);
     }
     finishEditing();
 }
@@ -1265,6 +1307,10 @@ void KisStudioEffectOverlay::finishEditing()
     d->filter = nullptr;
     d->node = nullptr;
     d->editedWas = nullptr;
+    d->reopened = KisStudioReopen::Applied();
+    d->source = nullptr;
+    d->selection = nullptr;
+    if (KisFilterManager *filterManager = d->filterManager()) filterManager->setSource(KisPaintDeviceSP());
 }
 
 void KisStudioEffectOverlay::noteChange()
@@ -1393,6 +1439,8 @@ void KisStudioEffectOverlay::reposition()
     place.moveLeft(qBound(-width + 80, place.left(), area.width() - 80));
     place.moveTop(qBound(0, place.top(), area.height() - 40));
     setGeometry(place);
+    // the scroll area fits its contents only as its own size changes: opened again at the same one, they stayed small
+    if (d->selector) d->selector->resize(d->scroll->viewport()->size().expandedTo(d->selector->minimumSizeHint()));
     d->headerBottom = d->scroll ? d->scroll->geometry().top() : 40;
     KisStudioLayout::keepAbove(this, KisStudioLayout::Level::Front);
 }

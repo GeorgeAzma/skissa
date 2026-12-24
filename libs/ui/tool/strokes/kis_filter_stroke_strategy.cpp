@@ -46,6 +46,12 @@ QSize patchSizeFor(int margin, const QRect &rect, QSize base)
     return QSize(qMax(base.width(), rounded), qMax(base.height(), rounded));
 }
 
+/// \p rect at a level of detail; at full size it stays as it is, odd edges and all
+QRect scaledRect(const QRect &rect, int lod)
+{
+    return lod > 0 ? KisLodTransformBase::scaledRect(rect, lod) : rect;
+}
+
 /// How far \p filter reads around what it writes, at full size
 int marginOf(const KisFilter *filter, const KisFilterConfigurationSP config)
 {
@@ -89,6 +95,10 @@ struct KisFilterStrokeStrategy::Private {
     int levelOfDetail;
 
     ExternalCancelUpdatesStorageSP cancelledUpdates;
+    OutcomeSP outcome {new Outcome};
+    KisPaintDeviceSP source;
+    /// What putting the source back changed
+    QRect restored;
     QRect nextExternalUpdateRect;
     bool hasBeenLodCloned = false;
 
@@ -114,6 +124,16 @@ KisFilterStrokeStrategy::PreviewHandleSP KisFilterStrokeStrategy::setProgressive
     m_d->displayLevel = displayLevel;
     m_d->preview = progressive ? PreviewHandleSP(new PreviewHandle) : PreviewHandleSP();
     return m_d->preview;
+}
+
+KisFilterStrokeStrategy::OutcomeSP KisFilterStrokeStrategy::outcome() const
+{
+    return m_d->outcome;
+}
+
+void KisFilterStrokeStrategy::setSource(KisPaintDeviceSP source)
+{
+    m_d->source = source;
 }
 
 void KisFilterStrokeStrategy::tryCancelCurrentStrokeJobAsync()
@@ -305,6 +325,15 @@ void KisFilterStrokeStrategy::doStrokeCallback(KisStrokeJobData *data)
                                    , KisStrokeJobData::BARRIER, KisStrokeJobData::NORMAL);
             }
 
+            if (m_d->source) {
+                KisPaintDeviceSP target = shared->targetDevice();
+                m_d->restored = target->extent() | m_d->source->extent();
+                KisTransaction restoring(target);
+                KisPainter::copyAreaOptimized(m_d->restored.topLeft(), m_d->source, target, m_d->restored);
+                runAndSaveCommand(toQShared(restoring.endAndTake()), KisStrokeJobData::BARRIER, KisStrokeJobData::EXCLUSIVE);
+                m_d->nextExternalUpdateRect |= m_d->restored;
+            }
+
             // Copy snapshot of targetDevice for filter processing..
             shared->filterDevice = new KisPaintDevice(*shared->targetDevice());
 
@@ -395,7 +424,7 @@ void KisFilterStrokeStrategy::doStrokeCallback(KisStrokeJobData *data)
             const int level = m_d->levelOfDetail;
             QRect shown = shared->processRect;
             if (m_d->preview && !m_d->visible.isEmpty() && !shared->filterDevice->defaultBounds()->wrapAroundMode()) {
-                const QRect seen = shown & KisLodTransformBase::scaledRect(KisLodTransformBase::alignedRect(m_d->visible, level), level);
+                const QRect seen = shown & scaledRect(KisLodTransformBase::alignedRect(m_d->visible, level), level);
                 const qreal all = qreal(shown.width()) * shown.height();
                 if (!seen.isEmpty() && all > 2.0e6 && qreal(seen.width()) * seen.height() < 0.7 * all) shown = seen;
             }
@@ -440,7 +469,7 @@ void KisFilterStrokeStrategy::doStrokeCallback(KisStrokeJobData *data)
                 }
                 const QRect aligned = KisLodTransformBase::alignedRect(shown, lod);
                 const QRect needed = KisLodTransformBase::alignedRect(shared->filter()->neededRect(aligned, shared->filterConfig().data(), level), lod);
-                const QRect smallRect = KisLodTransformBase::scaledRect(aligned, lod);
+                const QRect smallRect = scaledRect(aligned, lod);
                 // upscaled into a device of its own, written into the target in one go
                 coarse->up = new KisPaintDevice(space);
                 coarse->up->setDefaultPixel(shared->filterDevice->defaultPixel());
@@ -467,7 +496,7 @@ void KisFilterStrokeStrategy::doStrokeCallback(KisStrokeJobData *data)
                     }
                     if (quarter != coarse->small) {
                         addJobSequential(coarseJobs, [coarse, quarter, source, first, lod]() mutable {
-                            quarter->generateLodCloneDevice(coarse->small, KisLodTransformBase::scaledRect(source, first), lod - first);
+                            quarter->generateLodCloneDevice(coarse->small, scaledRect(source, first), lod - first);
                         });
                     }
                 }
@@ -578,6 +607,7 @@ void KisFilterStrokeStrategy::doStrokeCallback(KisStrokeJobData *data)
                     m_d->updatesFacade->enableDirtyRequests();
                     if (shared->shouldRedraw()) shared->node()->setDirty(shared->processRect);
                 }
+                if (!m_d->restored.isEmpty()) shared->node()->setDirty(m_d->restored);
                 return;
             }
             KisUpdatePacer::log(m_d->levelOfDetail > 0 ? QStringLiteral("filter coarse pass (lod %1) shown %2 ms").arg(m_d->levelOfDetail).arg(started->elapsed())
@@ -601,7 +631,7 @@ void KisFilterStrokeStrategy::doStrokeCallback(KisStrokeJobData *data)
                 * original state on the cancellation (even when
                 * the cancellation step is explicitly prohibited)
                 */
-                m_d->nextExternalUpdateRect = shared->processRect;
+                m_d->nextExternalUpdateRect = shared->processRect | m_d->restored;
             }
         });
 
@@ -647,6 +677,12 @@ void KisFilterStrokeStrategy::cancelStrokeCallback()
         }
     });
     KisStrokeStrategyUndoCommandBased::cancelStrokeCallbackImpl(jobs);
+    if (m_d->levelOfDetail <= 0) {
+        addJobBarrier(jobs, [this]() {
+            m_d->outcome->sequence.storeRelease(m_d->targetDevice->sequenceNumber());
+            m_d->outcome->over.storeRelease(1);
+        });
+    }
     jobs << new Data(toQShared(new KisDisableDirtyRequestsCommand(m_d->updatesFacade, KisDisableDirtyRequestsCommand::FINALIZING)));
 
     if (shouldIssueCancellationUpdates) {
@@ -679,12 +715,18 @@ void KisFilterStrokeStrategy::cancelStrokeCallback()
 void KisFilterStrokeStrategy::finishStrokeCallback()
 {
     KisStrokeStrategyUndoCommandBased::finishStrokeCallback();
+    if (m_d->levelOfDetail <= 0) {
+        m_d->outcome->sequence.storeRelease(m_d->targetDevice->sequenceNumber());
+        m_d->outcome->over.storeRelease(1);
+    }
 }
 
 KisStrokeStrategy* KisFilterStrokeStrategy::createLodClone(int levelOfDetail)
 {
     // asked for at full size alone
     if (m_d->preview && m_d->coarsestLevel == 0) return 0;
+    // the source is there at full size alone
+    if (m_d->source) return 0;
     if (!m_d->filter->supportsLevelOfDetail(m_d->filterConfig.data(), levelOfDetail)) return 0;
     if (!m_d->node->supportsLodPainting()) return 0;
 

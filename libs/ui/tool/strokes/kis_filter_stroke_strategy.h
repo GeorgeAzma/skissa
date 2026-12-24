@@ -108,6 +108,17 @@ public:
     };
     using PreviewHandleSP = QSharedPointer<PreviewHandle>;
 
+    /// How the stroke left the layer, once it is over, applied or cancelled
+    struct Outcome {
+        QAtomicInt over;
+        /// The layer's KisPaintDevice::sequenceNumber()
+        QAtomicInt sequence;
+    };
+    using OutcomeSP = QSharedPointer<Outcome>;
+    OutcomeSP outcome() const;
+    /// Filters \p source, put in the layer's place first, both one step to undo: an effect applied before, made anew
+    void setSource(KisPaintDeviceSP source);
+
 public:
     /**
      * For large regions and filters that read neighbouring pixels: a coarse pass (the filter on a

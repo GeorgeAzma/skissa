@@ -29,6 +29,8 @@ public:
     bool open(KisFilterSP filter, KisFilterConfigurationSP overrideDefaultConfig);
     /// Edits a filter mask's or filter layer's settings, previewed by the node itself
     bool edit(KisNodeSP node);
+    /// Opens the effect last applied to \p node again, from the pixels it was applied to (KisStudioReopen)
+    bool reopen(KisNodeSP node);
     void accept();
     void reject();
 

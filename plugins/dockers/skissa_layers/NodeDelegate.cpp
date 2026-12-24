@@ -50,6 +50,7 @@ typedef KisBaseNode::Property* OptionalProperty;
 #include <kis_base_node.h>
 #include <KisModernStyle.h>
 #include <KisStudioLayerStyles.h>
+#include <KisStudioReopen.h>
 #include <KisLanczos.h>
 #include <KisViewManager.h>
 #include <kis_action.h>
@@ -583,11 +584,19 @@ QRect NodeDelegate::textRect(const QStyleOptionViewItem &option, const QModelInd
     return rc;
 }
 
+namespace
+{
+/// The mark of an effect that can be opened again, beside those of the layer's styles
+constexpr int appliedEffect = -1;
+}
+
 QVector<QPair<int, QRect>> NodeDelegate::styleMarks(const QStyleOptionViewItem &option, const QModelIndex &index, const QFontMetrics &metrics) const
 {
     QVector<QPair<int, QRect>> marks;
     KisLayerSP layer = qobject_cast<KisLayer *>(nodeOf(index).data());
-    const QVector<int> kinds = KisStudioLayerStyles::shownOn(layer);
+    QVector<int> kinds = KisStudioLayerStyles::shownOn(layer);
+    // the effect just applied, open to change until the layer is painted on
+    if (!KisStudioReopen::nameOn(nodeOf(index)).isEmpty()) kinds.append(appliedEffect);
     if (kinds.isEmpty()) return marks;
     KisNodeViewColorScheme scm;
     QRect rc = textRect(option, index).adjusted(scm.textMargin(), 0, -scm.textMargin(), 0);
@@ -634,6 +643,10 @@ void NodeDelegate::drawText(QPainter *p, const QStyleOptionViewItem &option, con
     const QVector<QPair<int, QRect>> marks = styleMarks(option, index, p->fontMetrics());
     const int marksWidth = marks.isEmpty() ? 0 : marks.size() * (marks.first().second.width() + KisModernStyle::hairline) + KisModernStyle::space1;
     for (const auto &mark : marks) {
+        if (mark.first == appliedEffect) {
+            KisIconUtils::loadIcon(QStringLiteral("studio_effects")).paint(p, mark.second);
+            continue;
+        }
         KisStudioLayerStyles::paintMark(p, mark.second, mark.first, KisModernStyle::secondaryInk(option.palette.color(QPalette::Text)));
     }
     if (isTall()) {
@@ -1447,7 +1460,8 @@ bool NodeDelegate::editorEvent(QEvent *event, QAbstractItemModel *model, const Q
                 KisLayerSP layer = qobject_cast<KisLayer *>(nodeOf(index).data());
                 KisMainWindow *window = KisPart::instance()->currentMainwindow();
                 const QPoint at = d->view->viewport()->mapToGlobal(QPoint(option.rect.right() + KisModernStyle::space2, option.rect.top()));
-                if (layer && window) KisStudioLayerStyles::open(window->viewManager(), layer, mark.first, at);
+                if (mark.first == appliedEffect) KisStudioReopen::open(window, nodeOf(index));
+                else if (layer && window) KisStudioLayerStyles::open(window->viewManager(), layer, mark.first, at);
                 return true;
             }
         }
