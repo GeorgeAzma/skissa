@@ -242,7 +242,9 @@ void KisStudioScrubber::paintEvent(QPaintEvent *)
 
     if (underMouse() || m_dragging) {
         painter.setPen(Qt::NoPen);
-        painter.setBrush(KisModernStyle::mix(window, text, m_dragging ? 0.16 : 0.09));
+        QColor fill = text;
+        fill.setAlphaF(m_dragging ? 0.16 : 0.09);
+        painter.setBrush(fill);
         painter.drawPath(KisModernStyle::squircle(QRectF(rect()).adjusted(1, 2, -1, -2), KisModernStyle::tileRadius));
     }
 

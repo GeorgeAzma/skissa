@@ -46,6 +46,8 @@
 
 // Calligra
 #include <kis_icon.h>
+#include <KisGlassInk.h>
+#include "KisStudioGlass.h"
 #include <kis_config_notifier.h>
 
 #ifdef __APPLE__
@@ -166,6 +168,7 @@ void ThemeManager::slotChangePalette()
     QPalette::ColorGroup states[3] = { QPalette::Active, QPalette::Inactive, QPalette::Disabled };
     // TT thinks tooltips shouldn't use active, so we use our active colors for all states
     KColorScheme schemeTooltip(QPalette::Active, KColorScheme::Tooltip, config);
+    KisStudioGlass::updateInk();
 
     for ( int i = 0; i < 3 ; ++i ) {
 
@@ -185,7 +188,9 @@ void ThemeManager::slotChangePalette()
         palette.setBrush(state, QPalette::HighlightedText, schemeSelection.foreground());
         palette.setBrush(state, QPalette::ToolTipBase,     schemeTooltip.background());
         palette.setBrush(state, QPalette::ToolTipText,     schemeTooltip.foreground());
-        palette.setBrush(state, QPalette::PlaceholderText, schemeView.foreground(KColorScheme::InactiveText));
+        QColor quiet = schemeView.foreground().color();
+        quiet.setAlphaF(0.62);
+        palette.setBrush(state, QPalette::PlaceholderText, KisGlassInk::readable(quiet, schemeWindow.background().color()));
 
         palette.setColor(state, QPalette::Light,           schemeWindow.shade(KColorScheme::LightShade));
         palette.setColor(state, QPalette::Midlight,        schemeWindow.shade(KColorScheme::MidlightShade));

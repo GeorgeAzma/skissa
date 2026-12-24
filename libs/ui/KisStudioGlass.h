@@ -136,6 +136,8 @@ public:
 
     /// The glass setting. When off, backgrounds use the plain panel color.
     static bool isEnabled();
+    /// Tells quiet text (KisGlassInk) how much of the picture the glass lets through
+    static void updateInk();
     static void setEnabled(bool on);
 
     /**

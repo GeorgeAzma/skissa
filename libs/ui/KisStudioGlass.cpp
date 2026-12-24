@@ -39,6 +39,7 @@
 
 #include "KisMainWindow.h"
 #include "KisModernStyle.h"
+#include "KisGlassInk.h"
 #include "KisPart.h"
 #include "KisPopupButton.h"
 #include "KisUpdatePacer.h"
@@ -1734,6 +1735,11 @@ void KisStudioGlass::setMovableByBackground(QWidget *window)
     Q_FOREACH (QWidget *child, window->findChildren<QWidget *>()) child->installEventFilter(dialogMover());
 }
 
+void KisStudioGlass::updateInk()
+{
+    KisGlassInk::setTint(isEnabled() ? tintOverDark() : 1, isEnabled() ? tintOverBright() : 1);
+}
+
 bool KisStudioGlass::isEnabled()
 {
     return enabled();
@@ -1745,6 +1751,7 @@ void KisStudioGlass::setEnabled(bool on)
         return;
     }
     enabled() = on;
+    updateInk();
     if (on) stopFades();
     KisConfig(false).writeEntry(settingKey, on);
     Panels::instance().repaintAll();
@@ -1833,6 +1840,7 @@ void KisStudioGlass::setOpacity(qreal opacity)
     opacity = qBound<qreal>(0, opacity, 1.0);
     if (qFuzzyCompare(opacity + 1, opacitySetting() + 1)) return;
     opacitySetting() = opacity;
+    updateInk();
     KisSettingsRegistry::writeLater(opacityKey, opacity);
     Engine::instance().clear();
     Panels::instance().repaintAll();

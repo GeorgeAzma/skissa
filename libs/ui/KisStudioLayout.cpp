@@ -847,6 +847,8 @@ bool KisStudioLayout::isCaptionAt(const QPoint &pos) const
     for (QWidget *w = widget; w; w = w->parentWidget()) {
         if (w->property(captionProperty).toBool()) {
             if (dynamic_cast<TopGrip *>(widget)) return false;
+            // the space just off a control is the control's
+            if (KisStudioNear::controlAt(w, w->mapFrom(mainWindow, pos))) return false;
             return widget == w || dynamic_cast<DragGrip *>(widget) || qobject_cast<QToolBar *>(widget)
                 || QByteArray(widget->metaObject()->className()) == "QWidget";
         }

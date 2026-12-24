@@ -30,6 +30,7 @@ set(skissa_ui_SRCS
     KisStudioCanvasHud.cpp
     KisStudioItemButton.cpp
     KisStudioItems.cpp
+    KisStudioNear.cpp
     KisStudioStayInside.cpp
     KisStudioSymmetryMenu.cpp
     KisStudioStripLayout.cpp

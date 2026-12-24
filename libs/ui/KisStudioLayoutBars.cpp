@@ -122,6 +122,7 @@ void KisStudioLayout::createRail()
     rail->setContextMenuPolicy(Qt::CustomContextMenu);
     KisStudioGlass::setSeeThrough(rail, true);
     connect(rail, &QWidget::customContextMenuRequested, this, &KisStudioLayout::showRailContextMenu);
+    KisStudioNear::watch(rail);
     d->rail = rail;
 
     // sits between the buttons and the more button, and drags the pill
@@ -528,7 +529,7 @@ void KisStudioLayout::createTopBar()
         auto *values = new QWidget(bar);
         auto *valuesLayout = new QHBoxLayout(values);
         valuesLayout->setContentsMargins(KisModernStyle::space2, 0, 0, 0);
-        valuesLayout->setSpacing(KisModernStyle::hairline);
+        valuesLayout->setSpacing(0);
         const QVector<QPair<QString, KisStudioScrubber::Kind>> scrubbers = {
             {QStringLiteral("size"), KisStudioScrubber::Kind::Size},
             {QStringLiteral("opacity"), KisStudioScrubber::Kind::Opacity},

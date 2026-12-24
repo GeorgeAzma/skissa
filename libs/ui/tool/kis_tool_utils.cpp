@@ -322,6 +322,8 @@ namespace KisToolUtils {
     {
         KisCanvas2 *kisCanvas = dynamic_cast<KisCanvas2 *>(canvas);
         KIS_SAFE_ASSERT_RECOVER_RETURN(kisCanvas);
+        const QString number = QLocale().toString(size, 'f', size < 10 && !qFuzzyCompare(size, qRound(size)) ? 1 : 0);
+        if (KisStudioFlash::atPen(kisCanvas, number, size)) return;
         // the size on the top bar lights instead, when it is there
         if (KisStudioFlash::flash(kisCanvas->viewManager()->mainWindow(), "studioSize")) return;
         kisCanvas->viewManager()->showFloatingMessage(i18n("Brush Size: %1 px", size),

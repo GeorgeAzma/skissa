@@ -298,6 +298,7 @@ void KisCanvasControlsManager::stepAlpha(float step)
     alpha = qBound<qreal>(0.0, alpha, 1.0);
     m_view->canvasBase()->resourceManager ()->setResource(KoCanvasResource::Opacity, alpha);
 
+    if (KisStudioFlash::atPen(m_view->canvasBase(), i18nc("a value beside the pen", "%1%", qRound(alpha * 100)))) return;
     // the opacity on the top bar lights instead, when it is there
     if (KisStudioFlash::flash(m_view->mainWindow(), "studioOpacity")) return;
     m_view->showFloatingMessage(i18n("Brush Opacity: %1%", alpha * 100), QIcon(), 1000, KisFloatingMessage::High,
@@ -332,6 +333,7 @@ void KisCanvasControlsManager::stepFlow(float step)
     // verify if the brush does actually support this change
     flow = m_view->canvasBase()->resourceManager ()->resource(KoCanvasResource::Flow).toReal();
 
+    if (KisStudioFlash::atPen(m_view->canvasBase(), i18nc("a value beside the pen", "%1%", qRound(flow * 100)))) return;
     m_view->showFloatingMessage(i18nc("Brush Option Flow", "Flow: %1%", flow * 100), QIcon(), 1000, KisFloatingMessage::High,
                                 Qt::AlignLeft | Qt::TextWordWrap | Qt::AlignVCenter);
 }

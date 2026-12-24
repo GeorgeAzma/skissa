@@ -7,6 +7,7 @@
 #define KISSTUDIOLAYOUTCHROME_P_H
 
 #include "KisStudioLayoutParts_p.h"
+#include "KisStudioNear.h"
 
 // The panel stack, the rails' and top bar's pills, the window handle and the line between lanes; private to
 // KisStudioLayout*.cpp
@@ -616,6 +617,7 @@ public:
         m_glide = new KisStudioGlide(this);
         setTucked(false);
         canvasArea->installEventFilter(this);
+        KisStudioNear::watch(this);
         hide();
     }
 

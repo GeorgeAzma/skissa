@@ -11,6 +11,7 @@
 #include <kis_types.h>
 
 class QWidget;
+class KisCanvas2;
 
 /**
  * A change shown where it happened instead of in a message over the picture: the control that holds what changed
@@ -25,6 +26,9 @@ KRITAUI_EXPORT QWidget *shown(QWidget *from, const char *name);
 KRITAUI_EXPORT bool flash(QWidget *target);
 /// Lights the widget named \p name in \p from's window; false when there is none on screen
 KRITAUI_EXPORT bool flash(QWidget *from, const char *name);
+/// Shows \p text, a value a key changed, for a moment beside the outline of a brush \p size image pixels wide (the
+/// current brush's when 0). It follows the pen and is gone once it touches down. False when the pen isn't over the canvas
+KRITAUI_EXPORT bool atPen(KisCanvas2 *canvas, const QString &text, qreal size = 0);
 /// Lights the row, in the layer list of \p from's window, of what keeps \p node (the current layer) from being painted
 /// on: itself, or the locked or hidden group it is in
 KRITAUI_EXPORT void flashBlocked(QWidget *from, KisNodeSP node);

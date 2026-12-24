@@ -47,6 +47,7 @@ set(kritawidgetutils_LIB_SRCS
     KisOptionButtonStrip.cpp
     KisRepaintDebugger.cpp
     KisMenuStyleDontCloseOnAlt.cpp
+    KisGlassInk.cpp
     KisModernStyle.cpp
     KisSentenceCase.cpp
     KisTouchMode.cpp

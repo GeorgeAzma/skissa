@@ -568,7 +568,8 @@ public:
         painter->setRenderHint(QPainter::Antialiasing, true);
 
         const QPalette &pal = option.palette;
-        const QColor text = pal.color(QPalette::Text);
+        // a header can't be chosen, so the list gives it a disabled row's ink
+        const QColor text = index.data(HeaderRole).toBool() ? pal.color(QPalette::Active, QPalette::Text) : pal.color(QPalette::Text);
         const QColor dim = KisModernStyle::secondaryInk(text);
         const QRect r = option.rect;
 

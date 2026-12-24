@@ -8,6 +8,7 @@
 #include <QCursor>
 #include <QTimer>
 
+#include "KisGlassInk.h"
 #include "KisSentenceCase.h"
 #include "KisTouchMode.h"
 
@@ -609,7 +610,7 @@ QColor KisModernStyle::secondaryInk(QColor ink)
 {
     // dark text on a light theme's glass loses more to what shows through it than light text on a dark one
     ink.setAlphaF(ink.alphaF() * (ink.lightnessF() < 0.5 ? 0.78 : 0.62));
-    return ink;
+    return KisGlassInk::readable(ink);
 }
 
 QFont KisModernStyle::textFont(const QFont &font, qreal scale, QFont::Weight weight)
