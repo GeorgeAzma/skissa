@@ -89,7 +89,8 @@ Four rules hold it together:
 | `softness` | tip's own | add |
 | `color` | stroke's | add, in OKLCH |
 | `picture` | 0 | replace |
-| `depth` | 0 | add |
+| `distance` | 0 (near) | add |
+| `order` | 0 | add |
 | `flip` | no | toggle |
 
 **Identity**, so copies stay traceable and random numbers stay put:
@@ -153,7 +154,7 @@ canvas shown = settled strokes + live tail
 
 ### Draw order
 
-Paint in order of `index + depth`. A settled piece may be painted once every piece with a lower order exists.
+Paint in order of `index + order`. A settled piece may be painted once every piece with a lower order exists.
 
 ## 5. The steps in detail
 
@@ -247,6 +248,33 @@ target = combine(target, amount × curve(source))
 | Jitter | anything ← random |
 | Fade out | strength ← dist |
 | Thick on curves | size ← turn |
+| Light press = far away | distance ← pressure, falling curve |
+
+**Every number in section 9 has an input button**, with no exceptions to remember. Pressing it adds an input and its curve; several inputs on one number combine by the target's rule. What differs is only how often the number may change:
+
+| Follows inputs | Which | Why |
+|---|---|---|
+| **At every point** | Size, strength, softness, flow, gap, angle, roundness, scatter, copies, color, picture, grain depth, pick up, carry, distance, offset | The point owns them |
+| **On the raw line** | Steady, pull | They run before points exist, so they can follow only the pen: pressure, tilt, speed |
+| **Once per stroke** | Opacity, strands, grain scale, wet edge, outline, load | They describe the whole stroke. They follow the pressure at its start or a random number per stroke |
+
+- **Opacity by pressure** along the stroke is `strength`. The interface shows one control, Opacity, and its pressure curve drives `strength`.
+- **Choices** (paint, draw, blend) are not numbers and stay fixed. The picture is the exception: it is a number in a set, so pressure can pick it.
+- **A driven value can drive others**, as long as they don't form a circle: run them in list order.
+
+### Distance
+
+One value for "how far into the picture", so one curve moves everything that distance changes:
+
+```
+size     × 1 / (1 + distance)
+strength × (1 - fade × distance / (1 + distance))
+```
+
+- `fade` is how much far things pale. At 0, only the size changes.
+- Gap, scatter and offset are measured in brush sizes, so they shrink along with it.
+- **Chains:** choose a link's size where it starts, and use it for both its length and thickness. Links then get smaller one by one and their ends still meet.
+- **Not solved:** where a chain crosses itself, the later part lies on top even if it is farther. Sorting by distance would fix that but break the over and under between neighbors.
 
 ## 6. Draw
 
@@ -273,12 +301,12 @@ It is read in one of three spaces: the **canvas** (paper), the **tip** (stamps),
 
 Drawing links in order only makes each lie on top of the last. A real link goes over its neighbor on one side and under it on the other. Cut each picture in two:
 
-| Piece | Depth |
+| Piece | `order` |
 |---|---|
 | The quarter where the link starts, on one side | 0 |
 | The rest | 1.5 |
 
-With order = `index + depth`, that quarter slips under the previous link while everything else lies over it. The same trick does ropes and braids.
+Painted by `index + order`, that quarter slips under the previous link while everything else lies over it. The same trick does ropes and braids.
 
 ## 7. Paint
 
@@ -341,7 +369,7 @@ A brush can have several **parts** sharing one steadied line, each with its own 
 
 ## 9. Parameters, most important first
 
-Any number here can be driven by any point property (*Change*). Cut from the bottom.
+Every number here can follow pressure, tilt, speed or any other input (section 5, *Change*). Cut from the bottom.
 
 ### Every brush needs these
 
@@ -380,31 +408,32 @@ Any number here can be driven by any point property (*Change*). Cut from the bot
 
 | # | Parameter | What the artist gets | Default | If removed |
 |---|---|---|---|---|
-| 24 | **Picture order** | In turn, back and forth, random, shuffled, by a value | In turn | No alternating chains |
-| 25 | **End pictures** | First, last, corner | None | No arrows or zippers |
-| 26 | **Strands** | Number of bristles | 1 | A bristle tip picture |
-| 27 | **Parts** | Several brushes in one | 1 | No vines or dual brushes |
-| 28 | **Wet edge** | Darker rim, like watercolor | 0 | Layer effect |
-| 29 | **Smallest size** | Thin parts never vanish | 0 | Shape the pressure curve |
-| 30 | **Over and under** | Links interlock | Off | Links lie on top |
-| 31 | **Runs out** | Paint dries along the stroke | Never | Drive strength by distance |
-| 32 | **Held still** | Keeps spraying | Off | Move the pen |
-| 33 | **Color along** | Gradient over the stroke | None | Drive color by distance |
-| 34 | **Pull** | Tip trails on a string | 0 | More Steady |
-| 35 | **Keep upright** | Pictures never turn upside down | Off | Fixed angle |
-| 36 | **Grain follows** | Canvas, tip or stroke | Canvas | Canvas only |
-| 37 | **Size on screen** | Same size at any zoom | Off | Resize by hand |
-| 38 | **Crisp pixels** | No smooth edges | Off | No pixel art |
-| 39 | **Flip** | Never, random, every other | Never | Mirrored pictures in the set |
-| 40 | **Offset** | Drawn beside the line | 0 | – |
-| 41 | **Join** | Web lines to older points | Off | No sketch brush |
-| 42 | **Outline** | Line around the stroke | None | Layer effect |
+| 24 | **Distance** | Far things get smaller and paler together | 0 | Drive size and opacity separately |
+| 25 | **Picture order** | In turn, back and forth, random, shuffled, by a value | In turn | No alternating chains |
+| 26 | **End pictures** | First, last, corner | None | No arrows or zippers |
+| 27 | **Strands** | Number of bristles | 1 | A bristle tip picture |
+| 28 | **Parts** | Several brushes in one | 1 | No vines or dual brushes |
+| 29 | **Wet edge** | Darker rim, like watercolor | 0 | Layer effect |
+| 30 | **Smallest size** | Thin parts never vanish | 0 | Shape the pressure curve |
+| 31 | **Over and under** | Links interlock | Off | Links lie on top |
+| 32 | **Runs out** | Paint dries along the stroke | Never | Drive strength by distance |
+| 33 | **Held still** | Keeps spraying | Off | Move the pen |
+| 34 | **Color along** | Gradient over the stroke | None | Drive color by distance |
+| 35 | **Pull** | Tip trails on a string | 0 | More Steady |
+| 36 | **Keep upright** | Pictures never turn upside down | Off | Fixed angle |
+| 37 | **Grain follows** | Canvas, tip or stroke | Canvas | Canvas only |
+| 38 | **Size on screen** | Same size at any zoom | Off | Resize by hand |
+| 39 | **Crisp pixels** | No smooth edges | Off | No pixel art |
+| 40 | **Flip** | Never, random, every other | Never | Mirrored pictures in the set |
+| 41 | **Offset** | Drawn beside the line | 0 | – |
+| 42 | **Join** | Web lines to older points | Off | No sketch brush |
+| 43 | **Outline** | Line around the stroke | None | Layer effect |
 
 ### First cuts and merges
 
-- **Cut first:** 42 Outline, 41 Join, 40 Offset, 39 Flip, 34 Pull.
-- **Merge:** 12 + 23 into Grain, 21 into Pick up, 16 + 17 into one Spray control, 31 + 33 into "Change along the stroke", 30 on by itself for pictures drawn between.
-- **Smallest useful set:** 1–11, 13, 14, 16, 18, 24.
+- **Cut first:** 43 Outline, 42 Join, 41 Offset, 40 Flip, 35 Pull.
+- **Merge:** 12 + 23 into Grain, 21 into Pick up, 16 + 17 into one Spray control, 32 + 34 into "Change along the stroke", 31 on by itself for pictures drawn between.
+- **Smallest useful set:** 1–11, 13, 14, 16, 18, 25.
 
 ### Left out on purpose
 
@@ -424,6 +453,7 @@ Any number here can be driven by any point property (*Change*). Cut from the bot
 | **Ink pen** | size ← pressure · at | Works |
 | **Pencil** | canvas grain, press ← pressure, tilt → size | Works |
 | **Chain, alternating links** | joints · picture ← index mod 2 · between, over and under | Works |
+| **Chain going into the distance** | the same + distance ← pressure | Works; crossing itself is not sorted by distance |
 | **Rope, lace** | bent, repeating | Works; folds on very tight corners |
 | **Zipper, arrow** | between + first and last pictures | Works |
 | **Fence or battlements with corners** | between + corner picture | Works; one picture must suit many angles |
