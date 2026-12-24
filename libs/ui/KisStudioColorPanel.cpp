@@ -78,7 +78,12 @@
 #include "widgets/gradient/KisGradientChooser.h"
 #include "widgets/KisStudioInlineEdit.h"
 #include "kis_config.h"
+#include "KisStudioPaint.h"
+#include "KisStudioTools.h"
 #include <KisModernStyle.h>
+#include <KoCanvasController.h>
+#include <KoToolManager.h>
+#include <brushengine/kis_paintop_preset.h>
 
 namespace {
 
@@ -1158,6 +1163,8 @@ public:
     std::function<void()> clear;
     std::function<void()> sample;
     std::function<void(const QPoint &globalPos)> menu;
+    /// Back to the color from a pattern or a gradient
+    std::function<void()> color;
 
     NowBar(HexField *hex, QWidget *parent) : QWidget(parent), m_hex(hex)
     {
@@ -1182,6 +1189,13 @@ public:
     void setClear(bool on)
     {
         m_clear = on;
+        update();
+    }
+
+    /// The pattern or the gradient in the color's place; null: the color
+    void setPaint(KoResourceSP paint)
+    {
+        m_paint = paint;
         update();
     }
 
@@ -1232,6 +1246,11 @@ protected:
         painter.fillPath(whole, KisStudioClear::brush(this));
         painter.setClipRect(partRect(Now));
         painter.fillPath(whole, m_hex->isVisible() ? QBrush(palette().color(QPalette::Window)) : m_clear ? KisStudioClear::brush(this) : QBrush(m_now));
+        if (hasPaint()) {
+            QPainterPath half;
+            half.addRect(partRect(Now));
+            KisStudioPaint::paint(painter, half.intersected(whole), m_paint);
+        }
         painter.setClipRect(partRect(Before));
         painter.fillPath(whole, m_before);
         painter.restore();
@@ -1239,7 +1258,7 @@ protected:
         border.setAlphaF(0.18);
         painter.strokePath(whole, QPen(border, 1));
         if (!underMouse()) return;
-        if (!m_hex->isVisible() && !m_clear) {
+        if (!m_hex->isVisible() && !m_clear && !m_paint) {
             painter.setPen(inkOn(m_now, 0.75));
             painter.drawText(partRect(Now), Qt::AlignCenter, m_now.name().mid(1).toUpper());
         }
@@ -1276,7 +1295,8 @@ protected:
         m_pressed = None;
         // the transparent color is painted with, not dropped
         if (dragged == Clear || (dragged == Now && m_clear)) return;
-        KisColorDrop::startDrag(this, dragged == Now ? m_now : m_before);
+        if (dragged == Now && m_paint) KisStudioPaint::startDrag(this, m_paint);
+        else KisColorDrop::startDrag(this, dragged == Now ? m_now : m_before);
     }
 
     void mouseReleaseEvent(QMouseEvent *event) override
@@ -1286,6 +1306,7 @@ protected:
         if (part == None || part != partAt(event->pos())) return;
         if (part == Before && swap) swap();
         else if ((part == Clear || (part == Now && m_clear)) && clear) clear();
+        else if (part == Now && m_paint && color) color();
         else if (part == Sample && sample) sample();
         else if (part == More && menu) menu(mapToGlobal(QPoint(partRect(More).left(), height())));
     }
@@ -1337,6 +1358,8 @@ private:
         return None;
     }
 
+    bool hasPaint() const { return m_paint && !m_clear && !m_hex->isVisible(); }
+
     /// Black or white, whichever reads on \p color
     static QColor inkOn(const QColor &color, qreal alpha)
     {
@@ -1349,6 +1372,7 @@ private:
     QColor m_now;
     QColor m_before;
     bool m_clear {false};
+    KoResourceSP m_paint;
     Part m_hover {None};
     Part m_pressed {None};
     QPoint m_pressAt;
@@ -2355,6 +2379,25 @@ void KisStudioColorPanel::setCanvas(KoCanvasBase *canvas)
     auto *kisCanvas = dynamic_cast<KisCanvas2 *>(canvas);
     KisMainWindow *mainWindow = kisCanvas && kisCanvas->viewManager() ? kisCanvas->viewManager()->mainWindow() : nullptr;
     d->nowBar->setClear(KisStudioClear::isOn(mainWindow));
+    // a brush that can't paint with it paints with the color, so that is what shows
+    QPointer<KoCanvasResourceProvider> resources = canvas->resourceManager();
+    auto showPaint = [this, resources, mainWindow = QPointer<KisMainWindow>(mainWindow)]() {
+        if (!resources) return;
+        const auto preset = resources->resource(KoCanvasResource::CurrentPaintOpPreset).value<KisPaintOpPresetSP>();
+        const bool brush = KisStudioTools::activeToolId(mainWindow) == QLatin1String("KritaShape/KisToolBrush");
+        d->nowBar->setPaint(brush && !KisStudioPaint::takenBy(preset) ? KoResourceSP() : KisStudioPaint::current(resources));
+    };
+    showPaint();
+    d->nowBar->color = [resources]() { KisStudioPaint::setKind(resources, KisStudioPaint::Color); };
+    d->canvasConnections << connect(canvas->resourceManager(), &KoCanvasResourceProvider::canvasResourceChanged, d->nowBar, [showPaint](int key, const QVariant &) {
+        if (key == KisStudioPaint::resourceKey || key == KoCanvasResource::CurrentPattern || key == KoCanvasResource::CurrentGradient
+            || key == KoCanvasResource::CurrentPaintOpPreset) {
+            showPaint();
+        }
+    });
+    if (KoToolManager *tools = KisStudioTools::manager(mainWindow)) {
+        d->canvasConnections << connect(tools, &KoToolManager::changedTool, d->nowBar, [showPaint]() { showPaint(); });
+    }
     if (QAction *clear = KisStudioClear::action(mainWindow)) {
         d->canvasConnections << connect(clear, &QAction::toggled, d->nowBar, [this](bool on) { d->nowBar->setClear(on); });
         d->nowBar->clear = [mainWindow = QPointer<KisMainWindow>(mainWindow)]() { KisStudioClear::toggle(mainWindow); };

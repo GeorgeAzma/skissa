@@ -25,6 +25,7 @@
 #include "KisGlobalResourcesInterface.h"
 #include "compositeops/KoCompositeOpMix.h"
 #include "KisPatternTint.h"
+#include "KisStudioPaint.h"
 
 struct KisResourcesSnapshot::Private {
     Private()
@@ -116,6 +117,11 @@ KisResourcesSnapshot::KisResourcesSnapshot(KisImageSP image, KisNodeSP currentNo
         }
     }
 
+    // the current pattern or gradient in place of the color, for this stroke alone
+    const KisStudioPaint::Kind paint = resourceManager->resource(KoCanvasResource::EraserMode).toBool() ? KisStudioPaint::Color
+                                                                                                       : KisStudioPaint::kind(resourceManager);
+    const bool withPattern = KisStudioPaint::applyTo(m_d->currentPaintOpPreset, paint) && paint == KisStudioPaint::Pattern;
+
 #ifdef HAVE_THREADED_TEXT_RENDERING_WORKAROUND
     KisPaintOpRegistry::instance()->preinitializePaintOpIfNeeded(m_d->currentPaintOpPreset);
 #endif /* HAVE_THREADED_TEXT_RENDERING_WORKAROUND */
@@ -165,7 +171,8 @@ KisResourcesSnapshot::KisResourcesSnapshot(KisImageSP image, KisNodeSP currentNo
             && resourceManager->resource(KoCanvasResource::GlobalAlphaLock).toBool();
     m_d->effectiveZoom = resourceManager->resource(KoCanvasResource::EffectiveZoom).toDouble();
 
-    m_d->presetAllowsLod = resourceManager->resource(KoCanvasResource::EffectiveLodAvailability).toBool();
+    // a pattern keeps its size only at full detail
+    m_d->presetAllowsLod = !withPattern && resourceManager->resource(KoCanvasResource::EffectiveLodAvailability).toBool();
 }
 
 KisResourcesSnapshot::KisResourcesSnapshot(KisImageSP image, KisNodeSP currentNode, KisDefaultBoundsBaseSP bounds)

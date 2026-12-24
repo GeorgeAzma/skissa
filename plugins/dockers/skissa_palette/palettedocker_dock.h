@@ -12,6 +12,7 @@
 #include <QModelIndex>
 #include <QScopedPointer>
 #include <QPointer>
+#include <KisStudioPaint.h>
 #include <QTimer>
 
 #include <KoResourceServer.h>
@@ -79,6 +80,10 @@ private:
     void addColor(const KoColor &color, const QModelIndex &emptySlot);
     /// \p palette picked by the user, or none, which then stays so
     void choosePalette(KoColorSetSP palette);
+    /// The patterns or the gradients in the palette's place; Color: the palette
+    void showPaints(KisStudioPaint::Kind kind);
+    void paintChanged();
+    void showPaintCard(KoResourceSP paint, QWidget *anchor);
     void updateRecentStrip();
     void saveRecent();
     void pickRecent(int index);
@@ -94,6 +99,10 @@ private /* member variables */:
     PaletteList *m_paletteList;
     PaletteGrid *m_grid {nullptr};
     RecentStrip *m_recentStrip {nullptr};
+    KisStudioPaintGrid *m_paints {nullptr};
+    KisStudioPaint::Kind m_shownPaints {KisStudioPaint::Color};
+    /// The patterns and gradients last painted with, newest first
+    QVector<KoResourceSP> m_recentPaints;
     /// The colors last painted with, newest first
     QVector<KoColor> m_recent;
     /// What the row shows: the image's colors, then the other recent ones

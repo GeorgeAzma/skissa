@@ -67,6 +67,7 @@ set(skissa_ui_SRCS
     KisStudioSymbols.cpp
     KisStudioPenPopup.cpp
     KisStudioRings.cpp
+    KisStudioPaint.cpp
     KisStudioScrubber.cpp
     KisStudioSelectionAdjust.cpp
     KisRedoLast.cpp

@@ -51,6 +51,11 @@
 #include <KisStorageModel.h>
 #include <KisStudioItemCard.h>
 #include <KisStudioItems.h>
+#include <KisStudioPaint.h>
+#include <KoCanvasResourcesIds.h>
+#include <KoAbstractGradient.h>
+#include <KoPattern.h>
+#include <KisResourceTypes.h>
 
 #include <KoColorSpaceRegistry.h>
 #include <KoCompositeOpRegistry.h>
@@ -74,6 +79,10 @@ const QString swatchMimeType = QStringLiteral("application/x-krita-palette-swatc
 /// A recently used color, dragged into the palette: its place in the recent row
 const QString recentMimeType = QStringLiteral("application/x-krita-recent-color");
 const QString recentKey = QStringLiteral("StudioRecentColors");
+const QString recentPaintsKey = QStringLiteral("StudioRecentPaints");
+/// Patterns or gradients shown in the palette's place (KisStudioPaint::Kind)
+const QString paintsKey = QStringLiteral("StudioColorPaints");
+constexpr int recentPaintsKept = 3;
 constexpr int recentKept = 24;
 /// More than a row holds
 constexpr int imageColorsShown = 64;
@@ -716,6 +725,8 @@ class RecentStrip : public QWidget
 public:
     std::function<void(int index)> picked;
     std::function<void(int index, QWidget *anchor)> cardRequested;
+    std::function<void(KoResourceSP paint)> paintPicked;
+    std::function<void(KoResourceSP paint, QWidget *anchor)> paintCardRequested;
     /// How many go side by side in a width
     std::function<int(int width)> across;
     /// Ctrl and the wheel turned
@@ -758,6 +769,20 @@ public:
         fit();
     }
 
+    /// Patterns and gradients, before the colors
+    void setPaints(const QVector<KoResourceSP> &paints)
+    {
+        m_paints = paints;
+        fit();
+    }
+
+    /// The pattern or the gradient painted with; null: a color
+    void setCurrentPaint(KoResourceSP paint)
+    {
+        m_currentPaint = paint;
+        update();
+    }
+
     void setCurrentColor(const QColor &color)
     {
         m_current = color.rgb();
@@ -774,7 +799,7 @@ protected:
     int shown() const
     {
         int count = 0;
-        while (count < m_colors.size() && placeOf(count).right() < m_room) count++;
+        while (count < m_paints.size() + m_colors.size() && placeOf(count).right() < m_room) count++;
         return count;
     }
 
@@ -793,7 +818,14 @@ protected:
         const QColor ink = palette().color(QPalette::WindowText);
         for (int i = 0, count = shown(); i < count; i++) {
             const QRectF rect = QRectF(placeOf(i)).adjusted(swatchInset, swatchInset, -swatchInset, -swatchInset);
-            paintSwatch(painter, rect, swatchRadius(m_cell), m_colors[i], m_colors[i].rgb() == m_current, i == m_hover, ink);
+            if (i < m_paints.size()) {
+                const bool current = m_currentPaint && m_currentPaint->name() == m_paints[i]->name() && m_currentPaint->resourceType() == m_paints[i]->resourceType();
+                KisStudioPaint::paint(painter, KisModernStyle::squircle(rect, swatchRadius(m_cell)), m_paints[i]);
+                paintSwatch(painter, rect, swatchRadius(m_cell), Qt::transparent, current, i == m_hover, ink);
+                continue;
+            }
+            const QColor &color = m_colors[i - m_paints.size()];
+            paintSwatch(painter, rect, swatchRadius(m_cell), color, !m_currentPaint && color.rgb() == m_current, i == m_hover, ink);
         }
     }
 
@@ -831,8 +863,12 @@ protected:
         }
         if (m_press < 0 || (event->pos() - m_pressPos).manhattanLength() < KisModernStyle::dragDistance(event)) return;
         // into the palette
-        const int index = m_press;
+        const int index = m_press - m_paints.size();
         m_press = -1;
+        if (index < 0) {
+            KisStudioPaint::startDrag(this, m_paints[index + m_paints.size()]);
+            return;
+        }
         auto *drag = new QDrag(qApp);
         auto *mime = new QMimeData();
         mime->setData(recentMimeType, QByteArray::number(index));
@@ -846,8 +882,12 @@ protected:
 
     void mouseReleaseEvent(QMouseEvent *event) override
     {
-        if (event->button() == Qt::LeftButton && m_press >= 0 && indexAt(event->pos()) == m_press && picked) {
-            picked(m_press);
+        if (event->button() == Qt::LeftButton && m_press >= 0 && indexAt(event->pos()) == m_press) {
+            if (m_press >= m_paints.size()) {
+                if (picked) picked(m_press - m_paints.size());
+            } else if (paintPicked) {
+                paintPicked(KoResourceSP(m_paints[m_press]));
+            }
         }
         m_press = -1;
     }
@@ -859,7 +899,8 @@ protected:
         if (index < 0 || !cardRequested) return;
         auto *anchor = new QWidget(this);
         anchor->setGeometry(placeOf(index));
-        cardRequested(index, anchor);
+        if (index >= m_paints.size()) cardRequested(index - m_paints.size(), anchor);
+        else if (paintCardRequested) paintCardRequested(KoResourceSP(m_paints[index]), anchor);
         anchor->deleteLater();
     }
 
@@ -873,6 +914,8 @@ private:
     static constexpr int buttonSide = 20;
     static constexpr int largestCell = 40;
 
+    QVector<KoResourceSP> m_paints;
+    KoResourceSP m_currentPaint;
     QVector<QColor> m_colors;
     QVector<QToolButton *> m_buttons;
     int m_across {1};
@@ -905,6 +948,8 @@ class PaletteList : public QWidget
 {
 public:
     std::function<void(KoColorSetSP)> picked;
+    /// All patterns or all gradients
+    std::function<void(KisStudioPaint::Kind)> paintsPicked;
     std::function<void(KoColorSetSP, QWidget *anchor)> cardRequested;
     std::function<void()> newRequested;
     std::function<void()> importRequested;
@@ -922,7 +967,7 @@ public:
         m_filter->setClearButtonEnabled(true);
         connect(m_filter, &QLineEdit::textChanged, this, [this]() { fill(); });
         connect(m_filter, &QLineEdit::returnPressed, this, [this]() {
-            if (!m_shown.isEmpty() && picked) picked(m_shown.first().set);
+            if (!m_shown.isEmpty()) pick(m_shown.first());
         });
         layout->addWidget(m_filter);
 
@@ -947,9 +992,10 @@ public:
         setFixedWidth(listWidth);
     }
 
-    void setCurrent(KoColorSetSP palette)
+    void setCurrent(KoColorSetSP palette, KisStudioPaint::Kind paints)
     {
         m_current = palette;
+        m_currentPaints = paints;
         m_rows->update();
     }
 
@@ -967,7 +1013,38 @@ private:
     struct Entry {
         KoColorSetSP set;
         QVector<QColor> colors;
+        /// Patterns or gradients in place of a palette, a few of them its picture
+        KisStudioPaint::Kind paints {KisStudioPaint::Color};
+        QVector<KoResourceSP> samples;
+
+        QString name() const
+        {
+            return set ? set->name()
+                : paints == KisStudioPaint::Pattern  ? i18nc("@item in place of a palette", "Patterns")
+                : paints == KisStudioPaint::Gradient ? i18nc("@item in place of a palette", "Gradients")
+                                                     : i18nc("@item no palette is shown", "None");
+        }
     };
+
+    void pick(const Entry &entry)
+    {
+        if (entry.paints != KisStudioPaint::Color) {
+            if (paintsPicked) paintsPicked(entry.paints);
+        } else if (picked) {
+            picked(entry.set);
+        }
+    }
+
+    static Entry paintsEntry(KisStudioPaint::Kind kind)
+    {
+        Entry entry;
+        entry.paints = kind;
+        KisResourceModel model(kind == KisStudioPaint::Pattern ? ResourceType::Patterns : ResourceType::Gradients);
+        for (int row = 0; row < qMin(model.rowCount(), 6); row++) {
+            if (KoResourceSP resource = model.resourceForIndex(model.index(row, 0))) entry.samples << resource;
+        }
+        return entry;
+    }
 
     class Rows : public QWidget
     {
@@ -1000,7 +1077,8 @@ private:
             for (int i = 0; i < m_list->m_shown.size(); i++) {
                 const Entry &entry = m_list->m_shown[i];
                 const QRectF row(0, i * tall, width(), tall);
-                const bool current = entry.set ? samePalette(entry.set, m_list->m_current) : !m_list->m_current;
+                const bool current = entry.paints == m_list->m_currentPaints
+                    && (entry.set ? samePalette(entry.set, m_list->m_current) : entry.paints != KisStudioPaint::Color || !m_list->m_current);
                 if (current || i == m_hover) {
                     // the ink at low alpha: on glass the base color selectedRow() mixes from is see-through
                     QColor ground = ink;
@@ -1010,9 +1088,16 @@ private:
                 const QRectF inside = row.adjusted(KisModernStyle::space2, KisModernStyle::space2, -KisModernStyle::space2, -KisModernStyle::space2);
                 painter.setPen(ink);
                 const QRectF name(inside.left(), inside.top(), inside.width(), fontMetrics().height());
-                const QString text = entry.set ? entry.set->name() : i18nc("@item no palette is shown", "None");
+                const QString text = entry.name();
                 painter.drawText(name, Qt::AlignLeft | Qt::AlignVCenter, fontMetrics().elidedText(text, Qt::ElideMiddle, int(name.width())));
-                paintStrip(painter, QRectF(inside.left(), inside.bottom() - stripHeight, inside.width(), stripHeight), entry.colors, ink);
+                const QRectF strip(inside.left(), inside.bottom() - stripHeight, inside.width(), stripHeight);
+                paintStrip(painter, strip, entry.colors, ink);
+                const qreal step = entry.samples.isEmpty() ? 0 : strip.width() / entry.samples.size();
+                for (int s = 0; s < entry.samples.size(); s++) {
+                    QPainterPath piece;
+                    piece.addRect(QRectF(strip.left() + s * step, strip.top(), step, strip.height()));
+                    KisStudioPaint::paint(painter, piece.intersected(KisModernStyle::squircle(strip, KisModernStyle::cornerRadius)), entry.samples[s]);
+                }
             }
         }
 
@@ -1040,7 +1125,7 @@ private:
         void mouseReleaseEvent(QMouseEvent *event) override
         {
             const int index = indexAt(event->pos());
-            if (event->button() == Qt::LeftButton && index >= 0 && m_list->picked) m_list->picked(m_list->m_shown[index].set);
+            if (event->button() == Qt::LeftButton && index >= 0) m_list->pick(Entry(m_list->m_shown[index]));
         }
 
         void contextMenuEvent(QContextMenuEvent *event) override
@@ -1103,7 +1188,7 @@ private:
 
         m_all.clear();
         // first of all, none
-        m_all << Entry();
+        m_all << Entry() << paintsEntry(KisStudioPaint::Pattern) << paintsEntry(KisStudioPaint::Gradient);
         KisResourceModel model(ResourceType::Palettes);
         for (int row = 0; row < model.rowCount(); row++) {
             KoColorSetSP set = model.resourceForIndex(model.index(row, 0)).dynamicCast<KoColorSet>();
@@ -1125,7 +1210,7 @@ private:
         m_shown.clear();
         const QString words = m_filter->text().trimmed();
         Q_FOREACH (const Entry &entry, m_all) {
-            if (words.isEmpty() || (entry.set && entry.set->name().contains(words, Qt::CaseInsensitive))) m_shown << entry;
+            if (words.isEmpty() || ((entry.set || !entry.samples.isEmpty()) && entry.name().contains(words, Qt::CaseInsensitive))) m_shown << entry;
         }
         const int tall = m_rows->rowHeight();
         m_rows->setFixedHeight(tall * m_shown.size());
@@ -1141,6 +1226,7 @@ private:
     QVector<Entry> m_all;
     QVector<Entry> m_shown;
     KoColorSetSP m_current;
+    KisStudioPaint::Kind m_currentPaints {KisStudioPaint::Color};
 };
 
 PaletteDockerDock::PaletteDockerDock( )
@@ -1197,7 +1283,8 @@ PaletteDockerDock::PaletteDockerDock( )
     m_grid->resized = [this, mainWidget]() {
         m_recentStrip->fit();
         // for the color panel: what showing every swatch takes
-        const int full = m_recentStrip->height() + mainWidget->layout()->spacing() + m_grid->fullHeight();
+        const int swatches = m_shownPaints == KisStudioPaint::Color ? m_grid->fullHeight() : m_paints->fullHeight();
+        const int full = m_recentStrip->height() + mainWidget->layout()->spacing() + swatches;
         if (mainWidget->property("fullHeight").toInt() == full) return;
         mainWidget->setProperty("fullHeight", full);
         mainWidget->updateGeometry();
@@ -1220,6 +1307,13 @@ PaletteDockerDock::PaletteDockerDock( )
     m_grid->draggedOff = [this](const QModelIndex &index) { removeSwatch(index); };
     m_grid->cardRequested = [this](const QModelIndex &index, QWidget *anchor) { showSwatchCard(index, anchor); };
     layout->addWidget(m_grid, 1);
+    m_paints = new KisStudioPaintGrid(mainWidget);
+    m_paints->hide();
+    layout->addWidget(m_paints, 1);
+    auto paintWith = [this](KoResourceSP resource) { KisStudioPaint::use(m_resourceProvider, resource); };
+    connect(m_paints, &KisStudioPaintGrid::picked, this, paintWith);
+    m_recentStrip->paintPicked = paintWith;
+    m_recentStrip->paintCardRequested = [this](KoResourceSP paint, QWidget *anchor) { showPaintCard(paint, anchor); };
 
     m_paletteEditor->setPaletteModel(m_model);
     connect(m_model, SIGNAL(sigPaletteModified()), SLOT(updateHeader()));
@@ -1229,6 +1323,11 @@ PaletteDockerDock::PaletteDockerDock( )
     m_paletteList->picked = [this](KoColorSetSP palette) {
         m_paletteButton->hidePopupWidget();
         choosePalette(palette);
+    };
+    m_paletteList->paintsPicked = [this](KisStudioPaint::Kind kind) {
+        m_paletteButton->hidePopupWidget();
+        choosePalette(KoColorSetSP());
+        showPaints(kind);
     };
     m_paletteList->cardRequested = [this](KoColorSetSP palette, QWidget *anchor) { showPaletteCard(palette, anchor); };
     m_paletteList->newRequested = [this]() {
@@ -1249,6 +1348,12 @@ PaletteDockerDock::PaletteDockerDock( )
         const QColor color(name);
         if (color.isValid()) m_recent << KoColor(color, KoColorSpaceRegistry::instance()->rgb8());
     }
+    Q_FOREACH (const QString &paint, KisConfig(true).readEntry<QStringList>(recentPaintsKey, QStringList())) {
+        const QString type = paint.section(QLatin1Char(':'), 0, 0);
+        if (type != ResourceType::Patterns && type != ResourceType::Gradients) continue;
+        const QVector<KoResourceSP> named = KisResourceModel(type).resourcesForName(paint.section(QLatin1Char(':'), 1));
+        if (!named.isEmpty() && named.first()) m_recentPaints << named.first();
+    }
     m_recentSave.setSingleShot(true);
     m_recentSave.setInterval(3000);
     connect(&m_recentSave, &QTimer::timeout, this, &PaletteDockerDock::saveRecent);
@@ -1262,6 +1367,7 @@ PaletteDockerDock::PaletteDockerDock( )
             slotSetColorSet(defaultPalette);
         }
     }
+    if (!m_currentColorSet) showPaints(KisStudioPaint::Kind(qBound(0, cfg.readEntry<int>(paintsKey, 0), int(KisStudioPaint::Gradient))));
     updateHeader();
 
     m_rServer->addObserver(this);
@@ -1286,6 +1392,9 @@ void PaletteDockerDock::setViewManager(KisViewManager* kisview)
     connect(m_resourceProvider, SIGNAL(sigFGColorChanged(KoColor)),
             this, SLOT(slotFGColorResourceChanged(KoColor)));
     connect(m_resourceProvider, &KisCanvasResourceProvider::sigFGColorPainted, this, &PaletteDockerDock::slotColorUsed);
+    connect(m_resourceProvider->resourceManager(), &KoCanvasResourceProvider::canvasResourceChanged, this, [this](int key, const QVariant &) {
+        if (key == KisStudioPaint::resourceKey || key == KoCanvasResource::CurrentPattern || key == KoCanvasResource::CurrentGradient) paintChanged();
+    });
 }
 
 void PaletteDockerDock::unsetResourceServer()
@@ -1422,7 +1531,59 @@ void PaletteDockerDock::unsetCanvas()
 void PaletteDockerDock::choosePalette(KoColorSetSP palette)
 {
     KisConfig(false).writeEntry(shownKey, bool(palette));
+    showPaints(KisStudioPaint::Color);
     slotSetColorSet(palette);
+}
+
+void PaletteDockerDock::showPaints(KisStudioPaint::Kind kind)
+{
+    if (kind != m_shownPaints) {
+        m_shownPaints = kind;
+        KisConfig(false).writeEntry(paintsKey, int(kind));
+        m_paletteList->setCurrent(m_currentColorSet, kind);
+        m_paints->show(kind);
+    }
+    updateHeader();
+}
+
+void PaletteDockerDock::paintChanged()
+{
+    const KoResourceSP paint = m_resourceProvider ? KisStudioPaint::current(m_resourceProvider->resourceManager()) : KoResourceSP();
+    m_paints->setCurrent(paint);
+    m_recentStrip->setCurrentPaint(paint);
+    if (!paint) return;
+    // newest first, each once; the one in use keeps its place, so nothing moves under the pointer
+    for (int i = 0; i < m_recentPaints.size(); i++) {
+        if (m_recentPaints[i]->name() != paint->name() || m_recentPaints[i]->resourceType() != paint->resourceType()) continue;
+        m_recentPaints[i] = paint;
+        m_recentStrip->setPaints(m_recentPaints);
+        return;
+    }
+    m_recentPaints.prepend(paint);
+    if (m_recentPaints.size() > recentPaintsKept) m_recentPaints.resize(recentPaintsKept);
+    m_recentSave.start();
+    updateRecentStrip();
+}
+
+void PaletteDockerDock::showPaintCard(KoResourceSP paint, QWidget *anchor)
+{
+    KisMainWindow *mainWindow = m_view ? m_view->mainWindow() : nullptr;
+    if (!mainWindow || !paint) return;
+    QPixmap picture(QSize(28, 28) * devicePixelRatioF());
+    picture.setDevicePixelRatio(devicePixelRatioF());
+    picture.fill(Qt::transparent);
+    {
+        QPainter painter(&picture);
+        painter.setRenderHint(QPainter::Antialiasing, true);
+        KisStudioPaint::paint(painter, KisModernStyle::squircle(QRectF(0, 0, 28, 28), 6), paint);
+    }
+    auto *card = new KisStudioItemCard(mainWindow, QIcon(picture), paint->name(), nullptr);
+    card->addCommand({KisIconUtils::loadIcon(QStringLiteral("edit-delete")), i18nc("@info:tooltip", "Forget it"), [this, paint]() {
+                          m_recentPaints.removeAll(paint);
+                          saveRecent();
+                          updateRecentStrip();
+                      }});
+    card->popupBeside(anchor);
 }
 
 void PaletteDockerDock::slotSetColorSet(KoColorSetSP colorSet)
@@ -1450,7 +1611,8 @@ void PaletteDockerDock::slotSetColorSet(KoColorSetSP colorSet)
 
     m_currentColorSet = colorSet;
     // the list of palettes highlights the one shown, however it came to be shown
-    m_paletteList->setCurrent(colorSet);
+    m_paletteList->setCurrent(colorSet, m_shownPaints);
+    if (colorSet) showPaints(KisStudioPaint::Color);
     updateHeader();
 }
 
@@ -1693,6 +1855,9 @@ void PaletteDockerDock::saveRecent()
     QStringList names;
     Q_FOREACH (const KoColor &recent, m_recent) names << recent.toQColor().name(QColor::HexArgb);
     KisSettingsRegistry::writeLater(recentKey, names);
+    QStringList paints;
+    Q_FOREACH (const KoResourceSP &paint, m_recentPaints) paints << paint->resourceType().first + QLatin1Char(':') + paint->name();
+    KisSettingsRegistry::writeLater(recentPaintsKey, paints);
 }
 
 void PaletteDockerDock::updateRecentStrip()
@@ -1710,6 +1875,7 @@ void PaletteDockerDock::updateRecentStrip()
         for (int i = 0; i < history->size() && colors.size() < imageColorsShown; i++) add(history->color(i));
     }
     Q_FOREACH (const KoColor &color, m_recent) add(color);
+    m_recentStrip->setPaints(m_recentPaints);
     m_recentStrip->setColors(colors);
 }
 

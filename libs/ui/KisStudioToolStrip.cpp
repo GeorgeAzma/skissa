@@ -4,10 +4,8 @@
  *  SPDX-License-Identifier: GPL-2.0-or-later
  */
 #include "KisStudioToolStrip.h"
-#include "KisPatternTint.h"
 #include "KisSelectionGestures.h"
 
-#include <QAbstractItemView>
 #include <QAbstractButton>
 #include <QCheckBox>
 #include <QPushButton>
@@ -76,11 +74,9 @@
 #include <KoSvgTextProperties.h>
 #include <KoSvgTextPropertyData.h>
 #include <kis_canvas_resource_provider.h>
-#include <kis_pattern_chooser.h>
-#include <resources/KoPattern.h>
 
 #include "KisStudioFontPicker.h"
-#include "KisStudioPatternDrag.h"
+#include "KisStudioPaint.h"
 #include "KisStudioSymbols.h"
 #include "widgets/KisStudioPopup.h"
 #include "KisStudioTools.h"
@@ -1408,6 +1404,17 @@ void KisStudioToolStrip::setOptionWidgets(const QList<QPointer<QWidget>> &widget
             QVector<QIcon> fills;
             for (int i = 0; i < 4; i++) fills << fillIcon(ink, paper, i);
             mirrorComboAsMenu(fill, fills, i18nc("@info:tooltip a shape's fill", "Fill"));
+            // a filled shape is filled with what is painted with
+            if (KisViewManager *view = windowOf(this) ? windowOf(this)->viewManager() : nullptr) {
+                QPointer<KoCanvasResourceProvider> manager = view->canvasResourceProvider()->resourceManager();
+                enum { None, Foreground, Background, FillPattern };
+                connect(manager, &KoCanvasResourceProvider::canvasResourceChanged, fill, [fill, manager](int key, const QVariant &) {
+                    if (key != KisStudioPaint::resourceKey || !manager || fill->currentIndex() == None) return;
+                    const bool pattern = KisStudioPaint::kind(manager) == KisStudioPaint::Pattern;
+                    if (pattern) fill->setCurrentIndex(FillPattern);
+                    else if (fill->currentIndex() == FillPattern) fill->setCurrentIndex(Foreground);
+                });
+            }
             tuckRow(fill);
             // what is left of them is the pattern's turn and scale: shown, title and all, while it fills with one
             if (widget->findChild<QWidget *>(QStringLiteral("gbPatternTransform"))) {
@@ -1493,8 +1500,6 @@ void KisStudioToolStrip::setOptionWidgets(const QList<QPointer<QWidget>> &widget
                 } else {
                     Q_FOREACH (KoGroupButton *button, strip->buttons()) mirror(button);
                 }
-                // foreground, background, pattern: the pattern itself beside its button while it fills with one
-                if (section == QLatin1String("sectionFillWith") && strip->buttons().size() >= 3) addPatternChip(strip->buttons()[2]);
                 tuckSection(strip);
             }
         }
@@ -1540,42 +1545,100 @@ void KisStudioToolStrip::setOptionWidgets(const QList<QPointer<QWidget>> &widget
 
 void KisStudioToolStrip::addFillWith(KisOptionButtonStrip *fills)
 {
-    // picked on the gradient's bar: the Fill tool takes it as its bar is built
-    static int wanted = -1;
+    // Krita's own kinds, in the order of its buttons
+    enum Source { Foreground, Background, FillPattern, Selected };
+    // wanted from the gradient's bar: Fill takes it as its bar is built
+    static bool wantsSelection = false;
     const QPointer<KisMainWindow> window = windowOf(this);
-    if (fills && wanted >= 0 && wanted < fills->buttons().size()) fills->buttons()[wanted]->click();
-    wanted = -1;
+    KisViewManager *view = window ? window->viewManager() : nullptr;
+    const QPointer<KisCanvasResourceProvider> resources = view ? view->canvasResourceProvider() : nullptr;
+    if (!resources) return;
+    const QPointer<KisOptionButtonStrip> strip = fills;
+    const bool canSelect = !fills || fills->buttons().size() > Selected;
 
-    struct Source {
-        const char *icon;
-        QString name;
+    // what is painted with is what it fills with
+    auto follow = [strip, window]() {
+        if (!strip || !window || (strip->buttons().size() > Selected && strip->buttons()[Selected]->isChecked())) return;
+        KisViewManager *view = window->viewManager();
+        const KisStudioPaint::Kind kind = view ? KisStudioPaint::kind(view->canvasResourceProvider()->resourceManager()) : KisStudioPaint::Color;
+        if (kind == KisStudioPaint::Gradient) {
+            KisStudioTools::switchTo(gradientToolId, window);
+            return;
+        }
+        QAbstractButton *source = strip->buttons()[kind == KisStudioPaint::Pattern ? FillPattern : Foreground];
+        if (!source->isChecked()) source->click();
     };
-    const QVector<Source> sources = {
-        {"object-order-lower-calligra", i18nc("@info:tooltip a fill's color", "Foreground color")},
-        {"object-order-raise-calligra", i18nc("@info:tooltip a fill's color", "Background color")},
-        {"pattern", i18nc("@info:tooltip what a fill fills with", "Pattern")},
-        {"studio_select", i18nc("@info:tooltip fill tool: the area becomes the selection", "As a selection")},
+
+    auto *chip = new QToolButton(this);
+    chip->setAutoRaise(true);
+    chip->setFocusPolicy(Qt::NoFocus);
+    chip->setIconSize(QSize(20, 20));
+    chip->setToolTip(i18nc("@info:tooltip what a fill fills with: a color, a pattern or a gradient", "Fill with"));
+    auto show = [chip, resources, strip]() {
+        if (!resources) return;
+        KoCanvasResourceProvider *manager = resources->resourceManager();
+        // the gradient's own bar fills with the gradient, whatever is painted with
+        const KoResourceSP paint = strip ? KisStudioPaint::current(manager) : KoResourceSP(resources->currentGradient());
+        const qreal ratio = chip->devicePixelRatioF();
+        QPixmap tile(QSize(20, 20) * ratio);
+        tile.setDevicePixelRatio(ratio);
+        tile.fill(Qt::transparent);
+        QPainter painter(&tile);
+        painter.setRenderHint(QPainter::Antialiasing, true);
+        const QPainterPath shape = KisModernStyle::squircle(QRectF(0.5, 0.5, 19, 19), KisModernStyle::cornerRadius);
+        if (paint) KisStudioPaint::paint(painter, shape, paint);
+        else painter.fillPath(shape, resources->fgColor().toQColor());
+        QColor edge = chip->palette().color(QPalette::WindowText);
+        edge.setAlphaF(0.25);
+        painter.setPen(QPen(edge, 1));
+        painter.drawPath(shape);
+        painter.end();
+        chip->setIcon(QIcon(tile));
     };
-    for (int i = 0; i < sources.size(); i++) {
-        if (i == 3) {
-            QToolButton *gradient = addButton(KisIconUtils::loadIcon(QStringLiteral("studio_gradient")), i18nc("@info:tooltip what a fill fills with", "Gradient"));
-            gradient->setChecked(!fills);
-            connect(gradient, &QToolButton::clicked, this, [gradient, window, here = !fills]() {
-                gradient->setChecked(here);
-                if (!here && window) KisStudioTools::switchTo(gradientToolId, window);
+    show();
+    connect(resources->resourceManager(), &KoCanvasResourceProvider::canvasResourceChanged, chip, [show, follow](int key, const QVariant &) {
+        if (key == KisStudioPaint::resourceKey) follow();
+        if (key == KisStudioPaint::resourceKey || key == KoCanvasResource::ForegroundColor || key == KoCanvasResource::CurrentPattern
+            || key == KoCanvasResource::CurrentGradient) {
+            show();
+        }
+    });
+    connect(chip, &QToolButton::clicked, this, [chip, resources, strip, window]() {
+        KisStudioPaint::openPicker(chip, resources, [strip, window](KisStudioPaint::Kind kind) {
+            if (!window) return;
+            // on Fill's bar the change itself is followed
+            if (!strip && kind != KisStudioPaint::Gradient) KisStudioTools::switchTo(fillToolId, window);
+        });
+    });
+    m_layout->addWidget(chip);
+
+    if (canSelect) {
+        QToolButton *select = addButton(KisIconUtils::loadIcon(QStringLiteral("studio_select")),
+                                        i18nc("@info:tooltip fill tool: the area becomes the selection", "As a selection"));
+        if (fills) {
+            QAbstractButton *source = fills->buttons()[Selected];
+            if (wantsSelection) source->click();
+            select->setChecked(source->isChecked());
+            connect(source, &QAbstractButton::toggled, select, &QToolButton::setChecked);
+            connect(select, &QToolButton::clicked, source, [source, strip, follow](bool on) {
+                if (on) {
+                    source->click();
+                } else if (strip) {
+                    strip->buttons()[Foreground]->click();
+                    follow();
+                }
+            });
+        } else {
+            select->setCheckable(false);
+            connect(select, &QToolButton::clicked, this, [window]() {
+                wantsSelection = true;
+                if (window) KisStudioTools::switchTo(fillToolId, window);
             });
         }
-        if (fills) {
-            if (i < fills->buttons().size()) mirror(fills->buttons()[i]);
-            continue;
-        }
-        QToolButton *button = addButton(KisIconUtils::loadIcon(QLatin1String(sources[i].icon)), sources[i].name);
-        button->setCheckable(false);
-        connect(button, &QToolButton::clicked, this, [i, window]() {
-            wanted = i;
-            if (window) KisStudioTools::switchTo(fillToolId, window);
-        });
     }
+    wantsSelection = false;
+    // once the bar is whole: it may switch to the gradient's
+    if (fills) QTimer::singleShot(0, chip, follow);
 }
 
 void KisStudioToolStrip::addInsideLines()
@@ -1727,85 +1790,6 @@ void KisStudioToolStrip::addGradientStrip()
     show(provider->currentGradient());
     connect(provider, &KisCanvasResourceProvider::sigGradientChanged, strip, show);
     m_layout->addWidget(strip);
-}
-
-void KisStudioToolStrip::addPatternChip(QAbstractButton *fillsWithPattern)
-{
-    KisMainWindow *window = windowOf(this);
-    KisViewManager *view = window ? window->viewManager() : nullptr;
-    KisCanvasResourceProvider *provider = view ? view->canvasResourceProvider() : nullptr;
-    if (!provider) return;
-    QPointer<KisCanvasResourceProvider> resources = provider;
-
-    auto *chip = new QToolButton(this);
-    chip->setAutoRaise(true);
-    chip->setFocusPolicy(Qt::NoFocus);
-    chip->setIconSize(QSize(20, 20));
-    chip->setToolTip(i18nc("@info:tooltip the pattern a fill paints with", "Pattern"));
-    auto show = [chip](KoPatternSP pattern) {
-        // the pattern's own picture, in a tile as a swatch is
-        const qreal ratio = chip->devicePixelRatioF();
-        QPixmap tile(QSize(20, 20) * ratio);
-        tile.setDevicePixelRatio(ratio);
-        tile.fill(Qt::transparent);
-        QPainter painter(&tile);
-        painter.setRenderHint(QPainter::Antialiasing, true);
-        const QRectF rect(0.5, 0.5, 19, 19);
-        const QPainterPath shape = KisModernStyle::squircle(rect, KisModernStyle::cornerRadius);
-        if (pattern && !pattern->pattern().isNull()) {
-            painter.setClipPath(shape);
-            // a piece at the size it fills, since a whole texture shrunk to a tile is a flat gray
-            QImage piece = pattern->pattern();
-            piece.setDevicePixelRatio(ratio);
-            painter.fillRect(rect, QBrush(piece));
-            painter.setClipping(false);
-        }
-        QColor edge = chip->palette().color(QPalette::WindowText);
-        edge.setAlphaF(0.25);
-        painter.setPen(QPen(edge, 1));
-        painter.drawPath(shape);
-        painter.end();
-        chip->setIcon(QIcon(tile));
-    };
-    show(provider->currentPattern());
-    connect(provider, &KisCanvasResourceProvider::sigPatternChanged, chip, show);
-    chip->setVisible(fillsWithPattern->isChecked());
-    KisStudioPatternDrag::makeDraggable(chip, [resources]() { return resources ? resources->currentPattern() : KoPatternSP(); });
-    connect(fillsWithPattern, &QAbstractButton::toggled, chip, &QWidget::setVisible);
-
-    connect(chip, &QToolButton::clicked, this, [chip, resources]() {
-        if (!resources) return;
-        auto *popup = new KisStudioPopup(chip->window());
-        popup->setAttribute(Qt::WA_DeleteOnClose);
-        auto *layout = new QVBoxLayout(popup);
-        popup->fitLayout(layout, KisModernStyle::space2);
-        auto *chooser = new KisPatternChooser(popup);
-        // the patterns are their own preview, and their tooltips name them
-        Q_FOREACH (QScrollArea *preview, chooser->findChildren<QScrollArea *>()) {
-            if (qobject_cast<QLabel *>(preview->widget())) preview->hide();
-        }
-        Q_FOREACH (QLabel *name, chooser->findChildren<QLabel *>()) {
-            if (name->inherits("KSqueezedTextLabel")) name->hide();
-        }
-        // the pattern in the current color, its darkness as the paint
-        auto *tint = new QCheckBox(i18nc("@option:check a pattern painted in the current color", "Tint"), popup);
-        tint->setToolTip(i18nc("@info:tooltip", "Paint the pattern in the current color"));
-        tint->setChecked(KisPatternTint::isOn());
-        connect(tint, &QCheckBox::toggled, popup, [](bool on) { KisPatternTint::setOn(on); });
-        layout->addWidget(tint);
-        chooser->setCurrentPattern(resources->currentPattern());
-        connect(chooser, &KisPatternChooser::resourceSelected, resources.data(), &KisCanvasResourceProvider::slotPatternActivated);
-        // a pattern dragged out paints where it is dropped
-        Q_FOREACH (QAbstractItemView *view, chooser->findChildren<QAbstractItemView *>()) {
-            KisStudioPatternDrag::makeDraggable(view->viewport(), [chooser]() {
-                return chooser->currentResource().dynamicCast<KoPattern>();
-            });
-        }
-        layout->addWidget(chooser);
-        popup->resize(popup->sizeHint().expandedTo(QSize(300, 320) + QSize(2, 2) * popup->shadowMargin()));
-        popup->popupBeside(chip, Qt::BottomEdge);
-    });
-    m_layout->addWidget(chip);
 }
 
 QMenu *KisStudioToolStrip::addMore()

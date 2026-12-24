@@ -65,6 +65,7 @@
 #include "KisStudioGroups.h"
 #include "KisStudioBarButtons.h"
 #include "KisStudioGuides.h"
+#include "KisStudioPaint.h"
 #include "kis_config.h"
 #include "kis_icon_utils.h"
 #include "kis_paintop_preset.h"
@@ -518,7 +519,12 @@ KisStudioToolRail::KisStudioToolRail(KisMainWindow *mainWindow, QObject *parent)
         connect(resources, &KisCanvasResourceProvider::sigPaintOpPresetChanged, this, &KisStudioToolRail::rememberPreset);
         // erasing is painting with the transparent color: any color picked, the one there was too, takes its place
         connect(resources->resourceManager(), &KoCanvasResourceProvider::canvasResourceChangeAttempted, this, [this](int key) {
-            if (key == KoCanvasResource::ForegroundColor && d->erasing && !d->maskColors->isSwapping()) setErasing(false);
+            const bool color = key == KoCanvasResource::ForegroundColor && !d->maskColors->isSwapping();
+            if ((color || key == KisStudioPaint::resourceKey) && d->erasing) setErasing(false);
+            // and a pattern's or a gradient's place
+            if (!color || !d->resources()) return;
+            KoCanvasResourceProvider *manager = d->resources()->resourceManager();
+            if (KisStudioPaint::kind(manager) != KisStudioPaint::Color) KisStudioPaint::setKind(manager, KisStudioPaint::Color);
         });
         // one pair of colors: Krita's background color is the one last painted with before the current. A color only
         // looked at on the way to another doesn't push it out.

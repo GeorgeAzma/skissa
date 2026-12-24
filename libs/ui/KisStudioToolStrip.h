@@ -63,7 +63,6 @@ private:
     /// What a fill fills with, the same on the Fill tool's bar (\p fills, its own buttons) and the gradient's (null)
     void addFillWith(KisOptionButtonStrip *fills);
     /// The pattern a fill paints with, shown while \p fillsWithPattern is on; a click picks another
-    void addPatternChip(class QAbstractButton *fillsWithPattern);
     void addGradientStrip();
     /// One button showing \p combo's choice as its picture, the others in its menu
     void mirrorComboAsMenu(QComboBox *combo, const QVector<QIcon> &icons, const QString &toolTip);
