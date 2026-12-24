@@ -71,10 +71,19 @@ QVector<Kind> kinds()
 }
 
 constexpr QSize tileSize(72, 56);
+const QString effectPrefix = QStringLiteral("style_");
+
+/// The style a layer without any starts from
+KisPSDLayerStyleSP firstStyle(KoCanvasResourcesInterfaceSP resources)
+{
+    return toQShared(new KisPSDLayerStyle(QString(), KisGlobalResourcesInterface::instance()))
+        ->cloneWithResourcesSnapshot(KisGlobalResourcesInterface::instance(), resources);
+}
 
 /// The layer, small, with only \p kind of \p style on it, sized to show at that size, on light paper
 QImage picture(const QImage &content, KisPSDLayerStyleSP style, int kind, bool on)
 {
+    const QSize tileSize = content.size();
     const KoColorSpace *space = KoColorSpaceRegistry::instance()->rgb8();
     KisImageSP image = new KisImage(nullptr, tileSize.width(), tileSize.height(), space, QStringLiteral("style picture"));
     KisPaintDeviceSP device = new KisPaintDevice(space);
@@ -103,7 +112,7 @@ QImage picture(const QImage &content, KisPSDLayerStyleSP style, int kind, bool o
 }
 
 /// What the tiles show the styles on: the layer's own paint, or a rounded shape where it has none
-QImage contentOf(KisLayerSP layer)
+QImage contentOf(KisLayerSP layer, const QSize &tileSize)
 {
     QImage content(tileSize, QImage::Format_ARGB32);
     content.fill(Qt::transparent);
@@ -144,8 +153,7 @@ public:
         if (layer->layerStyle()) {
             m_before = layer->layerStyle()->clone().dynamicCast<KisPSDLayerStyle>();
         } else {
-            m_before = toQShared(new KisPSDLayerStyle(QString(), KisGlobalResourcesInterface::instance()))
-                           ->cloneWithResourcesSnapshot(KisGlobalResourcesInterface::instance(), m_resources);
+            m_before = firstStyle(m_resources);
         }
         m_style = m_before->clone().dynamicCast<KisPSDLayerStyle>();
         if (!layer->layerStyle()) {
@@ -157,7 +165,7 @@ public:
         }
         // a new style of its own: the same one would be taken for the old one when saved
         m_style->setUuid(QUuid::createUuid());
-        m_content = contentOf(layer);
+        m_content = contentOf(layer, tileSize);
 
         auto *layout = new QVBoxLayout(this);
         fitLayout(layout, KisModernStyle::space2);
@@ -418,6 +426,26 @@ QVector<int> KisStudioLayerStyles::shownOn(KisLayerSP layer)
         if (all[i].of(style.data())->effectEnabled()) shown << i;
     }
     return shown;
+}
+
+int KisStudioLayerStyles::kindOf(const QString &effectId)
+{
+    return effectId.startsWith(effectPrefix) ? effectId.mid(effectPrefix.size()).toInt() : -1;
+}
+
+QStringList KisStudioLayerStyles::effectIds()
+{
+    // the inner ones stand beside these where they open
+    QStringList ids;
+    for (int kind : {2, 0, 1, 5}) ids << effectPrefix + QString::number(kind);
+    return ids;
+}
+
+QImage KisStudioLayerStyles::preview(KisLayerSP layer, int kind, const QSize &size)
+{
+    if (!layer || size.isEmpty() || kind < 0 || kind >= kinds().size()) return QImage();
+    KisPSDLayerStyleSP style = layer->layerStyle() ? layer->layerStyle() : firstStyle(KoCanvasResourcesInterfaceSP());
+    return picture(contentOf(layer, size), style, kind, true);
 }
 
 int KisStudioLayerStyles::kindCount()

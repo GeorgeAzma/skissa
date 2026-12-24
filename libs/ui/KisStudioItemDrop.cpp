@@ -5,6 +5,8 @@
  */
 #include "KisStudioItemDrop.h"
 
+#include "KisStudioLayerStyles.h"
+
 #include <QMimeData>
 #include <QPointer>
 #include <QTimer>
@@ -69,6 +71,11 @@ void KisStudioItemDrop::dropOnCanvas(KisView *view, const QMimeData *data, const
     KisCanvas2 *canvas = view->canvasBase();
     const KisNodeSP current = view->viewManager() ? view->viewManager()->activeNode() : nullptr;
     const QPointF spot = canvas->coordinatesConverter()->widgetToImage(canvasPos);
+    // a style lies on whatever the layer in use holds
+    if (KisStudioLayerStyles::kindOf(effect) >= 0) {
+        runLater(effectPrefix + effect);
+        return;
+    }
     const KisNodeSP target = KisStudioAimedLayer::at(canvas, current, QPoint(qFloor(spot.x()), qFloor(spot.y())), 1, takesEffect);
     // the layer in use says why when it can't take one
     if (takesEffect(target)) applyEffect(target, effect);

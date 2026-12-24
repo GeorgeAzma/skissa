@@ -33,6 +33,8 @@
 #include "KisMainWindow.h"
 #include "KisRetiredEffects.h"
 #include "KisStudioFind.h"
+#include "KisStudioLayerStyles.h"
+#include <kis_layer.h>
 #include "KisViewManager.h"
 #include "filter/kis_filter.h"
 #include "filter/kis_filter_category_ids.h"
@@ -158,6 +160,7 @@ QString groupOf(const QString &id)
         {QStringLiteral("edge detection"), QStringLiteral("edges")},
         {QStringLiteral("phongbumpmap"), QStringLiteral("edges")},
     };
+    if (KisStudioLayerStyles::kindOf(id) >= 0) return QStringLiteral("stylize");
     const auto it = byId.constFind(id);
     if (it != byId.constEnd()) {
         return *it;
@@ -259,6 +262,13 @@ KisStudioPicker::Source effectsSource(KisMainWindow *mainWindow, std::shared_ptr
     if (find && find->item(QStringLiteral("effect:") + patchId, &patch)) {
         infos->insert(patchId, {i18nc("an effect: paint over a spot to fill it from around it", "Patch"), patch.aliases});
         ids << patchId;
+    }
+    Q_FOREACH (const QString &id, KisStudioLayerStyles::effectIds()) {
+        KisStudioFind::Item item;
+        if (find && find->item(QStringLiteral("effect:") + id, &item)) {
+            infos->insert(id, {item.title, item.aliases});
+            ids << id;
+        }
     }
     std::sort(ids.begin(), ids.end(), [infos](const QString &a, const QString &b) {
         return infos->value(a).title.localeAwareCompare(infos->value(b).title) < 0;
@@ -376,6 +386,13 @@ KisStudioEffectsPicker::KisStudioEffectsPicker(KisMainWindow *mainWindow, std::s
     d->thumbnails = thumbnails;
     thumbnails->base = basePicture(mainWindow->viewManager(), thumbnailSize * mainWindow->devicePixelRatioF(), &thumbnails->levelOfDetail);
 
+    // the layer's styles as they would look on it
+    KisLayerSP styled = mainWindow->viewManager() ? mainWindow->viewManager()->activeLayer() : KisLayerSP();
+    Q_FOREACH (const QString &id, KisStudioLayerStyles::effectIds()) {
+        const QImage picture = KisStudioLayerStyles::preview(styled, KisStudioLayerStyles::kindOf(id), thumbnailSize);
+        if (!picture.isNull()) thumbnails->shown.insert(id, picture);
+    }
+
     // render the tiles in the order they are likely to be seen
     const Source &source = pickerSource();
     QStringList order = pinnedIds(source) + source.recent() + source.allIds();
@@ -458,7 +475,7 @@ KisStudioEffectsPicker::KisStudioEffectsPicker(KisMainWindow *mainWindow, std::s
         // an effect can't run on this layer: say why rather than do nothing
         KisViewManager *view = mainWindow->viewManager();
         KisNodeSP node = view ? view->activeNode() : KisNodeSP();
-        if (view && node && !node->hasEditablePaintDevice()) {
+        if (view && node && !node->hasEditablePaintDevice() && KisStudioLayerStyles::kindOf(id) < 0) {
             if (node->paintDevice()) {
                 view->showFloatingMessage(i18nc("@info:status an effect asked for on a locked layer", "The layer is locked"),
                                           KisIconUtils::loadIcon(QStringLiteral("object-locked")));

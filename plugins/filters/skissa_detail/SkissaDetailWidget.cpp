@@ -2507,6 +2507,8 @@ SkissaShapeWidget::SkissaShapeWidget(QWidget *parent, KisPaintDeviceSP dev)
         Q_EMIT sigConfigurationItemChanged();
     });
     layout->addWidget(d->parts);
+    d->parts->hide();
+    d->part = GrowPart;
 
     const QString px = i18nc("pixels, after a number", " px");
     const QString percent = QStringLiteral("%");
@@ -2633,6 +2635,11 @@ void SkissaShapeWidget::setConfiguration(const KisPropertiesConfigurationSP conf
     d->settings = config ? SkissaShape::Settings::from(*config) : SkissaShape::Settings();
     // the opacity of this layer's paint, not the one the settings were last used on
     d->settings.solid = d->solid;
+    // the parts that are layer styles now show only where an older effect has them
+    bool styled = false;
+    for (int part = OutlinePart; part < GrowPart; part++) styled = styled || Private::isOn(d->settings, part);
+    if (styled) d->parts->show();
+    if (d->parts->isHidden()) d->part = GrowPart;
     refresh();
 }
 

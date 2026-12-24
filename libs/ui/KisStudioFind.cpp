@@ -76,6 +76,7 @@
 #include "KisStudioBrushPicker.h"
 #include "KisStudioItemCard.h"
 #include "KisStudioItems.h"
+#include "KisStudioLayerStyles.h"
 #include "KisStudioToolRail.h"
 #include "KisRecentFilesManager.h"
 #include "kis_layer_utils.h"
@@ -394,8 +395,11 @@ QHash<QString, QStringList> aliasTable()
         {"effect:skissa_light", i18nc("@info find aliases, comma separated", "glow, bloom, optical glow, deep glow, glare, star filter, starburst, sparkle, twinkle, diffraction spikes, aperture, iris, blades, lens flare, anamorphic, streak, light leak, highlights glow, dreamy, orton, neon, halation, film halation, red halo")},
         {"effect:skissa_paint", i18nc("@info find aliases, comma separated", "painterly, oil paint, oil painting, kuwahara, anisotropic kuwahara, paint, gouache, impasto, brush strokes, artistic, watercolor, abstract, photo to painting")},
         {"effect:skissa_replace", i18nc("@info find aliases, comma separated", "color to alpha, remove white, white to transparent, remove paper, transparent background, make transparent, knock out, swap color, change color, recolor, line color, line art color, color lines")},
-        {"effect:skissa_shape", i18nc("@info find aliases, comma separated", "outline, stroke, border, sticker, outer glow, inner glow, glow, drop shadow, shadow, layer style, bevel, emboss, bevel and emboss, chisel, inner shadow, button, raised, pressed, cut in, grow, shrink, expand, contract, dilate, erode, thicken lines, thin lines, bolder lines, offset, distance field")},
-        {"effect:skissa_distance", i18nc("@info find aliases, comma separated", "distance, distance field, SDF, contour, contours, rings, halo, outline, inner outline, glow")},
+        {"effect:skissa_shape", i18nc("@info find aliases, comma separated", "shape, shrink, expand, contract, dilate, erode, thicken lines, thin lines, bolder lines, offset, distance field")},
+        {"effect:style_2", i18nc("@info find aliases, comma separated", "stroke, border, sticker, contour, layer style, layer effect")},
+        {"effect:style_0", i18nc("@info find aliases, comma separated", "drop shadow, inner shadow, cut in, layer style, layer effect")},
+        {"effect:style_1", i18nc("@info find aliases, comma separated", "outer glow, inner glow, halo, aura, layer style, layer effect")},
+        {"effect:style_5", i18nc("@info find aliases, comma separated", "emboss, bevel and emboss, chisel, button, raised, pressed, layer style, layer effect")},
         {"effect:skissa_focus", i18nc("@info find aliases, comma separated", "depth of field, dof, bokeh, defocus, out of focus, tilt shift, tilt-shift, miniature, background blur, portrait blur, field blur, iris blur, aperture")},
         {"action:invert_selection", i18nc("@info find aliases, comma separated", "inverse selection")},
         {"action:mirror_canvas", i18nc("@info find aliases, comma separated", "flip canvas, flip view, mirror view")},
@@ -1101,6 +1105,17 @@ void KisStudioFind::rebuildIndex()
                                else addEffectMask(view, filterId);
                            }});
         d->entries.last().action = action;
+    }
+
+    // the layer's styles, which follow its paint
+    Q_FOREACH (const QString &id, KisStudioLayerStyles::effectIds()) {
+        const int kind = KisStudioLayerStyles::kindOf(id);
+        d->entries.append({QStringLiteral("effect:") + id, Kind::Effect, KisStudioLayerStyles::nameOf(kind),
+                           i18nc("@item what an effect belongs to", "Layer style"), QStringLiteral("filter"), QString(),
+                           KisIconUtils::loadIcon(QStringLiteral("studio_effects")), [kind, view = QPointer<KisViewManager>(viewManager)]() {
+                               KisLayerSP layer = view ? view->activeLayer() : KisLayerSP();
+                               if (layer) KisStudioLayerStyles::open(view, layer, kind);
+                           }});
     }
 
     // all other commands, from every action collection

@@ -8,7 +8,9 @@
 
 #include <kis_types.h>
 
+#include <QImage>
 #include <QPoint>
+#include <QStringList>
 #include <QVector>
 
 #include "kritaui_export.h"
@@ -33,6 +35,11 @@ KRITAUI_EXPORT bool open(KisViewManager *viewManager, KisLayerSP layer, int kind
 KRITAUI_EXPORT QVector<int> shownOn(KisLayerSP layer);
 KRITAUI_EXPORT int kindCount();
 KRITAUI_EXPORT QString nameOf(int kind);
+/// The style an effect's id ("style_2") stands for, -1: none; those found among the effects, which follow the paint
+KRITAUI_EXPORT int kindOf(const QString &effectId);
+KRITAUI_EXPORT QStringList effectIds();
+/// The layer with only style \p kind on it, at \p size
+KRITAUI_EXPORT QImage preview(KisLayerSP layer, int kind, const QSize &size);
 /// A little drawing of style \p kind in \p ink, for a layer's row and card
 KRITAUI_EXPORT void paintMark(QPainter *painter, const QRectF &rect, int kind, const QColor &ink);
 }

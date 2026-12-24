@@ -67,6 +67,8 @@ inline bool isLeftOut(const QString &filterId)
         QStringLiteral("burn"), QStringLiteral("tone_gamut_map"),
         // a color over the layer in a blend mode (a fill layer does it); the colors of an image file
         QStringLiteral("fastcoloroverlay"), QStringLiteral("colortransfer"),
+        // outlines, glows and shadows are the layer's styles
+        QStringLiteral("skissa_distance"),
         // textures for 3D lighting; the hidden colors of clear pixels (PNG export clears them)
         QStringLiteral("height to normal"), QStringLiteral("resettransparent"),
     };

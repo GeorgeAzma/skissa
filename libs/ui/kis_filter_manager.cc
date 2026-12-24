@@ -348,6 +348,18 @@ void KisFilterManager::forgetLayerSettings(KisFilterConfigurationSP config)
     }
 }
 
+namespace {
+/// Shape opened anew only grows: its other parts are the layer's styles, and stay for masks that have them
+KisFilterConfigurationSP opened(KisFilterConfigurationSP config)
+{
+    if (config && config->name() == QLatin1String("skissa_shape")) {
+        for (const char *part : {"outline", "glow", "shadow", "bevel"}) config->setProperty(QLatin1String(part), 0.0);
+        if (qFuzzyIsNull(config->getDouble(QStringLiteral("grow"), 0.0))) config->setProperty(QStringLiteral("grow"), 4.0);
+    }
+    return config;
+}
+}
+
 KisFilterConfigurationSP KisFilterManager::lastUsedConfiguration(KisFilterSP filter, KisPaintDeviceSP device)
 {
     if (!filter) return KisFilterConfigurationSP();
@@ -361,10 +373,10 @@ KisFilterConfigurationSP KisFilterManager::lastUsedConfiguration(KisFilterSP fil
             || (device && KisConfig(true).readEntry(lastUsedColorModelKey(filter->id()), QString()) == device->colorSpace()->id());
         if (config && config->name() == filter->id() && fits) {
             forgetLayerSettings(config);
-            return config;
+            return opened(config);
         }
     }
-    return filter->defaultConfiguration(KisGlobalResourcesInterface::instance());
+    return opened(filter->defaultConfiguration(KisGlobalResourcesInterface::instance()));
 }
 
 void KisFilterManager::rememberLastUsed(KisFilterConfigurationSP config, KisPaintDeviceSP device)

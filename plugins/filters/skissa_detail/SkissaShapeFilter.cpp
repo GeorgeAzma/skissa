@@ -20,7 +20,7 @@
 using namespace SkissaShape;
 
 SkissaShapeFilter::SkissaShapeFilter()
-    : KisFilter(shapeId(), FiltersCategoryArtisticId, i18nc("@action effect", "&Shape..."))
+    : KisFilter(shapeId(), FiltersCategoryArtisticId, i18nc("@action effect, below zero it shrinks", "&Grow..."))
 {
     setSupportsPainting(true);
     setSupportsAdjustmentLayers(true);
@@ -31,7 +31,7 @@ SkissaShapeFilter::SkissaShapeFilter()
 
 KoID SkissaShapeFilter::shapeId()
 {
-    return KoID(QStringLiteral("skissa_shape"), i18nc("effect", "Shape"));
+    return KoID(QStringLiteral("skissa_shape"), i18nc("effect", "Grow"));
 }
 
 QRect SkissaShapeFilter::neededRect(const QRect &rect, const KisFilterConfigurationSP config, int lod) const
