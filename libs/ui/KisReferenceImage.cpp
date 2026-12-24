@@ -51,6 +51,7 @@ struct KisReferenceImage::Private : public QSharedData
 
     qreal saturation{1.0};
     int id{-1};
+    int panel{0};
     bool embed{true};
 
     bool loadFromFile() {
@@ -423,6 +424,8 @@ void KisReferenceImage::saveXml(QDomDocument &document, QDomElement &parentEleme
 
     element.setAttribute("opacity", KisDomUtils::toString(1.0 - transparency()));
     element.setAttribute("saturation", KisDomUtils::toString(d->saturation));
+    // Krita shows it on the canvas
+    if (d->panel > 0) element.setAttribute("skissa_panel", d->panel);
 
     parentElement.appendChild(element);
 }
@@ -454,8 +457,20 @@ KisReferenceImage * KisReferenceImage::fromXml(const QDomElement &elem)
 
     qreal saturation = KisDomUtils::toDouble(elem.attribute("saturation", "1"));
     reference->setSaturation(saturation);
+    reference->setPanel(elem.attribute("skissa_panel").toInt());
 
     return reference;
+}
+
+void KisReferenceImage::setPanel(int number)
+{
+    d->panel = qMax(0, number);
+    setVisible(d->panel == 0);
+}
+
+int KisReferenceImage::panel() const
+{
+    return d->panel;
 }
 
 bool KisReferenceImage::saveImage(KoStore *store) const

@@ -34,6 +34,7 @@
 #include <QTabletEvent>
 #include <QToolButton>
 #include <QTouchDevice>
+#include <QUrl>
 #include <QWidgetAction>
 #include <QWindow>
 
@@ -210,7 +211,9 @@ private:
                 item = item.mid(4);
                 held = Qt::AltModifier;
             }
-            data.setData(KisStudioShortcuts::itemMimeType(), item.toUtf8());
+            // "file:///â€¦": the file itself
+            if (item.startsWith(QLatin1String("file:"))) data.setUrls({QUrl(item)});
+            else data.setData(KisStudioShortcuts::itemMimeType(), item.toUtf8());
         } else {
             data.setColorData(rgb);
         }

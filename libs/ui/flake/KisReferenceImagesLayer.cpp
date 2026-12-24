@@ -166,7 +166,7 @@ KisReferenceImagesLayer::KisReferenceImagesLayer(const KisReferenceImagesLayer &
                             return new ReferenceImagesCanvas(*referenceImagesCanvas, this); })
 {}
 
-KUndo2Command * KisReferenceImagesLayer::addReferenceImages(KisDocument *document, const QList<KoShape*> referenceImages)
+KUndo2Command * KisReferenceImagesLayer::addReferenceImages(KisDocument *document, const QList<KoShape*> referenceImages, bool select)
 {
     KisSharedPtr<KisReferenceImagesLayer> layer = document->referenceImagesLayer();
     if (!layer) {
@@ -175,10 +175,10 @@ KUndo2Command * KisReferenceImagesLayer::addReferenceImages(KisDocument *documen
 
     KUndo2Command *parentCommand = new KUndo2Command();
 
-    new KoKeepShapesSelectedCommand(layer->shapeManager()->selection()->selectedShapes(), {}, layer->selectedShapesProxy(), KisCommandUtils::FlipFlopCommand::State::INITIALIZING, parentCommand);
+    if (select) new KoKeepShapesSelectedCommand(layer->shapeManager()->selection()->selectedShapes(), {}, layer->selectedShapesProxy(), KisCommandUtils::FlipFlopCommand::State::INITIALIZING, parentCommand);
     AddReferenceImagesCommand *cmd = new AddReferenceImagesCommand(document, layer, referenceImages, parentCommand);
     parentCommand->setText(cmd->text());
-    new KoKeepShapesSelectedCommand({}, referenceImages, layer->selectedShapesProxy(), KisCommandUtils::FlipFlopCommand::State::FINALIZING, parentCommand);
+    if (select) new KoKeepShapesSelectedCommand({}, referenceImages, layer->selectedShapesProxy(), KisCommandUtils::FlipFlopCommand::State::FINALIZING, parentCommand);
 
     return parentCommand;
 }
@@ -249,7 +249,12 @@ void KisReferenceImagesLayer::signalUpdate(const QRectF &rect)
 
 QRectF KisReferenceImagesLayer::boundingImageRect() const
 {
-    return converter()->documentToView(boundingRect());
+    // those shown in a panel take no room on the canvas
+    QRectF bounds;
+    Q_FOREACH (KoShape *shape, shapes()) {
+        if (shape->isVisible(false)) bounds |= shape->boundingRect();
+    }
+    return converter()->documentToView(bounds);
 }
 
 KoColor KisReferenceImagesLayer::getPixelForDocPoint(QPointF docPosition) const

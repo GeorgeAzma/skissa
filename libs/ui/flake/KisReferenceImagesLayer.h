@@ -22,7 +22,7 @@ public:
     KisReferenceImagesLayer(KoShapeControllerBase* shapeController, KisImageWSP image);
     KisReferenceImagesLayer(const KisReferenceImagesLayer &rhs);
 
-    static KUndo2Command * addReferenceImages(KisDocument *document, QList<KoShape*> referenceImages);
+    static KUndo2Command * addReferenceImages(KisDocument *document, QList<KoShape*> referenceImages, bool select = true);
     KUndo2Command * removeReferenceImages(KisDocument *document, QList<KoShape*> referenceImages);
     QVector<KisReferenceImage*> referenceImages() const;
 

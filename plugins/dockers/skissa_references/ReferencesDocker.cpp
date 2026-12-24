@@ -7,6 +7,7 @@
 #include <QApplication>
 #include <QBuffer>
 #include <QClipboard>
+#include <QColorSpace>
 #include <QCryptographicHash>
 #include <QCursor>
 #include <QFile>
@@ -45,7 +46,14 @@
 #include <klocalizedstring.h>
 #include <kpluginfactory.h>
 
+#include <KisDocument.h>
 #include <KisMainWindow.h>
+#include <KisReferenceImage.h>
+#include <KisReferenceImagesLayer.h>
+#include <KisView.h>
+#include <kis_canvas2.h>
+#include <kis_image.h>
+#include <kundo2stack.h>
 #include <KisModernStyle.h>
 #include <KisPart.h>
 #include <KisProfile.h>
@@ -59,6 +67,8 @@ namespace
 {
 const QString listKey = QStringLiteral("StudioReferences");
 const QString currentKey = QStringLiteral("StudioReferenceCurrent");
+/// A picture kept in the image's file, in place of a path: this and its shape's address
+const QString insidePrefix = QStringLiteral("inside:");
 const QString onOverviewKey = QStringLiteral("StudioReferenceOnOverview");
 constexpr int tabSize = 28;
 /// How many references panels there can be: the first, and those made by dragging a picture out
@@ -302,7 +312,9 @@ protected:
             } else if (at >= 0 && at < first()) {
                 QToolTip::showText(help->globalPos(), i18nc("@info:tooltip the whole image, a tab that can be dragged out", "Overview\nDrag out: a panel of its own"), this, tabRect(at));
             } else if (at >= first() && at < plusTab()) {
-                QToolTip::showText(help->globalPos(), QFileInfo(m_paths[at - first()]).completeBaseName(), this, tabRect(at));
+                const QString &path = m_paths[at - first()];
+                if (isInside(path)) QToolTip::hideText();
+                else QToolTip::showText(help->globalPos(), QFileInfo(path).completeBaseName(), this, tabRect(at));
             } else if (at == plusTab()) {
                 QToolTip::showText(help->globalPos(), i18nc("@info:tooltip add a reference picture", "Add"), this, tabRect(at));
             } else {
@@ -326,6 +338,7 @@ protected:
             m_fade.start();
             if (onPage() && m_page) m_page->leave();
         }
+        if (event->type() == QEvent::Show) followImage();
         if (event->type() == QEvent::Show || event->type() == QEvent::Hide) updatePage();
         if (event->type() == QEvent::DynamicPropertyChange
             && static_cast<QDynamicPropertyChangeEvent *>(event)->propertyName() == "studioOverview") {
@@ -718,11 +731,148 @@ private:
         update();
     }
 
+    static bool isInside(const QString &path) { return path.startsWith(insidePrefix); }
+
+    static QString insidePath(KisReferenceImage *picture) { return insidePrefix + QString::number(quintptr(picture), 16); }
+
+    /// The image's own pictures for this panel, as they are now
+    QVector<KisReferenceImage *> insideNow() const
+    {
+        QVector<KisReferenceImage *> pictures;
+        const auto layer = m_document ? m_document->referenceImagesLayer() : nullptr;
+        if (!layer) return pictures;
+        Q_FOREACH (KisReferenceImage *picture, layer->referenceImages()) {
+            if (picture->panel() == m_number) pictures << picture;
+        }
+        return pictures;
+    }
+
+    /// The picture \p path stands for, whichever panel it is in; null once it is gone
+    KisReferenceImage *insideAt(const QString &path) const
+    {
+        const auto layer = m_document && isInside(path) ? m_document->referenceImagesLayer() : nullptr;
+        if (!layer) return nullptr;
+        Q_FOREACH (KisReferenceImage *picture, layer->referenceImages()) {
+            if (picture->panel() > 0 && insidePath(picture) == path) return picture;
+        }
+        return nullptr;
+    }
+
+    /// Whether what is added goes into the image's file: only Krita's own format keeps it
+    bool keepsInside() const
+    {
+        return m_document && m_document->image() && m_document->path().endsWith(QLatin1String(".kra"), Qt::CaseInsensitive);
+    }
+
+    KisMainWindow *mainWindow() const
+    {
+        for (QWidget *up = parentWidget(); up; up = up->parentWidget()) {
+            if (auto *window = qobject_cast<KisMainWindow *>(up)) return window;
+        }
+        return nullptr;
+    }
+
+    /// Shows the pictures of the image in use, now and as it changes
+    void followImage()
+    {
+        KisMainWindow *window = mainWindow();
+        if (!window) return;
+        if (!m_followed) {
+            m_followed = true;
+            QObject::connect(window, &KisMainWindow::activeViewChanged, this, [this]() { followImage(); });
+            if (KisViewManager *manager = window->viewManager()) {
+                QObject::connect(manager, &KisViewManager::viewChanged, this, [this]() { followImage(); });
+            }
+        }
+        KisView *view = window->activeView();
+        KisDocument *document = view ? view->document() : nullptr;
+        // by address, so an image that is gone is noticed too
+        if (quintptr(document) == m_documentId && document == m_document) return;
+        m_documentId = quintptr(document);
+        QObject::disconnect(m_steps);
+        m_document = document;
+        // added, removed, undone; queued, since closing an image empties its steps while it goes away
+        if (document) {
+            m_steps = QObject::connect(document->undoStack(), &KUndo2QStack::indexChanged, this, [this]() { showInside(false); }, Qt::QueuedConnection);
+        }
+        showInside(true);
+    }
+
+    /// The image's own pictures first among the tabs; \p opened: of an image just come to
+    void showInside(bool opened)
+    {
+        const QString shown = m_current >= 0 && m_current < m_paths.size() ? m_paths[m_current] : QString();
+        QStringList paths;
+        const QVector<KisReferenceImage *> inside = insideNow();
+        for (KisReferenceImage *picture : inside) paths << insidePath(picture);
+        for (const QString &path : m_paths) {
+            if (!isInside(path)) paths << path;
+        }
+        if (paths == m_paths && !opened) return;
+        const QList<QString> known = m_thumbs.keys();
+        for (const QString &path : known) {
+            if (isInside(path) && (opened || !paths.contains(path))) m_thumbs.remove(path);
+        }
+        const int was = m_current;
+        m_paths = paths;
+        m_current = opened && !inside.isEmpty() ? 0 : m_paths.indexOf(shown);
+        if (m_current < 0) m_current = qBound(0, was, qMax(0, m_paths.size() - 1));
+        if (m_paths.isEmpty() && m_overview) m_onOverview = true;
+        load();
+        place();
+        if (changed) changed(!m_paths.isEmpty());
+    }
+
+    /// Puts the pictures at \p files into the image, one step to undo; what stands for them, empty when it can't
+    QStringList putInside(const QStringList &files)
+    {
+        KisMainWindow *window = mainWindow();
+        KisView *view = window ? window->activeView() : nullptr;
+        if (!view || view->document() != m_document || !keepsInside()) return {};
+        KisImageSP image = m_document->image();
+        // where Krita shows them: down the picture's right side
+        const QSizeF whole(image->width() / image->xRes(), image->height() / image->yRes());
+        qreal top = 0;
+        const auto layer = m_document->referenceImagesLayer();
+        if (layer) {
+            Q_FOREACH (KisReferenceImage *other, layer->referenceImages()) {
+                if (other->panel() > 0) top = qMax(top, other->boundingRect().bottom() + whole.width() / 50);
+            }
+        }
+        QList<KoShape *> pictures;
+        QStringList paths;
+        for (const QString &file : files) {
+            QImageReader reader(file);
+            reader.setAutoTransform(true);
+            QImage read = reader.read();
+            if (read.isNull()) continue;
+            // a picture in a color space of its own can't always be written as a PNG
+            read.convertToColorSpace(QColorSpace(QColorSpace::SRgb));
+            KisReferenceImage *picture = KisReferenceImage::fromQImage(*view->canvasBase()->coordinatesConverter(), read);
+            if (!picture) continue;
+            const QSizeF size = QSizeF(read.size()).scaled(QSizeF(whole.width() / 3, whole.height()), Qt::KeepAspectRatio);
+            picture->setTransformation(QTransform());
+            picture->setSize(size);
+            picture->setPosition(QPointF(whole.width() * 1.04, top));
+            top += size.height() + whole.width() / 50;
+            picture->setPanel(m_number);
+            pictures << picture;
+            paths << insidePath(picture);
+        }
+        if (pictures.isEmpty()) return {};
+        view->canvasBase()->addCommand(KisReferenceImagesLayer::addReferenceImages(m_document, pictures, false));
+        return paths;
+    }
+
     void save()
     {
         KConfigGroup group = KSharedConfig::openConfig()->group(QString());
-        group.writeEntry(m_listKey, m_paths);
-        group.writeEntry(m_currentKey, m_current);
+        QStringList own;
+        for (const QString &path : m_paths) {
+            if (!isInside(path)) own << path;
+        }
+        group.writeEntry(m_listKey, own);
+        if (m_current >= 0 && m_current < m_paths.size() && !isInside(m_paths[m_current])) group.writeEntry(m_currentKey, own.indexOf(m_paths[m_current]));
         if (m_number == 1) group.writeEntry(onOverviewKey, m_onOverview);
         if (changed) changed(!m_paths.isEmpty());
     }
@@ -734,6 +884,10 @@ private:
         m_offset = QPointF();
         for (const QString &path : m_paths) {
             if (m_thumbs.contains(path)) continue;
+            if (isInside(path)) {
+                if (KisReferenceImage *picture = insideAt(path)) m_thumbs.insert(path, thumbOf(picture->getImage()));
+                continue;
+            }
             if (WebReference::isPage(path)) {
                 m_thumbs.insert(path, thumbOf(QImage(stillOf(path))));
                 continue;
@@ -745,7 +899,9 @@ private:
             m_thumbs.insert(path, reader.read());
         }
         m_still = onPage() ? QImage(stillOf(m_paths[m_current])) : QImage();
-        if (m_current >= 0 && m_current < m_paths.size() && !WebReference::isPage(m_paths[m_current])) {
+        if (m_current >= 0 && m_current < m_paths.size() && isInside(m_paths[m_current])) {
+            if (KisReferenceImage *picture = insideAt(m_paths[m_current])) m_image = picture->getImage().convertToFormat(QImage::Format_ARGB32_Premultiplied);
+        } else if (m_current >= 0 && m_current < m_paths.size() && !WebReference::isPage(m_paths[m_current])) {
             QImageReader reader(m_paths[m_current]);
             reader.setAutoTransform(true);
             m_image = reader.read().convertToFormat(QImage::Format_ARGB32_Premultiplied);
@@ -779,10 +935,19 @@ private:
 
     void removeAt(int index)
     {
+        if (isInside(m_paths[index])) {
+            KisReferenceImage *picture = insideAt(m_paths[index]);
+            KisMainWindow *window = mainWindow();
+            KisView *view = window ? window->activeView() : nullptr;
+            if (picture && view && view->document() == m_document) {
+                view->canvasBase()->addCommand(m_document->referenceImagesLayer()->removeReferenceImages(m_document, {picture}));
+            }
+            showInside(false);
+            return;
+        }
         const QString path = take(index);
         if (WebReference::isPage(path)) QFile::remove(stillOf(path));
-        // pictures kept only here (pasted or dropped as data) go with their tab
-        if (QFileInfo(path).absolutePath() == QDir(folder()).absolutePath()) QFile::remove(path);
+        dropKept(path);
     }
 
     /// Where tabs carried in from \p panel would go at \p local: their place among the tabs, or -1 off the tabs or
@@ -876,10 +1041,47 @@ private:
         action->trigger();
     }
 
+    /// Adds pictures new here: into the image's file, or, where it can't keep them and for pages, for every image
+    void addNew(const QStringList &paths)
+    {
+        QStringList files;
+        QStringList others;
+        for (const QString &path : paths) {
+            if (keepsInside() && !WebReference::isPage(path) && !m_paths.contains(path)) files << path;
+            else others << path;
+        }
+        const QStringList inside = files.isEmpty() ? QStringList() : putInside(files);
+        // a picture that couldn't be read stays a file
+        if (inside.size() != files.size() && inside.isEmpty()) others << files;
+        add(others);
+        if (inside.isEmpty()) return;
+        showInside(false);
+        m_onOverview = false;
+        m_current = qMax(0, m_paths.indexOf(inside.last()));
+        for (const QString &file : files) dropKept(file);
+        save();
+        load();
+        place();
+    }
+
+    /// Deletes the file of a picture kept only here (pasted or dropped as data)
+    static void dropKept(const QString &path)
+    {
+        if (QFileInfo(path).absolutePath() == QDir(folder()).absolutePath()) QFile::remove(path);
+    }
+
     /// Adds \p paths at \p at (a picture already here moves there), or at the end
     void add(const QStringList &paths, int at = -1)
     {
         if (paths.isEmpty()) return;
+        for (const QString &path : paths) {
+            // the image's own, from another panel
+            KisReferenceImage *picture = insideAt(path);
+            if (picture && picture->panel() != m_number) {
+                picture->setPanel(m_number);
+                m_document->setModified(true);
+            }
+        }
         for (const QString &path : paths) {
             if (at < 0) {
                 if (!m_paths.contains(path)) m_paths << path;
@@ -945,7 +1147,7 @@ private:
             for (const QUrl &url : web) fetch(url, 1);
             return !web.isEmpty();
         }
-        add(paths);
+        addNew(paths);
         return !paths.isEmpty();
     }
 
@@ -963,7 +1165,7 @@ private:
         QFile file(path);
         if (!file.open(QIODevice::WriteOnly) || file.write(bytes) != bytes.size()) return false;
         file.close();
-        add({path});
+        addNew({path});
         return true;
     }
 
@@ -1015,7 +1217,7 @@ private:
                                    QStringLiteral("text/html")});
         QStringList paths = dialog.filenames();
         if (!WebReference::available()) paths.erase(std::remove_if(paths.begin(), paths.end(), WebReference::isPage), paths.end());
-        add(paths);
+        addNew(paths);
     }
 
     void sample(const QPoint &pos)
@@ -1035,6 +1237,10 @@ private:
     }
 
     const int m_number;
+    QPointer<KisDocument> m_document; ///< the image in use, whose own pictures show too
+    quintptr m_documentId {0};
+    QMetaObject::Connection m_steps;
+    bool m_followed {false};
     const QString m_listKey;
     const QString m_currentKey;
     bool m_carrying {false}; ///< a picture's tab is being dragged out

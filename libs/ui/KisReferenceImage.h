@@ -68,6 +68,10 @@ public:
     bool embed();
     bool hasLocalFile();
 
+    /// The references panel (from 1) that shows it beside the canvas instead of on it; 0: it lies on the canvas
+    void setPanel(int number);
+    int panel() const;
+
     void setFilename(const QString &filename);
     QString filename() const;
     QString internalFile() const;
