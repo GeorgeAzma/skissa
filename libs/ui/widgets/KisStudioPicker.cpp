@@ -109,13 +109,11 @@ struct Header {
     int list {-1};  ///< which of the user's lists it heads: 0 their own, then their groups; or -1
 };
 
-/// The groups' titles: small, bold capitals
+/// The groups' titles: small and bold
 QFont headerFontOf(QFont font)
 {
-    font.setPointSizeF(font.pointSizeF() * 0.8);
+    font.setPointSizeF(font.pointSizeF() * 0.9);
     font.setBold(true);
-    font.setCapitalization(QFont::AllUppercase);
-    font.setLetterSpacing(QFont::PercentageSpacing, 106);
     return font;
 }
 
@@ -260,7 +258,12 @@ struct KisStudioPicker::Private
         }
         highlighted = index;
         previewTimer.stop();
-        if (index < 0 || !isAvailable(items[index].id)) return;
+        if (done) return;
+        // off the items, the picture is its own again
+        if (index < 0 || !isAvailable(items[index].id)) {
+            Q_EMIT q->sigPreview(QString());
+            return;
+        }
         if (source.previewDelay <= 0) {
             Q_EMIT q->sigPreview(items[index].id);
         } else {
@@ -1001,8 +1004,9 @@ private:
                 if (at > was) at--;
             }
             to.insert(qBound(0, at, to.size()), dragged.id);
-            // moved here from another of the user's lists
-            if (dragged.list >= 0 && dragged.list != m_dropList) idsOf(dragged.list).removeAll(dragged.id);
+            // moved here from another of the user's lists; a favorite keeps its group, which has it back once unstarred
+            const bool keepsGroup = m_d->source.onceEach && m_dropList == 0;
+            if (dragged.list >= 0 && dragged.list != m_dropList && !keepsGroup) idsOf(dragged.list).removeAll(dragged.id);
         } else if (m_dropRemoves) {
             idsOf(dragged.list).removeAll(dragged.id);
         }
@@ -1447,7 +1451,10 @@ KisStudioPicker::KisStudioPicker(const Source &source, const QString &current, c
         keepOnScreen();
     };
 
-    connect(d->search, &QLineEdit::textChanged, this, [this]() { d->relayout(); });
+    connect(d->search, &QLineEdit::textChanged, this, [this]() {
+        d->point(-1);
+        d->relayout();
+    });
     d->relayout();
 }
 

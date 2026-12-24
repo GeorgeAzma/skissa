@@ -313,6 +313,7 @@ KisStudioPicker::Source effectsSource(KisMainWindow *mainWindow, std::shared_ptr
     };
     source.recent = []() { return KisConfig(true).readEntry<QStringList>(recentKey, QStringList()); };
     source.tiles = true;
+    source.onceEach = true;
     // don't preview every tile the pointer passes over
     source.previewDelay = 150;
     source.yoursTitle = i18nc("effect group", "Favorites");
@@ -488,11 +489,14 @@ void KisStudioEffectsPicker::Private::previewOnCanvas(const QString &id)
     if (!filterManager) {
         return;
     }
-    if (id.isEmpty()) {
+    auto end = [this, filterManager]() {
         if (previewing && filterManager->isStrokeRunning()) {
             filterManager->cancelRunningStroke();
         }
         previewing = false;
+    };
+    if (id.isEmpty()) {
+        end();
         return;
     }
     // an effect being adjusted owns the filter stroke: leave it alone
@@ -502,10 +506,12 @@ void KisStudioEffectsPicker::Private::previewOnCanvas(const QString &id)
     KisNodeSP node = view->activeNode();
     KisFilterSP filter = KisFilterRegistry::instance()->value(id);
     if (!node || !node->paintDevice() || !node->isEditable() || !filter) {
+        end();
         return;
     }
     KisFilterConfigurationSP config = KisFilterManager::lastUsedConfiguration(filter, node->paintDevice());
     if (!config) {
+        end();
         return;
     }
     filterManager->apply(config);

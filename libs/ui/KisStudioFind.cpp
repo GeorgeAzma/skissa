@@ -581,10 +581,8 @@ public:
 
         if (index.data(HeaderRole).toBool()) {
             QFont font = option.font;
-            font.setPointSizeF(font.pointSizeF() * 0.82);
+            font.setPointSizeF(font.pointSizeF() * 0.9);
             font.setBold(true);
-            font.setCapitalization(QFont::AllUppercase);
-            font.setLetterSpacing(QFont::PercentageSpacing, 106);
             painter->setFont(font);
             painter->setPen(dim);
             painter->drawText(r.adjusted(12, 6, -12, 0), Qt::AlignLeft | Qt::AlignVCenter, index.data(Qt::DisplayRole).toString());
