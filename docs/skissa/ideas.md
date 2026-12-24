@@ -23,7 +23,7 @@ The owner asked for a look at everything with full freedom. The large shapes (gr
 ## Next, best first
 
 1. **One way to sort brushes.** Tags, item colors, rail pins, curation and replaced originals all answer "where is my brush?". Keep two: a tag (a brush can be in several) and a pin (at hand now). A color belongs to a tag, so its brushes carry it, and coloring one brush is making it a tag of its own. Hidden brushes are a tag nobody shows. Colors given so far become tags, so nothing is lost.
-2. **Blend modes by what light does.** The groups are built: Darker, Lighter, Contrast, Color, Difference, Cover, Other, best known first (`KisBlendModePicker`, `intents`). Left: a slide along a row comparing them on the picture.
+2. **Blend modes by what light does.** The groups are built: Darker, Lighter, Contrast, Color, Difference, Cover, Other, best known first (`KisBlendModePicker`, `intents`), and sliding along them compares them on the picture.
 3. **Names only where a picture doesn't say it.** The palette's name over its colors, "Background" beside a white sheet: quiet until pointed at, unless the artist typed the name.
 4. **One arrow for "it's over there".** Built for undo, the paint of a layer picked and a selection a stroke missed (`tools.md`). Left: a guide just made. One arrow, one press, never a message.
 

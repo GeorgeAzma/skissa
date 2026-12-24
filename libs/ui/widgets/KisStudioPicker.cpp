@@ -397,6 +397,7 @@ public:
             if (m_press < 0) return;
             m_lifted = true;
             m_d->point(m_press);
+            if (m_slides) setCursor(Qt::ClosedHandCursor);
         });
         QObject::connect(KisTouchMode::instance(), &KisTouchMode::changed, this, [this]() { update(); });
     }
@@ -407,6 +408,7 @@ public:
         m_press = -1;
         m_dragging = -1;
         m_lifted = false;
+        m_slides = false;
         m_hold.stop();
         m_dropList = -1;
         m_dropAt = -1;
@@ -592,6 +594,8 @@ protected:
         m_touch = KisTouchMode::isActive() && event->source() != Qt::MouseEventNotSynthesized && event->button() == Qt::LeftButton;
         m_lifted = false;
         m_scrolling = false;
+        m_slides = !m_touch && m_press >= 0 && m_d->source.slides;
+        if (m_slides && !m_d->searching()) m_hold.start();
         if (m_touch) {
             m_pressScroll = m_d->scroll->verticalScrollBar()->value();
             if (m_press >= 0 && !m_d->searching()) m_hold.start();
@@ -660,6 +664,13 @@ protected:
             }
             return;
         }
+        if (m_slides && !m_lifted && (event->buttons() & Qt::LeftButton)) {
+            if (m_hold.isActive() && (event->pos() - m_pressPos).manhattanLength() < KisModernStyle::dragDistance(event)) return;
+            m_hold.stop();
+            m_scrolling = true;
+            m_d->point(itemAt(event->pos()));
+            return;
+        }
         if (m_press >= 0 && (event->buttons() & Qt::LeftButton)) {
             if (m_dragging < 0 && (event->pos() - m_pressPos).manhattanLength() >= KisModernStyle::dragDistance(event)
                 && !m_d->searching()) {
@@ -695,13 +706,16 @@ protected:
         const int pressedHeader = m_pressHeader;
         const bool movedGroup = m_movingGroup;
         const bool touch = m_touch;
+        const bool slides = m_slides;
         const bool scrolled = m_scrolling;
         m_press = -1;
         m_pressHeader = -1;
         m_movingGroup = false;
         m_touch = false;
+        m_slides = false;
         m_scrolling = false;
         m_hold.stop();
+        if (slides) unsetCursor();
         if (movedGroup) {
             unsetCursor();
             moveGroup(m_d->headers[pressedHeader].list - 1);
@@ -712,6 +726,8 @@ protected:
             return;
         }
         if (scrolled) {
+            // slid along the items: the one let go on, none when off them
+            if (slides) m_d->pick(itemAt(event->pos()));
             return;
         }
         if (pressedHeader >= 0 && event->button() == Qt::LeftButton && headerAt(event->pos()) == pressedHeader) {
@@ -727,7 +743,7 @@ protected:
             return;
         }
         const Item &item = m_d->items[index];
-        if (m_lifted) {
+        if (m_lifted && !slides) {
             // held and let go where it was, a finger's right click
             if (m_d->source.tags) {
                 const QString id = item.id;
@@ -1033,6 +1049,7 @@ private:
     bool m_touch {false};
     bool m_lifted {false};
     bool m_scrolling {false};
+    bool m_slides {false}; ///< this press slides along the items unless it is held first
     QTimer m_hold;
     int m_dragging {-1};
     QPoint m_pointer;

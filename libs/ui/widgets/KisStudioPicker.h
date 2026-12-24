@@ -75,6 +75,8 @@ public:
         QSize tileSize;
         /// How long the pointer rests on an item before it is previewed, in ms
         int previewDelay {0};
+        /// A press slid along the items previews each and picks the one let go on; one held first moves the item
+        bool slides {false};
         QString yoursTitle;
         QString searchPlaceholder;
         /// An item dragged out of the picker is carried off as this prefix and its id (as Find's items are), and has a pin that keeps it with
