@@ -76,17 +76,14 @@ void drawGrid(QPainter &painter, const QRectF &rect, bool isometric)
 }
 }
 
-void KisStudioGridCard::show(KisViewManager *manager, QWidget *anchor)
+QWidget *KisStudioGridCard::page(KisViewManager *manager, QWidget *parent, const std::function<void()> &resized)
 {
-    if (!manager || !manager->document() || !anchor) return;
     QPointer<KisViewManager> view(manager);
 
-    auto *popup = new KisStudioPopup(anchor->window());
-    popup->setAttribute(Qt::WA_DeleteOnClose);
-    popup->setObjectName(QStringLiteral("studio_grid_card"));
+    auto *popup = new QWidget(parent);
     auto *layout = new QVBoxLayout(popup);
     layout->setSpacing(KisModernStyle::space1);
-    popup->fitLayout(layout, KisModernStyle::space2);
+    layout->setContentsMargins(0, 0, 0, 0);
 
     auto *shape = new KisStudioChips(popup);
     shape->setMinimumWidth(220);
@@ -163,13 +160,8 @@ void KisStudioGridCard::show(KisViewManager *manager, QWidget *anchor)
                 config.setAngleRight(isometricAngle);
             }
         });
-        // grown upward, off the pill it stands on
-        const int bottom = popup->geometry().bottom();
         refresh();
-        popup->layout()->activate();
-        popup->adjustSize();
-        popup->move(popup->x(), bottom - popup->height() + 1);
-        popup->keepOnScreen();
+        if (resized) resized();
     });
     QObject::connect(size, &KisStudioValueRow::valueChanged, popup, [=](qreal value) {
         change(view, [value](KisGridConfig &config) {
@@ -190,5 +182,23 @@ void KisStudioGridCard::show(KisViewManager *manager, QWidget *anchor)
         refresh();
     });
 
+    return popup;
+}
+
+void KisStudioGridCard::show(KisViewManager *manager, QWidget *anchor)
+{
+    if (!manager || !manager->document() || !anchor) return;
+    auto *popup = new KisStudioPopup(anchor->window());
+    popup->setObjectName(QStringLiteral("studio_grid_card"));
+    auto *layout = new QVBoxLayout(popup);
+    popup->fitLayout(layout, KisModernStyle::space2);
+    layout->addWidget(page(manager, popup, [popup]() {
+        // grown upward, off the pill it stands on
+        const int bottom = popup->geometry().bottom();
+        popup->layout()->activate();
+        popup->adjustSize();
+        popup->move(popup->x(), bottom - popup->height() + 1);
+        popup->keepOnScreen();
+    }));
     popup->popupBeside(anchor, Qt::TopEdge);
 }

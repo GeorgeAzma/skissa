@@ -16,6 +16,8 @@
 
 #include <kis_favorite_resource_manager.h>
 #include <kis_canvas2.h>
+#include "KisStudioGuides.h"
+#include "kis_coordinates_converter.h"
 #include "kis_tool_proxy.h"
 #include "kis_popup_palette.h"
 #include "kis_input_manager.h"
@@ -51,7 +53,18 @@ KisPopupWidgetAction::~KisPopupWidgetAction()
 
 void KisPopupWidgetAction::end(QEvent *event)
 {
-    if (QMenu *popupMenu = inputManager()->toolProxy()->popupActionsMenu()) { // Handle popup menus...
+    // a guide's own commands, while the guides answer
+    QMenu *guideMenu = nullptr;
+    KisCanvas2 *canvas = inputManager()->canvas();
+    if (event && canvas) {
+        if (std::optional<QPointF> global = KoPointerEvent::fetchGlobalPositionFromPointerEvent(event)) {
+            const QPointF at = *global - QPointF(canvas->canvasWidget()->mapToGlobal(QPoint()));
+            if (KisTool *guides = KisStudioGuides::toolAt(canvas, canvas->coordinatesConverter()->widgetToDocument(at), true)) {
+                guideMenu = guides->popupActionsMenu();
+            }
+        }
+    }
+    if (QMenu *popupMenu = guideMenu ? guideMenu : inputManager()->toolProxy()->popupActionsMenu()) { // Handle popup menus...
         QEvent::Type requestingEventType = event ? event->type() : QEvent::None;
         std::optional<QPointF> basePopupPos = KoPointerEvent::fetchGlobalPositionFromPointerEvent(event);
 

@@ -8,6 +8,7 @@
 #include "KisStudioTools.h"
 #include "KisStudioTips.h"
 #include "KisStudioPanelPicker.h"
+#include "KisStudioGuides.h"
 #include "KisStudioGlass.h"
 
 #include "widgets/KisPopupCloser.h"
@@ -74,6 +75,7 @@
 #include "KisTouchMode.h"
 #include "KisStudioBrushPicker.h"
 #include "KisStudioItemCard.h"
+#include "KisStudioItems.h"
 #include "KisStudioToolRail.h"
 #include "KisRecentFilesManager.h"
 #include "kis_layer_utils.h"
@@ -377,7 +379,7 @@ QHash<QString, QStringList> aliasTable()
         {"tool:KisToolPath", i18nc("@info find aliases, comma separated", "pen tool, vector path")},
         {"tool:SvgTextTool", i18nc("@info find aliases, comma separated", "type")},
         {"tool:ToolReferenceImages", i18nc("@info find aliases, comma separated", "references")},
-        {"tool:KisAssistantTool", i18nc("@info find aliases, comma separated", "perspective grid, vanishing point, ruler")},
+        {"bar:symmetry", i18nc("@info find aliases, comma separated", "symmetry, mirror, radial, kaleidoscope, tile, perspective grid, vanishing point, ruler, ellipse guide, assistants")},
         {"effect:skissa_color", i18nc("@info find aliases, comma separated", "curves, levels, hue saturation, hue/saturation, saturation, vibrance, brightness, contrast, exposure, color balance, white balance, temperature, tint, split toning, color grading, black and white, grayscale, greyscale, desaturate, invert, negative, gradient map, colorize, duotone")},
         {"effect:gaussian blur", i18nc("@info find aliases, comma separated", "gaussian blur, soften, defocus")},
         {"effect:unsharp", i18nc("@info find aliases, comma separated", "unsharp mask, crisp, enhance")},
@@ -998,6 +1000,13 @@ void KisStudioFind::rebuildIndex()
                                               // Transform moves too, and is named Move
                                               QStringLiteral("KritaTransform/KisToolMove")};
         if (covered.contains(id)) continue;
+        if (id == QLatin1String("KisAssistantTool")) {
+            // no tool in Studio: its button's panel lays guides, with symmetry and the grid
+            d->entries.append({KisStudioItems::symmetryKey(), Kind::Tool, i18nc("symmetry, rulers, perspective and the grid", "Guides"),
+                               QString(), factory->section(), QString(), KisIconUtils::loadIcon(QStringLiteral("studio_guides")),
+                               [mainWindow]() { KisStudioGuides::open(mainWindow); }});
+            continue;
+        }
         QAction *action = mainWindow->actionCollection()->action(id);
         const QString shortcut = action ? action->shortcut().toString(QKeySequence::NativeText) : QString();
         d->entries.append({QStringLiteral("tool:") + id, Kind::Tool,

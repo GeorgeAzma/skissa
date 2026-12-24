@@ -375,6 +375,8 @@ bool KisPopupCloser::eventFilter(QObject *watched, QEvent *event)
             QTimer::singleShot(0, m_popup, [this]() {
                 QWidget *active = QApplication::activeWindow();
                 if (active && isInside(active)) return;
+                QWidget *under = QApplication::widgetAt(QCursor::pos());
+                if (m_keeps && active && under && under->window() == active && m_keeps(under, QCursor::pos())) return;
                 if (m_anchor && m_anchor->isVisible() && m_anchor->rect().contains(m_anchor->mapFromGlobal(QCursor::pos()))) {
                     AnchorGuard::instance()->arm(m_anchor, m_shownAt, m_reach);
                 }
@@ -388,6 +390,7 @@ bool KisPopupCloser::eventFilter(QObject *watched, QEvent *event)
         if (!widget || isInside(widget)) {
             break;
         }
+        if (m_keeps && m_keeps(widget, globalPosOf(event))) break;
         const bool onAnchor = m_anchor && (widget == m_anchor || m_anchor->isAncestorOf(widget)) && closeTo(globalPosOf(event), m_shownAt, m_reach);
         // the mouse press Windows makes from a pen's comes after the popup is gone: it must not open it again
         if (onAnchor && event->type() == QEvent::TabletPress) AnchorGuard::instance()->arm(m_anchor, m_shownAt, m_reach);

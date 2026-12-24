@@ -71,8 +71,6 @@ private:
     void mirrorSpin(QSpinBox *spin, int kind, const QString &toolTip, int defaultValue);
     /// The crop tool's shape: free or a ratio (the image's own too), held by its ratio lock
     void addCropAspects(QWidget *options);
-    /// The guides tool: its kinds as pictures, each with its ways, the chosen one's switches, showing them, the rest
-    void addGuides(QWidget *options, QComboBox *types);
 
     /// A ⋯ button whose menu is returned to fill
     QMenu *addMore();
@@ -93,8 +91,6 @@ private:
 
     QList<QPointer<QWidget>> m_options;
     QPointer<QToolButton> m_more;
-    /// A button of the tool's shown among the bar's own buttons (KisStudioBarButtons::setLeading), gone with the tool
-    QPointer<QToolButton> m_lent;
     /// What goes behind ⋯ once the bar is made: a switch (checkable) or a command, and its text
     struct MoreEntry {
         QPointer<QAbstractButton> source;

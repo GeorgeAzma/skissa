@@ -7,6 +7,8 @@
 #ifndef __KIS_TOOL_PROXY_H
 #define __KIS_TOOL_PROXY_H
 
+#include <QPointer>
+
 #include <kritaui_export.h>
 #include <KoToolProxy.h>
 #include <kis_tool.h>
@@ -62,6 +64,11 @@ protected:
 private:
     bool m_isActionActivated;
     KisTool::ToolAction m_lastAction;
+    /// The cursor over a guide's handle that a press would take
+    void showGuideUnder(const QPointF &docPoint);
+    /// The guides' tool, while a press on one of their handles lasts
+    QPointer<KisTool> m_guideTool;
+    bool m_overGuide {false};
 };
 
 #endif /* __KIS_TOOL_PROXY_H */

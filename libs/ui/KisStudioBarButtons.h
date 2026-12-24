@@ -68,10 +68,6 @@ public:
     /// Drags \p key from \p source, to be dropped on a bar (or the Controls panel); returns what the drop did
     static Qt::DropAction dragItem(const QString &key, QWidget *source);
 
-    /// \p widget first among the buttons, not one of them (the brush tool's snap to guides, shown while there are
-    /// guides); its owner deletes it, null takes it away
-    void setLeading(QWidget *widget);
-
     /// A group's items stand \p columns side by side from its next change of items on
     void setColumns(int columns);
     /// Makes room in a group for \p key before the item at \p index, \p columns side by side; the others glide aside

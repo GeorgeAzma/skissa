@@ -100,7 +100,7 @@ void KisAssistantTool::beginActionImpl(KoPointerEvent *event)
     setMode(KisTool::PAINT_MODE);
     m_origAssistantList = KisPaintingAssistant::cloneAssistantList(m_canvas->paintingAssistantsDecoration()->assistants());
 
-    bool newAssistantAllowed = true;
+    bool newAssistantAllowed = !m_handlesOnly;
 
     KisPaintingAssistantsDecorationSP canvasDecoration = m_canvas->paintingAssistantsDecoration();
 
@@ -828,7 +828,7 @@ void KisAssistantTool::endActionImpl(KoPointerEvent *event)
     m_canvas->updateCanvas(); // TODO update only the relevant part of the canvas
 }
 
-void KisAssistantTool::addAssistant()
+void KisAssistantTool::addAssistant(bool replacing)
 {
     m_canvas->paintingAssistantsDecoration()->addAssistant(m_newAssistant);
 
@@ -880,7 +880,10 @@ void KisAssistantTool::addAssistant()
 
 
     QList<KisPaintingAssistantSP> assistants = m_canvas->paintingAssistantsDecoration()->assistants();
-    KUndo2Command *addAssistantCmd = new EditAssistantsCommand(m_canvas, m_origAssistantList, KisPaintingAssistant::cloneAssistantList(assistants), EditAssistantsCommand::ADD, assistants.indexOf(m_newAssistant));
+    const QList<KisPaintingAssistantSP> now = KisPaintingAssistant::cloneAssistantList(assistants);
+    KUndo2Command *addAssistantCmd = replacing
+        ? new EditAssistantsCommand(m_canvas, m_origAssistantList, now)
+        : new EditAssistantsCommand(m_canvas, m_origAssistantList, now, EditAssistantsCommand::ADD, assistants.indexOf(m_newAssistant));
     m_canvas->viewManager()->undoAdapter()->addCommand(addAssistantCmd);
 
     m_handles = m_canvas->paintingAssistantsDecoration()->handles();

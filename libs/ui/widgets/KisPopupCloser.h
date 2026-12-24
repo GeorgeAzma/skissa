@@ -6,6 +6,8 @@
 #ifndef KISPOPUPCLOSER_H
 #define KISPOPUPCLOSER_H
 
+#include <functional>
+
 #include <QObject>
 #include <QPoint>
 #include <QPointer>
@@ -38,6 +40,8 @@ public:
     void setEnabled(bool enabled) { m_enabled = enabled; }
     /// What opened the popup, if it wasn't known when the closer was made
     void setAnchor(QWidget *anchor) { m_anchor = anchor; }
+    /// Presses outside that belong to the popup all the same (on the canvas handles it shows): they leave it open
+    void setKeeps(const std::function<bool(QWidget *widget, const QPoint &global)> &keeps) { m_keeps = keeps; }
 
 protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
@@ -46,6 +50,7 @@ private:
     bool isInside(QWidget *widget) const;
 
     QWidget *m_popup;
+    std::function<bool(QWidget *, const QPoint &)> m_keeps;
     QPointer<QWidget> m_anchor;
     /// Where the pointer was when the popup showed, and how far from it a press is still on what opened it (-1: anywhere)
     QPoint m_shownAt;

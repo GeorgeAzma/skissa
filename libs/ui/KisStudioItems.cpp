@@ -27,7 +27,7 @@
 #include "KisMainWindow.h"
 #include "KisStudioItemCard.h"
 #include "KisStudioPatternDrag.h"
-#include "KisStudioSymmetry.h"
+#include "KisStudioGuides.h"
 #include "KisStudioTints.h"
 #include "KisStudioToolRail.h"
 #include "KisViewManager.h"
@@ -191,7 +191,7 @@ bool KisStudioItems::find(KisMainWindow *window, const QString &key, KisStudioFi
         return color.isValid();
     }
     if (key == symmetryKey()) {
-        if (item) *item = {key, i18nc("@info:tooltip", "Symmetry"), KisIconUtils::loadIcon(QStringLiteral("studio_symmetry")), nullptr, {}};
+        if (item) *item = {key, i18nc("@info:tooltip", "Guides"), KisIconUtils::loadIcon(QStringLiteral("studio_guides")), nullptr, {}};
         return window;
     }
     KisStudioFind *known = window ? window->studioFind() : nullptr;
@@ -202,7 +202,7 @@ void KisStudioItems::run(KisMainWindow *window, const QString &key)
 {
     if (!window) return;
     if (key == symmetryKey()) {
-        KisStudioSymmetry::setOn(window->actionCollection(), !KisStudioSymmetry::isOn(window->actionCollection()));
+        KisStudioGuides::open(window);
     } else if (key.startsWith(colorPrefix())) {
         KisViewManager *view = window->viewManager();
         if (view && view->canvasResourceProvider()) {
@@ -215,7 +215,7 @@ void KisStudioItems::run(KisMainWindow *window, const QString &key)
 
 bool KisStudioItems::isOn(KisMainWindow *window, const KisStudioFind::Item &item)
 {
-    if (item.key == symmetryKey()) return window && KisStudioSymmetry::isOn(window->actionCollection());
+    if (item.key == symmetryKey()) return KisStudioGuides::isOn(window);
     if (item.action && item.action->isCheckable() && item.key.startsWith(QLatin1String("action:"))) return item.action->isChecked();
     auto *rail = window ? window->findChild<KisStudioToolRail *>() : nullptr;
     return rail && rail->isInUse(item.key);

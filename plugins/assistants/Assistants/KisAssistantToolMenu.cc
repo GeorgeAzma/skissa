@@ -5,8 +5,10 @@
  */
 #include <kis_assistant_tool.h>
 
+#include <kactioncollection.h>
 #include <klocalizedstring.h>
 
+#include <KisModernStyle.h>
 #include <KoViewConverter.h>
 #include <canvas/kis_canvas2.h>
 #include <kis_coordinates_converter.h>
@@ -92,6 +94,11 @@ QMenu *KisAssistantTool::popupActionsMenu()
         assistantSelected(copy);
         m_canvas->updateCanvas();
     });
+    connect(menu->addAction(i18nc("a color for this guide alone", "Own color…")), &QAction::triggered, this, [this, hit]() {
+        assistantSelected(hit);
+        if (!m_options.useCustomAssistantColor->isChecked()) m_options.useCustomAssistantColor->click();
+        m_options.customAssistantColorButton->click();
+    });
     QAction *remove = menu->addAction(i18nc("remove the guide", "Delete"));
     remove->setEnabled(!hit->isLocked());
     connect(remove, &QAction::triggered, this, [this, hit]() {
@@ -100,4 +107,102 @@ QMenu *KisAssistantTool::popupActionsMenu()
         m_canvas->updateCanvas();
     });
     return menu;
+}
+
+void KisAssistantTool::setHandlesOnly(bool on)
+{
+    if (!m_canvas || !m_canvas->paintingAssistantsDecoration() || m_handlesOnly == on) return;
+    KisPaintingAssistantsDecorationSP decoration = m_canvas->paintingAssistantsDecoration();
+    m_handlesOnly = on;
+    if (on) {
+        // its options hold the guides' settings, and are made only when asked for
+        optionWidgets();
+        // the chosen guide's box is its grip and its eye; the rest is on its right click
+        for (QCheckBox *hidden : {m_options.showLock, m_options.showDuplicate, m_options.showDelete}) hidden->setChecked(false);
+        for (QCheckBox *shown : {m_options.showMove, m_options.showSnap}) shown->setChecked(true);
+        m_newAssistant.clear();
+        m_internalMode = MODE_EDITING;
+        decoration->activateAssistantsEditor();
+        decoration->setHandleSize(m_handleSize);
+        m_handles = decoration->handles();
+        updateToolOptionsUI();
+    } else {
+        decoration->deactivateAssistantsEditor();
+    }
+    m_canvas->updateCanvas();
+}
+
+bool KisAssistantTool::isOnGuide(const QPointF &documentPoint, bool linesToo)
+{
+    if (!m_canvas || !m_canvas->paintingAssistantsDecoration()) return false;
+    KisPaintingAssistantsDecorationSP decoration = m_canvas->paintingAssistantsDecoration();
+    m_hoverPoint = documentPoint;
+    const KisCoordinatesConverter *converter = m_canvas->coordinatesConverter();
+    const QTransform toWidget = converter->documentToWidgetTransform();
+    const QPointF at = toWidget.map(documentPoint);
+    const AssistantEditorData &editor = decoration->globalEditorWidgetData;
+    Q_FOREACH (KisPaintingAssistantSP assistant, decoration->assistants()) {
+        if (!assistant->isAssistantComplete()) continue;
+        if (assistant == decoration->selectedAssistant()) {
+            const QPointF box = toWidget.map(assistant->viewportConstrainedEditorPosition(converter, editor.boundingSize))
+                + QPointF(editor.widgetOffset, editor.widgetOffset);
+            if (QRectF(box, editor.boundingSize).contains(at)) return true;
+        }
+        if (linesToo && assistant->isOnLines(at, 5)) return true;
+        if (assistant->isLocked()) continue;
+        Q_FOREACH (const KisPaintingAssistantHandleSP handle, assistant->handles() + assistant->sideHandles()) {
+            if (KisPaintingAssistant::norm2(at - toWidget.map(QPointF(*handle))) < m_handleMaxDist) return true;
+        }
+    }
+    return false;
+}
+
+void KisAssistantTool::layGuide(const QString &type, bool replace)
+{
+    KisPaintingAssistantFactory *factory = KisPaintingAssistantFactoryRegistry::instance()->get(type);
+    if (!factory || !m_canvas || !m_canvas->paintingAssistantsDecoration()) return;
+    optionWidgets();
+    KisPaintingAssistantsDecorationSP decoration = m_canvas->paintingAssistantsDecoration();
+    m_origAssistantList = KisPaintingAssistant::cloneAssistantList(decoration->assistants());
+    KisPaintingAssistantSP old = replace ? decoration->selectedAssistant() : KisPaintingAssistantSP();
+
+    const QTransform toDocument = m_canvas->coordinatesConverter()->documentToWidgetTransform().inverted();
+    const QRectF view(m_canvas->canvasWidget()->rect());
+    const qreal side = qMin(view.width(), view.height()) / 4;
+    QPointF middle = view.center();
+    // beside the ones laid there before
+    Q_FOREACH (KisPaintingAssistantSP other, decoration->assistants()) {
+        if (other != old && other->id() == type) middle += QPointF(KisModernStyle::space4, 2 * KisModernStyle::space4);
+    }
+    const bool boxed = type != QLatin1String("spline") && type != QLatin1String("two point") && !type.endsWith(QLatin1String("ruler"));
+    const QPointF reach(side, boxed ? side * 0.7 : 0);
+
+    m_newAssistant = toQShared(factory->createPaintingAssistant());
+    if (m_newAssistant->canBeLocal()) m_newAssistant->setLocal(m_options.localAssistantCheckbox->isChecked());
+    m_newAssistant->setAssistantGlobalColorCache(decoration->globalAssistantsColor());
+    if (m_newAssistant->numHandles() <= 1) {
+        m_newAssistant->addHandle(new KisPaintingAssistantHandle(toDocument.map(middle)), HandleType::NORMAL);
+    } else {
+        m_newAssistant->addHandle(new KisPaintingAssistantHandle(toDocument.map(middle - reach)), HandleType::NORMAL);
+        m_newAssistant->addHandle(new KisPaintingAssistantHandle(toDocument.map(middle + reach)), HandleType::NORMAL);
+        completeNewAssistant(m_newAssistant);
+    }
+    // the guides are seen when one is laid
+    if (!decoration->assistantVisibility()) {
+        if (QAction *show = m_canvas->viewManager()->actionCollection()->action(QStringLiteral("view_toggle_painting_assistants"))) show->trigger();
+    }
+    decoration->setVisible(true);
+    if (old) decoration->removeAssistant(old);
+    addAssistant(bool(old));
+    m_canvas->updateCanvas();
+}
+
+void KisAssistantTool::removeChosenGuide()
+{
+    if (!m_canvas || !m_canvas->paintingAssistantsDecoration()) return;
+    KisPaintingAssistantSP chosen = m_canvas->paintingAssistantsDecoration()->selectedAssistant();
+    if (!chosen) return;
+    m_origAssistantList = KisPaintingAssistant::cloneAssistantList(m_canvas->paintingAssistantsDecoration()->assistants());
+    removeAssistant(chosen);
+    m_canvas->updateCanvas();
 }

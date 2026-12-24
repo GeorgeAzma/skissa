@@ -71,6 +71,15 @@ public:
     void keyPressEvent(QKeyEvent *event) override;
     QMenu *popupActionsMenu() override;
 
+    /// The guides button (KisStudioGuides) works with guides while another tool is in hand: their handles show, and
+    /// presses on them are sent here without this tool being the active one, making no new guide
+    Q_INVOKABLE void setHandlesOnly(bool on);
+    /// Whether a press at \p documentPoint is on a guide's handle or the chosen guide's box, or on its lines too
+    Q_INVOKABLE bool isOnGuide(const QPointF &documentPoint, bool linesToo);
+    /// Lays a guide of \p type whole in the middle of the view, in place of the chosen one when \p replace
+    Q_INVOKABLE void layGuide(const QString &type, bool replace);
+    Q_INVOKABLE void removeChosenGuide();
+
 
     QWidget *createOptionWidget() override;
 
@@ -78,7 +87,8 @@ private:
     // adds and removes assistant.
     // this is event is forwarded to the kis_painting_decoration class
     // perspective grids seem to be managed in two places with these calls
-    void addAssistant();
+    /// \p replacing: another was taken away for it, both one undo step
+    void addAssistant(bool replacing = false);
     /// \p guide, being made, whole from the box of its first drag (or a click's default box)
     void completeNewAssistant(KisPaintingAssistantSP guide);
     /// The press that began the guide being made came while another was chosen: let go as a click, it only lets
@@ -179,6 +189,7 @@ protected:
     int m_handleMaxDist {81}; // how far away the user can click and still select a handle
     QPointF m_hoverPoint;
     QScopedPointer<QMenu> m_popupMenu;
+    bool m_handlesOnly {false};
     bool assistantDuplicatingFlag {false}; // this flag is set during an assistant duplication
 
 private:

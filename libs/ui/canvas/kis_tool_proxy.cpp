@@ -7,6 +7,7 @@
 #include "kis_tool_proxy.h"
 #include "kis_canvas2.h"
 #include "input/kis_tablet_debugger.h"
+#include "KisStudioGuides.h"
 
 #include <KoToolProxy_p.h>
 
@@ -90,6 +91,14 @@ KoPointerEvent KisToolProxy::convertEventToPointerEvent(QEvent *event, const QPo
     return KoPointerEvent(&fakeEvent, QPointF());
 }
 
+void KisToolProxy::showGuideUnder(const QPointF &docPoint)
+{
+    const bool over = KisStudioGuides::toolAt(canvas(), docPoint);
+    if (over) canvas()->canvasWidget()->setCursor(Qt::SizeAllCursor);
+    else if (m_overGuide && priv()->activeTool) canvas()->canvasWidget()->setCursor(priv()->activeTool->cursor());
+    m_overGuide = over;
+}
+
 void KisToolProxy::forwardHoverEvent(QEvent *event)
 {
     switch (event->type()) {
@@ -97,6 +106,7 @@ void KisToolProxy::forwardHoverEvent(QEvent *event)
         QTabletEvent *tabletEvent = static_cast<QTabletEvent*>(event);
         QPointF docPoint = widgetToDocument(tabletEvent->posF());
         this->tabletEvent(tabletEvent, docPoint);
+        showGuideUnder(docPoint);
         return;
     }
 
@@ -104,6 +114,7 @@ void KisToolProxy::forwardHoverEvent(QEvent *event)
         QMouseEvent *mouseEvent = static_cast<QMouseEvent*>(event);
         QPointF docPoint = widgetToDocument(mouseEvent->localPos());
         mouseMoveEvent(mouseEvent, docPoint);
+        showGuideUnder(docPoint);
         return;
     }
 
@@ -172,6 +183,10 @@ void KisToolProxy::forwardToTool(ActionState state, KisTool::ToolAction action, 
 
     if (!eventValid || !activeTool) return;
 
+    // a press on a guide's handle, while they answer, is the guide's until it is let go
+    if (state == BEGIN) m_guideTool = action == KisTool::Primary ? KisStudioGuides::toolAt(canvas(), docPoint) : nullptr;
+    if (m_guideTool) activeTool = m_guideTool;
+
     switch (state) {
     case BEGIN:
         if (action == KisTool::Primary) {
@@ -202,6 +217,7 @@ void KisToolProxy::forwardToTool(ActionState state, KisTool::ToolAction action, 
         } else {
             activeTool->endAlternateAction(&ev, KisTool::actionToAlternateAction(action));
         }
+        m_guideTool = nullptr;
         Q_EMIT toolPrimaryActionActivated(false);
         break;
     }

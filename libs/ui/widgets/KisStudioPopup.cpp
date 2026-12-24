@@ -101,6 +101,7 @@ void KisStudioPopup::popupAt(const QPoint &globalPos, QWidget *anchor)
     if (!m_closer) {
         m_closer = new KisPopupCloser(this, anchor);
         m_closer->setEnabled(!m_pinned);
+        m_closer->setKeeps(m_keeps);
     }
     KisStudioGlass::setMovableByBackground(this);
     KisStudioMotion::showFaded(this);
@@ -123,6 +124,12 @@ void KisStudioPopup::setPinned(bool pinned)
 {
     m_pinned = pinned;
     if (m_closer) m_closer->setEnabled(!pinned);
+}
+
+void KisStudioPopup::setKeeps(const std::function<bool(QWidget *, const QPoint &)> &keeps)
+{
+    m_keeps = keeps;
+    if (m_closer) m_closer->setKeeps(keeps);
 }
 
 void KisStudioPopup::paintEvent(QPaintEvent *)

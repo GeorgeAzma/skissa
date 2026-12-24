@@ -6,6 +6,8 @@
 #ifndef KISSTUDIOPOPUP_H
 #define KISSTUDIOPOPUP_H
 
+#include <functional>
+
 #include <QFrame>
 #include <QPointer>
 
@@ -39,6 +41,8 @@ public:
     int heightRoom() const;
 
     void setPinned(bool pinned);
+    /// See KisPopupCloser::setKeeps()
+    void setKeeps(const std::function<bool(QWidget *widget, const QPoint &global)> &keeps);
 
 protected:
     /// Called before the panel is placed beside its anchor, so it can fit the room there
@@ -50,6 +54,7 @@ protected:
 private:
     KisPopupCloser *m_closer {nullptr};
     bool m_pinned {false};
+    std::function<bool(QWidget *, const QPoint &)> m_keeps;
     QPointer<QWidget> m_anchor;
     Qt::Edge m_edge {Qt::BottomEdge};
 };

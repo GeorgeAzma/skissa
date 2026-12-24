@@ -6,6 +6,8 @@
 #ifndef KISSTUDIOGRIDCARD_H
 #define KISSTUDIOGRIDCARD_H
 
+#include <functional>
+
 class KisViewManager;
 class QWidget;
 
@@ -13,6 +15,8 @@ class QWidget;
 namespace KisStudioGridCard
 {
 void show(KisViewManager *manager, QWidget *anchor);
+/// What the card holds, for a panel of its own; \p resized is called when its height changed
+QWidget *page(KisViewManager *manager, QWidget *parent, const std::function<void()> &resized);
 }
 
 #endif

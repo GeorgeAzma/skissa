@@ -158,8 +158,6 @@ struct KisStudioBarButtons::Private {
     /// Paint in the hand stands where it is until it is held over the group
     int paint {-1};
     QFrame *indicator {nullptr};
-    /// See setLeading()
-    QPointer<QWidget> leading;
 
     /// Items that couldn't be shown yet, since the actions behind them are made after the bar
     bool missing {false};
@@ -435,22 +433,8 @@ void KisStudioBarButtons::showInUse()
     }
 }
 
-void KisStudioBarButtons::setLeading(QWidget *widget)
-{
-    if (d->leading == widget) return;
-    if (d->leading) d->layout->removeWidget(d->leading);
-    d->leading = widget;
-    if (!widget) return;
-    widget->setParent(this);
-    if (d->row) d->row->insertWidget(0, widget);
-    widget->show();
-    updateGeometry();
-}
-
 void KisStudioBarButtons::rebuild()
 {
-    // the leading widget isn't the bar's to remake
-    if (d->leading) d->layout->removeWidget(d->leading);
     while (QLayoutItem *item = d->layout->takeAt(0)) {
         if (QWidget *widget = item->widget()) {
             widget->hide();
@@ -613,7 +597,6 @@ void KisStudioBarButtons::rebuild()
         connect(plus, &QToolButton::clicked, this, [this, plus]() { showRestoreCard(plus->mapToGlobal(plus->rect().bottomLeft())); });
         d->layout->addWidget(plus);
     }
-    if (d->leading && d->row) d->row->insertWidget(0, d->leading);
     showInUse();
     updateForTool();
     if (d->lifted >= 0) lift(d->lifted);
@@ -722,7 +705,7 @@ void KisStudioBarButtons::updateForTool()
     if (d->grid) return;
     // the brush's own buttons only with the tools they apply to; anything added stays
     const QString tool = KisStudioTools::activeToolId();
-    const QStringList brushOnly = {symmetryItem, QStringLiteral("action:erase_action"), QStringLiteral("action:stroke_shapes"), brushEditorItem, reloadItem};
+    const QStringList brushOnly = {QStringLiteral("action:erase_action"), QStringLiteral("action:stroke_shapes"), brushEditorItem, reloadItem};
     const QStringList painting = {KisStudioStayInside::itemKey(), QStringLiteral("action:preserve_alpha"), QStringLiteral("action:studio_clip_below")};
     for (int w = 0; w < d->widgets.size(); w++) {
         const QString key = d->items.value(d->widgetItem[w]);

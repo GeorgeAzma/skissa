@@ -5,6 +5,11 @@
  */
 #include "KisStudioToolRail.h"
 #include "KisStudioRings.h"
+
+#include <QMenu>
+
+#include "KisStudioGuides.h"
+#include "tool/kis_tool.h"
 #include "KisStudioMouseKeys.h"
 
 #include <QAction>
@@ -204,6 +209,8 @@ bool KisStudioRings::rightClick(QObject *watched, QEvent *event)
     if (button != Qt::RightButton || buttons != Qt::RightButton || modifiers != Qt::NoModifier || !KisStudioBrushPicker::paintToolActive()) {
         return false;
     }
+    // a guide's own commands come instead (KisPopupWidgetAction)
+    if (KisStudioGuides::toolAt(canvas, canvas->coordinatesConverter()->widgetToDocument(QPointF(canvasWidget->mapFromGlobal(global))), true)) return false;
     if (type == QEvent::TabletPress) {
         d->penPress = button;
         d->penPressed.start();
@@ -218,6 +225,16 @@ bool KisStudioRings::rightClick(QObject *watched, QEvent *event)
 
 void KisStudioRings::rightTap(const QPoint &global)
 {
+    KisViewManager *view = d->mainWindow->viewManager();
+    KisCanvas2 *canvas = view ? view->canvasBase() : nullptr;
+    if (canvas && canvas->canvasWidget()) {
+        const QPointF at = canvas->coordinatesConverter()->widgetToDocument(QPointF(canvas->canvasWidget()->mapFromGlobal(global)));
+        KisTool *guides = KisStudioGuides::toolAt(canvas, at, true);
+        if (QMenu *menu = guides ? guides->popupActionsMenu() : nullptr) {
+            menu->popup(global);
+            return;
+        }
+    }
     show(global, here(global));
 }
 

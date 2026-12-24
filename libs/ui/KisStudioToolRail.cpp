@@ -64,7 +64,7 @@
 #include "KisStudioItemButton.h"
 #include "KisStudioGroups.h"
 #include "KisStudioBarButtons.h"
-#include "KisStudioSymmetryMenu.h"
+#include "KisStudioGuides.h"
 #include "kis_config.h"
 #include "kis_icon_utils.h"
 #include "kis_paintop_preset.h"
@@ -150,8 +150,6 @@ QVector<ToolSlot> toolSlots()
          {QStringLiteral("KritaShape/KisToolSuperellipse"), QStringLiteral("KritaShape/KisToolCurveStroke")}},
         {QStringLiteral("text"), i18nc("@info:tooltip tool slot", "Text"), QStringLiteral("studio_text"), false,
          {QStringLiteral("SvgTextTool")}},
-        {QStringLiteral("guides"), i18nc("@info:tooltip tool slot", "Guides"), QStringLiteral("studio_guides"), false,
-         {QStringLiteral("KisAssistantTool")}},
     };
 }
 
@@ -558,6 +556,8 @@ QString KisStudioToolRail::brushItem()
 
 QString KisStudioToolRail::slotNow(const QString &key)
 {
+    // guides are laid from their button, with no tool of their own
+    if (key == slotPrefix + QLatin1String("guides") || key == toolPrefix + QLatin1String("KisAssistantTool")) return KisStudioItems::symmetryKey();
     // Transform moves too
     if (key == toolPrefix + QLatin1String("KritaTransform/KisToolMove")) return toolPrefix + transformToolId;
     return key == slotPrefix + QLatin1String("blend") || key == slotPrefix + QLatin1String("erase") ? brushItem() : key;
@@ -579,7 +579,7 @@ QStringList KisStudioToolRail::untouchedNow(const QStringList &items)
 {
     QStringList before = defaultItems();
     before.insert(before.size() - 1, slotPrefix + QStringLiteral("text"));
-    before.insert(before.size() - 1, slotPrefix + QStringLiteral("guides"));
+    before.insert(before.size() - 1, slotNow(slotPrefix + QStringLiteral("guides")));
     // Push stood after a gap for a while
     QStringList tools;
     for (const QString &item : items) {
@@ -810,7 +810,7 @@ void KisStudioToolRail::light(KisStudioItemButton *button, const QString &key)
                            + i18nc("@info:tooltip a color pinned to the tools, after its name", "\nDrag onto the image: fill\nRight-click: change it"));
     } else if (key == KisStudioItems::symmetryKey()) {
         button->setChecked(KisStudioItems::isOn(d->mainWindow, {key, QString(), QIcon(), nullptr, {}}));
-        button->setToolTip(i18nc("@info:tooltip", "Symmetry\nRight-click: modes"));
+        button->setToolTip(button->accessibleName());
     } else {
         QAction *action = button->shortcutAction;
         if (key.startsWith(brushPrefix) || KisSuperellipse::lookOf(key, nullptr)) {
@@ -857,6 +857,8 @@ void KisStudioToolRail::runItem(const QString &key, KisStudioItemButton *button,
         KisStudioTools::switchTo(key.mid(toolPrefix.size()));
     } else if (key == brushEditorItem) {
         KisStudioBrushEditor::toggle(d->mainWindow, button, edge);
+    } else if (key == KisStudioItems::symmetryKey()) {
+        KisStudioGuides::open(d->mainWindow, button, edge);
     } else {
         KisStudioItems::run(d->mainWindow, key);
     }
@@ -867,7 +869,7 @@ void KisStudioToolRail::showItemCard(const QString &key, QWidget *anchor, const 
 {
     // its modes and their settings
     if (key == KisStudioItems::symmetryKey()) {
-        KisStudioSymmetryMenu::of(d->mainWindow)->popup(anchor->mapToGlobal(QPoint(0, anchor->height())));
+        KisStudioGuides::open(d->mainWindow, anchor);
         return;
     }
     KisStudioItemCard *card = nullptr;
@@ -1062,6 +1064,7 @@ bool KisStudioToolRail::isInUse(const QString &key) const
 void KisStudioToolRail::updateActiveSlot()
 {
     const QString toolId = KisStudioTools::activeToolId();
+    KisStudioGuides::sync(d->mainWindow);
     const QStringList all = d->allItems();
     // a pinned brush taken away leaves its brush to the brush button
     if (d->brushSlot.startsWith(brushPrefix) && !all.contains(d->brushSlot)) {
