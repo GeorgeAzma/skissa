@@ -1,6 +1,35 @@
 # Brush engine design
 
-A design to be tried in a playground before any of it goes into Skissa. Nothing here is built.
+**Try it: [`brush-lab.html`](brush-lab.html)**, one page with the whole engine, 77 brushes and every parameter. Open it in a browser; a pen gives pressure and tilt. Nothing is in Skissa yet. Where this text and the page differ, section 0 says what building it changed.
+
+## 0. What building it changed
+
+**Six parameters turned out to be the same thing as an input on another one,** so the lab doesn't have them:
+
+| Gone | It is really |
+|---|---|
+| Taper | size ← from start, size ← to end |
+| Runs out | strength ← from start |
+| Color along | second color ← from start |
+| Variation | any value ← random |
+| Smallest size | the low end of the pressure curve |
+| Outline | a second part, larger, underneath |
+
+**Distance became a general tool: shared controls.** A shared control is a slider the artist adds and names. Any number of values can follow it, each with its own curve, and it can follow the pen itself. "Distance" is one of these: pressure moves it, and size and lightness follow it. That is how parameters change together.
+
+**An input's result can scale (×) or shift (+)** the value. Size and strength scale by default; angle and hue shift.
+
+**Inputs with a length can repeat or go back and forth.** So dashes, rainbows and alternating links need nothing of their own.
+
+**A formula is an input too,** for what curves can't say: `0.5+0.5*sin(start*0.8)` driving *Beside the line* is a coil.
+
+**Randomness needs four kinds:** each point, each copy or hair (constant along the stroke), each stroke, and drifting. On a smooth stroke, "each point" belongs to distance, since smooth strokes have no countable points.
+
+**Solid round strokes aren't dabs.** The shape swept between two points is computed directly: no scallops, and far less work for large brushes.
+
+**Not in the lab:** corner pictures, closed necklaces, kerning, wetness that moves after the stroke.
+
+**Checked there:** painting as you draw gives exactly the same pixels as painting the whole stroke at once, for every brush. At ordinary sizes a frame took 2 to 11 ms on average; smear, blur and push at 200 px and more take 30 to 45 ms, and blur can pause at the start. Checked with simulated pen events, not a real pen.
 
 ## 1. The idea
 
@@ -255,7 +284,7 @@ target = combine(target, amount × curve(source))
 | Follows inputs | Which | Why |
 |---|---|---|
 | **At every point** | Size, strength, softness, flow, gap, angle, roundness, scatter, copies, color, picture, grain depth, pick up, carry, distance, offset | The point owns them |
-| **On the raw line** | Steady, pull | They run before points exist, so they can follow only the pen: pressure, tilt, speed |
+| **Before the points** | Steady, pull | They shape the line itself. The lab keeps them fixed for the stroke |
 | **Once per stroke** | Opacity, strands, grain scale, wet edge, outline, load | They describe the whole stroke. They follow the pressure at its start or a random number per stroke |
 
 - **Opacity by pressure** along the stroke is `strength`. The interface shows one control, Opacity, and its pressure curve drives `strength`.
@@ -292,8 +321,10 @@ strength × (1 - fade × distance / (1 + distance))
 **Grain:** contact is height against height, so light strokes touch only the paper's peaks:
 
 ```
-touch = tip × smoothstep(0, soft, press + grain - 1 + (1 - depth))
+touch = smoothstep(0, 1, (height - 1 + tip × covered × (1 + soft)) / soft)
 ```
+
+The grain's heights are spread evenly first, so **covered 40% paints exactly 40% of the paper**, with any grain. The tip's soft edge breaks up into the grain by itself.
 
 It is read in one of three spaces: the **canvas** (paper), the **tip** (stamps), or the **stroke** (streaks that follow the line).
 
@@ -334,7 +365,8 @@ Colors are premultiplied by alpha: `canvas = mix(canvas, S, w)`.
 |---|---|
 | Color | the point's color |
 | Erase | nothing (0, 0, 0, 0) |
-| Smear, wet color | `mix(own color, picked up, pick-up)` |
+| Smear | what was picked up |
+| Wet color | `own × (1 - pick-up × picked alpha) + picked × pick-up`, so an empty layer doesn't thin the paint |
 | Clone | the canvas at a fixed offset |
 | Blur, push | below |
 
@@ -359,7 +391,7 @@ Runs on the whole stroke's coverage `A`, before opacity and blending. Its reach 
 
 | Effect | Rule |
 |---|---|
-| Dark wet edge | add `edge × A × (1 - blur(A))` |
+| Dark wet edge | `A × (1 - edge + edge × min(1, 2 × (1 - blur(A))))`: the middle thins, the rim keeps its strength |
 | Crisp pixels | `A > 0.5 ? 1 : 0` |
 | Outline | `grow(A) - A` in a second color |
 
@@ -477,7 +509,9 @@ Every number here can follow pressure, tilt, speed or any other input (section 5
 
 ## 11. Building it
 
-### The playground
+### The playground (built: `brush-lab.html`)
+
+Its first script block is the engine, with no page code in it: `Line` (steadying), `Run` (one part walking the line), `Stroke` (parts, blending, undo). `lab` in the browser's console gives access to all of it.
 
 **A single web page, run from localhost, in plain JavaScript.** Browsers already deliver pen pressure, tilt and every in-between sample (`PointerEvent`, `getCoalescedEvents`), sliders are free, and an edit shows on reload. Rust is a fine second choice for speed, but window, pen and interface code would come before the first stroke. Python makes live pen input awkward.
 
@@ -517,7 +551,7 @@ The playground needs:
 | Average direction = start to end | Equal to eight decimals |
 | Over and under | Links interlock on a curved test chain |
 
-Not checked: grain, picking up, corners, feel under a real pen.
+Not checked: feel under a real pen.
 
 ## 12. Decisions for you
 
