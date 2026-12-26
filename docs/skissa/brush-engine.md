@@ -1,6 +1,6 @@
 # Brush engine design
 
-**Try it: [`brush-lab.html`](brush-lab.html)**, one page with the whole engine, 83 brushes and every parameter. Open it in a browser; a pen gives pressure and tilt. Nothing is in Skissa yet. Where this text and the page differ, section 0 says what building it changed.
+**Try it: [`brush-lab.html`](brush-lab.html)**, one page with the whole engine, 82 brushes and every parameter. Open it in a browser; a pen gives pressure and tilt. Nothing is in Skissa yet. Where this text and the page differ, section 0 says what building it changed.
 
 ## 0. What building it changed
 
@@ -71,7 +71,7 @@ Its settings: Size, Softness (how round the tip is), Grade, Lies down, Strength 
 - *The hand:* spacing and pressure never are even. **Melts together** lets the new stroke and what is around it settle toward their shared average, the way wet paint levels (`relax`). It is a guided filter: how much the picture varies nearby decides, so faint unevenness levels, while lines and edges stay as they are, without halos. Only near the stroke. Rows 45% apart: 5.4% uneven, against 9.4% for the airbrush. Smoothing only what was there before the stroke made it worse (17.9%): the stroke and its neighbors have to settle together.
 - *The screen:* 256 steps are too few for a slow fade, so rounding uses a fine fixed pattern.
 
-**Shading is three moves,** one brush each. *Smooth shade* builds tone that has no strokes in it. *Form* is a soft oval that mostly blends when light and lays paint when pressed, so tone is put down and turned into the form with one brush. *Turn* is firm on the side of the line and fades to the other: a plane's edge, a cast shadow, a fold; light, it only pulls out what is there. Form and Turn mix with the canvas as they go. Flip puts Turn's firm side on the other side of the line.
+**Shading is three moves,** one brush each. *Smooth shade* builds tone that has no strokes in it. *Form* is a soft oval that turns with the stroke, rounder and mostly blending when light, thinner and laying paint when pressed, so tone is put down and turned into the form with one brush. *Turn* is firmer on the side of the line (its edge gives over about a tenth of the brush and wanders a little, since a perfect line is jarring when shading goes wrong) and fades to the other: a plane's edge, a cast shadow, a fold; light, it only pulls out what is there. Form and Turn mix with the canvas as they go. Flip puts Turn's firm side on the other side of the line.
 
 **The whole, as four questions that don't overlap:** what touches (Tip: a shape, picture, hairs), where it goes (Line: on it, linked, bent, inside), what it does there (Paint, Dry, Light, Blur, Push, Clone; Own paint at 0 is Smudge), and what each value follows.
 
@@ -79,7 +79,7 @@ Its settings: Size, Softness (how round the tip is), Grade, Lies down, Strength 
 
 **A brush that changes character** is several values following pressure together: *Sketch and shade* is the Dry engine with a broad soft tip at a light touch and a small sharp one at a full touch (size, softness and strength).
 
-**Paper is made the way paper is:** fibers laid in bundles on a 1024 px seamless sheet, marked by the felt or wire it dried on, then pressed, which flattens what stands highest and leaves the hollows deep (`sheet`). Dry tools read its true heights. Reading detail finer than a pixel only picks up noise, so there is a smaller copy per halving, and the roughness left out makes the contact more gradual instead. Brushes that paint read the same sheet as "how much is covered" (`touch`).
+**Paper is rough at every size at once,** from single fibers to cloudy patches of thicker pulp (`sheet`: bent fibers in bundles plus noise at five or six sizes, then pressed, which flattens what stands highest). One size alone reads as worms or a noise filter; that was the earlier grain's fault. The contact is gradual, so graphite greys into the paper instead of being either there or not. Dry tools read its true heights, from a smaller copy per halving so that nothing finer than a pixel turns to noise.
 
 **Pressure and tilt answer at once.** They are cleaned of sensor noise by looking back only (6 ms for pressure, 40 ms for tilt) and are never smoothed with the line. So ink that is down keeps its width. No pen here tapers from the *end* input: it thins the newest stretch, which then swells as the pen moves on, wrong for inking. Tapers come from the pressure. *End* stays for things whose end is part of them (braid, vine, arrow).
 

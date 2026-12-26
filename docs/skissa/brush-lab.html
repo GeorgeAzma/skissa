@@ -659,7 +659,7 @@ class Run {
         const flat = pic || sq ? 0 : Math.round((drift(seed, at / 28, 0, 93) - .5) * 1.8 * 32) / 32;
         const gapAt = (nx, ny) => { const along = (nx + 1) / 2; return sq ? curve * Math.max(nx * nx, ny * ny) : side > .01 ? curve * ny * ny * (1 - .4 * side) + flat * ny + side * 2.2 * along * along + (1 - side) * curve * nx * nx : curve * (nx * nx + ny * ny) + flat * ny; };
         // Unresolved bumps and the lead's own give make the contact gradual. Hard leads give less
-        const G = this.high, sub = G ? G[this.level].lost : .6, blur = Math.max(mix(.5, .72, g), sub * .9), soft = z => z > 6 * blur ? z : blur * Math.log1p(Math.exp(z / blur));
+        const G = this.high, sub = G ? G[this.level].lost : .6, blur = Math.max(mix(.7, .95, g), sub * 1.05), soft = z => z > 6 * blur ? z : blur * Math.log1p(Math.exp(z / blur));
         // How far it must sink: found once per point, over a few places on the tip and heights of the paper
         // The hand's force is shared by what touches: a tip that has spread out presses less everywhere, so the same
         // graphite covers more paper, paler
@@ -1221,7 +1221,7 @@ const PARAMS = {
 
     own: { n: "Picture's own colors", g: 'Color', bool: 1, def: false, when: p => !isShape(p) && p.draw != 'inside' },
     mix2: { n: 'Second color', g: 'Color', num: 1, min: 0, max: 1, def: 0, op: '+', f: pct, when: colored },
-    hue: { n: 'Hue', g: 'Color', num: 1, min: -180, max: 180, def: 0, op: '+', f: deg, when: colored },
+    hue: { n: 'Hue', g: 'Color', num: 1, min: -180, max: 180, hardMin: -1e5, hardMax: 1e5, def: 0, op: '+', f: deg, when: colored },
     light: { n: 'Lightness', g: 'Color', num: 1, min: -1, max: 1, def: 0, op: '+', f: pct, when: colored },
     sat: { n: 'Colorfulness', g: 'Color', num: 1, min: -1, max: 1, def: 0, op: '+', f: pct, when: colored },
 
@@ -1291,11 +1291,11 @@ const TIPS = {
     zipper: { n: 'Zipper', pics: [pic(48, 96, g => { g.fillStyle = '#4c4c4c'; g.fillRect(0, 4, 48, 88); g.fillStyle = '#5e5e5e'; g.fillRect(0, 8, 48, 3); g.fillRect(0, 85, 48, 3); g.fillStyle = metal(g, 96); g.beginPath(); g.roundRect(2, 30, 19, 26, 4); g.roundRect(26, 40, 19, 26, 4); g.fill(); })] },
     fade: { n: 'One soft side', pics: [pic(128, 128, g => {
         // Firm on one side, half a bell to the other
-        const im = g.createImageData(128, 128); for (let y = 0; y < 128; y++) for (let x = 0; x < 128; x++) { const o = (y * 128 + x) * 4; im.data[o] = im.data[o + 1] = im.data[o + 2] = 128; im.data[o + 3] = y < 2 ? 0 : 255 * fall((y - 2) / 124); } g.putImageData(im, 0, 0);
+        const im = g.createImageData(128, 128); for (let y = 0; y < 128; y++) for (let x = 0; x < 128; x++) { const o = (y * 128 + x) * 4; im.data[o] = im.data[o + 1] = im.data[o + 2] = 128; im.data[o + 3] = 255 * ease(clamp(y / 20)) * fall(Math.max(0, y - 12) / 114); } g.putImageData(im, 0, 0);
     })] },
     turn: { n: 'Soft side and ends', pics: [pic(48, 128, g => {
         // The same, and soft where a stroke starts and stops. Short, so its firm side follows tight bends
-        const im = g.createImageData(48, 128); for (let y = 0; y < 128; y++) for (let x = 0; x < 48; x++) { const o = (y * 48 + x) * 4; im.data[o] = im.data[o + 1] = im.data[o + 2] = 128; im.data[o + 3] = y < 2 ? 0 : 255 * fall((y - 2) / 124) * fall(Math.abs(x - 23.5) / 23.5); } g.putImageData(im, 0, 0);
+        const im = g.createImageData(48, 128); for (let y = 0; y < 128; y++) for (let x = 0; x < 48; x++) { const o = (y * 48 + x) * 4; im.data[o] = im.data[o + 1] = im.data[o + 2] = 128; const e = clamp(y / 26); im.data[o + 3] = 255 * ease(e) * fall(Math.max(0, y - 14) / 112) * fall(Math.abs(x - 23.5) / 23.5); } g.putImageData(im, 0, 0);
     })] },
     slider: { n: 'Zip pull', pics: [pic(128, 72, g => { path(g, 'M6 18 Q6 10 16 10 L52 20 V52 L16 62 Q6 62 6 54Z', metal(g, 72), '#333', 4); g.lineWidth = 9; g.strokeStyle = '#333'; g.strokeRect(58, 25, 56, 22); g.lineWidth = 5; g.strokeStyle = '#c0c0c0'; g.strokeRect(58, 25, 56, 22); })] },
     fence: { n: 'Fence', pics: [pic(64, 96, g => { g.fillStyle = '#6c6c6c'; g.fillRect(0, 34, 64, 9); g.fillRect(0, 68, 64, 9); path(g, 'M16 94 V18 L32 3 L48 18 V94Z', lin(g, 16, 0, 48, 0, '#a4a4a4', '#808080', '#646464'), '#4a4a4a', 2.5); })] },
@@ -1324,10 +1324,10 @@ const octaves = (per, n, seed) => { const L = [...Array(n)].map((_, i) => lattic
 const wave = (x, per) => .5 + .5 * Math.cos(x / GN * per * TAU);
 const GRAINS = {
     none: { n: 'None' },
-    paper: { n: 'Sketch paper', make: () => sheet(11, .9, 1) },
-    rough: { n: 'Rough paper', make: () => sheet(21, 1.8, 2) },
-    laid: { n: 'Laid paper', make: () => sheet(31, .7, 3, (x, y) => 1.5 * Math.cos(y / 8 * TAU) + (x % 128 < 3 ? -1.6 : 0)) },
-    canvas: { n: 'Canvas', make: () => sheet(41, .3, 2, weave) },
+    paper: { n: 'Sketch paper', make: () => sheet(11, .5, [[1, 1], [2, .55], [4, .3], [9, .22], [26, .22]]) },
+    rough: { n: 'Rough paper', make: () => sheet(21, .4, [[1, .8], [2, .7], [4, .5], [8, .34], [18, .28], [36, .24]]) },
+    laid: { n: 'Laid paper', make: () => sheet(31, .5, [[1, .6], [2, .5], [5, .4], [16, .3]], (x, y) => 1.5 * Math.cos(y / 8 * TAU) + (x % 128 < 3 ? -1.6 : 0)) },
+    canvas: { n: 'Canvas', make: () => sheet(41, .4, [[1, .4], [3, .3], [16, .25]], weave) },
     fine: { n: 'Fine', f: () => (x, y) => hash(41, x, y, 1) },
     clouds: { n: 'Clouds', f: () => octaves(4, 6, 51) },
     streaks: { n: 'Streaks', f: () => { const a = lattice(128, 61), b = lattice(256, 62); return (x, y) => a(x * .02, y) + .6 * b(x * .04, y) + .15 * hash(63, x, y, 1); } },
@@ -1350,7 +1350,7 @@ function wrapBlur(a, n, r, times) {
 }
 const unit = a => { let m = 0, q = 0; for (const v of a) m += v; m /= a.length; for (const v of a) q += (v - m) ** 2; q = Math.sqrt(q / a.length) || 1; for (let i = 0; i < a.length; i++) a[i] = (a[i] - m) / q; return a; };
 const dice = seed => { let s = seed; return () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
-function sheet(seed, felt, bump, extra) {
+function sheet(seed, fiber, sizes, extra) {
     const n = SHEET, M = n - 1, a = new Float32Array(n * n), rnd = dice(seed);
     // Fibers lie where the pulp was thick, in bundles, long and gently bent
     const flock = new Float32Array(n * n); for (let i = 0; i < flock.length; i++) flock[i] = rnd(); wrapBlur(flock, n, 22, 3); unit(flock);
@@ -1359,8 +1359,10 @@ function sheet(seed, felt, bump, extra) {
         let an = rnd() * TAU, bend = (rnd() - .5) * .05; const len = 40 + rnd() * 130, h = .4 + rnd() * rnd() * 2;
         for (let i = 0; i < len; i++) { const ix = Math.floor(x), iy = Math.floor(y), u = x - ix, v = y - iy, p = (iy & M) * n, q = (iy + 1 & M) * n, X = ix & M, Y = ix + 1 & M, k = h * Math.min(1, i / 8, (len - i) / 8); a[p + X] += k * (1 - u) * (1 - v); a[p + Y] += k * u * (1 - v); a[q + X] += k * (1 - u) * v; a[q + Y] += k * u * v; x += Math.cos(an); y += Math.sin(an); an += bend; bend += (rnd() - .5) * .015; }
     }
-    wrapBlur(a, n, 1, 2); const low = wrapBlur(a.slice(), n, 12, 2); for (let i = 0; i < a.length; i++) a[i] -= low[i]; unit(a);
-    if (felt) { const b = new Float32Array(n * n); for (let i = 0; i < b.length; i++) b[i] = rnd(); wrapBlur(b, n, bump, 3); const c = wrapBlur(b.slice(), n, bump * 2, 2); for (let i = 0; i < b.length; i++) b[i] -= c[i]; unit(b); for (let i = 0; i < a.length; i++) a[i] += felt * b[i]; }
+    wrapBlur(a, n, 1, 1); unit(a); for (let i = 0; i < a.length; i++) a[i] *= fiber;
+    // Paper is rough at every size at once, from single fibers to cloudy patches of thicker pulp. Any one size alone
+    // would show as a pattern
+    for (const [r, m] of sizes) { const b = new Float32Array(n * n); for (let i = 0; i < b.length; i++) b[i] = rnd(); wrapBlur(b, n, r, 3); unit(b); for (let i = 0; i < a.length; i++) a[i] += m * b[i]; }
     if (extra) for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) a[y * n + x] += extra(x, y);
     // The press flattens what stands highest and leaves the hollows deep
     unit(a); for (let i = 0; i < a.length; i++) a[i] = a[i] > 0 ? 1.5 * (1 - Math.exp(-a[i] / 1.5)) : a[i];
@@ -1400,7 +1402,9 @@ function part(p = {}, d = {}) {
     return r;
 }
 const ALT = (lo, hi) => D('index', lo, hi, {  });
-const B = (name, group, p, d, more = [], controls = [], color) => ({ name, group, parts: [part(p, d), ...more.map(m => part(m[0], m[1]))], controls, color: color || '#23262d' });
+// Pens and pencils have no color of their own: they draw in the one that's picked
+const INK = '#23262d';
+const B = (name, group, p, d, more = [], controls = [], color) => ({ name, group, parts: [part(p, d), ...more.map(m => part(m[0], m[1]))], controls, color: color || INK });
 const BRUSHES = [
     B('Ink pen', 'Lines', { size: 9, steady: 0.25 }, { size: [lightP(.08)] }),
     B('G-pen', 'Lines', { size: 16, steady: 0.38 }, { size: [D('pressure', .03, 1, { pts: [[0, 0], [.5, .4], [1, 1]] })] }),
@@ -1417,7 +1421,6 @@ const BRUSHES = [
     B('Hard pencil', 'Dry', { paint: 'dry', size: 3.2, soft: .8, grade: .15, lay: 7, grain: 'paper', gscale: .5, steady: 0.12 }, { strength: [D('pressure', 0, 1)] }),
     B('Soft pencil', 'Dry', { paint: 'dry', size: 9, soft: .9, grade: .9, lay: 6, grain: 'paper', gscale: .5, steady: 0.1 }, { strength: [D('pressure', 0, 1)] }),
     B('Pencil side', 'Dry', { paint: 'dry', size: 44, soft: .8, round: .45, angle: -40, grade: .65, grain: 'paper', gscale: .5, steady: 0.06 }, { strength: [D('pressure', 0, 1)] }),
-    B('Colored pencil', 'Dry', { paint: 'dry', size: 7, soft: .8, grade: .72, lay: 6, grain: 'paper', gscale: .5, steady: 0.1 }, { strength: [D('pressure', 0, 1)], hue: [D('drift', -4, 4, { span: 8 })] }, [], [], '#2f6db5'),
     B('Sketch and shade', 'Dry', { paint: 'dry', size: 28, soft: .9, grade: .72, lay: 2, grain: 'paper', gscale: .5, steady: 0.1 }, { size: [D('pressure', 1, .1, { ratio: true, pts: [[0, 0], [.4, .6], [1, 1]] })], strength: [D('pressure', 0, .27, { pts: [[0, 0], [.2, .33], [1, 1]] })] }),
     B('Charcoal', 'Dry', { paint: 'dry', size: 15, soft: .7, grade: 1, lay: 5, grain: 'rough', gscale: .5, steady: 0.06 }, { strength: [D('pressure', 0, 1)] }),
     B('Vine charcoal', 'Dry', { paint: 'dry', size: 58, soft: .8, round: .55, angle: -35, grade: .6, grain: 'rough', gscale: .5, steady: 0.06 }, { strength: [D('pressure', 0, .85)] }),
@@ -1439,9 +1442,9 @@ const BRUSHES = [
     B('Broken color', 'Paint', { size: 34, follow: 'random', tip: 'chalk', order: 'random', gap: .3, scatter: .25, steady: 0.06 }, { hue: [D('random', -28, 28)], light: [D('random', -.14, .14)], size: [D('pressure', .5, 1)] }, [], [], '#5f9e4a'),
 
     B('Smooth shade', 'Shade', { size: 120, soft: 1, build: true, strength: .3, opacity: .85, melt: .8, steady: 0.12 }, { strength: [D('pressure', 0, 1)] }, [], [], '#5f5a86'),
-    B('Form', 'Shade', { size: 96, soft: .95, round: .6, angle: -35, load: .3, carry: .8, steady: 0.1 }, { load: [D('pressure', 0, 1, { pts: [[0, 0], [.25, .02], [.6, .35], [1, 1]] })], strength: [D('pressure', .35, 1, { pts: [[0, 0], [.4, .6], [1, 1]] })] }, [], [], '#5f5a86'),
-    B('Turn', 'Shade', { size: 90, tip: 'turn', follow: 'stroke', offset: .5, load: .42, carry: .7, steady: 0.25 }, { load: [D('pressure', 0, 1, { pts: [[0, 0], [.2, .03], [.6, .45], [1, 1]] })], strength: [D('pressure', .3, 1)], size: [D('pressure', .7, 1)] }, [], [], '#5f5a86'),
-    B('Edge shade', 'Shade', { size: 80, tip: 'fade', draw: 'bent', blend: 'multiply', opacity: .6, melt: .5, offset: .5, steady: 0.3 }, { strength: [D('pressure', .1, 1)], size: [D('pressure', .4, 1)] }, [], [], '#6d6a94'),
+    B('Form', 'Shade', { size: 104, soft: .95, round: .42, follow: 'stroke', load: .3, carry: .7, steady: 0.12 }, { round: [D('pressure', 1.8, 1, { pts: [[0, 0], [.6, .8], [1, 1]] })], load: [D('pressure', 0, 1, { pts: [[0, 0], [.25, .02], [.6, .35], [1, 1]] })], strength: [D('pressure', .35, 1, { pts: [[0, 0], [.4, .6], [1, 1]] })] }, [], [], '#5f5a86'),
+    B('Turn', 'Shade', { size: 90, tip: 'turn', follow: 'stroke', offset: .5, load: .42, carry: .7, steady: 0.25 }, { load: [D('pressure', 0, 1, { pts: [[0, 0], [.2, .03], [.6, .45], [1, 1]] })], strength: [D('pressure', .3, 1)], size: [D('pressure', .7, 1)], offset: [D('drift', -.045, .045, { span: .7 })] }, [], [], '#5f5a86'),
+    B('Edge shade', 'Shade', { size: 80, tip: 'fade', draw: 'bent', blend: 'multiply', opacity: .6, melt: .5, offset: .5, steady: 0.3 }, { strength: [D('pressure', .1, 1)], size: [D('pressure', .4, 1)], offset: [D('drift', -.03, .03, { span: .7 })] }, [], [], '#6d6a94'),
 
     B('Smudge', 'Change', { size: 44, soft: .5, load: 0, carry: 4, steady: 0.04 }, { strength: [early(.2)] }),
     B('Blur', 'Change', { size: 70, soft: .6, paint: 'blur', blurr: .3, build: true, strength: .6, steady: 0.04 }, { strength: [lightP(.1)] }),
@@ -1505,13 +1508,15 @@ const SAVE = 'brush-lab-5';
 // Brushes used to be saved by their place in the list
 const OLD = 'Ink pen|G-pen|Fineliner|Slow curve|Calligraphy|Copperplate|Sumi|Marker|Highlighter|Pixel|Pencil|Shading pencil|Charcoal|Chalk|Crayon|Dry brush|Opaque|Airbrush|Gouache|Oil|Watercolor|Wet wash|Broken color|Two-tone|Eraser|Soft eraser|Smudge|Bristle smudge|Blur|Push|Clone|Shade|Light|Recolor|Lasso fill|Lasso erase|Lasso soft|Halftone|Hatching|Crosshatch|Chain|Rings|Far chain|Rope|Braid|Zipper|Barbed wire|Fence|Railway|Lace|Ribbon|Pearls|Stitches|Arrow|Dashed|Letters|Leaves|Vine|Foliage|Grass|Petals|Clouds|Fur|Feathers|Scales|Snow|Splatter|Web|Lightning|Neon|Rainbow|Bubbles|Stars|Footprints|Coil|Glitch|Smoke'.split('|');
 
+// The page's own brush this one came from. One the page no longer has goes, even if it was changed
+const original = b => b.id[0] == 'b' && BRUSHES.find(x => 'b' + x.name == b.id);
 const fresh = () => clone(BRUSHES).map(b => ({ ...b, id: 'b' + b.name }));
 let brushes = fresh(), cur = 0, partI = 0, open = null, color = '#23262d', color2 = '#f0a33a', clear = false, redo = false, showPts = false, mouseP = true;
 try { let s = JSON.parse(localStorage.getItem(SAVE));
     const kept = s; s ||= JSON.parse(localStorage.getItem('brush-lab-4'));
     if (!s) { s = JSON.parse(localStorage.getItem('brush-lab-3')); if (s) { for (const b of s.changed || []) if (/^b\d+$/.test(b.id)) b.id = 'b' + OLD[+b.id.slice(1)]; s.changed = (s.changed || []).filter(b => !/^b(Eraser|Soft eraser|Lasso erase)$/.test(b.id)); s.cur = ''; } }
     // Brushes changed before the page's own were tuned again would hide the new ones
-    if (s) s.changed = (s.changed || []).filter(b => kept ? !b.id.startsWith('cb') : b.id[0] != 'b');
+    if (s) s.changed = (s.changed || []).filter(b => kept ? !b.id.startsWith('cb') && !(b.id[0] == 'b' && !original(b)) : b.id[0] != 'b');
     for (const b of s?.changed || []) { fill(b); const i = brushes.findIndex(x => x.id == b.id); if (i >= 0) brushes[i] = b; else { const j = brushes.findLastIndex(x => x.group == b.group); brushes.splice(j < 0 ? brushes.length : j + 1, 0, b); } }
     cur = Math.max(0, brushes.findIndex(b => b.id == s?.cur));
 } catch (e) { }
@@ -1527,7 +1532,6 @@ function renew(p) {
     delete p.wet; delete p.flow; for (const k in p.drives) if (!(k in PARAMS)) delete p.drives[k]; return p;
 }
 // Only what was changed is kept, so untouched brushes follow the page as it improves
-const original = b => b.id[0] == 'b' && BRUSHES.find(x => 'b' + x.name == b.id);
 function isChanged(b) { const o = original(b), k = x => JSON.stringify([x.name, x.color, slim(x)]); return !o || k(b) != k(o); }
 let saveT; function save() { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(SAVE, JSON.stringify({ changed: brushes.filter(isChanged), cur: brush().id })); } catch (e) { } }, 400); }
 const brush = () => brushes[cur], P = () => brush().parts[partI] || brush().parts[partI = 0];
@@ -1718,7 +1722,7 @@ function list() {
     const L = $('#list'); L.replaceChildren(); const groups = []; brushes.forEach((b, i) => { let g = groups.find(g => g.n == b.group); if (!g) groups.push(g = { n: b.group, l: [] }); g.l.push([b, i]); });
     for (const g of groups) { const s = el('section'); s.append(el('h2', '', g.n)); const r = el('div', 'tiles'); for (const [b, i] of g.l) { const t = btn('', 'tile' + (i == cur ? ' on' : ''), () => choose(i)); t.dataset.i = i; const box = el('span', 'pv'); t.append(box, el('span', 'nm', b.name)); r.append(t); later(() => box.replaceChildren(preview(b, 220, 84, 2))); } s.append(r); L.append(s); }
 }
-function choose(i) { touch = null; cur = i; partI = 0; open = null; shown.clear(); more.clear(); document.querySelectorAll('.tile').forEach(t => t.classList.toggle('on', +t.dataset.i == i)); if (brush().color) setColor(brush().color, true); trace = null; panel(); test(); drawOver(); save(); cursor(); }
+function choose(i) { touch = null; cur = i; partI = 0; open = null; shown.clear(); more.clear(); document.querySelectorAll('.tile').forEach(t => t.classList.toggle('on', +t.dataset.i == i)); if (brush().color != INK) setColor(brush().color, true); trace = null; panel(); test(); drawOver(); save(); cursor(); }
 
 // ── Changing a brush
 let dirty = false;
@@ -1956,7 +1960,7 @@ function marks() {
 // ── Top bar
 function setClear(on) { clear = on; $('#clearc').classList.toggle('on', on); $('#clearc').setAttribute('aria-pressed', on); $('#c1').parentElement.classList.toggle('on', !on); cursor(); }
 $('#clearc').onclick = () => setClear(!clear); $('#c1').parentElement.onpointerdown = () => setClear(false);
-function setColor(c, quiet) { if (!quiet) setClear(false); color = c; $('#c1').value = c; $('#c1').parentElement.style.background = c; if (!quiet) { brush().color = c; save(); } }
+function setColor(c, quiet) { if (!quiet) setClear(false); color = c; $('#c1').value = c; $('#c1').parentElement.style.background = c; }
 $('#pc').oninput = e => setTint(e.target.value);
 $('#c1').oninput = e => setColor(e.target.value); $('#c2').oninput = e => { color2 = e.target.value; e.target.parentElement.style.background = color2; test(); };
 $('#swap').onclick = () => { setClear(false); const a = color; setColor(color2); color2 = a; $('#c2').value = a; $('#c2').parentElement.style.background = a; };
@@ -1966,7 +1970,7 @@ $('#pts').onclick = () => { showPts = !showPts; $('#pts').classList.toggle('on',
 $('#hide').onclick = () => document.body.classList.toggle('bare');
 $('#name').onchange = e => { brush().name = e.target.value || brush().name; const t = document.querySelector(`.tile[data-i="${cur}"] .nm`); if (t) t.textContent = brush().name; save(); };
 $('#dup').onclick = () => { const b = clone(brush()); b.id = 'u' + Date.now(); b.name += ' 2'; brushes.splice(cur + 1, 0, b); cur++; list(); choose(cur); };
-$('#reset').onclick = () => { const o = original(brush()); if (!o) return; brushes[cur] = { ...clone(o), id: brush().id }; if (brush().color) setColor(brush().color, true); open = null; shown.clear(); changed(true); };
+$('#reset').onclick = () => { const o = original(brush()); if (!o) return; brushes[cur] = { ...clone(o), id: brush().id }; if (brush().color != INK) setColor(brush().color, true); open = null; shown.clear(); changed(true); };
 $('#code').onclick = () => { const d = $('#dlg'); $('#json').value = JSON.stringify(slim(brush()), null, 1); d.showModal(); };
 $('#copyj').onclick = async () => { const t = $('#json'); try { await navigator.clipboard.writeText(t.value); } catch (e) { t.select(); document.execCommand('copy'); } };
 $('#usej').onclick = () => { try { const b = fill(JSON.parse($('#json').value)); b.id = brush().id; b.group ||= brush().group; brushes[cur] = b; $('#dlg').close(); open = null; partI = 0; changed(true); $('#json').classList.remove('bad'); } catch (e) { $('#json').classList.add('bad'); } };
