@@ -1038,12 +1038,11 @@ void KisStudioFind::rebuildIndex()
     }
 
     // the shape tool's shapes, each drawing at once
-    const QColor ink = mainWindow->palette().color(QPalette::ButtonText);
     Q_FOREACH (const KisSuperellipse::Preset &preset, KisSuperellipse::presets()) {
         const KisSuperellipse::Look look = preset.look;
         d->entries.append({KisSuperellipse::keyOf(look), Kind::Tool, preset.name, i18nc("find detail: a shape the shape tool draws", "Shape"),
                            QString(), QString(), QIcon(), [look]() { KisSuperellipse::draw(look); }});
-        d->entries.last().makeIcon = [look, ink]() { return KisSuperellipse::iconOf(look, ink); };
+        d->entries.last().makeIcon = [look]() { return KisSuperellipse::iconOf(look); };
     }
 
     // each command's menu path, shown as its detail
@@ -1852,7 +1851,7 @@ bool KisStudioFind::item(const QString &wanted, Item *item)
         // a shape of the user's own, pinned somewhere
         KisSuperellipse::Look look;
         if (!KisSuperellipse::lookOf(key, &look)) return false;
-        if (item) *item = {key, KisSuperellipse::nameOf(look), KisSuperellipse::iconOf(look, d->mainWindow->palette().color(QPalette::ButtonText)), nullptr, {}};
+        if (item) *item = {key, KisSuperellipse::nameOf(look), KisSuperellipse::iconOf(look), nullptr, {}};
         return true;
     }
     if (item) {

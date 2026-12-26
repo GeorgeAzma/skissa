@@ -52,7 +52,7 @@ His words: "I think brush and drawing is bugged after latest changes/release? dr
 - [x] The History panel's rows (his capture: a picture and "Select color", the current row lit as two boxes): "this is pretty ugly, redesign make it nice make it feel fluid and good." Built Dec 26 (`small-systems.md`), tried by simulated input. The owner to say how it feels.
 - [ ] "it is a little hard to differentiate panels and their boundaries, but not sure if that is something that should be fixed and if we should redesign UI a little." Pictures of three ways sent Dec 27. Edges are lost only where the glass is like the picture behind it, and between stacked panels. Suggested: a soft shadow only where they are alike, and a quiet ground under each stacked panel; built with the depth rule below.
 
-- [ ] Bug (ui-finish): "when UI group does not have a background, it still has one when we are using glass backgrounds."
+- [x] Bug: "when UI group does not have a background, it still has one when we are using glass backgrounds." Gone with the groups' box (`c37691d26b`): turned off, it left its glass registered; groups are only tiles now and register none.
 - [ ] A question, with the panel edges (history-look): "do you think we need some kind of secondary color for UI? color where it is like darker for the inner UI so that stuff feels more elegant and a little inset and with a bit more depth and nice look, because just glass can look a bit flat, or just solid colors, at least it is simple and not overloaded though."
 
 ## The top bar, and everything as widget groups (owner, Dec 26, evening)
@@ -69,7 +69,7 @@ In this order, each committed and working on its own (`groups-plan.md` is the de
 
 ## Broken-looking surfaces, the UI tour, old scripts (owner, Dec 26, evening)
 
-- [ ] (ui-finish) "some UI can be quite bad and bugged", with a capture of the shape tool's card: its shape pictures are near black on a dark panel, so only the hovered and picked ones can be made out.
+- [x] "some UI can be quite bad and bugged", with a capture of the shape tool's card: its shape pictures are near black on a dark panel, so only the hovered and picked ones can be made out. The pictures took their ink once, before the theme was set; they are drawn in the theme's ink of the moment now. Handles on the shape instead of sliders: a question still with the owner.
 - [ ] (ui-finish) "we still have leftover ugly UI, there should be none", with a capture of the fill tool's card: Krita's own form (Reference, Fill extent, Adjustments, spin boxes, lines between, empty room above and below). Every Krita form still shown in the Studio is to be found and replaced, not only this one.
 - [ ] (history-look) "make sure nothing and no UI anywhere feels flat and they should all feel elegant and minimal", with a capture of Settings, Appearance (Night theme, glass). This settles the inset color question: depth is wanted everywhere, from one shared rule.
 - [ ] (history-look) Settings redesigned: "intuition of this settings page is bad, feels riddled with text in random places, not visually consistent enough and just annoying to look at, I want elegant fluid intuitive feel with minimal settings, especially minimal text, mostly visuals."

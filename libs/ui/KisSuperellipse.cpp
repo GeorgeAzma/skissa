@@ -9,7 +9,10 @@
 #include <algorithm>
 #include <cmath>
 
+#include <QGuiApplication>
+#include <QIconEngine>
 #include <QPainter>
+#include <QPalette>
 #include <QPixmap>
 #include <QTimer>
 #include <QTransform>
@@ -21,6 +24,51 @@
 
 #include "KisSettingsRegistry.h"
 #include "KisStudioTools.h"
+
+namespace
+{
+/// A shape in outline, in the text color at the time it is drawn: right in any theme, and after a switch to another
+class ShapeIcon : public QIconEngine
+{
+public:
+    ShapeIcon(const KisSuperellipse::Look &look, int size)
+        : m_look(look)
+        , m_size(size)
+    {
+    }
+
+    void paint(QPainter *painter, const QRect &rect, QIcon::Mode mode, QIcon::State) override
+    {
+        const QColor ink = QGuiApplication::palette().color(mode == QIcon::Disabled ? QPalette::Disabled : QPalette::Active, QPalette::ButtonText);
+        const qreal side = qMin(rect.width(), rect.height());
+        const qreal margin = side / 6;
+        QRectF box(0, 0, side, side);
+        box.moveCenter(QRectF(rect).center());
+        painter->save();
+        painter->setRenderHint(QPainter::Antialiasing, true);
+        painter->setBrush(Qt::NoBrush);
+        painter->setPen(QPen(ink, 1.75 * side / m_size, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        painter->drawPath(KisSuperellipse::pathOf(box.adjusted(margin, margin, -margin, -margin), m_look));
+        painter->restore();
+    }
+
+    QPixmap pixmap(const QSize &size, QIcon::Mode mode, QIcon::State state) override
+    {
+        QPixmap pixmap(size);
+        pixmap.fill(Qt::transparent);
+        QPainter painter(&pixmap);
+        paint(&painter, QRect(QPoint(), size), mode, state);
+        return pixmap;
+    }
+
+    QIconEngine *clone() const override { return new ShapeIcon(m_look, m_size); }
+
+private:
+    KisSuperellipse::Look m_look;
+    /// The side it is shown at, where its line has the icons' width
+    int m_size;
+};
+} // namespace
 
 namespace KisSuperellipse
 {
@@ -246,22 +294,9 @@ QString nameOf(const Look &wanted)
     return i18nc("a shape of the user's own, by its number of sides", "%1-sided shape", look.sides);
 }
 
-QIcon iconOf(const Look &look, const QColor &ink, int size)
+QIcon iconOf(const Look &look, int size)
 {
-    QIcon icon;
-    const qreal margin = size / 6.0;
-    for (qreal ratio : {1.0, 1.5, 2.0}) {
-        QPixmap pixmap(QSize(size, size) * ratio);
-        pixmap.setDevicePixelRatio(ratio);
-        pixmap.fill(Qt::transparent);
-        QPainter painter(&pixmap);
-        painter.setRenderHint(QPainter::Antialiasing, true);
-        painter.setPen(QPen(ink, 1.75, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
-        painter.drawPath(pathOf(QRectF(margin, margin, size - 2 * margin, size - 2 * margin), look));
-        painter.end();
-        icon.addPixmap(pixmap);
-    }
-    return icon;
+    return QIcon(new ShapeIcon(look, size));
 }
 
 QStringList settingIds()

@@ -130,17 +130,16 @@ QList<QPointer<QWidget>> KisToolSuperellipse::createOptionWidgets()
     layout->setContentsMargins(KisModernStyle::space2, KisModernStyle::space2, KisModernStyle::space2, KisModernStyle::space2);
     layout->setSpacing(KisModernStyle::space1);
 
-    // the presets, two rows of six
+    // the presets, two rows of six, and beside them the shape as set
     auto *grid = new QGridLayout();
     grid->setSpacing(KisModernStyle::space1);
-    const QColor ink = panel->palette().color(QPalette::ButtonText);
     m_presetButtons.clear();
     const QVector<KisSuperellipse::Preset> presets = KisSuperellipse::presets();
     for (int i = 0; i < presets.size(); i++) {
         const KisSuperellipse::Look look = presets[i].look;
         auto *button = new ShapeButton(panel);
         button->key = [look]() { return KisSuperellipse::keyOf(look); };
-        button->setIcon(KisSuperellipse::iconOf(look, ink));
+        button->setIcon(KisSuperellipse::iconOf(look));
         button->setIconSize(QSize(24, 24));
         button->setToolTip(presets[i].name);
         button->setCheckable(true);
@@ -150,24 +149,18 @@ QList<QPointer<QWidget>> KisToolSuperellipse::createOptionWidgets()
         grid->addWidget(button, i / KisSuperellipse::presetsPerRow, i % KisSuperellipse::presetsPerRow);
         m_presetButtons << button;
     }
-    grid->setColumnStretch(KisSuperellipse::presetsPerRow, 1);
-    layout->addLayout(grid);
-
-    // the shape as set, beside its values: dragged onto the rail or the top bar, it stays there with them
-    auto *shaped = new QHBoxLayout();
-    shaped->setSpacing(KisModernStyle::space2);
+    // dragged onto the rail or the top bar, it stays there with its values
     auto *preview = new ShapeButton(panel);
     preview->key = [this]() { return KisSuperellipse::keyOf(m_look); };
     preview->setIconSize(QSize(48, 48));
     preview->setAutoRaise(true);
     preview->setFocusPolicy(Qt::NoFocus);
     preview->setToolTip(i18nc("@info:tooltip the shape tool's shape as set", "Drag to the tools"));
-    shaped->addWidget(preview, 0, Qt::AlignTop);
+    preview->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+    grid->addWidget(preview, 0, KisSuperellipse::presetsPerRow, 2, 1);
+    grid->setColumnStretch(KisSuperellipse::presetsPerRow, 1);
+    layout->addLayout(grid);
     m_preview = preview;
-    auto *rows = new QVBoxLayout();
-    rows->setSpacing(KisModernStyle::space1);
-    shaped->addLayout(rows, 1);
-    layout->addLayout(shaped);
 
     auto add = [&](const QString &name, KisStudioValueRow::Range range, qreal reset, std::function<void(KisSuperellipse::Look &, qreal)> write) {
         auto *row = new KisStudioValueRow(name, panel);
@@ -179,7 +172,7 @@ QList<QPointer<QWidget>> KisToolSuperellipse::createOptionWidgets()
             write(look, value);
             setLook(look);
         });
-        rows->addWidget(row);
+        layout->addWidget(row);
         return row;
     };
     KisStudioValueRow::Range count;
@@ -208,14 +201,15 @@ QList<QPointer<QWidget>> KisToolSuperellipse::createOptionWidgets()
     m_curve = add(i18nc("shape tool: the corners' curve", "Curve"), exponent, 2, [](KisSuperellipse::Look &look, qreal v) { look.curve = v; });
     m_curve->setToolTip(i18nc("@info:tooltip the shape tool's corner exponent", "2 is round"));
 
-    // corners as round on a long box as on a square, or the whole shape stretched with its box (an ellipse)
+    // the whole shape stretched with its box (an ellipse), or corners as round on a long box as on a square
     m_stretch = new KisStudioChips(panel);
-    connect(m_stretch, &KisStudioChips::clicked, this, [this](int index) {
+    m_stretch->setSwitches(true);
+    connect(m_stretch, &KisStudioChips::clicked, this, [this]() {
         KisSuperellipse::Look look = m_look;
-        look.stretched = index == 1;
+        look.stretched = !look.stretched;
         setLook(look);
     });
-    rows->addWidget(m_stretch);
+    layout->addWidget(m_stretch);
 
     showLook();
     // in the Studio, Krita's fill and outline are the top bar's: kept, out of sight, for it to mirror
@@ -254,14 +248,12 @@ void KisToolSuperellipse::showLook()
     if (m_roundness) m_roundness->setValue(m_look.roundness * 100);
     if (m_curve) m_curve->setValue(m_look.curve);
     if (m_stretch) {
-        KisStudioChips::Chip round, stretch;
-        round.text = i18nc("shape tool: corners stay round however long the box", "Round corners");
-        round.on = !m_look.stretched;
+        KisStudioChips::Chip stretch;
         stretch.text = i18nc("shape tool: the whole shape stretches with its box", "Stretch");
         stretch.on = m_look.stretched;
-        m_stretch->setChips({round, stretch});
+        m_stretch->setChips({stretch});
     }
-    if (m_preview) m_preview->setIcon(KisSuperellipse::iconOf(m_look, m_preview->palette().color(QPalette::ButtonText), m_preview->iconSize().width()));
+    if (m_preview) m_preview->setIcon(KisSuperellipse::iconOf(m_look, m_preview->iconSize().width()));
     const QVector<KisSuperellipse::Preset> presets = KisSuperellipse::presets();
     for (int i = 0; i < m_presetButtons.size() && i < presets.size(); i++) {
         if (m_presetButtons[i]) m_presetButtons[i]->setChecked(presets[i].look == m_look);

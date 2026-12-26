@@ -74,8 +74,8 @@ KRITAUI_EXPORT QString keyOf(const Look &look);
 KRITAUI_EXPORT bool lookOf(const QString &key, Look *look);
 /// Its preset's name, or "Shape" and its sides
 KRITAUI_EXPORT QString nameOf(const Look &look);
-/// The look drawn in \p ink, \p size px square, its line as thick at any size
-KRITAUI_EXPORT QIcon iconOf(const Look &look, const QColor &ink, int size = 24);
+/// The look in the text color of the theme at hand, for showing \p size px square, its line as thick at any size
+KRITAUI_EXPORT QIcon iconOf(const Look &look, int size = 24);
 
 /// The settings registry's ids of the look's parts, in the order of Look's members
 KRITAUI_EXPORT QStringList settingIds();
