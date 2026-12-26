@@ -195,14 +195,6 @@ struct KisStudioLayout::Private
         return QRect(dock->mapTo(mainWindow, QPoint()), dock->size());
     }
 
-    PanelDrop panelDropAt(const QPoint &globalPos, const QString &moving) const
-    {
-        PanelDrop drop;
-        QWidget *canvasArea = mainWindow->centralWidget();
-        // the timeline has one place, along the bottom
-        if (!canvasArea || (timeline && timeline->objectName() == moving)) return drop;
-        const QPoint pos = mainWindow->mapFromGlobal(globalPos);
-        const QRect canvas = canvasArea->geometry();
     /// The width \p id has where it is pinned, or a new group's
     int widthOf(const QString &id) const
     {
@@ -211,6 +203,14 @@ struct KisStudioLayout::Private
         return own ? own->laneWidths().value(laneOf(id), fallback) : fallback;
     }
 
+    PanelDrop panelDropAt(const QPoint &globalPos, const QString &moving) const
+    {
+        PanelDrop drop;
+        QWidget *canvasArea = mainWindow->centralWidget();
+        // the timeline has one place, along the bottom
+        if (!canvasArea || (timeline && timeline->objectName() == moving)) return drop;
+        const QPoint pos = mainWindow->mapFromGlobal(globalPos);
+        const QRect canvas = canvasArea->geometry();
         // onto a panel with tabs of its own (the references): among them, as a tab
         Q_FOREACH (QDockWidget *dock, mainWindow->findChildren<QDockWidget *>()) {
             if (dock->objectName() == moving || !dock->isVisible()) continue;
