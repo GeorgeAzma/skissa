@@ -166,14 +166,6 @@ void KisSmoothingOptions::setPressureStrength(qreal value)
     m_d->writeCompressor.start();
 }
 
-qreal KisSmoothingOptions::pressureFollow(qreal strength, qreal ms)
-{
-    // evened over up to about a tenth of a second, the time a hand's pressure wavers in
-    const qreal reach = 100 * strength;
-    if (reach <= 0) return 1;
-    return 1 - std::exp(-qMax<qreal>(0, ms) / reach);
-}
-
 bool KisSmoothingOptions::useScalableDistance() const
 {
     return m_d->smoothingType != STABILIZER ? m_d->useScalableDistance : true;

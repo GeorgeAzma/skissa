@@ -65,12 +65,6 @@ const qreal SPACING_UPDATE_INTERVAL = 50.0;
 // used when airbrushing.
 const qreal TIMING_UPDATE_INTERVAL = 50.0;
 
-namespace
-{
-/// Below this a pen's reading is the touch or the lift, not pressure put on it
-constexpr qreal realPressure = 0.02;
-}
-
 struct KisToolFreehandHelper::Private
 {
     /// What a stroke painted, piece by piece, to paint it again
@@ -151,11 +145,8 @@ struct KisToolFreehandHelper::Private
     /// The longest recent time between the pen's reports, ms, fading slowly: a device that pauses between bursts of
     /// reports (a mouse, a busy driver) keeps a longer wait than its usual spacing
     qreal reportSpacing {-1};
-    /// The pen's pressure evened out over time (see KisSmoothingOptions::pressureStrength), and when it was
-    qreal evenPressure {1};
-    qreal evenPressureTime {0};
-    /// Whether the pen has reported a real pressure yet: the touch and the lift read near zero
-    bool pressureSeen {false};
+    /// The pen's pressure without its waver (see KisSmoothingOptions::pressureStrength)
+    QScopedPointer<KisSteadyPressure> pressure;
 
     QVector<KisFreehandStrokeInfo*> strokeInfos;
     KisResourcesSnapshotSP resources;
@@ -181,6 +172,12 @@ struct KisToolFreehandHelper::Private
     QPointF steadyDirection;
     /// Paints what waits once the pen rests
     QTimer steadyTimer;
+    /// The pen hasn't left the place it touched yet, and what it felt strongest there
+    bool tapping {false};
+    KisPaintInformation strongest;
+    /// The strongest pressure painted there
+    qreal tapPainted {0.0};
+
     /// The pen's path on screen, for the Studio to show how it is steadied
     QVector<KisPenSample> penPath;
 
@@ -421,9 +418,12 @@ void KisToolFreehandHelper::initPaintImpl(qreal startAngle,
     m_d->hasPaintAtLeastOnce = false;
 
     m_d->previousPaintInformation = pi;
-    m_d->evenPressure = pi.pressure();
-    m_d->evenPressureTime = pi.currentTime();
-    m_d->pressureSeen = pi.pressure() > realPressure;
+    m_d->pressure.reset(new KisSteadyPressure(m_d->smoothingOptions->pressureStrength()));
+    m_d->pressure->add(pi.pressure(), pi.currentTime());
+    // a pixel brush draws whole pixels, each once
+    m_d->tapping = m_d->smoothingOptions->smoothingType() != KisSmoothingOptions::PIXEL_PERFECT;
+    m_d->strongest = pi;
+    m_d->tapPainted = pi.pressure();
 
     m_d->resources = new KisResourcesSnapshot(image,
                                               currentNode,
@@ -658,27 +658,15 @@ void KisToolFreehandHelper::paint(KisPaintInformation &info)
     const qreal spacing = qMin(qreal(100), info.currentTime() - m_d->previousPaintInformation.currentTime());
     m_d->reportSpacing = qMax(spacing, 0.9 * m_d->reportSpacing);
 
-    // pressure evened out on its own, whatever smooths the line
-    if (m_d->smoothingOptions->pressureStrength() > 0) {
-        if (!m_d->pressureSeen) {
-            // it starts from the pen's first real reading, not from the touch's near zero: starts as thick as drawn
-            if (info.pressure() > realPressure) {
-                m_d->evenPressure = info.pressure();
-                m_d->pressureSeen = true;
-            }
-        } else if (info.pressure() > realPressure) {
-            const qreal follow = KisSmoothingOptions::pressureFollow(m_d->smoothingOptions->pressureStrength(), info.currentTime() - m_d->evenPressureTime);
-            m_d->evenPressure += (info.pressure() - m_d->evenPressure) * follow;
-        }
-        // the lift's readings near zero keep the last real pressure: ends as thick as drawn
-        if (m_d->pressureSeen) info.setPressure(m_d->evenPressure);
-    }
-    m_d->evenPressureTime = info.currentTime();
+    feelTap(info);
 
+    // pressure evened out on its own, whatever smooths the line; a steadied line asks for it as it is laid
+    m_d->pressure->add(info.pressure(), info.currentTime());
     if (m_d->steady) {
         addSteady(info);
         return;
     }
+    if (m_d->pressure->evens()) info.setPressure(m_d->pressure->at(info.currentTime()));
 
     /**
      * Smooth the coordinates out using the history and the
@@ -879,6 +867,39 @@ void KisToolFreehandHelper::paint(KisPaintInformation &info)
     }
 }
 
+void KisToolFreehandHelper::feelTap(const KisPaintInformation &info)
+{
+    if (!m_d->tapping) return;
+    // a hand's dot, on screen: a line this short has no second dab to show how hard it was pressed
+    constexpr qreal reach = 3.0;
+    if (QLineF(info.pos(), m_d->piecesStart.pos()).length() * m_d->resources->effectiveZoom() > reach) {
+        m_d->tapping = false;
+        return;
+    }
+    if (info.pressure() > m_d->strongest.pressure()) m_d->strongest = info;
+}
+
+void KisToolFreehandHelper::paintTap()
+{
+    if (!m_d->tapping) return;
+    const KisPaintOpPresetSP preset = m_d->resources->currentPaintOpPreset();
+    if (preset && preset->paintOp().id() == QLatin1String("mypaintbrush")) {
+        // MyPaint paints by the way gone, so a dot is a small rub on the spot
+        const qreal reach = 0.08 * preset->settings()->paintOpSize();
+        const QPointF center = m_d->strongest.pos();
+        for (int i = 0; i < 6; i++) {
+            KisPaintInformation rub = m_d->strongest;
+            rub.setPos(center + QPointF(i % 2 ? reach : -reach, 0));
+            rub.setCurrentTime(m_d->strongest.currentTime() + 10 * (i + 1));
+            paintAt(rub);
+        }
+        return;
+    }
+    if (m_d->strongest.pressure() < m_d->tapPainted + 0.02) return;
+    m_d->tapPainted = m_d->strongest.pressure();
+    paintAt(m_d->strongest);
+}
+
 void KisToolFreehandHelper::addSteady(const KisPaintInformation &info)
 {
     // the pen rested since its last reading; when painted live, the timer has done this
@@ -896,6 +917,8 @@ void KisToolFreehandHelper::addSteady(const KisPaintInformation &info)
         }
     } else if (info.pressure() > m_d->steadyWaiting.last().pressure()) {
         m_d->steadyWaiting.last().setPressure(info.pressure());
+        // evened out, its pressure is the one at that moment
+        m_d->steadyWaiting.last().setCurrentTime(info.currentTime());
     }
 
     if (m_d->airbrushingTimer.isActive()) {
@@ -906,10 +929,14 @@ void KisToolFreehandHelper::addSteady(const KisPaintInformation &info)
 void KisToolFreehandHelper::paintSteady(bool all)
 {
     const QVector<KisSteadyLine::Laid> laid = all ? m_d->steady->takeAll() : m_d->steady->takeReady();
+    if (!laid.isEmpty() && !m_d->hasPaintAtLeastOnce && m_d->pressure->evens()) {
+        m_d->previousPaintInformation.setPressure(m_d->pressure->at(m_d->previousPaintInformation.currentTime()));
+    }
     for (const KisSteadyLine::Laid &point : laid) {
         if (m_d->steadyWaiting.isEmpty()) break;
         KisPaintInformation info = m_d->steadyWaiting.dequeue();
         info.setPos(point.pos);
+        if (m_d->pressure->evens()) info.setPressure(m_d->pressure->at(info.currentTime()));
         const QPointF from = m_d->previousPaintInformation.pos();
         const QPointF chord = info.pos() - from;
         // each end leaves along the line's own direction there; one that points back is no help
@@ -939,6 +966,7 @@ void KisToolFreehandHelper::endPaint()
     } else if (m_d->smoothingOptions->smoothingType() != KisSmoothingOptions::NO_SMOOTHING) {
         finishStroke();
     }
+    paintTap();
     m_d->strokeTimeoutTimer.stop();
     // the last events reach the screen a moment later
     if (KisPenLatency::enabled()) QTimer::singleShot(300, []() { KisPenLatency::strokeEnded(); });
@@ -1200,6 +1228,7 @@ void KisToolFreehandHelper::replayFromInput()
             finishStroke();
         }
     }
+    paintTap();
     m_d->strokeTimeoutTimer.stop();
     m_d->steadyTimer.stop();
     m_d->steady.reset();

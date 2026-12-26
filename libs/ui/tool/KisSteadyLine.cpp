@@ -5,6 +5,7 @@
  */
 #include "KisSteadyLine.h"
 
+#include <algorithm>
 #include <cmath>
 
 namespace {
@@ -179,4 +180,80 @@ qreal KisSteadyLine::fit(int index, int from, int to, QPointF &pos, QPointF &slo
     slope = size > 0 ? b / size : QPointF();
     const qreal strays = std::sqrt(qMax(sum / (to - from + 1), most / 7) / allowed);
     return qBound<qreal>(0.0, (1.0 - strays) / 0.4, 1.0);
+}
+
+KisSteadyPressure::KisSteadyPressure(qreal strength)
+    : m_strength(qBound<qreal>(0.0, strength, 1.0))
+    , m_stray(between(0.03, 0.1, m_strength))
+    , m_reach(between(60.0, 200.0, m_strength))
+{
+}
+
+void KisSteadyPressure::add(qreal pressure, qreal time)
+{
+    // less is the pen touching or leaving, not pressing
+    constexpr qreal least = 0.02;
+    if (m_readings.isEmpty()) m_first = pressure;
+    if (pressure > least || !evens()) m_readings.append({pressure, time});
+}
+
+qreal KisSteadyPressure::at(qreal time) const
+{
+    if (m_readings.isEmpty()) return m_first;
+
+    const auto after = std::lower_bound(m_readings.constBegin(), m_readings.constEnd(), time,
+                                        [](const Reading &reading, qreal t) { return reading.time < t; });
+    int index = int(after - m_readings.constBegin());
+    if (index == m_readings.size() || (index > 0 && time - m_readings[index - 1].time < m_readings[index].time - time)) index--;
+    const qreal own = m_readings[index].pressure;
+    if (!evens()) return own;
+
+    const qreal center = m_readings[index].time;
+    int from = index;
+    int to = index;
+    while (from > 0 && center - m_readings[from - 1].time <= m_reach) from--;
+    while (to < m_readings.size() - 1 && m_readings[to + 1].time - center <= m_reach) to++;
+
+    // each stretch counts as far as it fits, the longest first (KisSteadyLine::lay())
+    qreal pressure = 0;
+    qreal left = 1.0;
+    for (qreal reach = m_reach; to - from >= 2;) {
+        const qreal scale = 1.05 * qMax<qreal>(1.0, qMax(center - m_readings[from].time, m_readings[to].time - center));
+        qreal s0 = 0, s1 = 0, s2 = 0, v0 = 0, v1 = 0;
+        for (int i = from; i <= to; i++) {
+            const qreal t = (m_readings[i].time - center) / scale;
+            const qreal fade = 1 - t * t;
+            const qreal weight = fade * fade;
+            s0 += weight;
+            s1 += weight * t;
+            s2 += weight * t * t;
+            v0 += weight * m_readings[i].pressure;
+            v1 += weight * t * m_readings[i].pressure;
+        }
+        s2 += 1e-4 * s0;
+        const qreal determinant = s0 * s2 - s1 * s1;
+        if (determinant > 1e-12) {
+            const qreal a = (v0 * s2 - v1 * s1) / determinant;
+            const qreal b = (s0 * v1 - s1 * v0) / determinant;
+            qreal sum = 0;
+            qreal most = 0;
+            for (int i = from; i <= to; i++) {
+                const qreal off = a + b * (m_readings[i].time - center) / scale - m_readings[i].pressure;
+                sum += off * off;
+                most = qMax(most, off * off);
+            }
+            const qreal strays = std::sqrt(qMax(sum / (to - from + 1), most / 7)) / m_stray;
+            const qreal share = left * qBound<qreal>(0.0, (1.0 - strays) / 0.4, 1.0);
+            pressure += share * a;
+            left -= share;
+            if (left < 1e-3) break;
+        }
+        const int before = to - from;
+        while (to - from == before) {
+            reach *= 0.8;
+            while (center - m_readings[from].time > reach) from++;
+            while (m_readings[to].time - center > reach) to--;
+        }
+    }
+    return qBound<qreal>(0.0, pressure + left * own, 1.0);
 }

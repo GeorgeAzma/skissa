@@ -190,6 +190,9 @@ private Q_SLOTS:
 private:
     /// The pen's reading joins the line being steadied, and what is steady by now is painted
     void addSteady(const KisPaintInformation &info);
+    /// A pen pressed without going anywhere makes a dot as strong as the press
+    void feelTap(const KisPaintInformation &info);
+    void paintTap();
     /// Paints what the pen is far enough ahead of, or \p all that waits
     void paintSteady(bool all);
     /// replayLastStroke() from the pen's own path, through the smoothing as it is now

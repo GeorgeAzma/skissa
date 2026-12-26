@@ -79,4 +79,37 @@ private:
     qreal m_patience;
 };
 
+/**
+ * The pen's pressure without its waver, by the same rule: each reading goes onto the straight run of pressure that
+ * best fits those around it in time, over the longest stretch it stays close to. A swell keeps its height and place
+ * and a quick press stays quick, where a trailing average is late with both.
+ *
+ * Readings near zero, as a pen gives at the touch and the lift, take the pressure drawn with beside them.
+ */
+class KRITAUI_EXPORT KisSteadyPressure
+{
+public:
+    /// \p strength from 0 (as the pen says) to 1
+    explicit KisSteadyPressure(qreal strength);
+
+    bool evens() const { return m_strength > 0; }
+    void add(qreal pressure, qreal time);
+    /// The pressure at \p time, from the readings there are by now, before it and after
+    qreal at(qreal time) const;
+
+private:
+    struct Reading {
+        qreal pressure;
+        qreal time;
+    };
+
+    QVector<Reading> m_readings;
+    qreal m_first {1.0};
+    qreal m_strength;
+    /// How far the run may stray from the readings
+    qreal m_stray;
+    /// The longest stretch fitted to each side, ms
+    qreal m_reach;
+};
+
 #endif

@@ -139,11 +139,15 @@ void paintLine(QPainter &painter, const QRectF &box, const QColor &ink, KisSmoot
 
     QVector<KisPenSample> line = raw;
     if (options) {
-        // the pressure evened out first, as the helper does
-        qreal even = line.first().pressure;
-        for (int i = 1; i < line.size(); i++) {
-            even += (line[i].pressure - even) * KisSmoothingOptions::pressureFollow(options->pressureStrength(), line[i].time - line[i - 1].time);
-            line[i].pressure = even;
+        // as the helper does: a steadied line has the readings after each point too
+        const bool steady = options->smoothingType() == KisSmoothingOptions::STEADY;
+        KisSteadyPressure pressure(options->pressureStrength());
+        if (steady) {
+            for (const KisPenSample &sample : raw) pressure.add(sample.pressure, sample.time);
+        }
+        for (KisPenSample &sample : line) {
+            if (!steady) pressure.add(sample.pressure, sample.time);
+            sample.pressure = pressure.at(sample.time);
         }
         if (options->smoothingType() == KisSmoothingOptions::STEADY) line = steadied(line, options->steadiness());
     }

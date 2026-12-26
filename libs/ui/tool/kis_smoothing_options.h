@@ -62,8 +62,6 @@ public:
     /// How much pressure is evened out, 0 (as the pen reports it) to 1
     qreal pressureStrength() const;
     void setPressureStrength(qreal value);
-    /// How far a pressure \p ms after the last goes from the evened one toward it, at \p strength
-    static qreal pressureFollow(qreal strength, qreal ms);
 
     bool useScalableDistance() const;
     void setUseScalableDistance(bool value);
