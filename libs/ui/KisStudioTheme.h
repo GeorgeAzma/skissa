@@ -58,7 +58,6 @@ KRITAUI_EXPORT QString currentTheme();
 KRITAUI_EXPORT void pick(const QString &id);
 /// A copy of the current theme, picked
 KRITAUI_EXPORT void add();
-KRITAUI_EXPORT void rename(const QString &id, const QString &name);
 /// Deletes \p id unless it is the last; the one beside it is picked if it was in use
 KRITAUI_EXPORT void remove(const QString &id);
 /// Gives a shipped theme its shipped name and values again
@@ -76,6 +75,11 @@ KRITAUI_EXPORT void remember(const QString &id, const QVariant &value);
 KRITAUI_EXPORT Params current();
 /// Stores \p params and switches the window to the resulting scheme
 KRITAUI_EXPORT void apply(const Params &params);
+/// While the parameters are being dragged only the colors follow, as fast as the window can; icons and the scheme
+/// file follow when it ends
+KRITAUI_EXPORT void setDragging(bool on);
+/// What the theme in use goes back to: as it ships, or, for one of the user's own, as it was when first asked for
+KRITAUI_EXPORT Params restingParams();
 
 /// The theme's name in the list of color schemes
 KRITAUI_EXPORT QString schemeName();

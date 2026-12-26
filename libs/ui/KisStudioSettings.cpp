@@ -81,7 +81,6 @@
 #include "KisStudioMotion.h"
 #include "KisStudioTheme.h"
 #include "KisStudioTips.h"
-#include "widgets/KisStudioInlineEdit.h"
 #include "widgets/KisStudioPicker.h"
 #include "widgets/KisStudioValueRow.h"
 #include "KisViewManager.h"
@@ -102,6 +101,7 @@
 #ifdef Q_OS_WIN
 #endif
 #include "KisStudioPenPreview.h"
+#include "KisStudioSettingsPictures_p.h"
 
 #include <cmath>
 #include <type_traits>
@@ -115,15 +115,8 @@ using Kind = KisSettingsRegistry::Kind;
 
 const QString searchId = QStringLiteral("search");
 const QString changedId = QStringLiteral("changed");
+const QString aloneId = QStringLiteral("alone");
 const QString keysSection = QStringLiteral("keys");
-
-/// Nonzero while a card's drag or menu runs its own event loop; rebuilding then would delete the card under it
-int cardsBusy = 0;
-
-struct Busy {
-    Busy() { cardsBusy++; }
-    ~Busy() { cardsBusy--; }
-};
 
 /// Whether a dialog or popup opened by a card (a color dialog, a color field's picker) is up; rebuilding would close it
 bool cardDialogOpen()
@@ -141,13 +134,6 @@ constexpr int railWidth = 150;
 constexpr int bodyWidth = 470;
 constexpr int controlWidth = 220;
 
-QColor ink(const QWidget *widget, qreal alpha)
-{
-    QColor color = widget->palette().color(QPalette::WindowText);
-    color.setAlphaF(alpha);
-    return color;
-}
-
 QLabel *titleLabel(const QString &text, QWidget *parent)
 {
     auto *label = new QLabel(text, parent);
@@ -157,12 +143,33 @@ QLabel *titleLabel(const QString &text, QWidget *parent)
     return label;
 }
 
+/// Text in another ink than the theme's own
+enum class Ink { Quiet, Link };
+
+/// Gives \p label its ink in the theme of now; followTheme() does it again when the theme changes
+void setInk(QLabel *label, Ink ink)
+{
+    label->setProperty("studioInk", int(ink));
+    QPalette palette = label->palette();
+    const QPalette now = qApp->palette();
+    palette.setColor(QPalette::WindowText,
+                     ink == Ink::Link ? now.color(QPalette::Link) : KisModernStyle::secondaryInk(now.color(QPalette::WindowText)));
+    label->setPalette(palette);
+}
+
+void followTheme(QWidget *page)
+{
+    Q_FOREACH (QLabel *label, page->findChildren<QLabel *>()) {
+        const QVariant ink = label->property("studioInk");
+        if (ink.isValid()) setInk(label, Ink(ink.toInt()));
+    }
+    Q_FOREACH (QAbstractButton *button, page->findChildren<QAbstractButton *>()) KisIconUtils::updateIcon(button);
+}
+
 QLabel *dimLabel(const QString &text, QWidget *parent)
 {
     auto *label = new QLabel(text, parent);
-    QPalette palette = label->palette();
-    palette.setColor(QPalette::WindowText, KisModernStyle::secondaryInk(palette.color(QPalette::WindowText)));
-    label->setPalette(palette);
+    setInk(label, Ink::Quiet);
     label->setWordWrap(true);
     return label;
 }
@@ -384,148 +391,6 @@ private:
 
     QStringList m_texts;
     QStringList m_tips;
-    int m_current {-1};
-    int m_hovered {-1};
-};
-
-/// A grid of pictures to pick from (e.g. theme presets), each named below
-class Tiles : public QWidget
-{
-public:
-    struct Tile {
-        QString name;
-        std::function<void(QPainter &, const QRectF &)> paint;
-    };
-    std::function<void(int)> picked;
-
-    Tiles(const QVector<Tile> &tiles, const QSize &tileSize, QWidget *parent)
-        : QWidget(parent)
-        , m_tiles(tiles)
-        , m_size(tileSize)
-    {
-        setCursor(Qt::PointingHandCursor);
-        setFocusPolicy(Qt::StrongFocus);
-        setMouseTracking(true);
-        setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
-    }
-
-    void setCurrent(int index)
-    {
-        if (index == m_current) return;
-        m_current = index;
-        update();
-    }
-
-    QSize sizeHint() const override { return QSize(3 * m_size.width() + 16, heightFor(3 * m_size.width() + 16)); }
-
-protected:
-    /// Up to three across, each as large as fits but no larger than its natural size
-    int columns() const { return qMax(1, qMin(3, int(m_tiles.size()))); }
-    QSize tileSize(int width) const
-    {
-        const int w = qMin(m_size.width(), (width - 8 * (columns() - 1)) / columns());
-        return QSize(qMax(40, w), qMax(24, w * m_size.height() / m_size.width()));
-    }
-    int heightFor(int width) const
-    {
-        const int rows = (int(m_tiles.size()) + columns() - 1) / columns();
-        return rows * (tileSize(width).height() + 26) + qMax(0, rows - 1) * 6;
-    }
-
-    void resizeEvent(QResizeEvent *) override
-    {
-        // Fix the height to suit the width, since a scroll area's layout doesn't ask heightForWidth()
-        setFixedHeight(heightFor(width()));
-    }
-
-    QRect tileRect(int i) const
-    {
-        const QSize tile = tileSize(width());
-        return QRect((i % columns()) * (tile.width() + 8), (i / columns()) * (tile.height() + 32), tile.width(), tile.height() + 26);
-    }
-
-    void paintEvent(QPaintEvent *) override
-    {
-        QPainter painter(this);
-        painter.setRenderHint(QPainter::Antialiasing, true);
-        for (int i = 0; i < m_tiles.size(); i++) {
-            const QRect cell = tileRect(i);
-            const QSize tile = tileSize(width());
-            const QRectF picture(cell.left() + 1, cell.top() + 1, tile.width() - 2, tile.height() - 2);
-            painter.save();
-            QPainterPath clip;
-            clip.addPath(KisModernStyle::squircle(picture, KisModernStyle::tileRadius));
-            painter.setClipPath(clip);
-            if (m_tiles[i].paint) m_tiles[i].paint(painter, picture);
-            painter.restore();
-            const bool current = i == m_current;
-            painter.setBrush(Qt::NoBrush);
-            painter.setPen(QPen(current ? (hasFocus() ? palette().color(QPalette::Highlight) : palette().color(QPalette::Link))
-                                        : ink(this, i == m_hovered ? 0.35 : 0.14),
-                                current ? 2 : 1));
-            painter.drawPath(KisModernStyle::squircle(picture.adjusted(-0.5, -0.5, 0.5, 0.5), KisModernStyle::tileRadius));
-            painter.setPen(current ? palette().color(QPalette::WindowText) : KisModernStyle::secondaryInk(palette().color(QPalette::WindowText)));
-            const QRect text(cell.left(), cell.top() + tile.height() + 2, cell.width(), 22);
-            painter.drawText(text, Qt::AlignHCenter | Qt::AlignVCenter, fontMetrics().elidedText(m_tiles[i].name, Qt::ElideRight, text.width()));
-        }
-    }
-
-    int at(const QPoint &pos) const
-    {
-        for (int i = 0; i < m_tiles.size(); i++) {
-            if (tileRect(i).contains(pos)) return i;
-        }
-        return -1;
-    }
-
-    void mouseMoveEvent(QMouseEvent *event) override
-    {
-        const int hovered = at(event->pos());
-        if (hovered != m_hovered) {
-            m_hovered = hovered;
-            update();
-        }
-    }
-
-    void leaveEvent(QEvent *) override
-    {
-        m_hovered = -1;
-        update();
-    }
-
-    void mousePressEvent(QMouseEvent *event) override
-    {
-        if (event->button() != Qt::LeftButton) return;
-        const int i = at(event->pos());
-        if (i >= 0) choose(i);
-    }
-
-    void keyPressEvent(QKeyEvent *event) override
-    {
-        const int at = qMax(0, m_current);
-        switch (event->key()) {
-        case Qt::Key_Left: choose(qMax(0, at - 1)); break;
-        case Qt::Key_Right: choose(qMin(int(m_tiles.size()) - 1, at + 1)); break;
-        case Qt::Key_Up: choose(qMax(0, at - columns())); break;
-        case Qt::Key_Down: choose(qMin(int(m_tiles.size()) - 1, at + columns())); break;
-        default: QWidget::keyPressEvent(event); return;
-        }
-    }
-
-    void focusInEvent(QFocusEvent *) override { update(); }
-    void focusOutEvent(QFocusEvent *) override { update(); }
-
-    void choose(int i)
-    {
-        if (i == m_current) return;
-        m_current = i;
-        update();
-        if (picked) picked(i);
-    }
-
-private:
-    QVector<Tile> m_tiles;
-    QSize m_size;
     int m_current {-1};
     int m_hovered {-1};
 };
@@ -847,9 +712,9 @@ struct Builder {
     bool changedOnly {false};
     /// The rows and the setting each shows
     QVector<QPair<QWidget *, QString>> rows;
-    /// What the Changed view leaves out and what is folded under More; showWhen keeps these hidden
+    /// What the Changed view and a section's page leave out; showWhen keeps these hidden
     std::shared_ptr<QSet<QWidget *>> left {std::make_shared<QSet<QWidget *>>()};
-    /// Where the rare rows start, folded under More at the card's end
+    /// Where the rare rows start
     int moreFrom {-1};
     /// Where text starts in a card, the same in every row: as far in as a value row's name
     static constexpr int textInset = KisModernStyle::space3;
@@ -877,54 +742,17 @@ struct Builder {
         layout->addWidget(widget);
     }
 
-    /// The rows after this one are rare: they fold under More, opened or closed as the artist last left it
+    /// The rows after this one are rare: they are found by searching (or in the Changed view), not on the page
     void more() { moreFrom = layout->count(); }
 
-    void foldRare(const QString &cardId)
+    void leaveOutRare()
     {
-        if (moreFrom < 0) return;
-        QVector<QWidget *> rare;
-        for (int i = moreFrom; i < layout->count(); i++) {
-            if (QWidget *widget = layout->itemAt(i)->widget()) rare << widget;
+        for (int i = moreFrom; moreFrom >= 0 && i < layout->count(); i++) {
+            QWidget *widget = layout->itemAt(i)->widget();
+            if (!widget) continue;
+            *left << widget;
+            widget->hide();
         }
-        if (rare.isEmpty()) return;
-        auto *toggle = new QToolButton(card);
-        toggle->setAutoRaise(true);
-        toggle->setToolButtonStyle(Qt::ToolButtonTextOnly);
-        // with its own room, its text starts at the others' edge
-        auto *line = new QHBoxLayout();
-        line->setContentsMargins(KisModernStyle::space1, 0, 0, 0);
-        line->addWidget(toggle, 0, Qt::AlignLeft);
-        layout->addLayout(line);
-        auto left = this->left;
-        QPointer<QWidget> owner = card;
-        const auto followers = std::make_shared<QVector<std::function<void()>>>();
-        auto open = [toggle, rare, left, owner, followers](bool on) {
-            toggle->setText(on ? i18nc("@action:button fewer settings in a card", "Less") : i18nc("@action:button more settings in a card", "More"));
-            for (QWidget *widget : rare) {
-                if (on) left->remove(widget);
-                else left->insert(widget);
-                widget->setVisible(on);
-            }
-            // rows shown only in some cases hide again
-            for (const auto &f : *followers) {
-                if (!owner) return;
-                f();
-            }
-        };
-        const QString key = QStringLiteral("StudioSettingsOpenMore");
-        const auto shown = std::make_shared<bool>(KSharedConfig::openConfig()->group(QString()).readEntry(key, QStringList()).contains(cardId));
-        QObject::connect(toggle, &QToolButton::clicked, card, [open, key, cardId, shown]() {
-            const bool on = !*shown;
-            *shown = on;
-            open(on);
-            QStringList cards = KSharedConfig::openConfig()->group(QString()).readEntry(key, QStringList());
-            cards.removeAll(cardId);
-            if (on) cards << cardId;
-            R::writeLater(key, cards);
-        });
-        open(*shown);
-        *followers = refresh;
     }
 
     R *registry() const { return R::instance(); }
@@ -1263,9 +1091,7 @@ struct Builder {
         font.setPointSizeF(font.pointSizeF() * 0.92);
         font.setWeight(QFont::DemiBold);
         label->setFont(font);
-        QPalette palette = label->palette();
-        palette.setColor(QPalette::WindowText, KisModernStyle::secondaryInk(palette.color(QPalette::WindowText)));
-        label->setPalette(palette);
+        setInk(label, Ink::Quiet);
         // the first right under the title, the others apart from the rows above
         label->setContentsMargins(textInset, layout->count() > 1 ? KisModernStyle::space3 : KisModernStyle::space1, 0, KisModernStyle::hairline);
         layout->addWidget(label);
@@ -1295,6 +1121,10 @@ struct CardDef {
     std::function<void(Builder &)> build;
     /// For a card that is a single switch: its setting, which Find can flip directly
     QString toggleId;
+    /// Shown without its title in its section, as its pictures say what it is
+    bool bare {false};
+    /// Not in its section, only found by searching
+    bool rare {false};
 };
 
 struct SectionDef {
@@ -1320,6 +1150,7 @@ QString currentCardId(const QString &id)
 {
     static const QHash<QString, QString> moved {
         {QStringLiteral("canvas.eraser"), QStringLiteral("canvas.cursor")},
+        {QStringLiteral("appearance.tooltips"), QStringLiteral("appearance.font")},
         {QStringLiteral("canvas.sampler"), QStringLiteral("canvas.cursor")},
         {QStringLiteral("canvas.drawing"), QStringLiteral("canvas.zoom")},
         {QStringLiteral("pen.tilt"), QStringLiteral("pen.tablet")},
@@ -1359,46 +1190,84 @@ QString sectionTitle(const QString &id)
     return QString();
 }
 
-/// A tiny window drawn in \p look's colors
+/// A stroke waving across \p box, as wide as \p width at its fullest
+QPainterPath sampleStroke(const QRectF &box, qreal width)
+{
+    QVector<QPointF> points;
+    QVector<qreal> widths;
+    const int steps = 40;
+    for (int i = 0; i <= steps; i++) {
+        const qreal t = qreal(i) / steps;
+        points << QPointF(box.left() + box.width() * t, box.center().y() - std::sin(t * M_PI * 2) * box.height() / 2);
+        widths << width * (0.15 + 0.85 * std::sin(qMin(1.0, t * 1.15 + 0.05) * M_PI));
+    }
+    return KisStudioPenPreview::ribbon(points, widths);
+}
+
+/// A theme as its colors at work: a stroke in the accent and two lines of its ink, on its panel
 void paintScheme(QPainter &painter, const QRectF &r, const KisStudioTheme::Look &look)
 {
     painter.fillRect(r, look.window);
     painter.setPen(Qt::NoPen);
-    painter.setBrush(look.view);
-    painter.drawRoundedRect(QRectF(r.left() + r.width() * 0.08, r.top() + r.height() * 0.2, r.width() * 0.56, r.height() * 0.66), 3, 3);
-    painter.setBrush(look.button);
-    painter.drawRoundedRect(QRectF(r.left() + r.width() * 0.7, r.top() + r.height() * 0.2, r.width() * 0.22, r.height() * 0.66), 3, 3);
     painter.setBrush(look.selection);
-    painter.drawRoundedRect(QRectF(r.left() + r.width() * 0.12, r.top() + r.height() * 0.28, r.width() * 0.48, r.height() * 0.13), 2, 2);
-    painter.setBrush(look.text);
-    for (int i = 0; i < 3; i++) {
-        painter.drawRoundedRect(QRectF(r.left() + r.width() * 0.12, r.top() + r.height() * (0.5 + 0.12 * i), r.width() * (0.4 - 0.08 * i), r.height() * 0.05), 1, 1);
+    painter.drawPath(sampleStroke(QRectF(r.left() + 14, r.top() + 13, r.width() - 28, 14), 9));
+    for (int i = 0; i < 2; i++) {
+        QColor text = look.text;
+        text.setAlphaF(i ? 0.4 : 0.85);
+        painter.setBrush(text);
+        painter.drawRoundedRect(QRectF(r.left() + 14, r.bottom() - 19 + 7 * i, (r.width() - 28) * (i ? 0.38 : 0.62), 3), 1.5, 1.5);
     }
 }
 
-/// The sample picture on its surround; with \p glow, its colors light the black around it as on the canvas
-void paintSurround(QPainter &painter, const QRectF &r, const QColor &around, bool glow)
+/// \p sample as the image on the canvas in \p r; with \p glow (its strength), its colors light the black around it
+void paintSurround(QPainter &painter, const QRectF &r, const QImage &sample, const QColor &around, qreal glow)
 {
-    static const QImage sample = KisStudioPicker::samplePicture(QSize(120, 70));
     painter.fillRect(r, around);
-    const QRectF image(r.left() + r.width() * 0.22, r.top() + r.height() * 0.2, r.width() * 0.56, r.height() * 0.6);
-    if (glow) {
-        const QImage spill = KisLanczos::scaled(sample, 6, 4);
+    const qreal side = qMin(r.height() * 0.62, r.width() * 0.6 * sample.height() / qMax(1, sample.width()));
+    const QSizeF size(side * sample.width() / qMax(1, sample.height()), side);
+    const QRectF image(r.center() - QPointF(size.width(), size.height()) / 2, size);
+    painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
+    if (glow > 0) {
+        QImage spill = KisLanczos::scaled(sample, 6, 4).convertToFormat(QImage::Format_ARGB32_Premultiplied);
+        QImage light(48, 24, QImage::Format_ARGB32_Premultiplied);
+        light.fill(Qt::transparent);
+        {
+            // fading outwards from the image, as light does
+            QPainter p(&light);
+            p.setRenderHint(QPainter::SmoothPixmapTransform, true);
+            p.drawImage(QRectF(light.rect()), spill);
+            p.setCompositionMode(QPainter::CompositionMode_DestinationIn);
+            QRadialGradient fade(QPointF(0.5, 0.5), 0.5);
+            fade.setCoordinateMode(QGradient::ObjectBoundingMode);
+            fade.setColorAt(0.3, QColor(0, 0, 0, 255));
+            fade.setColorAt(1.0, QColor(0, 0, 0, 0));
+            p.fillRect(light.rect(), fade);
+        }
         painter.save();
-        painter.setOpacity(0.55);
-        painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
-        painter.drawImage(image.adjusted(-r.width() * 0.2, -r.height() * 0.2, r.width() * 0.2, r.height() * 0.2), spill);
+        painter.setOpacity(qMin(1.0, 0.45 * glow));
+        painter.drawImage(r.adjusted(-r.width() * 0.05, -r.height() * 0.15, r.width() * 0.05, r.height() * 0.15), light);
         painter.restore();
-        QRadialGradient fade(r.center(), r.width() * 0.62);
-        fade.setColorAt(0.45, QColor(0, 0, 0, 0));
-        fade.setColorAt(1.0, QColor(0, 0, 0, 255));
-        painter.fillRect(r, fade);
     }
     painter.drawImage(image, sample);
 }
 
+/// What is on the canvas, small; Krita's splash art while there is nothing much on it
+QImage canvasPicture(KisMainWindow *window, const QSize &size)
+{
+    KisViewManager *view = window ? window->viewManager() : nullptr;
+    KisImageSP image = view ? view->image() : nullptr;
+    QImage picture;
+    if (image && image->projection()) picture = image->projection()->createThumbnail(size.width(), size.height(), Qt::KeepAspectRatio);
+    if (picture.isNull() || KisStudioPicker::isFlat(picture)) return KisStudioPicker::samplePicture(size);
+    // as it lies on white where it is see-through
+    QImage whole(picture.size(), QImage::Format_RGB32);
+    whole.fill(Qt::white);
+    QPainter(&whole).drawImage(0, 0, picture);
+    return whole;
+}
+
 /**
- * The themes, each pictured in its own colors, the dark ones in rows above the light ones. The theme in
+ * The themes, each a picture in its own colors, the dark ones in rows above the light ones. The theme in
  * use is the one the settings below edit.
  */
 class ThemePicker : public QWidget
@@ -1408,120 +1277,90 @@ class ThemePicker : public QWidget
         QString name;
         KisStudioTheme::Look look;
         bool dark {true};
-    };
-    struct Place {
-        int theme; ///< in m_themes
-        int at;    ///< cell, row by row
+        int at {0}; ///< its place, row by row
     };
 
 public:
     explicit ThemePicker(QWidget *parent)
         : QWidget(parent)
+        , m_ring(this)
     {
         setCursor(Qt::PointingHandCursor);
         setFocusPolicy(Qt::StrongFocus);
         setMouseTracking(true);
-        setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
+        setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     }
 
     /// Reads the themes again
     void refresh()
     {
         m_themes.clear();
-        Q_FOREACH (const KisStudioTheme::Theme &theme, KisStudioTheme::themes()) {
-            const KisStudioTheme::Params params = KisStudioTheme::paramsOf(theme);
-            m_themes << Item{theme.id, KisStudioTheme::nameOf(theme), KisStudioTheme::look(params), KisStudioTheme::isDark(theme)};
+        int place = 0;
+        for (const bool dark : {true, false}) {
+            Q_FOREACH (const KisStudioTheme::Theme &theme, KisStudioTheme::themes()) {
+                if (KisStudioTheme::isDark(theme) != dark) continue;
+                m_themes << Item{theme.id, KisStudioTheme::nameOf(theme), KisStudioTheme::look(KisStudioTheme::paramsOf(theme)), dark, place++};
+            }
+            // the light ones start a row of their own
+            if (dark && place % columns) place += columns - place % columns;
         }
         // a scheme of Krita's in use is none of these
         m_current = R::instance()->value(QStringLiteral("[theme] Theme")).toString().startsWith(KisStudioTheme::schemeName())
             ? KisStudioTheme::currentTheme()
             : QString();
-        m_places.clear();
-        int place = 0;
-        for (const bool dark : {true, false}) {
-            for (int i = 0; i < m_themes.size(); i++) {
-                if (m_themes[i].dark == dark) m_places << Place{i, place++};
-            }
-            // the light ones start a row of their own
-            if (dark && place % columns) place += columns - place % columns;
-        }
-        setFixedHeight(heightFor(width()));
+        const int rows = m_themes.isEmpty() ? 1 : m_themes.last().at / columns + 1;
+        setFixedHeight(rows * smallPicture + (rows - 1) * gap);
+        m_ring.set(pictureOf(currentIndex()), true);
         update();
-    }
-
-    QSize sizeHint() const override
-    {
-        const int width = columns * natural.width() + gap * (columns - 1);
-        return QSize(width, heightFor(width));
     }
 
 protected:
     static constexpr int columns = 4;
-    static constexpr int gap = 8;
-    static constexpr QSize natural {96, 56};
+    static constexpr int gap = KisModernStyle::space2;
 
-    /// Room for a name under its tile, in the interface font
-    int label() const { return qMax(26, fontMetrics().height() + 6); }
-
-    QSize tileSize(int width) const
+    int currentIndex() const
     {
-        const int w = qMin(natural.width(), (width - gap * (columns - 1)) / columns);
-        return QSize(qMax(40, w), qMax(24, w * natural.height() / natural.width()));
-    }
-
-    int heightFor(int width) const
-    {
-        const int rows = m_places.isEmpty() ? 1 : m_places.last().at / columns + 1;
-        return rows * (tileSize(width).height() + label()) + (rows - 1) * 6;
-    }
-
-    void resizeEvent(QResizeEvent *) override { setFixedHeight(heightFor(width())); }
-
-    QRect cell(const Place &place) const
-    {
-        const QSize tile = tileSize(width());
-        return QRect((place.at % columns) * (tile.width() + gap), (place.at / columns) * (tile.height() + label() + 6), tile.width(),
-                     tile.height() + label());
-    }
-
-    QRectF pictureOf(const Place &place) const
-    {
-        const QRect c = cell(place);
-        const QSize tile = tileSize(width());
-        return QRectF(c.left() + 1, c.top() + 1, tile.width() - 2, tile.height() - 2);
-    }
-
-    QRect labelOf(const Place &place) const
-    {
-        const QRect c = cell(place);
-        return QRect(c.left(), c.top() + tileSize(width()).height() + 2, c.width(), label() - 4);
-    }
-
-    /// The delete button shown on a hovered tile's corner
-    QRectF closeOf(const Place &place) const
-    {
-        const QRectF picture = pictureOf(place);
-        const qreal size = 16;
-        return QRectF(picture.right() - size - KisModernStyle::space1, picture.top() + KisModernStyle::space1, size, size);
-    }
-
-    bool canDelete() const { return m_themes.size() > 1; }
-
-    bool onClose(int i, const QPoint &pos) const { return i >= 0 && canDelete() && closeOf(m_places[i]).contains(pos); }
-
-    /// The place under \p pos; -1 for none
-    int at(const QPoint &pos) const
-    {
-        for (int i = 0; i < m_places.size(); i++) {
-            if (cell(m_places[i]).contains(pos)) return i;
+        for (int i = 0; i < m_themes.size(); i++) {
+            if (m_themes[i].id == m_current) return i;
         }
         return -1;
     }
 
-    int placeOf(const QString &id) const
+    QRectF pictureOf(int i) const
     {
-        for (int i = 0; i < m_places.size(); i++) {
-            if (m_places[i].theme >= 0 && m_themes[m_places[i].theme].id == id) return i;
+        if (i < 0) return QRectF();
+        const qreal w = (width() - gap * (columns - 1)) / qreal(columns);
+        const int at = m_themes[i].at;
+        return QRectF(QRectF((at % columns) * (w + gap), (at / columns) * (smallPicture + gap), w, smallPicture).toRect());
+    }
+
+    void resizeEvent(QResizeEvent *) override { m_ring.set(pictureOf(currentIndex()), false); }
+
+    /// The buttons in a hovered picture's corner: delete, and on the one in use, copy
+    enum Corner { NoCorner, Delete, Copy };
+    QRectF cornerOf(int i, Corner corner) const
+    {
+        const QRectF picture = pictureOf(i);
+        const qreal size = 18;
+        const qreal right = picture.right() - KisModernStyle::space1 - size;
+        return QRectF(corner == Copy && canDelete() ? right - size - KisModernStyle::hairline : right, picture.top() + KisModernStyle::space1, size, size);
+    }
+
+    bool canDelete() const { return m_themes.size() > 1; }
+    bool has(int i, Corner corner) const { return i >= 0 && (corner == Delete ? canDelete() : m_themes[i].id == m_current); }
+
+    Corner cornerAt(int i, const QPoint &pos) const
+    {
+        for (const Corner corner : {Delete, Copy}) {
+            if (has(i, corner) && cornerOf(i, corner).contains(pos)) return corner;
+        }
+        return NoCorner;
+    }
+
+    int at(const QPoint &pos) const
+    {
+        for (int i = 0; i < m_themes.size(); i++) {
+            if (pictureOf(i).contains(pos)) return i;
         }
         return -1;
     }
@@ -1530,37 +1369,37 @@ protected:
     {
         QPainter painter(this);
         painter.setRenderHint(QPainter::Antialiasing, true);
-        const QColor text = palette().color(QPalette::WindowText);
-        for (int i = 0; i < m_places.size(); i++) {
-            const QRectF picture = pictureOf(m_places[i]);
-            const QPainterPath outline = KisModernStyle::squircle(picture.adjusted(-0.5, -0.5, 0.5, 0.5), KisModernStyle::tileRadius);
-            const Item &item = m_themes[m_places[i].theme];
+        for (int i = 0; i < m_themes.size(); i++) {
+            const QRectF picture = pictureOf(i);
             painter.save();
             painter.setClipPath(KisModernStyle::squircle(picture, KisModernStyle::tileRadius));
-            paintScheme(painter, picture, item.look);
+            paintScheme(painter, picture, m_themes[i].look);
             painter.restore();
-            const bool current = item.id == m_current;
-            painter.setBrush(Qt::NoBrush);
-            painter.setPen(QPen(current ? (hasFocus() ? palette().color(QPalette::Highlight) : palette().color(QPalette::Link))
-                                        : ink(this, i == m_hovered ? 0.35 : 0.14),
-                                current ? 2 : 1));
-            painter.drawPath(outline);
-            if (item.id == m_editing) continue;
-            painter.setPen(current ? text : KisModernStyle::secondaryInk(text));
-            const QRect name = labelOf(m_places[i]);
-            painter.drawText(name, Qt::AlignHCenter | Qt::AlignVCenter, fontMetrics().elidedText(item.name, Qt::ElideRight, name.width()));
+            outlinePicture(painter, this, picture, i == m_hovered);
         }
-        if (m_hovered >= 0 && canDelete() && m_themes[m_places[m_hovered].theme].id != m_editing) {
-            const QRectF close = closeOf(m_places[m_hovered]);
-            QColor back = palette().color(QPalette::Window);
-            back.setAlpha(m_overClose ? 255 : 200);
+        m_ring.paint(painter);
+        // fingers can't hover: the one in use has its buttons then
+        const int with = KisTouchMode::isActive() ? currentIndex() : m_hovered;
+        for (const Corner corner : {Delete, Copy}) {
+            if (!has(with, corner)) continue;
+            const QRectF box = cornerOf(with, corner);
+            QColor back = m_themes[with].look.window;
+            back.setAlphaF(0.85);
             painter.setPen(Qt::NoPen);
             painter.setBrush(back);
-            painter.drawEllipse(close);
-            painter.setPen(QPen(m_overClose ? text : KisModernStyle::secondaryInk(text), 1.5, Qt::SolidLine, Qt::RoundCap));
-            const QRectF mark = close.adjusted(5, 5, -5, -5);
-            painter.drawLine(mark.topLeft(), mark.bottomRight());
-            painter.drawLine(mark.topRight(), mark.bottomLeft());
+            painter.drawPath(KisModernStyle::squircle(box, KisModernStyle::cornerRadius));
+            QColor mark = m_themes[with].look.text;
+            mark.setAlphaF(corner == m_overCorner ? 1.0 : 0.6);
+            painter.setPen(QPen(mark, 1.5, Qt::SolidLine, Qt::RoundCap));
+            const QPointF c = box.center();
+            const qreal reach = corner == Delete ? 3.2 : 4.2;
+            if (corner == Delete) {
+                painter.drawLine(c - QPointF(reach, reach), c + QPointF(reach, reach));
+                painter.drawLine(c + QPointF(-reach, reach), c + QPointF(reach, -reach));
+            } else {
+                painter.drawLine(c - QPointF(reach, 0), c + QPointF(reach, 0));
+                painter.drawLine(c - QPointF(0, reach), c + QPointF(0, reach));
+            }
         }
     }
 
@@ -1569,12 +1408,13 @@ protected:
         if (event->type() == QEvent::ToolTip) {
             auto *help = static_cast<QHelpEvent *>(event);
             const int i = at(help->pos());
-            if (onClose(i, help->pos())) {
-                QToolTip::showText(help->globalPos(), i18nc("@info:tooltip a theme's corner button", "Delete"), this,
-                                   closeOf(m_places[i]).toAlignedRect());
-            } else {
-                QToolTip::hideText();
-            }
+            const Corner corner = cornerAt(i, help->pos());
+            if (i < 0) QToolTip::hideText();
+            else QToolTip::showText(help->globalPos(),
+                                    corner == Delete ? i18nc("@info:tooltip a theme's corner button", "Delete")
+                                        : corner == Copy ? i18nc("@info:tooltip a theme's corner button", "Copy")
+                                                         : m_themes[i].name,
+                                    this, (corner == NoCorner ? pictureOf(i) : cornerOf(i, corner)).toAlignedRect());
             return true;
         }
         return QWidget::event(event);
@@ -1583,45 +1423,35 @@ protected:
     void mouseMoveEvent(QMouseEvent *event) override
     {
         const int hovered = at(event->pos());
-        const bool overClose = onClose(hovered, event->pos());
-        if (hovered != m_hovered || overClose != m_overClose) {
-            m_hovered = hovered;
-            m_overClose = overClose;
-            update();
-        }
+        const Corner corner = cornerAt(hovered, event->pos());
+        if (hovered == m_hovered && corner == m_overCorner) return;
+        m_hovered = hovered;
+        m_overCorner = corner;
+        update();
     }
 
     void leaveEvent(QEvent *) override
     {
         m_hovered = -1;
-        m_overClose = false;
+        m_overCorner = NoCorner;
         update();
     }
 
     void mousePressEvent(QMouseEvent *event) override
     {
-        if (event->button() != Qt::LeftButton) return;
         const int i = at(event->pos());
-        if (i < 0) return;
-        const QString id = m_themes[m_places[i].theme].id;
-        if (onClose(i, event->pos())) {
+        if (event->button() != Qt::LeftButton || i < 0) return;
+        switch (cornerAt(i, event->pos())) {
+        case Delete: {
+            const QString id = m_themes[i].id;
             m_hovered = -1;
-            m_overClose = false;
+            m_overCorner = NoCorner;
             KisStudioTheme::remove(id);
-        } else if (labelOf(m_places[i]).contains(event->pos()) && id == s_picked && s_pickedAt.isValid()
-                   && s_pickedAt.elapsed() < QApplication::doubleClickInterval()) {
-            // the second press of a double-click on a theme the first one picked: the card was made again between them
-            s_picked.clear();
-            rename(i);
-        } else {
-            choose(i);
+            break;
         }
-    }
-
-    void mouseDoubleClickEvent(QMouseEvent *event) override
-    {
-        const int i = at(event->pos());
-        if (event->button() == Qt::LeftButton && i >= 0 && labelOf(m_places[i]).contains(event->pos())) rename(i);
+        case Copy: KisStudioTheme::add(); break;
+        case NoCorner: choose(i); break;
+        }
     }
 
     /// Right-click resets: a theme to how it ships; between the themes, it brings deleted ones back
@@ -1629,7 +1459,7 @@ protected:
     {
         const int i = at(mapFromGlobal(event->globalPos()));
         if (i >= 0) {
-            const QString id = m_themes[m_places[i].theme].id;
+            const QString id = m_themes[i].id;
             if (KisStudioTheme::isChanged(id)) KisStudioTheme::reset(id);
         } else if (KisStudioTheme::anyDeleted()) {
             KisStudioTheme::restoreDeleted();
@@ -1638,67 +1468,140 @@ protected:
 
     void keyPressEvent(QKeyEvent *event) override
     {
-        if (m_places.isEmpty()) return QWidget::keyPressEvent(event);
-        const int at = qMax(0, placeOf(m_current));
-        // steps between the places in order
-        auto stepped = [this, at](int by) { return qBound(0, at + by, int(m_places.size()) - 1); };
-        auto below = [this, at](int rows) {
-            const int wanted = m_places[at].at + rows * columns;
-            int best = at;
-            for (int i = 0; i < m_places.size(); i++) {
-                if (qAbs(m_places[i].at - wanted) < qAbs(m_places[best].at - wanted)) best = i;
+        if (m_themes.isEmpty()) return QWidget::keyPressEvent(event);
+        const int now = qMax(0, currentIndex());
+        auto nearest = [this, now](int by) {
+            int best = now;
+            for (int i = 0; i < m_themes.size(); i++) {
+                if (qAbs(m_themes[i].at - m_themes[now].at - by) < qAbs(m_themes[best].at - m_themes[now].at - by)) best = i;
             }
             return best;
         };
         switch (event->key()) {
-        case Qt::Key_Left: choose(stepped(-1)); break;
-        case Qt::Key_Right: choose(stepped(1)); break;
-        case Qt::Key_Up: choose(below(-1)); break;
-        case Qt::Key_Down: choose(below(1)); break;
-        case Qt::Key_F2: rename(at); break;
+        case Qt::Key_Left: choose(qMax(0, now - 1)); break;
+        case Qt::Key_Right: choose(qMin(int(m_themes.size()) - 1, now + 1)); break;
+        case Qt::Key_Up: choose(nearest(-columns)); break;
+        case Qt::Key_Down: choose(nearest(columns)); break;
         default: QWidget::keyPressEvent(event); return;
         }
     }
 
-    void focusInEvent(QFocusEvent *) override { update(); }
-    void focusOutEvent(QFocusEvent *) override { update(); }
-
     void choose(int i)
     {
-        const QString id = m_themes[m_places[i].theme].id;
-        if (id == m_current) return;
-        s_picked = id;
-        s_pickedAt.start();
-        KisStudioTheme::pick(id);
-    }
-
-    /// The name typed in place
-    void rename(int i)
-    {
-        const QString id = m_themes[m_places[i].theme].id;
-        m_editing = id;
-        update();
-        QLineEdit *edit = KisStudioInlineEdit::open(this, labelOf(m_places[i]), m_themes[m_places[i].theme].name, Qt::AlignHCenter | Qt::AlignVCenter,
-                                                    font(), [id](const QString &typed) { KisStudioTheme::rename(id, typed); });
-        QPointer<ThemePicker> self(this);
-        QObject::connect(edit, &QObject::destroyed, this, [self]() {
-            if (!self) return;
-            self->m_editing.clear();
-            self->update();
-        });
+        if (m_themes[i].id != m_current) KisStudioTheme::pick(m_themes[i].id);
     }
 
 private:
     QVector<Item> m_themes;
-    QVector<Place> m_places;
     QString m_current;
-    QString m_editing;
     int m_hovered {-1};
-    bool m_overClose {false};
-    /// The theme picked last and when, kept across the card being made again
-    static inline QString s_picked;
-    static inline QElapsedTimer s_pickedAt;
+    Corner m_overCorner {NoCorner};
+    PickRing m_ring;
 };
+
+/// The cursor at the end of a stroke, as it is over the canvas
+void paintCursorOnStroke(QPainter &painter, const QRectF &r, int outline, int pointer, const QColor &outlineColor, const QPalette &palette)
+{
+    const QColor text = palette.color(QPalette::WindowText);
+    QColor ground = text;
+    ground.setAlphaF(0.05);
+    painter.fillRect(r, ground);
+    const QPointF at(r.left() + r.width() * 0.64, r.center().y());
+    QVector<QPointF> points;
+    QVector<qreal> widths;
+    for (int i = 0; i <= 30; i++) {
+        const qreal t = i / 30.0;
+        points << QPointF(r.left() + 12 + (at.x() - r.left() - 12) * t, at.y() + std::sin(t * M_PI * 2) * 7 * (1 - t));
+        widths << 1.5 + 7 * std::sin(t * M_PI_2);
+    }
+    QColor stroke = text;
+    stroke.setAlphaF(0.4);
+    painter.fillPath(KisStudioPenPreview::ribbon(points, widths), stroke);
+    if (outline != OUTLINE_NONE) {
+        painter.save();
+        painter.translate(at - QPointF(17, 17));
+        painter.scale(1.7, 1.7);
+        paintChoice(painter, true, outline, outlineColor, 0.8);
+        painter.restore();
+    }
+    painter.save();
+    painter.translate(at - (pointer == CURSOR_STYLE_POINTER ? QPointF(6, 3) : pointer == CURSOR_STYLE_TOOLICON ? QPointF(5, 15) : QPointF(10, 10)));
+    paintChoice(painter, false, pointer, palette.color(QPalette::Window), 3.5);
+    paintChoice(painter, false, pointer, text, 1.5);
+    painter.restore();
+}
+
+/// Rows of the brush list, with what each brush is shown as
+void paintBrushRows(QPainter &painter, const QRectF &r, bool stroke, bool picture, bool name, const QPalette &palette)
+{
+    const QColor text = palette.color(QPalette::WindowText);
+    auto shade = [&text](qreal alpha) {
+        QColor color = text;
+        color.setAlphaF(alpha);
+        return color;
+    };
+    painter.fillRect(r, shade(0.05));
+    painter.setPen(Qt::NoPen);
+    auto dab = [&](const QRectF &box, int i) {
+        painter.setBrush(shade(0.12));
+        painter.drawPath(KisModernStyle::squircle(box, 4));
+        painter.setBrush(shade(0.75));
+        const qreal size = box.width() * (0.28 + 0.12 * (i % 3));
+        painter.drawEllipse(box.center(), size / 2, size / (i % 2 ? 2.0 : 2.8));
+    };
+    if (!stroke) {
+        const qreal side = 18, gap = 5;
+        const qreal left = r.center().x() - (3 * side + 2 * gap) / 2, top = r.center().y() - side - gap / 2;
+        for (int i = 0; i < 6; i++) dab(QRectF(left + (i % 3) * (side + gap), top + (i / 3) * (side + gap), side, side), i);
+        return;
+    }
+    for (int i = 0; i < 2; i++) {
+        QRectF row(r.left() + 10, r.top() + 8 + i * 22, r.width() - 20, 20);
+        if (picture) {
+            dab(QRectF(row.left(), row.top() + 1, 18, 18), i + 1);
+            row.setLeft(row.left() + 23);
+        }
+        painter.setBrush(shade(0.7));
+        painter.drawPath(sampleStroke(QRectF(row.left(), row.center().y() - 3 + (name ? 3 : 0), row.width(), 6), i ? 8 : 5));
+        if (name) {
+            painter.setBrush(shade(0.45));
+            painter.drawRoundedRect(QRectF(row.left(), row.top() + 1, row.width() * (i ? 0.4 : 0.55), 3), 1.5, 1.5);
+        }
+    }
+}
+
+/// A piece of the interface as large as \p scale makes it
+void paintInterface(QPainter &painter, const QRectF &r, qreal scale, const QPalette &palette, const QFont &font)
+{
+    const QColor text = palette.color(QPalette::WindowText);
+    auto shade = [&text](qreal alpha) {
+        QColor color = text;
+        color.setAlphaF(alpha);
+        return color;
+    };
+    painter.fillRect(r, shade(0.05));
+    const qreal unit = 24 * scale;
+    QRectF box(r.left() + 14, r.center().y() - 3 - unit / 2, unit, unit);
+    painter.setPen(Qt::NoPen);
+    const char *const icons[] = {"studio_find", "studio_add"};
+    for (int i = 0; i < 2; i++) {
+        painter.fillPath(KisModernStyle::squircle(box, KisModernStyle::cornerRadius * scale), shade(i ? 0.07 : 0.16));
+        const qreal icon = 14 * scale;
+        KisIconUtils::loadIcon(QLatin1String(icons[i])).paint(&painter, QRectF(box.center() - QPointF(icon, icon) / 2, QSizeF(icon, icon)).toRect());
+        box.translate(unit + 5 * scale, 0);
+    }
+    box.setWidth(84 * scale);
+    painter.fillPath(KisModernStyle::squircle(box, KisModernStyle::cornerRadius * scale), shade(0.07));
+    painter.save();
+    painter.setClipPath(KisModernStyle::squircle(box, KisModernStyle::cornerRadius * scale), Qt::IntersectClip);
+    painter.fillRect(QRectF(box.left(), box.top(), box.width() * 0.6, box.height()), shade(0.12));
+    painter.restore();
+    QFont scaled = font;
+    scaled.setPixelSize(qMax(6, qRound(12 * scale)));
+    painter.setFont(scaled);
+    painter.setPen(text);
+    painter.drawText(box.adjusted(8 * scale, 0, 0, 0), Qt::AlignLeft | Qt::AlignVCenter, i18nc("a brush's, in an example", "Size"));
+}
 
 /// One command of a list: its icon and name across the card's width, lit under the pointer
 class CommandRow : public QAbstractButton
@@ -1758,53 +1661,32 @@ QVector<CardDef> makeCards()
         QStringLiteral("dark light colors color scheme palette accent tint contrast lightness"), [](Builder &b) {
             auto *picker = new ThemePicker(b.card);
             b.follow([picker]() { picker->refresh(); });
-            // a new theme, at the end of the title's row, so the themes keep their rows
-            auto *add = new QToolButton(b.card);
-            add->setAutoRaise(true);
-            add->setIcon(KisIconUtils::loadIcon(QStringLiteral("studio_add")));
-            add->setIconSize(QSize(14, 14));
-            add->setToolTip(i18nc("@info:tooltip", "New theme"));
-            QObject::connect(add, &QToolButton::clicked, add, []() { KisStudioTheme::add(); });
-            b.header->addWidget(add);
             b.picture(picker);
-            // The theme in use, as the parameters it is made of; regenerating it is costly, so sliders apply on release
-            Number lightness(i18nc("theme", "Lightness"), 100, 0, QStringLiteral("%"));
-            lightness.onRelease = true;
-            QWidget *lightRow = b.number(QStringLiteral("[StudioTheme] Lightness"), lightness);
-            b.color(QStringLiteral("[StudioTheme] Tint"), false, i18nc("theme", "Tint"));
-            Number amount(i18nc("theme", "Tint strength"), 100, 0, QStringLiteral("%"));
-            amount.onRelease = true;
-            QWidget *amountRow = b.number(QStringLiteral("[StudioTheme] TintAmount"), amount);
-            // a right click puts a value back as the theme in use had it when picked, not as the first theme ships
-            auto picked = std::make_shared<QString>();
-            auto defaults = [lightRow, amountRow, picked]() {
-                const QString id = KisStudioTheme::currentTheme();
-                if (id == *picked) return;
-                *picked = id;
-                auto set = [](QWidget *row, qreal value) {
-                    if (auto *control = row ? row->findChild<KisStudioValueRow *>() : nullptr) control->setDefaultValue(value);
-                };
-                Q_FOREACH (const KisStudioTheme::Theme &theme, KisStudioTheme::themes()) {
-                    if (theme.id != id) continue;
-                    const KisStudioTheme::Params params = KisStudioTheme::paramsOf(theme);
-                    set(lightRow, params.lightness * 100);
-                    set(amountRow, params.tintAmount * 100);
-                }
-            };
-            defaults();
-            b.follow(defaults);
-            b.toggle(QStringLiteral("[StudioTheme] UseAccent"), i18nc("theme", "Accent color"));
-            b.showWhen(b.color(QStringLiteral("[StudioTheme] Accent"), false, i18nc("theme", "Accent")), b.isOn(QStringLiteral("[StudioTheme] UseAccent")));
+            // what the theme in use is made of
+            auto *colors = new QWidget(b.card);
+            auto *line = new QHBoxLayout(colors);
+            line->setContentsMargins(0, KisModernStyle::space1, 0, 0);
+            line->setSpacing(KisModernStyle::space2);
+            PictureField *field = themeColorField(colors);
+            PictureField *lightness = themeLightness(colors);
+            line->addWidget(field, 1);
+            line->addWidget(lightness);
+            b.follow([field, lightness]() {
+                field->refresh();
+                lightness->refresh();
+            });
+            b.picture(colors);
         });
+    cards.last().bare = true;
     add(QStringLiteral("appearance"), QStringLiteral("glass"), i18nc("settings card", "Glass"),
         {QStringLiteral("StudioGlass"), QStringLiteral("StudioGlassBlur"), QStringLiteral("StudioGlassOpacity"), QStringLiteral("StudioGlassRimLight"),
          QStringLiteral("StudioGlassVibrancy"), QStringLiteral("StudioGlassGrain")},
         QStringLiteral("transparency blur frosted opacity tint refraction see-through panels edge bends the canvas vibrancy saturation "
                        "vivid colorful grain noise texture"), [](Builder &b) {
-            b.toggle(QStringLiteral("StudioGlass"), i18nc("glass", "Panels of glass"));
+            PictureField *field = glassField(canvasPicture(b.window, QSize(480, 480)), b.card);
+            b.follow([field]() { field->refresh(); });
+            b.picture(field);
             const auto on = b.isOn(QStringLiteral("StudioGlass"));
-            b.showWhen(b.number(QStringLiteral("StudioGlassBlur"), {i18nc("glass", "Blur"), 100, 0, QStringLiteral("%")}), on);
-            b.showWhen(b.number(QStringLiteral("StudioGlassOpacity"), {i18nc("glass", "Opacity"), 100, 0, QStringLiteral("%")}), on);
             b.more();
             b.showWhen(b.number(QStringLiteral("StudioGlassRimLight"), {i18nc("glass", "Rim light"), 100, 0, QStringLiteral("%")}), on);
             b.showWhen(b.number(QStringLiteral("StudioGlassVibrancy"), {i18nc("glass: how vivid the colors behind look", "Vibrancy"), 100, 0, QStringLiteral("%")}), on);
@@ -1813,11 +1695,21 @@ QVector<CardDef> makeCards()
     add(QStringLiteral("appearance"), QStringLiteral("surround"), i18nc("settings card", "Around the image"),
         {QStringLiteral("canvasBorderColor"), QStringLiteral("StudioSurroundGlow"), QStringLiteral("StudioSurroundGlowBase")},
         QStringLiteral("canvas border background color ambient glow strength light"), [](Builder &b) {
-            auto *picker = new Tiles({{i18nc("around the image", "Glow"), [](QPainter &p, const QRectF &r) { paintSurround(p, r, Qt::black, true); }},
-                                      {i18nc("around the image", "Color"), [](QPainter &p, const QRectF &r) {
-                                           paintSurround(p, r, R::instance()->value(QStringLiteral("StudioSurroundColor")).value<QColor>(), false);
-                                       }}},
-                                     QSize(128, 72), b.card);
+            const QImage sample = canvasPicture(b.window, QSize(240, 160));
+            PickTiles::Tile glow;
+            glow.name = i18nc("around the image", "Glow");
+            glow.paint = [sample](QPainter &p, const QRectF &r) {
+                paintSurround(p, r, sample, Qt::black, R::instance()->value(QStringLiteral("StudioSurroundGlow")).toDouble());
+            };
+            glow.value = QStringLiteral("StudioSurroundGlow");
+            glow.scale = 100;
+            glow.suffix = QStringLiteral("%");
+            PickTiles::Tile plain;
+            plain.name = i18nc("around the image", "Color");
+            plain.paint = [sample](QPainter &p, const QRectF &r) {
+                paintSurround(p, r, sample, R::instance()->value(QStringLiteral("StudioSurroundColor")).value<QColor>(), 0);
+            };
+            auto *picker = new PickTiles({glow, plain}, largePicture, b.card);
             // Black means Glow (see KisStudioGlass::ambientSurround)
             auto current = []() { return R::instance()->value(QStringLiteral("canvasBorderColor")).value<QColor>() == QColor(Qt::black) ? 0 : 1; };
             picker->picked = [](int i) {
@@ -1829,23 +1721,42 @@ QVector<CardDef> makeCards()
                     R::instance()->setValue(QStringLiteral("canvasBorderColor"), R::instance()->value(QStringLiteral("StudioSurroundColor")).value<QColor>());
                 }
             };
-            b.follow([picker, current]() {
+            // the color, chosen on its picture: choosing one also picks it
+            auto *chip = new KisStudioColorField(b.card);
+            QObject::connect(chip, &KisStudioColorField::colorChanged, b.card, [](const QColor &c) {
+                // black itself would mean Glow
+                R::instance()->setValue(QStringLiteral("canvasBorderColor"), c == QColor(Qt::black) ? QColor(1, 1, 1) : c);
+            });
+            picker->setCorner(1, chip);
+            b.follow([picker, current, chip]() {
                 picker->setCurrent(current());
-                picker->update();
+                chip->setColor(R::instance()->value(QStringLiteral("StudioSurroundColor")).value<QColor>());
             });
             b.picture(picker);
-            b.showWhen(b.number(QStringLiteral("StudioSurroundGlow"), {i18nc("around the image: how strongly the image lights it", "Strength"), 100, 0, QStringLiteral("%")}),
-                       [current]() { return current() == 0; });
+            b.more();
             b.showWhen(b.color(QStringLiteral("StudioSurroundGlowBase"), false, i18nc("around the image: the color the glow lights", "Background")),
                        [current]() { return current() == 0; });
-            b.showWhen(b.color(QStringLiteral("canvasBorderColor"), false, i18nc("around the image", "Color")), [current]() { return current() == 1; });
         });
     add(QStringLiteral("appearance"), QStringLiteral("font"), i18nc("settings card", "Interface"),
-        {QStringLiteral("kritadisplayrc StudioInterfaceSize"), QStringLiteral("use_custom_system_font"), QStringLiteral("custom_system_font"), QStringLiteral("custom_font_size")},
-        QStringLiteral("text size typeface font interface size scale density bigger smaller zoom ui chrome buttons"), [](Builder &b) {
-            Number interfaceSize(i18nc("how large the interface is", "Size"), 1, 0, QStringLiteral("%"), 5);
-            interfaceSize.onRelease = true;
-            b.number(QStringLiteral("kritadisplayrc StudioInterfaceSize"), interfaceSize);
+        {QStringLiteral("kritadisplayrc StudioInterfaceSize"), QStringLiteral("use_custom_system_font"), QStringLiteral("custom_system_font"), QStringLiteral("custom_font_size"),
+         QStringLiteral("StudioTooltips"), QStringLiteral("StudioTooltipDelay"), QStringLiteral("StudioKeyLabels")},
+        QStringLiteral("tooltips hints hover help popups bubbles delay wait slow fast keys shortcuts labels badges numbers corner text size typeface font interface size scale density bigger smaller zoom ui chrome buttons"), [](Builder &b) {
+            PickTiles::Tile size;
+            size.name = i18nc("@info:tooltip", "Interface size");
+            size.value = QStringLiteral("kritadisplayrc StudioInterfaceSize");
+            size.suffix = QStringLiteral("%");
+            size.step = 5;
+            size.onRelease = true;
+            auto shown = std::make_shared<QPointer<PickTiles>>();
+            size.paint = [shown](QPainter &p, const QRectF &r) {
+                if (PickTiles *tiles = *shown) paintInterface(p, r, tiles->shownValue(0) / 100, tiles->palette(), tiles->font());
+            };
+            auto *tiles = new PickTiles({size}, smallPicture, b.card);
+            *shown = tiles;
+            b.follow([tiles]() { tiles->update(); });
+            b.picture(tiles);
+            b.toggle(QStringLiteral("StudioTooltips"));
+            b.toggle(QStringLiteral("StudioKeyLabels"), i18nc("setting: a button's key written in its corner", "Keys on buttons"));
             b.more();
             b.toggle(QStringLiteral("use_custom_system_font"));
             auto *family = new QFontComboBox(b.card);
@@ -1865,29 +1776,53 @@ QVector<CardDef> makeCards()
             sizeLook.high = 24;
             // Each change relayouts the whole window
             sizeLook.onRelease = true;
-            QWidget *size = b.number(QStringLiteral("custom_font_size"), sizeLook);
+            QWidget *fontSize = b.number(QStringLiteral("custom_font_size"), sizeLook);
             b.showWhen(familyRow, b.isOn(QStringLiteral("use_custom_system_font")));
-            b.showWhen(size, b.isOn(QStringLiteral("use_custom_system_font")));
+            b.showWhen(fontSize, b.isOn(QStringLiteral("use_custom_system_font")));
+            Number delay(i18nc("tooltips: how long the pointer rests before one shows", "Tooltip delay"), 1, 0, i18nc("milliseconds", " ms"), 50);
+            b.showWhen(b.number(QStringLiteral("StudioTooltipDelay"), delay), b.isOn(QStringLiteral("StudioTooltips")));
         });
-    cards << CardDef{QStringLiteral("appearance.tooltips"), QStringLiteral("appearance"), i18nc("settings card", "Tooltips"),
-                     {QStringLiteral("StudioTooltips"), QStringLiteral("StudioTooltipDelay"), QStringLiteral("StudioKeyLabels")},
-                     QStringLiteral("tooltips hints hover help popups bubbles delay wait slow fast keys shortcuts labels badges numbers corner"),
-                     [](Builder &b) {
-                         Number delay(i18nc("tooltips: how long the pointer rests before one shows", "Delay"), 1, 0, i18nc("milliseconds", " ms"), 50);
-                         b.showWhen(b.number(QStringLiteral("StudioTooltipDelay"), delay), b.isOn(QStringLiteral("StudioTooltips")));
-                         b.toggle(QStringLiteral("StudioKeyLabels"), i18nc("setting: a button's key written in its corner", "Keys on buttons"));
-                     },
-                     QStringLiteral("StudioTooltips")};
-    add(QStringLiteral("appearance"), QStringLiteral("brushes"), i18nc("settings card", "Brushes as strokes"),
+    add(QStringLiteral("appearance"), QStringLiteral("brushes"), i18nc("settings card", "Brushes"),
         {QStringLiteral("PresetStrokeThumbnails"), QStringLiteral("PresetStrokePictures"), QStringLiteral("PresetStrokeNames")},
         QStringLiteral("brush thumbnails strokes presets show pictures icons names labels minimal"), [](Builder &b) {
-            b.toggle(QStringLiteral("PresetStrokeThumbnails"), i18nc("brushes as strokes", "Strokes"));
-            b.showWhen(b.toggle(QStringLiteral("PresetStrokePictures")), b.isOn(QStringLiteral("PresetStrokeThumbnails")));
-            b.showWhen(b.toggle(QStringLiteral("PresetStrokeNames")), b.isOn(QStringLiteral("PresetStrokeThumbnails")));
+            struct Shown {
+                QString name;
+                bool stroke, picture, name_;
+            };
+            const QVector<Shown> ways {{i18nc("how brushes are shown", "Pictures"), false, true, true},
+                                       {i18nc("how brushes are shown", "Strokes"), true, false, false},
+                                       {i18nc("how brushes are shown", "Strokes and names"), true, false, true},
+                                       {i18nc("how brushes are shown", "Strokes, pictures and names"), true, true, true}};
+            const QString ids[] = {QStringLiteral("PresetStrokeThumbnails"), QStringLiteral("PresetStrokePictures"), QStringLiteral("PresetStrokeNames")};
+            const QString strokes = ids[0], pictures = ids[1], names = ids[2];
+            QVector<PickTiles::Tile> looks;
+            for (const Shown &way : ways) {
+                PickTiles::Tile tile;
+                tile.name = way.name;
+                QPointer<QWidget> card = b.card;
+                tile.paint = [way, card](QPainter &p, const QRectF &r) {
+                    if (card) paintBrushRows(p, r, way.stroke, way.picture, way.name_, card->palette());
+                };
+                looks << tile;
+            }
+            auto *tiles = new PickTiles(looks, smallPicture, b.card);
+            tiles->picked = [ways, strokes, pictures, names](int i) {
+                if (!ways[i].stroke) R::instance()->setValue(strokes, false);
+                else R::instance()->setValues({{strokes, true}, {pictures, ways[i].picture}, {names, ways[i].name_}});
+            };
+            b.follow([tiles, ways, strokes, pictures, names]() {
+                auto on = [](const QString &id) { return R::instance()->value(id).toBool(); };
+                int now = on(strokes) ? -1 : 0;
+                for (int i = 1; i < ways.size() && now < 0; i++) {
+                    if (ways[i].picture == on(pictures) && ways[i].name_ == on(names)) now = i;
+                }
+                tiles->setCurrent(now);
+            });
+            b.picture(tiles);
         });
 
     // ---- Canvas
-    add(QStringLiteral("canvas"), QStringLiteral("cursor"), i18nc("settings card", "Cursors"),
+    add(QStringLiteral("canvas"), QStringLiteral("cursor"), i18nc("settings card", "Cursor"),
         {QStringLiteral("newCursorStyle"), QStringLiteral("newOutlineStyle"), QStringLiteral("ShowOutlineWhilePainting"), QStringLiteral("cursorMaincColor"),
          QStringLiteral("separateEraserCursor"), QStringLiteral("eraserCursorStyle"), QStringLiteral("eraserOutlineStyle"),
          QStringLiteral("ShowEraserOutlineWhilePainting"), QStringLiteral("eraserCursorMaincColor"), QStringLiteral("colorSamplerPreviewStyle"),
@@ -1896,14 +1831,37 @@ QVector<CardDef> makeCards()
         QStringLiteral("brush cursor pointer outline crosshair color while painting eraser cursor color sampler eyedropper picker preview ring size "
                        "magnifier magnification show the old color too"),
         [](Builder &b) {
-            b.part(i18nc("cursors", "Brush"));
-            b.choice(QStringLiteral("newOutlineStyle"), i18nc("brush cursor", "Outline"));
-            b.choice(QStringLiteral("newCursorStyle"), i18nc("brush cursor", "Pointer"));
+            const QString outlineId = QStringLiteral("newOutlineStyle"), pointerId = QStringLiteral("newCursorStyle"), colorId = QStringLiteral("cursorMaincColor");
+            auto now = [](const QString &id) { return R::instance()->value(id).toInt(); };
+            for (const QString &id : {outlineId, pointerId}) {
+                const Setting *s = R::instance()->setting(id);
+                if (!s) continue;
+                const bool outlines = id == outlineId;
+                QVector<PickTiles::Tile> looks;
+                QVector<int> values;
+                QPointer<QWidget> card = b.card;
+                Q_FOREACH (const R::Choice &c, R::instance()->choices(*s)) {
+                    const int value = c.value.toInt();
+                    if (value != now(id) && isRareChoice(id, value)) continue;
+                    PickTiles::Tile tile;
+                    tile.name = i18nc("@info:tooltip a cursor's part: which one it is", "%1: %2",
+                                      outlines ? i18nc("brush cursor", "Outline") : i18nc("brush cursor", "Pointer"), c.text);
+                    tile.paint = [value, outlines, card, now, outlineId, pointerId, colorId](QPainter &p, const QRectF &r) {
+                        if (card) paintCursorOnStroke(p, r, outlines ? value : now(outlineId), outlines ? now(pointerId) : value,
+                                                      R::instance()->value(colorId).value<QColor>(), card->palette());
+                    };
+                    looks << tile;
+                    values << value;
+                }
+                auto *tiles = new PickTiles(looks, smallPicture, b.card);
+                tiles->picked = [id, values](int i) { R::instance()->setValue(id, values[i]); };
+                b.follow([tiles, id, values, now]() { tiles->setCurrent(values.indexOf(now(id))); });
+                b.picture(tiles);
+            }
             b.toggle(QStringLiteral("ShowOutlineWhilePainting"));
-            b.color(QStringLiteral("cursorMaincColor"));
-            b.picture(new CursorPreview(b.card, false));
 
             b.more();
+            b.color(QStringLiteral("cursorMaincColor"));
             b.part(i18nc("cursors", "Eraser"));
             b.toggle(QStringLiteral("separateEraserCursor"), i18nc("eraser cursor", "Its own cursor"));
             const auto on = b.isOn(QStringLiteral("separateEraserCursor"));
@@ -2469,6 +2427,11 @@ QVector<CardDef> makeCards()
             b.layout->addLayout(list);
         });
 
+    // looks that are fine as they come: found by searching for them
+    const QSet<QString> rare {QStringLiteral("canvas.checkerboard"), QStringLiteral("canvas.pixelgrid"), QStringLiteral("canvas.selection"),
+                              QStringLiteral("canvas.zoom"), QStringLiteral("canvas.messages")};
+    for (CardDef &card : cards) card.rare = rare.contains(card.id);
+
     // Drop settings this build doesn't have (e.g. another platform's)
     for (CardDef &card : cards) {
         card.settings.erase(std::remove_if(card.settings.begin(), card.settings.end(),
@@ -2537,7 +2500,7 @@ class Card : public QFrame
 public:
     std::function<void(const QPoint &globalPos)> menuRequested;
 
-    Card(const CardDef &def, KisMainWindow *window, QWidget *parent, bool changedOnly = false, bool unfolded = false)
+    Card(const CardDef &def, KisMainWindow *window, QWidget *parent, bool changedOnly = false, bool whole = false)
         : QFrame(parent)
         , m_def(def)
     {
@@ -2557,9 +2520,7 @@ public:
         header->addWidget(m_title);
         m_builder.title = m_title;
         m_mark = new QLabel(QStringLiteral("●"), this);
-        QPalette palette = m_mark->palette();
-        palette.setColor(QPalette::WindowText, palette.color(QPalette::Link));
-        m_mark->setPalette(palette);
+        setInk(m_mark, Ink::Link);
         QFont markFont = m_mark->font();
         markFont.setPointSizeF(markFont.pointSizeF() * 0.6);
         m_mark->setFont(markFont);
@@ -2578,7 +2539,14 @@ public:
         if (def.build) def.build(m_builder);
         m_builder.alignPictures();
         if (changedOnly) m_builder.leaveOutDefaults();
-        else if (!unfolded) m_builder.foldRare(def.id);
+        else if (!whole) m_builder.leaveOutRare();
+        if (def.bare && !whole && !changedOnly) {
+            for (int i = 0; i < header->count(); i++) {
+                if (QWidget *widget = header->itemAt(i)->widget()) widget->hide();
+            }
+            header->setContentsMargins(0, 0, 0, 0);
+            m_bare = true;
+        }
         if (const Setting *s = def.toggleId.isEmpty() ? nullptr : R::instance()->setting(def.toggleId)) m_builder.explain(s->help);
 
         // while hidden (the Settings panel closed) only noted, and shown right when seen: every card follows
@@ -2602,6 +2570,7 @@ public:
     }
 
     const CardDef &def() const { return m_def; }
+    bool hasRare() const { return m_builder.moreFrom >= 0; }
 
     void refreshWhenSeen()
     {
@@ -2619,7 +2588,7 @@ public:
             f();
             if (!alive) return;
         }
-        m_mark->setVisible(cardChanged(m_def));
+        m_mark->setVisible(!m_bare && cardChanged(m_def));
     }
 
     /// Briefly highlights the card, e.g. after Find jumped to it
@@ -2673,6 +2642,8 @@ private:
     Builder m_builder;
     QLabel *m_title {nullptr};
     QLabel *m_mark {nullptr};
+    /// Its pictures say what it is: no title
+    bool m_bare {false};
     /// A change came that it doesn't show yet
     bool m_stale {false};
     QTimer m_soon;
@@ -2701,9 +2672,7 @@ public:
         font.setPointSizeF(font.pointSizeF() * 0.92);
         font.setWeight(QFont::DemiBold);
         label->setFont(font);
-        QPalette palette = label->palette();
-        palette.setColor(QPalette::WindowText, KisModernStyle::secondaryInk(palette.color(QPalette::WindowText)));
-        label->setPalette(palette);
+        setInk(label, Ink::Quiet);
         label->setContentsMargins(KisModernStyle::space1, KisModernStyle::space2, 0, 0);
         m_layout->addWidget(label);
     }
@@ -2969,6 +2938,8 @@ struct KisStudioSettings::Private
     /// The focus before opening, restored on close (falls back to the canvas)
     QPointer<QWidget> focusBefore;
     bool showChanged {false};
+    /// A card with rare rows that Find or a link opened: shown by itself, with all of them
+    QString alone;
     /// The values when the panel opened, which Undo restores
     QHash<QString, QVariant> opened;
     QTimer refreshFooter;
@@ -2979,6 +2950,7 @@ struct KisStudioSettings::Private
         if (section == keysSection) return keysSection;
         if (!search->text().trimmed().isEmpty()) return searchId;
         if (showChanged) return changedId;
+        if (!alone.isEmpty()) return aloneId;
         return section;
     }
 
@@ -3039,9 +3011,10 @@ struct KisStudioSettings::Private
         updateChangedCount();
     }
 
-    Card *makeCard(const CardDef &def, Page *on, bool changedOnly = false, bool unfolded = false)
+    /// \p whole: with its title and its rare rows, as when it was searched for
+    Card *makeCard(const CardDef &def, Page *on, bool changedOnly = false, bool whole = false)
     {
-        auto *card = new Card(def, mainWindow, on, changedOnly, unfolded);
+        auto *card = new Card(def, mainWindow, on, changedOnly, whole);
         const QString id = def.id;
         card->menuRequested = [this, id](const QPoint &pos) { cardMenu(id, pos); };
         return card;
@@ -3055,6 +3028,7 @@ struct KisStudioSettings::Private
     void choose(const QString &id)
     {
         section = shelfOf(id);
+        alone.clear();
         showChanged = false;
         changedButton->setChecked(false);
         if (!search->text().isEmpty()) {
@@ -3111,7 +3085,10 @@ struct KisStudioSettings::Private
         auto *fresh = new Page(scroll);
         fresh->setAutoFillBackground(false);
 
-        if (shown == searchId || shown == changedId) {
+        if (shown == aloneId) {
+            if (const CardDef *def = cardDef(alone)) fresh->box()->addWidget(makeCard(*def, fresh, false, true));
+            rail->setCurrent(section);
+        } else if (shown == searchId || shown == changedId) {
             const QString query = search->text().trimmed();
             QVector<QPair<int, const CardDef *>> found;
             Q_FOREACH (const CardDef &def, allCards()) {
@@ -3148,15 +3125,14 @@ struct KisStudioSettings::Private
             }
             rail->setCurrent(QString());
         } else {
-            // the section's own cards first, then each group folded into it under its heading
+            // the section's own cards first, then each group folded into it
             QStringList groups {shown};
             Q_FOREACH (const CardDef &def, allCards()) {
-                if (shelfOf(def.section) == shown && !groups.contains(def.section)) groups << def.section;
+                if (!def.rare && shelfOf(def.section) == shown && !groups.contains(def.section)) groups << def.section;
             }
             Q_FOREACH (const QString &group, groups) {
-                if (group != shown) fresh->heading(sectionTitle(group));
                 Q_FOREACH (const CardDef &def, allCards()) {
-                    if (def.section == group) fresh->box()->addWidget(makeCard(def, fresh));
+                    if (def.section == group && !def.rare) fresh->box()->addWidget(makeCard(def, fresh));
                 }
             }
             rail->setCurrent(shown);
@@ -3179,6 +3155,16 @@ struct KisStudioSettings::Private
         if (!def) return;
         choose(def->section);
         if (!page) return;
+        bool shown = false, whole = true;
+        Q_FOREACH (Card *card, page->cards()) {
+            if (card->def().id != cardId) continue;
+            shown = true;
+            whole = !card->hasRare();
+        }
+        if (!shown || !whole) {
+            alone = cardId;
+            rebuild();
+        }
         Q_FOREACH (Card *card, page->cards()) {
             if (card->def().id != cardId) continue;
             // Once laid out
@@ -3506,12 +3492,14 @@ KisStudioSettings::KisStudioSettings(KisMainWindow *mainWindow, QWidget *canvasA
     d->searchTimer->setInterval(120);
     connect(d->searchTimer, &QTimer::timeout, this, [this]() { d->rebuild(); });
     connect(d->search, &QLineEdit::textChanged, this, [this](const QString &text) {
+        d->alone.clear();
         // every match is built as a card: built once typing pauses, and at once when cleared
         if (text.trimmed().isEmpty()) d->rebuild();
         else d->searchTimer->start();
     });
     connect(d->changedButton, &QToolButton::toggled, this, [this](bool on) {
         d->showChanged = on;
+        d->alone.clear();
         if (on && !d->search->text().isEmpty()) {
             const QSignalBlocker blocker(d->search);
             d->search->clear();
@@ -3635,7 +3623,8 @@ bool KisStudioSettings::event(QEvent *event)
             d->paletteRebuildPending = false;
             d->footer->setIcon(KisIconUtils::loadIcon(QStringLiteral("studio_refresh")));
             d->updateRail();
-            if (isVisible() && d->stack->currentWidget() != d->review) d->rebuild();
+            // in place, so what is dragged or glides there goes on
+            if (d->page) followTheme(d->page);
             update();
         });
     }

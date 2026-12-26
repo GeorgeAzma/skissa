@@ -6,11 +6,15 @@
 #include "KisStudioTheme.h"
 
 #include "KisColorMath.h"
+#include "KisGlassInk.h"
 #include "KisSettingsRegistry.h"
 
 #include <cmath>
 
+#include <QApplication>
+#include <QElapsedTimer>
 #include <QFile>
+#include <QPalette>
 #include <QCoreApplication>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -18,6 +22,7 @@
 #include <QRegularExpression>
 #include <QTimer>
 
+#include <kcolorscheme.h>
 #include <KConfig>
 #include <KConfigGroup>
 #include <KSharedConfig>
@@ -387,17 +392,6 @@ void add()
     R::instance()->setValues({{listId, serialized(list)}, {currentId, theme.id}});
 }
 
-void rename(const QString &id, const QString &name)
-{
-    QVector<Theme> list = themes();
-    const int i = indexOf(list, id);
-    const QString typed = name.simplified();
-    if (i < 0 || typed.isEmpty()) return;
-    const Shipped *s = shippedOf(id);
-    list[i].name = s && s->name == typed ? QString() : typed;
-    R::instance()->setValue(listId, serialized(list));
-}
-
 void remove(const QString &id)
 {
     QVector<Theme> list = themes();
@@ -490,6 +484,107 @@ Params current()
     return p;
 }
 
+namespace
+{
+
+bool dragging = false;
+
+/// The application's palette in \p params' colors, as the theme manager makes it from the scheme file
+QPalette paletteOf(const Params &params)
+{
+    const Colors c = colorsOf(params);
+    QPalette palette = qApp->palette();
+    for (const QPalette::ColorGroup state : {QPalette::Active, QPalette::Inactive, QPalette::Disabled}) {
+        auto ink = [&](const QColor &color) {
+            if (state != QPalette::Disabled) return color;
+            Oklab from = oklabOf(color);
+            const Oklab to = oklabOf(c.window);
+            const qreal t = 0.55;
+            from = {from.l + (to.l - from.l) * t, from.a + (to.a - from.a) * t, from.b + (to.b - from.b) * t};
+            return colorOf(from);
+        };
+        palette.setColor(state, QPalette::WindowText, ink(c.text));
+        palette.setColor(state, QPalette::Text, ink(c.text));
+        palette.setColor(state, QPalette::ButtonText, ink(c.text));
+        palette.setColor(state, QPalette::Window, c.window);
+        palette.setColor(state, QPalette::Base, c.view);
+        palette.setColor(state, QPalette::AlternateBase, c.viewAlt);
+        palette.setColor(state, QPalette::Button, c.button);
+        palette.setColor(state, QPalette::Highlight, c.selection);
+        palette.setColor(state, QPalette::HighlightedText, c.selectionText);
+        palette.setColor(state, QPalette::ToolTipBase, c.tooltip);
+        palette.setColor(state, QPalette::ToolTipText, c.text);
+        palette.setColor(state, QPalette::Link, c.decoration);
+        palette.setColor(state, QPalette::LinkVisited, c.decoration);
+        QColor quiet = ink(c.text);
+        quiet.setAlphaF(0.62);
+        palette.setColor(state, QPalette::PlaceholderText, KisGlassInk::readable(quiet, c.window));
+        palette.setColor(state, QPalette::Light, KColorScheme::shade(c.window, KColorScheme::LightShade));
+        palette.setColor(state, QPalette::Midlight, KColorScheme::shade(c.window, KColorScheme::MidlightShade));
+        palette.setColor(state, QPalette::Mid, KColorScheme::shade(c.window, KColorScheme::MidShade));
+        palette.setColor(state, QPalette::Dark, KColorScheme::shade(c.window, KColorScheme::DarkShade));
+        palette.setColor(state, QPalette::Shadow, KColorScheme::shade(c.window, KColorScheme::ShadowShade));
+    }
+    return palette;
+}
+
+void reload()
+{
+    writeScheme(current());
+    // Bumping the revision makes the window reload the scheme even when its name is unchanged
+    KConfigGroup theme = KSharedConfig::openConfig()->group("theme");
+    theme.writeEntry("Revision", theme.readEntry("Revision", 0) + 1);
+    KisConfigNotifier::instance()->notifyConfigChanged();
+}
+
+/// Once for all the values a theme changes at a time, and at most every few frames while one is dragged
+QTimer *reloadTimer()
+{
+    static QTimer *notify = []() {
+        auto *timer = new QTimer(qApp);
+        timer->setSingleShot(true);
+        timer->setInterval(40);
+        QObject::connect(timer, &QTimer::timeout, timer, [timer]() {
+            if (!dragging) {
+                reload();
+                return;
+            }
+            const Params params = current();
+            // icons are drawn for dark or for light: crossing over needs all of it
+            if ((params.lightness < 0.5) != (oklabOf(qApp->palette().color(QPalette::Window)).l < 0.5)) {
+                reload();
+                return;
+            }
+            QElapsedTimer cost;
+            cost.start();
+            qApp->setPalette(paletteOf(params));
+            // as long again for the painting and the pointer
+            timer->setInterval(qBound<qint64>(8, cost.elapsed(), 60));
+        });
+        return timer;
+    }();
+    return notify;
+}
+
+} // namespace
+
+void setDragging(bool on)
+{
+    if (dragging == on) return;
+    dragging = on;
+    reloadTimer()->setInterval(on ? 8 : 40);
+    if (!on) reloadTimer()->start();
+}
+
+Params restingParams()
+{
+    static QHash<QString, Params> own;
+    const QString id = currentTheme();
+    if (const Shipped *s = shippedOf(id)) return s->params;
+    if (!own.contains(id)) own.insert(id, current());
+    return own.value(id);
+}
+
 void apply(const Params &params)
 {
     KConfigGroup g = KSharedConfig::openConfig()->group(group);
@@ -511,22 +606,7 @@ void apply(const Params &params)
     if (!KisSettingsRegistry::instance()->replaying()) {
         KisSettingsRegistry::instance()->setValue(themeId, schemeName());
     }
-    // once for all the values a preset changes at a time, and at most every few frames while a lightness or
-    // tint is dragged: each notice reloads the theme into every widget
-    static QTimer *notify = []() {
-        auto *timer = new QTimer(qApp);
-        timer->setSingleShot(true);
-        timer->setInterval(40);
-        QObject::connect(timer, &QTimer::timeout, []() {
-            writeScheme(current());
-            // Bumping the revision makes the window reload the scheme even when its name is unchanged
-            KConfigGroup theme = KSharedConfig::openConfig()->group("theme");
-            theme.writeEntry("Revision", theme.readEntry("Revision", 0) + 1);
-            KisConfigNotifier::instance()->notifyConfigChanged();
-        });
-        return timer;
-    }();
-    if (!notify->isActive()) notify->start();
+    if (!reloadTimer()->isActive()) reloadTimer()->start();
 }
 
 QString schemeName()
