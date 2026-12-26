@@ -26,6 +26,7 @@
 #include <QFile>
 #include <QGroupBox>
 #include <QHelpEvent>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QKeyEvent>
 #include <QJsonObject>
@@ -60,10 +61,12 @@
 #include <kactioncollection.h>
 #include <KoToolFactoryBase.h>
 #include <KoToolManager.h>
+#include <KisStudioTheme.h>
 #include <KisStudioTools.h>
 #include <KoToolRegistry.h>
 
 #include "KisDocument.h"
+#include "KisSettingsRegistry.h"
 #include "KisMainWindow.h"
 #include "KisPart.h"
 #include "KisStudioLayout.h"
@@ -251,6 +254,60 @@ QImage printWindow(quintptr handle, QString *title)
 }
 #endif
 
+/// What tour_index.py can't see in a picture: where the words and icons of \p root stand (in the picture's pixels,
+/// whose corner is at \p origin), what is cut off, sticks out or overlaps, and which classes draw it
+void inspect(QWidget *root, const QPoint &origin, qreal dpr, QJsonObject &o)
+{
+    QJsonArray spots, flags;
+    QStringList classes;
+    QList<QPair<QWidget *, QRect>> controls;
+    auto own = [&classes](const QWidget *w) {
+        const QString name = QString::fromLatin1(w->metaObject()->className());
+        if (!name.startsWith(QLatin1Char('Q')) && !classes.contains(name) && classes.size() < 8) classes << name;
+    };
+    own(root);
+    Q_FOREACH (QWidget *w, root->findChildren<QWidget *>()) {
+        if (!w->isVisibleTo(root) || w->isWindow() || isInner(w, root) || w->visibleRegion().isEmpty()) continue;
+        own(w);
+        auto *label_ = qobject_cast<QLabel *>(w);
+        auto *button = qobject_cast<QAbstractButton *>(w);
+        const bool control = button || qobject_cast<QComboBox *>(w) || qobject_cast<QAbstractSpinBox *>(w) || (label_ && !label_->text().isEmpty());
+        if (!control) continue;
+        const QString text = button ? label(button->text()) : label_ ? label(label_->text()) : QString();
+        const QString name = describe(w).left(40);
+        const QRect rect(w->mapToGlobal(QPoint()) - origin, w->size());
+        if (w->isEnabled() && (!text.isEmpty() || (button && !button->icon().isNull()))) {
+            spots << QJsonArray {int(rect.x() * dpr), int(rect.y() * dpr), int(rect.width() * dpr), int(rect.height() * dpr), name};
+        }
+        // the window's buttons, a field's clear button and scroll arrows say what they do
+        static const QRegularExpression plainly(QStringLiteral("^(studio_window_|Scroll)"));
+        if (button && w->isEnabled() && text.isEmpty() && w->toolTip().isEmpty() && !plainly.match(w->objectName()).hasMatch()
+            && !w->inherits("QLineEditIconButton")) {
+            flags << QStringLiteral("no tooltip: %1 \"%2\" at %3,%4").arg(QString::fromLatin1(w->metaObject()->className()), w->objectName())
+                         .arg(int(rect.x() * dpr)).arg(int(rect.y() * dpr));
+        }
+        const bool iconOnly = button && qobject_cast<QToolButton *>(w) && static_cast<QToolButton *>(w)->toolButtonStyle() == Qt::ToolButtonIconOnly;
+        if (!text.isEmpty() && !iconOnly && !(label_ && (label_->wordWrap() || Qt::mightBeRichText(label_->text())))) {
+            const bool under = qobject_cast<QToolButton *>(w) && static_cast<QToolButton *>(w)->toolButtonStyle() == Qt::ToolButtonTextUnderIcon;
+            const int room = label_ ? w->contentsRect().width() : w->width() - (button->icon().isNull() || under ? 0 : button->iconSize().width());
+            if (w->fontMetrics().horizontalAdvance(text) > room + 1) flags << QStringLiteral("cut off: \"%1\"").arg(name);
+        }
+        QWidget *parent = w->parentWidget();
+        if (!isViewport(parent) && !parent->rect().adjusted(-1, -1, 1, 1).contains(w->geometry())) flags << QStringLiteral("outside its parent: \"%1\"").arg(name);
+        Q_FOREACH (const auto &other, controls) {
+            const QRect both = other.second & rect;
+            if (other.first->parentWidget() == parent && both.width() > 3 && both.height() > 3) {
+                flags << QStringLiteral("overlap: \"%1\" and \"%2\"").arg(describe(other.first).left(40), name);
+                break;
+            }
+        }
+        controls << qMakePair(w, rect);
+    }
+    o[QStringLiteral("class")] = classes.join(QLatin1Char(' '));
+    o[QStringLiteral("spots")] = spots;
+    o[QStringLiteral("flags")] = flags;
+}
+
 class Tour : public QObject
 {
 public:
@@ -312,7 +369,8 @@ private:
         if (f.open(QIODevice::WriteOnly | QIODevice::Text)) f.write(text.toUtf8());
     }
 
-    QString save(const QString &section, const QString &name, const QImage &image, const QString &text = QString())
+    QString save(const QString &section, const QString &name, const QImage &image, const QString &text = QString(),
+                 QWidget *subject = nullptr, const QPoint &origin = QPoint())
     {
         if (image.isNull() || image.width() < 2 || image.height() < 2) {
             note(QStringLiteral("  nothing to save: %1 (%2x%3)").arg(name).arg(image.width()).arg(image.height()));
@@ -332,6 +390,7 @@ private:
         o[QStringLiteral("file")] = rel;
         o[QStringLiteral("title")] = name;
         o[QStringLiteral("text")] = text;
+        if (subject) inspect(subject, origin, image.devicePixelRatio(), o);
         m_manifest.write(QJsonDocument(o).toJson(QJsonDocument::Compact) + '\n');
         m_manifest.flush();
         return rel;
@@ -500,7 +559,8 @@ private:
         QPointer<QWidget> guard(win);
         wait(200);
         if (!guard || !guard->isVisible()) return;
-        save(section, name, composite(around(guard->geometry().united(anchor))), formText(guard));
+        const QRect region = around(guard->geometry().united(anchor));
+        save(section, name, composite(region), formText(guard), guard, region.topLeft());
     }
 
     // ---- forms ----
@@ -640,10 +700,15 @@ private:
         widgets << root;
         Q_FOREACH (QWidget *w, root->findChildren<QWidget *>()) widgets << w;
         QWidget *canvas = canvasWidget();
+        // one of a kind in a place: the buttons of a toolbox or an equalizer's sliders all open the same menu, or none
+        QSet<QPair<const QMetaObject *, const QMetaObject *>> probed;
         Q_FOREACH (const QPointer<QWidget> &w, widgets) {
             if (!w || !w->isVisible() || w->visibleRegion().isEmpty() || isViewport(w) || w == canvas) continue;
             const Qt::ContextMenuPolicy policy = w->contextMenuPolicy();
             if (policy == Qt::NoContextMenu || policy == Qt::PreventContextMenu) continue;
+            const auto kind = qMakePair(w->metaObject(), w->parentWidget() ? w->parentWidget()->metaObject() : nullptr);
+            if (probed.contains(kind)) continue;
+            probed.insert(kind);
             auto list = probes(w, 1);
             if (auto *view = qobject_cast<QAbstractItemView *>(w.data())) {
                 // and off the items
@@ -848,7 +913,8 @@ private:
     {
         const bool popup = top->windowType() == Qt::Popup || top->windowType() == Qt::Tool || top == m_win;
         const QString form = formText(top);
-        save(section, name, popup ? composite(around(top->geometry())) : top->grab().toImage(), form);
+        save(section, name, popup ? composite(around(top->geometry())) : top->grab().toImage(), form, top,
+             popup ? around(top->geometry()).topLeft() : top->mapToGlobal(QPoint()));
         m_formMap += QStringLiteral("\n## %1\n\n```\n%2\n```\n").arg(name, form);
         Q_FOREACH (QScrollArea *area, top->findChildren<QScrollArea *>()) {
             if (!area->isVisible() || !area->widget() || area->viewport()->width() < 120) continue;
@@ -958,6 +1024,15 @@ private:
                 note(QStringLiteral("maximized: ") + geometry());
             }
         }
+        const QString theme = qEnvironmentVariable("KRITA_DEV_TOUR_THEME");
+        if (!theme.isEmpty()) {
+            KisStudioTheme::pick(theme);
+            wait(1500);
+        }
+        if (qEnvironmentVariableIsSet("KRITA_DEV_TOUR_NO_GLASS")) {
+            KisSettingsRegistry::instance()->setValue(QStringLiteral("StudioGlass"), false);
+            wait(1500);
+        }
         run();
     }
 
@@ -1049,7 +1124,7 @@ private:
     {
         note(QStringLiteral("window"));
         const QString section = QStringLiteral("01 window");
-        save(section, QStringLiteral("Window"), windowShot());
+        save(section, QStringLiteral("Window"), windowShot(), QString(), m_win, m_win->geometry().topLeft());
         trigger("view_show_canvas_only", 900);
         save(section, QStringLiteral("Canvas only"), windowShot());
         trigger("view_show_canvas_only", 900);
@@ -1126,7 +1201,8 @@ private:
                 note(QStringLiteral("  not shown"));
                 continue;
             }
-            save(QStringLiteral("05 panels"), title, composite(around(globalRect(dock), 16)), formText(dock));
+            save(QStringLiteral("05 panels"), title, composite(around(globalRect(dock), 16)), formText(dock), dock,
+                 around(globalRect(dock), 16).topLeft());
             Q_FOREACH (QScrollArea *area, dock->findChildren<QScrollArea *>()) {
                 if (area->isVisible() && area->widget() && area->widget()->height() > area->viewport()->height() + 16 && area->viewport()->width() > 120) {
                     save(QStringLiteral("05 panels"), title + QStringLiteral(" (whole, scrolled)"), area->widget()->grab().toImage());
@@ -1171,7 +1247,8 @@ private:
                 wait(500);
             }
             if (options && options->isVisible()) {
-                save(QStringLiteral("06 tool options"), name, composite(around(globalRect(options), 16)), formText(options));
+                save(QStringLiteral("06 tool options"), name, composite(around(globalRect(options), 16)), formText(options), options,
+                     around(globalRect(options), 16).topLeft());
                 if (step == Step::Full) {
                     sweepButtons(options, QStringLiteral("04 popups/Tool options"), name + QStringLiteral(" — "), nullptr);
                     QSet<QString> seenTips;
@@ -1519,7 +1596,7 @@ private:
             m_tipSeen.clear();
             const Pager pager = nextPager(editor, explored);
             if (!pager.widget) {
-                save(section, name, composite(around(region, 8)), formText(editor));
+                save(section, name, composite(around(region, 8)), formText(editor), editor, around(region, 8).topLeft());
             } else {
                 explore(editor, section, name, explored);
             }
@@ -1585,7 +1662,7 @@ private:
             QWidget *overlay = effectOverlay();
             if (!opened && overlay) {
                 wait(1500);
-                save(section, title, windowShot(), formText(overlay));
+                save(section, title, windowShot(), formText(overlay), overlay, m_win->geometry().topLeft());
                 if (step == Step::Full) {
                     QSet<QString> seenTips;
                     sweepTooltips(overlay, QStringLiteral("09 tooltips/Effects/") + fileName(label(a->text())), seenTips);
@@ -1613,7 +1690,7 @@ private:
             if (doc) doc->setModified(false);
         }
         trigger("file_close_all", 1500);
-        save(QStringLiteral("11 welcome"), QStringLiteral("Welcome page"), windowShot());
+        save(QStringLiteral("11 welcome"), QStringLiteral("Welcome page"), windowShot(), QString(), m_win, m_win->geometry().topLeft());
         QSet<QString> seenTips;
         sweepTooltips(m_win, QStringLiteral("09 tooltips/Welcome page"), seenTips);
     }
