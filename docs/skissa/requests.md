@@ -2,6 +2,22 @@
 
 Only what is still open, grouped by area; finished items live in git history and the area docs. Tick an item when it is done and say what changed in its area doc; ticked items are cleared out from time to time. The owner has Clip Studio Paint EX until about March 2027: look at its features and UI when useful.
 
+## Owner's list, Dec 26 (work top to bottom; the owner's words kept)
+
+- [ ] "cursor moves at 60Hz, it should use full refresh rate, everything should."
+- [ ] "dragging with the "S" home button is very slow, also I should be able to snap it to the top edge of the screen to use maximum screen width/height and to the left or right edges to snap and resize them to left or right halves. also maybe by right click dragging on it I should be able to resize window (with cursor wrapping around the screen edges)? I just want some great intuitive way to resize the window. do we need maximize button if we have this system?"
+- [ ] "color selector wastes too much space, and selected color squircle outline is bit small."
+- [ ] "tools thing has a bit too much wasted space on top. maybe toolbar should not be anything special, but just a group of widgets (gaps between), with plus button widget that appears on hover, able to add anything, most useful stuff like tools listed first." The top bar in the same widget style with gaps.
+- [ ] "I don't know what "Only with brushes" thing is but I doubt we need it."
+- [ ] "no tools have subtools except shape, feels off, maybe we should stop having subtools? for shape top bar may have bugs or at least unprincipled things."
+- [ ] "not sure about similar color selection and contiguous selection being separate tools."
+- [ ] "patch tool brush feels underpowered, or unresponsive, maybe it should somehow use current brush and its pen pressure settings?"
+- [ ] "how can I reset the window layout to Skissa default (new releases change a lot so i want to make sure to have best latest release layout)?"
+- [ ] "for some reason "Effects" tool has "Add button" thing which is weird and it does not have color tag/selection thing."
+- [ ] "if you have great ideas of fluid animation to add to places that definitely need it, feel free (as long as it does not reduce responsiveness)."
+- [ ] Smaller downloads and updates ("continue finishing all the work"): the numbers are under Brushes' chain item below.
+- [ ] Brush lab: Frill redraws less per frame.
+
 ## Systems from first principles (owner approved Dec 24: "do literally all of it, then release it"; work top to bottom)
 
 The owner reviewed the suggestions and answered each. His standing words: "design all systems I approve of in the best way you can, most principled/fundamental/minimal and nice"; "you can delete anything you want, especially if it does not regress anything or mess up Krita compatibility". Skissa's own timeline stays ("hell no" to deleting it). Commit each item as it is finished; update its area doc.
