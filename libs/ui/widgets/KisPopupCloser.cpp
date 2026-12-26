@@ -20,6 +20,9 @@
 
 #include <KisModernStyle.h>
 
+#include "KisStudioMotion.h"
+#include "canvas/kis_canvas_widget_base.h"
+
 #ifdef Q_OS_WIN
 #include <windows.h>
 #endif
@@ -133,6 +136,18 @@ public:
         return type == Qt::Popup || (type == Qt::Tool && widget->windowFlags().testFlag(Qt::FramelessWindowHint));
     }
 
+    /// \p popup hid, or is fading away
+    void went(QWidget *popup)
+    {
+        disown(popup);
+        for (const Opened &opened : qAsConst(m_open)) {
+            if (opened.popup != popup || !closedFrom(opened)) continue;
+            m_closed = opened;
+            m_closedAt.start();
+        }
+        forget(popup);
+    }
+
 protected:
     bool eventFilter(QObject *watched, QEvent *event) override
     {
@@ -157,14 +172,7 @@ protected:
         }
         case QEvent::Hide: {
             auto *popup = qobject_cast<QWidget *>(watched);
-            if (!isPopup(popup)) break;
-            disown(popup);
-            for (const Opened &opened : qAsConst(m_open)) {
-                if (opened.popup != popup || !closedFrom(opened)) continue;
-                m_closed = opened;
-                m_closedAt.start();
-            }
-            forget(popup);
+            if (isPopup(popup)) went(popup);
             break;
         }
         default:
@@ -252,7 +260,7 @@ private:
         if (type == QEvent::MouseButtonDblClick && m_swallowRelease && within(m_swallowRelease, widget)) return true;
         // on what opened a popup still open: it closes
         for (const Opened &opened : qAsConst(m_open)) {
-            if (opened.popup && opened.popup->isVisible() && within(opened.anchor, widget)) {
+            if (opened.popup && KisStudioMotion::isShown(opened.popup) && within(opened.anchor, widget)) {
                 // elsewhere on a surface it only closes, and the press goes on to what it is on
                 if (closeTo(m_lastPressPos, opened.at, opened.reach)) {
                     m_closed = opened;
@@ -301,15 +309,29 @@ private:
     QElapsedTimer m_lastPressAt;
 };
 
+PopupToggle *s_toggle = nullptr;
+
+/// Whether \p popup lets the pointer through to what is under it
+void setClear(QWidget *popup, bool clear)
+{
+#ifdef Q_OS_WIN
+    const HWND window = reinterpret_cast<HWND>(popup->winId());
+    const LONG_PTR style = GetWindowLongPtrW(window, GWL_EXSTYLE);
+    SetWindowLongPtrW(window, GWL_EXSTYLE, clear ? style | WS_EX_TRANSPARENT | WS_EX_LAYERED : style & ~LONG_PTR(WS_EX_TRANSPARENT));
+#else
+    Q_UNUSED(popup)
+    Q_UNUSED(clear)
+#endif
+}
+
 } // namespace
 
 void KisPopupCloser::installToggle()
 {
-    static PopupToggle *toggle = nullptr;
-    if (toggle) return;
-    toggle = new PopupToggle();
-    toggle->setParent(qApp);
-    qApp->installEventFilter(toggle);
+    if (s_toggle) return;
+    s_toggle = new PopupToggle();
+    s_toggle->setParent(qApp);
+    qApp->installEventFilter(s_toggle);
 }
 
 KisPopupCloser::KisPopupCloser(QWidget *popup, QWidget *anchor)
@@ -347,9 +369,47 @@ bool isDragSource(QWidget *widget)
 }
 }
 
+bool KisPopupCloser::leave()
+{
+    // a system popup holds the pointer until it is hidden; and what goes with its window has nothing to fade over
+    const QWidget *under = m_popup->parentWidget() ? m_popup->parentWidget()->window() : nullptr;
+    if (m_gone || m_popup->windowType() != Qt::Tool || !m_popup->isVisible() || !under || !under->isVisible() || under->isMinimized()) return false;
+    if (!KisStudioMotion::isShown(m_popup)) return true;
+    const bool active = m_popup->isActiveWindow();
+    if (s_toggle && PopupToggle::isPopup(m_popup)) s_toggle->went(m_popup);
+    setClear(m_popup, true);
+    const QPointer<KisPopupCloser> self(this);
+    KisStudioMotion::hideFaded(m_popup, [self]() {
+        if (self) self->go();
+    });
+    // the keys are the window's again at once
+    if (active) m_popup->parentWidget()->window()->activateWindow();
+    return true;
+}
+
+void KisPopupCloser::go()
+{
+    const QPointer<KisPopupCloser> self(this);
+    const QPointer<QWidget> popup(m_popup);
+    m_gone = true;
+    setClear(m_popup, false);
+    m_popup->close();
+    if (self) m_gone = false;
+    // cut short on its way
+    if (popup && !popup->isVisible()) KisStudioMotion::stopFade(popup);
+}
+
 bool KisPopupCloser::eventFilter(QObject *watched, QEvent *event)
 {
-    if (!m_popup->isVisible() || !m_enabled) {
+    if (watched == m_popup && event->type() == QEvent::Close && leave()) {
+        event->ignore();
+        return true;
+    }
+    // a stroke begins: nothing is over the canvas meanwhile
+    const bool stroke = (event->type() == QEvent::MouseButtonPress || event->type() == QEvent::TabletPress) && watched->isWidgetType()
+        && dynamic_cast<KisCanvasWidgetBase *>(watched);
+    if (stroke && m_popup->isVisible() && !KisStudioMotion::isShown(m_popup)) go();
+    if (!KisStudioMotion::isShown(m_popup) || !m_enabled) {
         m_wasActive = false;
         m_closeOnRelease = false;
         return false;
@@ -366,6 +426,8 @@ bool KisPopupCloser::eventFilter(QObject *watched, QEvent *event)
     case QEvent::WindowActivate:
         if (watched == m_popup) {
             m_wasActive = true;
+            // opened again as it faded
+            setClear(m_popup, false);
         }
         break;
     case QEvent::WindowDeactivate:
@@ -399,7 +461,8 @@ bool KisPopupCloser::eventFilter(QObject *watched, QEvent *event)
             m_closeOnRelease = true;
             break;
         }
-        m_popup->close();
+        if (stroke) go();
+        else m_popup->close();
         return onAnchor;
     }
     case QEvent::MouseButtonRelease:

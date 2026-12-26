@@ -82,7 +82,7 @@ bool canFade(QWidget *widget)
     return widget->isWindow() || !widget->graphicsEffect() || qobject_cast<QGraphicsOpacityEffect *>(widget->graphicsEffect());
 }
 
-void fade(QWidget *widget, qreal to, int duration, bool hideAtEnd)
+void fade(QWidget *widget, qreal to, int duration, bool hideAtEnd, const std::function<void()> &gone = nullptr)
 {
     delete runningFade(widget);
     const qreal from = currentOpacity(widget);
@@ -98,10 +98,12 @@ void fade(QWidget *widget, qreal to, int duration, bool hideAtEnd)
     QObject::connect(animation, &QVariantAnimation::valueChanged, widget, [target](const QVariant &value) {
         if (target) setOpacity(target, value.toReal());
     });
-    QObject::connect(animation, &QVariantAnimation::finished, widget, [target, hideAtEnd, to]() {
+    QObject::connect(animation, &QVariantAnimation::finished, widget, [target, hideAtEnd, to, gone]() {
         if (!target) return;
         if (hideAtEnd) {
-            target->hide();
+            if (gone) gone();
+            else target->hide();
+            if (!target) return;
             target->setProperty(fadingOutProperty, false);
             setClickThrough(target, false);
         }
@@ -144,18 +146,19 @@ void KisStudioMotion::stopFade(QWidget *widget)
     settle(widget);
 }
 
-void KisStudioMotion::hideFaded(QWidget *widget)
+void KisStudioMotion::hideFaded(QWidget *widget, const std::function<void()> &gone)
 {
     if (!widget || widget->isHidden() || widget->property(fadingOutProperty).toBool()) {
         return;
     }
     if (!canFade(widget)) {
-        widget->hide();
+        if (gone) gone();
+        else widget->hide();
         return;
     }
     widget->setProperty(fadingOutProperty, true);
     setClickThrough(widget, true);
-    fade(widget, 0.0, KisModernStyle::exitDuration, true);
+    fade(widget, 0.0, KisModernStyle::exitDuration, true, gone);
 }
 
 void KisStudioMotion::makeClear(QWidget *widget)

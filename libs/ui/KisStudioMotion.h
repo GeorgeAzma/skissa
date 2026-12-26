@@ -6,6 +6,8 @@
 #ifndef KISSTUDIOMOTION_H
 #define KISSTUDIOMOTION_H
 
+#include <functional>
+
 #include "kritaui_export.h"
 
 class QWidget;
@@ -18,8 +20,8 @@ namespace KisStudioMotion
 {
 /// Shows \p widget with a fade-in; does nothing if it is already shown.
 KRITAUI_EXPORT void showFaded(QWidget *widget);
-/// Fades \p widget out and hides it; showing it again during the fade keeps it.
-KRITAUI_EXPORT void hideFaded(QWidget *widget);
+/// Fades \p widget out and hides it, or does \p gone in place of that; showing it again during the fade keeps it.
+KRITAUI_EXPORT void hideFaded(QWidget *widget, const std::function<void()> &gone = nullptr);
 /// True if \p widget is visible and not fading out. A fading widget already lets clicks through.
 KRITAUI_EXPORT bool isShown(const QWidget *widget);
 /// Ends a fade where it is, at full opacity, leaving \p widget shown or hidden as it is now.

@@ -48,6 +48,10 @@ protected:
 
 private:
     bool isInside(QWidget *widget) const;
+    /// Told to close, it fades away first; false if it goes at once
+    bool leave();
+    /// Closes it now, faded or not
+    void go();
 
     QWidget *m_popup;
     std::function<bool(QWidget *, const QPoint &)> m_keeps;
@@ -59,6 +63,8 @@ private:
     bool m_enabled = true;
     /// Pressed on a drag source: the popup closes when that press is let go, unless a drag took it
     bool m_closeOnRelease = false;
+    /// Faded away: closed now
+    bool m_gone = false;
 };
 
 #endif // KISPOPUPCLOSER_H
