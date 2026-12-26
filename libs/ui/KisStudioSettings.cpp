@@ -77,6 +77,7 @@
 #include "KisSettingsTransfer.h"
 #include "KisSkissaUpdater.h"
 #include "KisStudioGlass.h"
+#include "KisStudioGround.h"
 #include "KisStudioMotion.h"
 #include "KisStudioTheme.h"
 #include "KisStudioTips.h"
@@ -850,6 +851,31 @@ struct Builder {
     std::shared_ptr<QSet<QWidget *>> left {std::make_shared<QSet<QWidget *>>()};
     /// Where the rare rows start, folded under More at the card's end
     int moreFrom {-1};
+    /// Where text starts in a card, the same in every row: as far in as a value row's name
+    static constexpr int textInset = KisModernStyle::space3;
+    /// The property of a picture that keeps to the text's edges
+    static constexpr const char *pictureProperty = "studioCardPicture";
+
+    /// Pictures added as they are keep to the text's edges too
+    void alignPictures()
+    {
+        for (int i = 0; i < layout->count(); i++) {
+            QWidget *widget = layout->itemAt(i)->widget();
+            if (!widget || !widget->property(pictureProperty).toBool()) continue;
+            auto *holder = new QWidget(card);
+            auto *line = new QHBoxLayout(holder);
+            line->setContentsMargins(textInset, KisModernStyle::hairline, textInset, KisModernStyle::hairline);
+            layout->insertWidget(i, holder);
+            line->addWidget(widget);
+        }
+    }
+
+    /// Adds \p widget, a picture or a control of its own shape, across the card
+    void picture(QWidget *widget)
+    {
+        widget->setProperty(pictureProperty, true);
+        layout->addWidget(widget);
+    }
 
     /// The rows after this one are rare: they fold under More, opened or closed as the artist last left it
     void more() { moreFrom = layout->count(); }
@@ -865,7 +891,11 @@ struct Builder {
         auto *toggle = new QToolButton(card);
         toggle->setAutoRaise(true);
         toggle->setToolButtonStyle(Qt::ToolButtonTextOnly);
-        layout->addWidget(toggle, 0, Qt::AlignLeft);
+        // with its own room, its text starts at the others' edge
+        auto *line = new QHBoxLayout();
+        line->setContentsMargins(KisModernStyle::space1, 0, 0, 0);
+        line->addWidget(toggle, 0, Qt::AlignLeft);
+        layout->addLayout(line);
         auto left = this->left;
         QPointer<QWidget> owner = card;
         const auto followers = std::make_shared<QVector<std::function<void()>>>();
@@ -935,7 +965,7 @@ struct Builder {
         auto *text = new QLabel(label, row);
         text->setWordWrap(true);
         auto *box = controlBelow ? static_cast<QBoxLayout *>(new QVBoxLayout(row)) : static_cast<QBoxLayout *>(new QHBoxLayout(row));
-        box->setContentsMargins(0, 0, 0, 0);
+        box->setContentsMargins(textInset, 0, textInset, 0);
         box->setSpacing(controlBelow ? 4 : 10);
         // The label's line, with a restart mark for settings that need one
         auto *line = controlBelow ? new QHBoxLayout() : static_cast<QHBoxLayout *>(box);
@@ -1206,7 +1236,7 @@ struct Builder {
     {
         auto *holder = new QWidget(card);
         auto *line = new QHBoxLayout(holder);
-        line->setContentsMargins(0, KisModernStyle::hairline, 0, KisModernStyle::hairline);
+        line->setContentsMargins(textInset, KisModernStyle::hairline, textInset, KisModernStyle::hairline);
         for (const auto &entry : list) {
             auto *button = new QPushButton(entry.first, holder);
             QObject::connect(button, &QPushButton::clicked, card, entry.second);
@@ -1237,7 +1267,7 @@ struct Builder {
         palette.setColor(QPalette::WindowText, KisModernStyle::secondaryInk(palette.color(QPalette::WindowText)));
         label->setPalette(palette);
         // the first right under the title, the others apart from the rows above
-        label->setContentsMargins(0, layout->count() > 1 ? KisModernStyle::space3 : KisModernStyle::space1, 0, KisModernStyle::hairline);
+        label->setContentsMargins(textInset, layout->count() > 1 ? KisModernStyle::space3 : KisModernStyle::space1, 0, KisModernStyle::hairline);
         layout->addWidget(label);
         return label;
     }
@@ -1736,7 +1766,7 @@ QVector<CardDef> makeCards()
             add->setToolTip(i18nc("@info:tooltip", "New theme"));
             QObject::connect(add, &QToolButton::clicked, add, []() { KisStudioTheme::add(); });
             b.header->addWidget(add);
-            b.layout->addWidget(picker);
+            b.picture(picker);
             // The theme in use, as the parameters it is made of; regenerating it is costly, so sliders apply on release
             Number lightness(i18nc("theme", "Lightness"), 100, 0, QStringLiteral("%"));
             lightness.onRelease = true;
@@ -1803,7 +1833,7 @@ QVector<CardDef> makeCards()
                 picker->setCurrent(current());
                 picker->update();
             });
-            b.layout->addWidget(picker);
+            b.picture(picker);
             b.showWhen(b.number(QStringLiteral("StudioSurroundGlow"), {i18nc("around the image: how strongly the image lights it", "Strength"), 100, 0, QStringLiteral("%")}),
                        [current]() { return current() == 0; });
             b.showWhen(b.color(QStringLiteral("StudioSurroundGlowBase"), false, i18nc("around the image: the color the glow lights", "Background")),
@@ -1871,7 +1901,7 @@ QVector<CardDef> makeCards()
             b.choice(QStringLiteral("newCursorStyle"), i18nc("brush cursor", "Pointer"));
             b.toggle(QStringLiteral("ShowOutlineWhilePainting"));
             b.color(QStringLiteral("cursorMaincColor"));
-            b.layout->addWidget(new CursorPreview(b.card, false));
+            b.picture(new CursorPreview(b.card, false));
 
             b.more();
             b.part(i18nc("cursors", "Eraser"));
@@ -1882,7 +1912,7 @@ QVector<CardDef> makeCards()
             b.showWhen(b.toggle(QStringLiteral("ShowEraserOutlineWhilePainting"), i18nc("setting", "Outline while painting")), on);
             b.showWhen(b.color(QStringLiteral("eraserCursorMaincColor"), false, i18nc("setting", "Outline color")), on);
             auto *eraserPreview = new CursorPreview(b.card, true);
-            b.layout->addWidget(eraserPreview);
+            b.picture(eraserPreview);
             b.showWhen(eraserPreview, on);
 
             b.part(i18nc("cursors", "Color sampler"));
@@ -1910,7 +1940,7 @@ QVector<CardDef> makeCards()
             size.high = 128;
             size.byRatio = true;
             b.number(QStringLiteral("checksize"), size);
-            b.layout->addWidget(new LookSwatch(b.card, {QStringLiteral("checkerscolor"), QStringLiteral("checkerscolor2"), QStringLiteral("checksize")},
+            b.picture(new LookSwatch(b.card, {QStringLiteral("checkerscolor"), QStringLiteral("checkerscolor2"), QStringLiteral("checksize")},
                                                [](QPainter &painter, const QRectF &box, const QColor &) {
                                                    R *r = R::instance();
                                                    const QColor one = r->value(QStringLiteral("checkerscolor")).value<QColor>();
@@ -1933,7 +1963,7 @@ QVector<CardDef> makeCards()
             from.high = 3200;
             from.byRatio = true;
             b.number(QStringLiteral("pixelGridDrawingThreshold"), from);
-            b.layout->addWidget(new LookSwatch(b.card, {QStringLiteral("pixelGridColor"), QStringLiteral("pixelGridDrawingThreshold")},
+            b.picture(new LookSwatch(b.card, {QStringLiteral("pixelGridColor"), QStringLiteral("pixelGridDrawingThreshold")},
                                                [](QPainter &painter, const QRectF &box, const QColor &) {
                 // a few pixels of a painting at the zoom the grid starts showing, eased so 100% still reads as pixels
                 const qreal from = R::instance()->value(QStringLiteral("pixelGridDrawingThreshold")).toDouble();
@@ -1956,7 +1986,7 @@ QVector<CardDef> makeCards()
         QStringLiteral("marching ants outline mask overlay color actions bar popup buttons floating toolbar"), [](Builder &b) {
             b.number(QStringLiteral("selectionOutlineOpacity"), {i18nc("selection", "Outline"), 100, 0, QStringLiteral("%")});
             b.toggle(QStringLiteral("StudioSelectionSoft"), i18nc("selection", "Soft edge"));
-            b.layout->addWidget(new LookSwatch(b.card, {QStringLiteral("selectionOutlineOpacity"), QStringLiteral("StudioSelectionSoft")},
+            b.picture(new LookSwatch(b.card, {QStringLiteral("selectionOutlineOpacity"), QStringLiteral("StudioSelectionSoft")},
                                                [](QPainter &painter, const QRectF &box, const QColor &ink) {
                 QColor image = ink;
                 image.setAlphaF(0.06);
@@ -2007,7 +2037,7 @@ QVector<CardDef> makeCards()
     // ---- Pen
     add(QStringLiteral("pen"), QStringLiteral("pressure"), i18nc("settings card", "Pressure"), {QStringLiteral("tabletPressureCurve")},
         QStringLiteral("pressure curve tablet stylus sensitivity"), [](Builder &b) {
-            b.layout->addWidget(KisStudioPenPreview::pressurePresets(b.card));
+            b.picture(KisStudioPenPreview::pressurePresets(b.card));
             auto *curve = new KisCurveWidget(b.card);
             curve->setMinimumHeight(150);
             curve->setMaximumSize(QWIDGETSIZE_MAX, 190);
@@ -2020,8 +2050,8 @@ QVector<CardDef> makeCards()
             });
             QObject::connect(curve, &KisCurveWidget::curveChanged, b.card,
                              [](const KisCubicCurve &c) { R::instance()->setValue(QStringLiteral("tabletPressureCurve"), c.toString()); });
-            b.layout->addWidget(curve);
-            b.layout->addWidget(KisStudioPenPreview::pressureStroke(b.card));
+            b.picture(curve);
+            b.picture(KisStudioPenPreview::pressureStroke(b.card));
         });
     add(QStringLiteral("pen"), QStringLiteral("tablet"), i18nc("settings card", "Tablet"),
         {QStringLiteral("kritadisplayrc useWin8PointerInput"), QStringLiteral("useRightMiddleTabletButtonWorkaround"), QStringLiteral("tiltDirectionOffset"),
@@ -2048,7 +2078,7 @@ QVector<CardDef> makeCards()
                 b.showWhen(b.number(QStringLiteral("kritadisplayrc wintabCustomResolution") + edge, look), custom);
             }
 #endif
-            b.layout->addWidget(KisStudioPenPreview::pad(b.card));
+            b.picture(KisStudioPenPreview::pad(b.card));
         });
     add(QStringLiteral("pen"), QStringLiteral("touch"), i18nc("settings card", "Touch"),
         {QStringLiteral("touchPainting"), QStringLiteral("useTouchPressureSensitivity"), QStringLiteral("longPressEnabled"),
@@ -2139,6 +2169,7 @@ QVector<CardDef> makeCards()
             }
             grid->setColumnStretch(1, 1);
             grid->setColumnStretch(3, 1);
+            grid->setContentsMargins(Builder::textInset, 0, Builder::textInset, 0);
             b.layout->addLayout(grid);
         });
     add(QStringLiteral("tools"), QStringLiteral("layernames"), i18nc("settings card", "Layer names"),
@@ -2174,6 +2205,7 @@ QVector<CardDef> makeCards()
             }
             grid->setColumnStretch(1, 1);
             grid->setColumnStretch(3, 1);
+            grid->setContentsMargins(Builder::textInset, 0, Builder::textInset, 0);
             b.layout->addLayout(grid);
         });
     addToggle(QStringLiteral("tools"), QStringLiteral("effects"), i18nc("settings card", "Effects stay editable"), QStringLiteral("StudioEffectsEditable"),
@@ -2208,23 +2240,16 @@ QVector<CardDef> makeCards()
     // ---- Files
     add(QStringLiteral("files"), QStringLiteral("autosave"), i18nc("settings card", "Autosave"),
         {QStringLiteral("AutoSaveInterval")}, QStringLiteral("auto save recovery crash interval every minutes"), [](Builder &b) {
-            // A few fixed steps; autosave waits for a pause anyway, so frequent saves cost little
-            static const QVector<int> minutes {0, 1, 2, 5, 15, 30};
-            QStringList texts;
-            Q_FOREACH (int m, minutes) texts << (m == 0 ? i18nc("autosave", "Off") : i18nc("autosave interval", "%1 min", m));
-            auto *steps = new Segmented(texts, b.card);
-            steps->picked = [](int i) { R::instance()->setValue(QStringLiteral("AutoSaveInterval"), minutes[i] * 60); };
-            b.follow([steps]() {
-                // An interval between the steps shows as the nearest one
-                const int seconds = R::instance()->value(QStringLiteral("AutoSaveInterval")).toInt();
-                int nearest = 0;
-                for (int i = 1; i < minutes.size(); i++) {
-                    if (seconds > 0 && qAbs(minutes[i] * 60 - seconds) < qAbs(minutes[nearest] * 60 - seconds)) nearest = i;
-                }
-                if (seconds > 0 && nearest == 0) nearest = 1;
-                steps->setCurrent(nearest);
-            });
-            b.row(i18nc("autosave", "Every"), steps, QStringLiteral("AutoSaveInterval"));
+            Number every(i18nc("autosave", "Every"), 1.0 / 60, 0, i18nc("minutes", " min"));
+            every.high = 120;
+            // the few minutes most people want get most of the bar
+            every.byRatio = true;
+            QWidget *row = b.number(QStringLiteral("AutoSaveInterval"), every);
+            auto *minutes = row ? row->findChild<KisStudioValueRow *>() : nullptr;
+            if (!minutes) return;
+            auto off = [minutes]() { minutes->setValueText(minutes->value() <= 0 ? i18nc("autosave", "Off") : QString()); };
+            QObject::connect(minutes, &KisStudioValueRow::valueChanged, minutes, off);
+            b.follow(off);
         });
     add(QStringLiteral("files"), QStringLiteral("backup"), i18nc("settings card", "Previous versions"),
         {QStringLiteral("CreateBackupFile"), QStringLiteral("backupfilelocation"), QStringLiteral("numberofbackupfiles")},
@@ -2518,7 +2543,7 @@ public:
     {
         setObjectName(QStringLiteral("studioSettingsCard"));
         auto *layout = new QVBoxLayout(this);
-        layout->setContentsMargins(KisModernStyle::space3, KisModernStyle::space2, KisModernStyle::space3, KisModernStyle::space3);
+        layout->setContentsMargins(KisModernStyle::space1, KisModernStyle::space2, KisModernStyle::space1, KisModernStyle::space1);
         layout->setSpacing(KisModernStyle::hairline);
         m_builder.card = this;
         m_builder.layout = layout;
@@ -2526,6 +2551,7 @@ public:
         m_builder.changedOnly = changedOnly;
 
         auto *header = new QHBoxLayout();
+        header->setContentsMargins(Builder::textInset, 0, Builder::textInset, 0);
         header->setSpacing(KisModernStyle::space2);
         m_title = titleLabel(def.title, this);
         header->addWidget(m_title);
@@ -2550,6 +2576,7 @@ public:
         m_builder.header = header;
         layout->addLayout(header);
         if (def.build) def.build(m_builder);
+        m_builder.alignPictures();
         if (changedOnly) m_builder.leaveOutDefaults();
         else if (!unfolded) m_builder.foldRare(def.id);
         if (const Setting *s = def.toggleId.isEmpty() ? nullptr : R::instance()->setting(def.toggleId)) m_builder.explain(s->help);
@@ -2624,7 +2651,7 @@ protected:
     {
         QPainter painter(this);
         painter.setRenderHint(QPainter::Antialiasing, true);
-        // no box around it: its title and the room between cards tell them apart
+        KisStudioGround::paint(painter, rect(), palette());
         const QRectF r = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
         if (m_flash > 0) {
             QColor link = palette().color(QPalette::Link);
@@ -2683,6 +2710,42 @@ public:
 
 private:
     QVBoxLayout *m_layout {nullptr};
+};
+
+/// The dot of a changed setting as a button: shows only what is changed while it is on, and is there only when something is
+class ChangedDot : public QAbstractButton
+{
+public:
+    explicit ChangedDot(QWidget *parent)
+        : QAbstractButton(parent)
+    {
+        setCheckable(true);
+        setFixedSize(30, 30);
+        setAccessibleName(i18nc("@action:button settings changed from default", "Changed"));
+        setToolTip(i18nc("@info:tooltip", "Changed from the defaults"));
+        // what is beside it stays in place
+        QSizePolicy policy = sizePolicy();
+        policy.setRetainSizeWhenHidden(true);
+        setSizePolicy(policy);
+        hide();
+    }
+
+protected:
+    void paintEvent(QPaintEvent *) override
+    {
+        QPainter painter(this);
+        painter.setRenderHint(QPainter::Antialiasing, true);
+        const QRectF r = QRectF(rect()).adjusted(1, 1, -1, -1);
+        const qreal lit = isDown() ? 0.2 : isChecked() ? 0.16 : underMouse() || hasFocus() ? 0.08 : 0;
+        if (lit > 0) painter.fillPath(KisModernStyle::squircle(r, KisModernStyle::tileRadius), ink(this, lit));
+        const qreal radius = underMouse() || isChecked() ? 4.5 : 3.5;
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(palette().color(QPalette::Link));
+        painter.drawEllipse(r.center(), radius, radius);
+    }
+
+    void enterEvent(QEvent *) override { update(); }
+    void leaveEvent(QEvent *) override { update(); }
 };
 
 /// The section list down the panel's side
@@ -2885,7 +2948,7 @@ struct KisStudioSettings::Private
     QTimer *searchTimer {nullptr};
     /// The section the page showed last, whose place is kept when it is rebuilt
     QString lastShown;
-    QToolButton *changedButton {nullptr};
+    ChangedDot *changedButton {nullptr};
     QStackedWidget *stack {nullptr};
     QScrollArea *scroll {nullptr};
     QPointer<Page> page;
@@ -2952,9 +3015,7 @@ struct KisStudioSettings::Private
         Q_FOREACH (const CardDef &card, allCards()) {
             if (!ofKeys && cardChanged(card)) count++;
         }
-        changedButton->setText(count ? i18nc("@action:button settings changed from default, with a count", "Changed %1", count)
-                                     : i18nc("@action:button settings changed from default", "Changed"));
-        changedButton->setEnabled(count > 0 || showChanged);
+        changedButton->setVisible(count > 0 || showChanged);
     }
 
     void updateFooter()
@@ -3390,10 +3451,7 @@ KisStudioSettings::KisStudioSettings(KisMainWindow *mainWindow, QWidget *canvasA
     d->search->setClearButtonEnabled(true);
     d->search->setMinimumHeight(30);
     header->addWidget(d->search, 1);
-    d->changedButton = new QToolButton(this);
-    d->changedButton->setCheckable(true);
-    d->changedButton->setAutoRaise(true);
-    d->changedButton->setToolTip(i18nc("@info:tooltip", "Changed from the defaults"));
+    d->changedButton = new ChangedDot(this);
     header->addWidget(d->changedButton);
     auto *more = new QToolButton(this);
     more->setAutoRaise(true);

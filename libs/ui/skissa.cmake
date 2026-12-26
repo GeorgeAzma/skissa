@@ -46,6 +46,7 @@ set(skissa_ui_SRCS
     KisStudioGestures.cpp
     KisStudioImagePage.cpp
     KisStudioGlass.cpp
+    KisStudioGround.cpp
     KisStudioGroups.cpp
     KisStudioHoldKeys.cpp
     KisStudioItemCard.cpp
