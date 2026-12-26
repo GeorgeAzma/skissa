@@ -652,13 +652,41 @@ private:
 };
 } // namespace
 
-QRect SkissaHeal::heal(KisPaintDeviceSP device, const QPolygonF &stroke, qreal width, KisSelectionSP selection)
+QPainterPath SkissaHeal::covered(const Point &a, const Point &b)
+{
+    QPainterPath path;
+    // filled together, the overlap isn't cut out
+    path.setFillRule(Qt::WindingFill);
+    const qreal ra = a.width / 2, rb = b.width / 2;
+    const QPointF way = b.at - a.at;
+    const qreal length = std::hypot(way.x(), way.y());
+    // one inside the other: the larger covers it
+    if (length <= qAbs(ra - rb)) {
+        const Point &larger = ra > rb ? a : b;
+        path.addEllipse(larger.at, larger.width / 2, larger.width / 2);
+        return path;
+    }
+    path.addEllipse(a.at, ra, ra);
+    path.addEllipse(b.at, rb, rb);
+    // between the lines that touch both circles, turned the way an ellipse is
+    const QPointF u = way / length, n(-u.y(), u.x());
+    const qreal lean = (ra - rb) / length, side = std::sqrt(1 - lean * lean);
+    const QPointF left = u * lean - n * side, right = u * lean + n * side;
+    path.addPolygon(QPolygonF({a.at + left * ra, b.at + left * rb, b.at + right * rb, a.at + right * ra, a.at + left * ra}));
+    return path;
+}
+
+QRect SkissaHeal::heal(KisPaintDeviceSP device, const QVector<Point> &stroke, KisSelectionSP selection)
 {
     if (!device || stroke.isEmpty()) return QRect();
-    width = qMax(1.0, width);
     const QRect bounds = device->defaultBounds()->bounds();
-    const int around = qCeil(width / 2) + 1;
-    QRect area = stroke.boundingRect().toAlignedRect().adjusted(-around, -around, around, around) & bounds;
+    QRectF reach;
+    qreal width = 1;
+    for (const Point &point : stroke) {
+        reach |= QRectF(point.at, QSizeF()).adjusted(-point.width / 2, -point.width / 2, point.width / 2, point.width / 2);
+        width = qMax(width, point.width);
+    }
+    QRect area = reach.toAlignedRect().adjusted(-1, -1, 1, 1) & bounds;
     if (selection) area &= selection->selectedExactRect();
     if (area.isEmpty()) return QRect();
 
@@ -669,9 +697,7 @@ QRect SkissaHeal::heal(KisPaintDeviceSP device, const QPolygonF &stroke, qreal w
         QPainter painter(&mask);
         painter.setRenderHint(QPainter::Antialiasing);
         painter.translate(-area.topLeft());
-        painter.setPen(QPen(Qt::white, width, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
-        if (stroke.size() == 1) painter.drawPoint(stroke.first());
-        else painter.drawPolyline(stroke);
+        for (int i = 0; i < stroke.size(); i++) painter.fillPath(covered(stroke[qMax(0, i - 1)], stroke[i]), Qt::white);
     }
     std::vector<quint8> cover(size_t(area.width()) * area.height());
     for (int y = 0; y < area.height(); y++) std::copy_n(mask.constScanLine(y), area.width(), cover.data() + size_t(y) * area.width());

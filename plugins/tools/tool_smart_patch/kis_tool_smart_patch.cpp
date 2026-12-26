@@ -7,6 +7,7 @@
 #include "kis_tool_smart_patch.h"
 
 #include <QCoreApplication>
+#include <QElapsedTimer>
 #include <QPainterPath>
 #include <QPointer>
 
@@ -21,6 +22,8 @@
 #include "kis_painter.h"
 #include "kis_paintop_preset.h"
 #include "kis_paintop_settings.h"
+#include "KisOptimizedBrushOutline.h"
+#include "kis_painting_information_builder.h"
 
 #include "commands_new/kis_transaction_based_command.h"
 #include "kis_transaction.h"
@@ -37,20 +40,19 @@ namespace
 class HealCommand : public KisTransactionBasedCommand
 {
 public:
-    HealCommand(KisPaintDeviceSP device, const QPolygonF &stroke, qreal width, KisSelectionSP selection)
-        : m_device(device), m_stroke(stroke), m_width(width), m_selection(selection) {}
+    HealCommand(KisPaintDeviceSP device, const QVector<SkissaHeal::Point> &stroke, KisSelectionSP selection)
+        : m_device(device), m_stroke(stroke), m_selection(selection) {}
 
     KUndo2Command *paint() override
     {
         KisTransaction transaction(m_device);
-        SkissaHeal::heal(m_device, m_stroke, m_width, m_selection);
+        SkissaHeal::heal(m_device, m_stroke, m_selection);
         return transaction.endAndTake();
     }
 
 private:
     KisPaintDeviceSP m_device;
-    QPolygonF m_stroke;
-    qreal m_width;
+    QVector<SkissaHeal::Point> m_stroke;
     KisSelectionSP m_selection;
 };
 
@@ -69,9 +71,12 @@ private:
 struct KisToolSmartPatch::Private {
     /// What the pen covered, in image pixels
     struct Stroke {
-        QPolygonF points;
-        qreal width;
+        QVector<SkissaHeal::Point> points;
+        QPainterPath covered;
     };
+    /// Reads the pen as a brush stroke does, with the pressure curve of the settings
+    QScopedPointer<KisConverterPaintingInformationBuilder> pen;
+    QElapsedTimer time;
     /// Lifted strokes stay marked until they are healed, the oldest first
     QVector<Stroke> healing;
     Stroke stroke;
@@ -79,10 +84,21 @@ struct KisToolSmartPatch::Private {
     QRectF oldOutlineRect;
     QPainterPath brushOutline;
 
-    static QRectF rectOf(const QPolygonF &points, qreal width)
+    static QRectF rectOf(const QPainterPath &covered)
     {
-        const qreal around = 0.5 * width + 2;
-        return points.boundingRect().adjusted(-around, -around, around, around);
+        return covered.boundingRect().adjusted(-2, -2, 2, 2);
+    }
+
+    /// How wide \p brush paints with the pen as \p info has it
+    static qreal widthOf(KisPaintOpPresetSP brush, const KisPaintInformation &info)
+    {
+        if (!brush || !brush->settings()) return 1;
+        KisPaintOpSettings::OutlineMode mode;
+        mode.isVisible = true;
+        mode.forceCircle = true;
+        const QSizeF size = brush->settings()->brushOutline(info, mode, 1.0).boundingRect().size();
+        const qreal width = std::sqrt(size.width() * size.height());
+        return qMax(1.0, width > 0 ? width : brush->settings()->paintOpSize());
     }
 };
 
@@ -106,7 +122,7 @@ void KisToolSmartPatch::activate(const QSet<KoShape*> &shapes)
 
 void KisToolSmartPatch::deactivate()
 {
-    m_d->stroke.points.clear();
+    m_d->stroke = {};
     KisToolPaint::deactivate();
 }
 
@@ -129,11 +145,21 @@ void KisToolSmartPatch::deactivatePrimaryAction()
 
 void KisToolSmartPatch::addPoint(KoPointerEvent *event)
 {
-    const QPointF at = currentImage()->documentToPixel(event->point);
-    QPolygonF &points = m_d->stroke.points;
-    if (!points.isEmpty() && QLineF(points.last(), at).length() < qMax(1.0, m_d->stroke.width / 16)) return;
-    points << at;
-    canvas()->updateCanvas(currentImage()->pixelToDocument(Private::rectOf(points.mid(points.size() - 2), m_d->stroke.width)));
+    QVector<SkissaHeal::Point> &points = m_d->stroke.points;
+    const int time = int(m_d->time.elapsed());
+    const KisPaintInformation info = points.isEmpty() ? m_d->pen->startStroke(event, time, canvas()->resourceManager()) : m_d->pen->continueStroke(event, time);
+    m_d->diameter = Private::widthOf(currentPaintOpPreset(), info);
+    const SkissaHeal::Point point {info.pos(), m_d->diameter};
+    if (!points.isEmpty()) {
+        // held in place and pressed harder, it still grows
+        const qreal step = qMax(1.0, point.width / 16);
+        if (QLineF(points.last().at, point.at).length() < step && qAbs(points.last().width - point.width) < step) return;
+    }
+    const QPainterPath covered = SkissaHeal::covered(points.isEmpty() ? point : points.last(), point);
+    points << point;
+    m_d->stroke.covered.setFillRule(Qt::WindingFill);
+    m_d->stroke.covered.addPath(covered);
+    canvas()->updateCanvas(currentImage()->pixelToDocument(Private::rectOf(covered)));
 }
 
 void KisToolSmartPatch::beginPrimaryAction(KoPointerEvent *event)
@@ -149,7 +175,11 @@ void KisToolSmartPatch::beginPrimaryAction(KoPointerEvent *event)
         return;
     }
 
-    m_d->stroke = {QPolygonF(), m_d->diameter};
+    auto *view = dynamic_cast<KisCanvas2 *>(canvas());
+    if (!view) return;
+    m_d->pen.reset(new KisConverterPaintingInformationBuilder(view->coordinatesConverter()));
+    m_d->time.start();
+    m_d->stroke = {};
     addPoint(event);
     setMode(KisTool::PAINT_MODE);
     KisToolPaint::beginPrimaryAction(event);
@@ -172,14 +202,14 @@ void KisToolSmartPatch::endPrimaryAction(KoPointerEvent *event)
     KisImageSP image = this->image();
     KisNodeSP node = currentNode();
     const Private::Stroke stroke = m_d->stroke;
-    m_d->stroke.points.clear();
+    m_d->stroke = {};
     if (!image || !node || !node->paintDevice() || stroke.points.isEmpty()) return;
     m_d->healing << stroke;
 
     KisResourcesSnapshotSP resources = new KisResourcesSnapshot(image, node, canvas()->resourceManager());
     KisStrokeId id = image->startStroke(new KisStrokeStrategyUndoCommandBased(kundo2_i18n("Heal"), false, image.data()));
     image->addJob(id, new KisStrokeStrategyUndoCommandBased::Data(
-                          KUndo2CommandSP(new HealCommand(node->paintDevice(), stroke.points, stroke.width, resources->activeSelection())),
+                          KUndo2CommandSP(new HealCommand(node->paintDevice(), stroke.points, resources->activeSelection())),
                           false, KisStrokeJobData::SEQUENTIAL, KisStrokeJobData::EXCLUSIVE));
     // the mark goes when the picture under it is whole
     QPointer<KisToolSmartPatch> tool(this);
@@ -194,7 +224,7 @@ void KisToolSmartPatch::healed()
 {
     if (m_d->healing.isEmpty()) return;
     const Private::Stroke stroke = m_d->healing.takeFirst();
-    if (canvas() && currentImage()) canvas()->updateCanvas(currentImage()->pixelToDocument(Private::rectOf(stroke.points, stroke.width)));
+    if (canvas() && currentImage()) canvas()->updateCanvas(currentImage()->pixelToDocument(Private::rectOf(stroke.covered)));
 }
 
 QPainterPath KisToolSmartPatch::brushOutline( void )
@@ -226,7 +256,8 @@ void KisToolSmartPatch::requestUpdateOutline(const QPointF &outlineDocPoint, con
     if( event )
         lastDocPoint=outlineDocPoint;
 
-    m_d->diameter = currentPaintOpPreset()->settings()->paintOpSize();
+    // as wide as the pen presses while it draws, else the brush's whole size
+    if (mode() != KisTool::PAINT_MODE && currentPaintOpPreset()) m_d->diameter = currentPaintOpPreset()->settings()->paintOpSize();
     m_d->brushOutline = getBrushOutlinePath(lastDocPoint, event);
 
     QRectF outlinePixelRect = m_d->brushOutline.boundingRect();
@@ -269,13 +300,7 @@ void KisToolSmartPatch::paint(QPainter &painter, const KoViewConverter &converte
     painter.save();
     painter.setRenderHint(QPainter::Antialiasing);
     auto mark = [&](const Private::Stroke &stroke) {
-        if (stroke.points.isEmpty()) return;
-        const QPointF width = pixelToView(QPointF(stroke.width, 0)) - pixelToView(QPointF());
-        painter.setPen(QPen(QColor(255, 0, 170, 110), std::hypot(width.x(), width.y()), Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
-        QPolygonF points;
-        for (const QPointF &point : stroke.points) points << pixelToView(point);
-        if (points.size() == 1) painter.drawPoint(points.first());
-        else painter.drawPolyline(points);
+        if (!stroke.points.isEmpty()) painter.fillPath(pixelToView(stroke.covered), QColor(255, 0, 170, 110));
     };
     for (const Private::Stroke &stroke : qAsConst(m_d->healing)) mark(stroke);
     mark(m_d->stroke);
