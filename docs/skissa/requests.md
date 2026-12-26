@@ -32,8 +32,10 @@ His words: "I think brush and drawing is bugged after latest changes/release? dr
 
 ## Panel layout and motion (owner, Dec 26, evening; the owner's words kept)
 
-- [ ] "resizing panel groups does not feel very nice. I think panel layout stuff in general has small bugs or at least unprincipled or unexpected behaviors in some cases, I want it to feel elegant intuitive and controllable."
+- [x] "resizing panel groups does not feel very nice. I think panel layout stuff in general has small bugs or at least unprincipled or unexpected behaviors in some cases, I want it to feel elegant intuitive and controllable."
+  - Built Dec 26 (`layout.md`, sizing has one law), tried by simulated drags. The owner to say how it feels. Left: the brush grid resizes at about 75 a second, the rest at the screen's rate (the canvas is painted whole at each step, and the bars over it with it).
 - [ ] "I mostly like all the ghost animations and stuff, and fluidity, so I want everything to be as fluid and nice as possible, with anything that would benefit from ghost animations and animations in general to be with animations."
+  - To build, one shared helper in `KisStudioMotion`, in this order: a group's size glides as its place does (opening, closing, joining, reset), and the panels in it glide where they go; the drop mark glides from place to place; a panel dragged has a picture of itself under the pointer; rows of lists (layers, brushes, tags) glide as others come, go or move; then cards and pickers closing, values reset by a right click, items on bars. What a click opens appears at once, what is held isn't eased, nothing blocks input, an interrupted one goes on from where it is, nothing over the canvas while painting.
 
 ## One docking and resizing, and the window's bar as a group (owner, Dec 26, evening: "lets do it but lets also watch out for any edge cases or any unexpected or unprincipled behaviors")
 
@@ -43,7 +45,7 @@ His words: "I think brush and drawing is bugged after latest changes/release? dr
 
 ## History panel and panel edges (owner, Dec 26, evening; the owner's words kept)
 
-- [ ] The History panel's rows (his capture: a picture and "Select color", the current row lit as two boxes): "this is pretty ugly, redesign make it nice make it feel fluid and good."
+- [x] The History panel's rows (his capture: a picture and "Select color", the current row lit as two boxes): "this is pretty ugly, redesign make it nice make it feel fluid and good." Built Dec 26 (`small-systems.md`), tried by simulated input. The owner to say how it feels.
 - [ ] "it is a little hard to differentiate panels and their boundaries, but not sure if that is something that should be fixed and if we should redesign UI a little." To answer with pictures of a few ways, on his choice.
 
 - [ ] Bug (ui-finish): "when UI group does not have a background, it still has one when we are using glass backgrounds."
