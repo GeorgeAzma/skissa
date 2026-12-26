@@ -1,3 +1,9 @@
+# Groups: the design and what is left
+
+One system for the rail, top bar, zoom pill and panel strips: **items** (anything with a Find key) in **groups** (an ordered list, its shape its layout) at a **place** (against an edge, floating, in a panel). Using and arranging are the same gestures, with no edit mode, and every change is one undo step. Built: one item button, any item in any strip, shape-driven layout, floating groups, items in panels, the pill and tools as groups (`systems.md`).
+
+Left: the top bar as an ordinary group, its own code gone. Waits until the owner has used groups for a while.
+
 # Groups: a design
 
 A plan for one system that replaces the rail, top bar, zoom pill and panel strips, and lets the artist build their own panels out of anything. Steps 1 to 5 are built (Dec 23, `systems.md` Strips, Floating groups, Items in panels). Each step below ships on its own and leaves the app working; nothing is torn out until its replacement has been used for a while.
@@ -33,13 +39,6 @@ The rail, top bar, zoom pill and today's panels become **groups that ship with t
 ## Look
 
 No box behind a floating group: items float on the canvas with the glass shadow, a tinted tile if the artist colored them. Docked groups keep the panel glass. One size scale (`StudioInterfaceSize`) for all.
-
-## Why this and not something else
-
-- **Principled**: one item model, one container, one set of gestures, reusing systems that exist and work (Find keys, cards, tints, undo of arranged settings, layout lanes). Every special case today (pin a brush here but not there; colors only on the rail; view switches only on the pill) disappears instead of growing.
-- **Not a mode or a dialog**: Moko's "Canvas controls" window is a separate editor with Done; here using and arranging are the same gestures (principle 11).
-- **Small surface**: three concepts. Everything the artist sees is an item in a group.
-- **Stays Krita underneath**: groups are Skissa settings (JSON lists of keys); files and presets are untouched.
 
 ## Risks and how the plan avoids them
 

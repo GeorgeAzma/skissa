@@ -127,29 +127,13 @@ Verdicts: **keep** · **polish** (small fixes) · **rework** (right idea, wrong 
 
 ## Missing, worked back from intent
 
-1. **Groups** (planned): one container for rail, bars, pill and panels. The largest minimalism win left; most "M 2–3" scores above fall with it.
-2. ~~Move what I selected~~: built (a plain drag inside a selection moves its pixels).
-3. ~~Gradient dropped on an area~~: built, its ends left as handles.
-4. ~~Versions of the file~~: dropped; snapshots, autosave and Krita's incremental save cover it.
-5. **Colors in light** (Detail, Blur and Smooth done; the picker and wide gamut left): Detail, Blur and the picker in linear light and wide gamut, so blurs don't darken edges between saturated colors.
-6. **Shader effects** the owner liked: a GLSL snippet as an effect, its uniforms as rows.
-7. **Pick similar color with a tap** in the lasso: a tap without drag that isn't a corner start (e.g. a tap that ends within 150 ms and doesn't move).
+1. **Colors in light:** the picker in linear light and wide gamut.
+2. **Shader effects** the owner liked: a GLSL snippet as an effect, its uniforms as rows.
+3. **Pick similar color with a tap** in the lasso.
 
-## Bugs and limitations found
+## Performance still open
 
-- **Fixed:** Behind lines' background decision (`KisStudioUnderLines`) and the color drop's three workers catch every exception (a parallel loop's turns into `QUnhandledException`, which their `bad_alloc` catches missed). Selection adjust runs in a stroke job, whose runner already catches.
-- **Not a risk:** `processEvents` in `KisStudioEffectOverlay::keepBeforeClosing` runs no deferred deletes and nothing after it reads state.
-- Open from `requests.md`: effects crash with a similar-color selection; blurry home preview.
-- **Fixed:** the brush list's drag ghost was a raw pointer the view's death left dangling (`KisBrushListArranger`).
-- Known and kept (`backlog.md`): Light and Radial not reclipped; Feather's cut gaussian; a Find of a group's effect does nothing silently; WinTab refused by some drivers.
-
-## Performance, biggest first
-
-1. ~~Filter apply waits on the GUI thread~~: it only waits for work queued before; effects already run as a stroke.
-2. ~~Color drop fills twice~~: by color it already reuses the preview; on line art the commit adds antialiasing, selection and patterns.
-3. ~~Pinned brush settings re-read the whole editor~~ (left: compressed and skipped while hidden; splitting Krita's read saves about a millisecond).
-4. ~~Picking a layer reads every layer~~: it already reads one pixel of each.
-5. **Outline job redoes the whole outline** (`KisUpdateOutlineJob`): update the dirty rect.
-6. **A 30 ms floor for costly compressors** instead of one frame.
-7. **Find scores every entry per key**: score only the previous key's survivors while typing forward.
-8. **Line-art grow reads the fill's whole box**; **stabilized replays build per-millisecond samples**.
+1. **Outline job redoes the whole outline** (`KisUpdateOutlineJob`): update the dirty rect.
+2. **A 30 ms floor for costly compressors** instead of one frame.
+3. **Find scores every entry per key**: score only the previous key's survivors while typing forward.
+4. **Line-art grow reads the fill's whole box**; **stabilized replays build per-millisecond samples**.
