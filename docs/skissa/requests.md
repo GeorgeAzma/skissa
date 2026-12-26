@@ -27,7 +27,6 @@ Then, larger:
 - Groups (Dec 24): loose groups join at the side they touch, every item keeping its place, and go into a folded one. The owner to say whether it feels like lego now; tried by simulated drags only.
 - References: a real mouse drag of a file onto the panel is untested (the drop itself is, by a sent event).
 - [ ] One brush (owner's yes, Dec 24): no separate eraser and blending brush. Built: a brush's key held switches for that moment; the transparent color (`KisStudioClear.h`, `small-systems.md`) for brushes, shapes, Fill and gradients, on E as before. Left, once the owner says these two feel good: take the Paint, Blend and Erase buttons off the rail for one brush button (blenders are ordinary brushes in the list; a pinned brush then keeps the transparent color, as the list does), and the eraser off the top bar. Later: the transparent color dragged onto the picture to clear an area.
-- [ ] Fill, first click in an area whose outline has a small opening (a box, 3840 x 2400, nothing filled yet): it filled everything outside the lines, twice of two. With another area filled first, the same click kept to the box. Seen while testing Dec 24, not looked into.
 
 ## Owner's list, Dec 23 evening (work top to bottom; the owner's words kept)
 

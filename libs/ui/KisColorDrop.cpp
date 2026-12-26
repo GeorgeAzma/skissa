@@ -228,13 +228,13 @@ KisPixelSelectionSP regionAt(KisPaintDeviceSP reference, const QPoint &point, in
     return painter.createFloodSelection(new KisPixelSelection(), point.x(), point.y(), reference, nullptr);
 }
 
-/// A sparse look at \p device around \p point, every fourth pixel and row as far as a shape's outline is: how much of it
-/// is paper (clear, or light and gray: white, cream, a scan's off-white) and clear, and how its ink lies
+/// A sparse look at \p device around \p point, every fourth pixel and row as far as a shape's outline is, and further
+/// while there is only paper (the middle of a large empty shape): how much of it is paper (clear, or light and gray: white, cream, a scan's off-white) and clear, and how its ink lies
 struct Look {
     int all {0};
     int paper {0};
     int clear {0};
-    /// Ink in runs across rows and down columns, thin (lines) and wide (shapes)
+    /// Ink in runs across rows and down columns, of lines (thin, or thin across) and of shapes
     qint64 thinInk {0};
     qint64 wideInk {0};
 
@@ -252,27 +252,51 @@ Look lookAt(KisPaintDeviceSP device, const QPoint &point)
 {
     Look look;
     if (!device) return look;
-    const QRect window = QRect(point - QPoint(384, 384), QSize(768, 768)) & device->defaultBounds()->bounds();
+    const QRect bounds = device->defaultBounds()->bounds();
+    auto around = [&](int reach) { return QRect(point - QPoint(reach, reach), QSize(2 * reach, 2 * reach)) & bounds; };
+    int reach = 384;
+    int step = 4;
+    QRect window = around(reach);
     if (window.isEmpty()) return look;
     const KoColorSpace *srgb = KoColorSpaceRegistry::instance()->rgb8();
     const bool isSrgb = *device->colorSpace() == *srgb;
-    std::vector<quint8> raw(size_t(std::max(window.width(), window.height())) * device->pixelSize());
-    std::vector<quint8> colors(size_t(std::max(window.width(), window.height())) * 4);
+    std::vector<quint8> raw, colors;
     std::vector<char> inked;
+    // the pixels of a row or column as blue, green, red, alpha
+    auto read = [&](int x, int y, int w, int h) -> const quint8 * {
+        const int length = std::max(w, h);
+        raw.resize(size_t(length) * device->pixelSize());
+        colors.resize(size_t(length) * 4);
+        device->readBytes(raw.data(), x, y, w, h);
+        if (isSrgb) return raw.data();
+        device->colorSpace()->convertPixelsTo(raw.data(), colors.data(), srgb, length, KoColorConversionTransformation::internalRenderingIntent(),
+                                              KoColorConversionTransformation::internalConversionFlags());
+        return colors.data();
+    };
+    auto isInk = [](const quint8 *px) {
+        return px[3] >= 128 && KisLineArtFill::inkOf(qRgba(px[2], px[1], px[0], px[3])) >= KisLineArtFill::lineInk;
+    };
+    // a long run of ink lies along a line when it is thin across, at two of three places
+    auto alongLine = [&](int x, int y, bool row, int length) {
+        int thin = 0;
+        for (int part = 1; part <= 3; part++) {
+            const int at = length * part / 4;
+            const quint8 *p = row ? read(x + at, y - lineWidth, 1, 2 * lineWidth + 1) : read(x - lineWidth, y + at, 2 * lineWidth + 1, 1);
+            int across = 1;
+            for (int i = lineWidth - 1; i >= 0 && isInk(p + i * 4); i--) across++;
+            for (int i = lineWidth + 1; i <= 2 * lineWidth && isInk(p + i * 4); i++) across++;
+            if (across <= lineWidth) thin++;
+        }
+        return thin >= 2;
+    };
     // a line of pixels, every one read for its runs of ink, every fourth counted
     auto scan = [&](int x, int y, int w, int h, bool counted) {
         const int length = std::max(w, h);
-        device->readBytes(raw.data(), x, y, w, h);
-        if (!isSrgb) {
-            device->colorSpace()->convertPixelsTo(raw.data(), colors.data(), srgb, length, KoColorConversionTransformation::internalRenderingIntent(),
-                                                  KoColorConversionTransformation::internalConversionFlags());
-        }
-        const quint8 *p = isSrgb ? raw.data() : colors.data();
+        const quint8 *p = read(x, y, w, h);
         inked.assign(size_t(length), 0);
         for (int i = 0; i < length; i++) {
-            // blue, green, red, alpha
             const quint8 *px = p + size_t(i) * 4;
-            inked[size_t(i)] = px[3] >= 128 && KisLineArtFill::inkOf(qRgba(px[2], px[1], px[0], px[3])) >= KisLineArtFill::lineInk;
+            inked[size_t(i)] = isInk(px);
             if (!counted || i % 4) continue;
             look.all++;
             const int high = std::max({px[0], px[1], px[2]}), low = std::min({px[0], px[1], px[2]});
@@ -286,13 +310,23 @@ Look lookAt(KisPaintDeviceSP device, const QPoint &point)
             }
             int end = i;
             while (end < length && inked[size_t(end)]) end++;
-            (end - i <= lineWidth ? look.thinInk : look.wideInk) += end - i;
+            const bool row = h == 1;
+            const bool line = end - i <= lineWidth || alongLine(row ? x + i : x, row ? y : y + i, row, end - i);
+            (line ? look.thinInk : look.wideInk) += end - i;
             i = end;
         }
     };
-    for (int y = window.top(); y <= window.bottom(); y += 4) scan(window.left(), y, window.width(), 1, true);
-    for (int x = window.left(); x <= window.right(); x += 4) scan(x, window.top(), 1, window.height(), false);
-    return look;
+    while (true) {
+        look = Look();
+        for (int y = window.top(); y <= window.bottom(); y += step) scan(window.left(), y, window.width(), 1, true);
+        for (int x = window.left(); x <= window.right(); x += step) scan(x, window.top(), 1, window.height(), false);
+        if (look.thinInk + look.wideInk > 0 || look.paper < look.all || reach > 16384) return look;
+        reach *= 2;
+        step *= 2;
+        const QRect wider = around(reach);
+        if (wider == window) return look;
+        window = wider;
+    }
 }
 
 /**
