@@ -50,7 +50,7 @@ His words: "I think brush and drawing is bugged after latest changes/release? dr
 ## History panel and panel edges (owner, Dec 26, evening; the owner's words kept)
 
 - [x] The History panel's rows (his capture: a picture and "Select color", the current row lit as two boxes): "this is pretty ugly, redesign make it nice make it feel fluid and good." Built Dec 26 (`small-systems.md`), tried by simulated input. The owner to say how it feels.
-- [ ] "it is a little hard to differentiate panels and their boundaries, but not sure if that is something that should be fixed and if we should redesign UI a little." To answer with pictures of a few ways, on his choice.
+- [ ] "it is a little hard to differentiate panels and their boundaries, but not sure if that is something that should be fixed and if we should redesign UI a little." Pictures of three ways sent Dec 27. Edges are lost only where the glass is like the picture behind it, and between stacked panels. Suggested: a soft shadow only where they are alike, and a quiet ground under each stacked panel; built with the depth rule below.
 
 - [ ] Bug (ui-finish): "when UI group does not have a background, it still has one when we are using glass backgrounds."
 - [ ] A question, with the panel edges (history-look): "do you think we need some kind of secondary color for UI? color where it is like darker for the inner UI so that stuff feels more elegant and a little inset and with a bit more depth and nice look, because just glass can look a bit flat, or just solid colors, at least it is simple and not overloaded though."
