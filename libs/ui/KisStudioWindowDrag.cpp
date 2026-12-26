@@ -65,6 +65,20 @@ QScreen *screenAt(const QPoint &pos, const QWidget *window)
     return window->windowHandle() ? window->windowHandle()->screen() : QGuiApplication::primaryScreen();
 }
 
+/// Where a maximized \p window goes back to. Qt takes off a frame that this window doesn't have, so it would shrink each time
+QRect normalPlaceOf(const QWidget *window)
+{
+#ifdef Q_OS_WIN
+    WINDOWPLACEMENT placement {};
+    placement.length = sizeof(placement);
+    if (window->isMaximized() && GetWindowPlacement(reinterpret_cast<HWND>(window->winId()), &placement)) {
+        const RECT &rect = placement.rcNormalPosition;
+        return QHighDpi::fromNativePixels(QRect(rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top), window->windowHandle());
+    }
+#endif
+    return window->normalGeometry();
+}
+
 } // namespace
 
 KisStudioWindowDrag::KisStudioWindowDrag(QWidget *held, bool corner)
@@ -110,7 +124,7 @@ void KisStudioWindowDrag::begin()
     const QRect now = window->geometry();
     const bool half = window->property(halfProperty).toRect() == now;
     const bool filling = window->isMaximized() || window->isFullScreen();
-    m_floating = filling ? window->normalGeometry() : half ? window->property(floatingProperty).toRect() : now;
+    m_floating = filling ? normalPlaceOf(window) : half ? window->property(floatingProperty).toRect() : now;
     // never had a size of its own
     const QRect room = screenAt(m_pressed, window)->availableGeometry();
     if (filling && (m_floating.width() >= room.width() || m_floating.height() >= room.height())) {
