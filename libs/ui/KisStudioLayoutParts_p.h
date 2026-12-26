@@ -471,8 +471,6 @@ struct PanelDrop {
     /// Into a new floating group at \c place (canvas area coordinates)
     bool fresh {false};
     QRect place;
-    /// Docked there: at the window's side, which it fills
-    bool fills {false};
     /// The lane it goes into, left to right; a new one there if \c newLane
     int lane {0};
     bool newLane {false};
@@ -686,7 +684,9 @@ inline QSize roomGrowth(const QWidget *widget)
     // not by the window's state: a resize arrives before its new state
     const QWidget *window = widget ? widget->window() : nullptr;
     if (!window || !window->screen()) return QSize();
-    return window->screen()->availableGeometry().size() - window->size();
+    // the timeline takes from it too: what it doesn't reach stays where it is
+    const int timeline = widget->property("studioTimelineReach").toInt();
+    return window->screen()->availableGeometry().size() - window->size() + QSize(0, timeline);
 }
 
 /**
@@ -814,8 +814,10 @@ inline QPointF readSpot(const QString &key)
     return QPointF(qBound(0.0, parts[0].toDouble(), 1.0), qBound(0.0, parts[1].toDouble(), 1.0));
 }
 
-/// In place of that height: docked, it fills its side of the window from top to bottom
+/// In place of that height: docked, it fills its side of the window between the bars along the top and bottom
 constexpr int fillsSide = -1;
+/// As that height: docked, all of its side the bars leave free
+constexpr int wholeSide = 1 << 20;
 
 /// The height a group of panels had when its place was taken, written after its spot; 0 if not
 inline int readSpotHeight(const QString &key)
@@ -824,11 +826,18 @@ inline int readSpotHeight(const QString &key)
     return parts.size() >= 3 ? qMax(fillsSide, parts[2].toInt()) : 0;
 }
 
-/// \p height: the height of a group of panels when its place was taken, so a folded one keeps its top
-inline void writeSpot(const QString &key, const QPointF &spot, int height = 0)
+/// Whether that height was given to a docked group, rather than its panels'
+inline bool readSpotGiven(const QString &key)
+{
+    return KisConfig(true).readEntry<QString>(key, QString()).split(QLatin1Char(',')).value(3) == QLatin1String("1");
+}
+
+/// \p height: the height of a group of panels when its place was taken, so a folded one keeps its top; \p given: see readSpotGiven()
+inline void writeSpot(const QString &key, const QPointF &spot, int height = 0, bool given = false)
 {
     QString value = QString::number(spot.x()) + QLatin1Char(',') + QString::number(spot.y());
     if (height != 0) value += QLatin1Char(',') + QString::number(height);
+    if (height != 0 && given) value += QLatin1String(",1");
     KisSettingsRegistry::writeLater(key, value);
 }
 
@@ -1008,6 +1017,23 @@ inline QVector<int> movedLine(const QVector<LineShare> &start, int line, int by,
     return sizes;
 }
 
+/// The handle of a line that can be dragged, shown only near the pointer: short and soft, at \p at along it
+inline void paintLineMark(QPainter &painter, const QWidget *line, bool upright, int at, bool pressed)
+{
+    const int along = upright ? line->height() : line->width();
+    const qreal length = qMin(48, along - 2 * KisModernStyle::space1);
+    const qreal thick = 3;
+    if (length <= thick) return;
+    const qreal start = qBound<qreal>(KisModernStyle::space1, at - length / 2, along - KisModernStyle::space1 - length);
+    const qreal across = ((upright ? line->width() : line->height()) - thick) / 2;
+    QColor ink = line->palette().color(QPalette::WindowText);
+    ink.setAlphaF(pressed ? 0.5 : 0.28);
+    painter.setRenderHint(QPainter::Antialiasing, true);
+    painter.setPen(Qt::NoPen);
+    painter.setBrush(ink);
+    painter.drawRoundedRect(upright ? QRectF(across, start, thick, length) : QRectF(start, across, length, thick), thick / 2, thick / 2);
+}
+
 /// Drags the edges of something in \c edges: a line under a panel, or an edge or a corner of a group
 class SizeHandle : public QWidget
 {
@@ -1040,7 +1066,7 @@ public:
 protected:
     void paintEvent(QPaintEvent *) override
     {
-        // invisible until the pointer finds it, so the glass shows through; a line across, unlike a panel's grip
+        // invisible until the pointer finds it, so the glass shows through
         if (!underMouse() && !m_pressed) return;
         QPainter painter(this);
         painter.setRenderHint(QPainter::Antialiasing, true);
@@ -1051,14 +1077,17 @@ protected:
             paintCornerMark(painter, QRectF(rect()).adjusted(2, 2, -2, -2), KisModernStyle::cardRadius, m_edges & Qt::RightEdge, m_edges & Qt::BottomEdge, ink);
             return;
         }
-        ink.setAlphaF(m_pressed ? 0.5 : 0.25);
-        painter.setPen(Qt::NoPen);
-        painter.setBrush(ink);
-        const QRectF line = across ? QRectF(width() / 2.0 - 1, 12, 2, height() - 24) : QRectF(12, height() / 2.0 - 1, width() - 24, 2);
-        painter.drawPath(KisModernStyle::squircle(line, 1));
+        paintLineMark(painter, this, across, across ? m_at.y() : m_at.x(), m_pressed);
     }
 
-    void enterEvent(QEvent *) override { update(); }
+    bool event(QEvent *event) override
+    {
+        if (event->type() == QEvent::HoverEnter || event->type() == QEvent::HoverMove) {
+            m_at = static_cast<QHoverEvent *>(event)->pos();
+            update();
+        }
+        return QWidget::event(event);
+    }
     void leaveEvent(QEvent *) override { update(); }
 
     void mousePressEvent(QMouseEvent *event) override
@@ -1066,6 +1095,7 @@ protected:
         if (event->button() != Qt::LeftButton) return;
         m_pressed = true;
         m_moved = false;
+        m_at = event->pos();
         m_by = QPoint();
         m_pressPos = globalMousePos(event);
         update();
@@ -1120,6 +1150,8 @@ private:
     }
 
     Qt::Edges m_edges;
+    /// Where the pointer is on it
+    QPoint m_at;
     bool m_pressed {false};
     bool m_moved {false};
     QPoint m_pressPos;

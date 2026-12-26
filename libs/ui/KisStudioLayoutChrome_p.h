@@ -41,7 +41,7 @@ public:
     std::function<void()> wantsHeight;
     /// How much taller the group can get with its other edge staying where it is, clear of what is beside it
     std::function<int()> room;
-    /// The tallest the stack can be where it is, for a panel that takes the room left (takesRoom())
+    /// The tallest the stack can be where it is, for a panel that takes the room left (takesRoom()); 0: it has a height of its own
     std::function<int()> tallest;
     /// One of its lines was taken in the hand, or let go
     std::function<void(bool held)> holding;
@@ -96,7 +96,7 @@ public:
         later();
     }
 
-    /// The group fills its side of the window: the last open panel takes what the others leave, and only the lines between move
+    /// The group has a height of its own: the last open panel takes what the others leave, and only the lines between move
     void setFilling(bool filling)
     {
         if (m_filling == filling) return;
@@ -200,6 +200,59 @@ public:
         return total + shown * gap();
     }
 
+    /// The least its panels fit in, and the most they can take
+    int leastHeight()
+    {
+        int total = 0;
+        for (QDockWidget *dock : panels()) {
+            if (!dock->isHidden()) total += measure(dock).minimum + itemsHeight(dock) + gap();
+        }
+        return total;
+    }
+    int mostHeight() const
+    {
+        int total = 0;
+        for (QDockWidget *dock : panels()) {
+            if (dock->isHidden()) continue;
+            total += (isFolded(dock) ? titleHeightOf(dock) : dock->maximumHeight()) + itemsHeight(dock) + gap();
+        }
+        return total;
+    }
+
+    /// How tall \p dock gets as it unfolds in a stack \p height tall: what the others leave, if it is it that takes that
+    int unfoldedHeight(QDockWidget *dock, int height)
+    {
+        bool after = false;
+        for (QDockWidget *other : panels()) {
+            if (other->isHidden()) continue;
+            height -= gap() + itemsHeight(other);
+            if (other != dock) height -= measure(other).want;
+            if (after && !isFolded(other)) return 0;
+            after = after || other == dock;
+        }
+        return height;
+    }
+
+    /// Its panels shown and not folded
+    QSet<const QDockWidget *> openPanels() const
+    {
+        QSet<const QDockWidget *> open;
+        for (const QDockWidget *dock : panels()) {
+            if (!dock->isHidden() && !isFolded(dock)) open << dock;
+        }
+        return open;
+    }
+
+    /// Its panels keep the heights they have, as if set by hand
+    void takeHeights()
+    {
+        if (!resizedByUser) return;
+        for (QDockWidget *dock : panels()) {
+            if (dock->isHidden() || isFolded(dock) || takesRoom(dock) || (userHeight && userHeight(dock) == dock->height())) continue;
+            resizedByUser(dock, qMax(1, dock->height()), true);
+        }
+    }
+
     QSize sizeHint() const override { return QSize(width(), m_wanted); }
 
     /// Lays the panels out again soon, once their contents have settled
@@ -214,8 +267,10 @@ public:
     {
         if (ask) {
             const int wanted = wantedHeight();
-            if (wanted != m_wanted) {
+            const int most = mostHeight();
+            if (wanted != m_wanted || (m_filling && most != m_most)) {
                 m_wanted = wanted;
+                m_most = most;
                 updateGeometry();
                 // the column resizes the stack, which lays the panels out
                 if (wantsHeight) wantsHeight();
@@ -266,6 +321,13 @@ private:
         int minimum {0};
         bool byHand {false};
     };
+
+    /// None on the only panel of a group, whose grip moves and folds it instead (see PanelGrip::setAlone())
+    static int titleHeightOf(const QDockWidget *dock)
+    {
+        const QWidget *title = dock->titleBarWidget();
+        return title && !title->isHidden() ? qMax(title->height(), title->minimumHeight()) : 0;
+    }
 
     static bool isFolded(const QDockWidget *dock) { return dock->widget() && dock->widget()->property("studioFolded").toBool(); }
 
@@ -324,9 +386,7 @@ private:
     Measure measure(QDockWidget *dock)
     {
         Measure m;
-        QWidget *title = dock->titleBarWidget();
-        // none on the only panel of a group, whose grip moves and folds it instead (see PanelGrip::setAlone())
-        const int titleHeight = title && !title->isHidden() ? qMax(title->height(), title->minimumHeight()) : 0;
+        const int titleHeight = titleHeightOf(dock);
         if (isFolded(dock)) {
             m.want = m.minimum = titleHeight;
             return m;
@@ -349,7 +409,7 @@ private:
         } else {
             natural = dock->hasHeightForWidth() ? dock->heightForWidth(width()) : dock->sizeHint().height();
             m.minimum = dock->minimumSizeHint().height();
-            if (byHand <= 0 && !m_filling && tallest && takesRoom(dock) && firstTaker() == dock) natural = qMax(natural, roomLeftFor(dock));
+            if (byHand <= 0 && takesRoom(dock) && firstTaker() == dock && tallest && tallest() > 0) natural = qMax(natural, roomLeftFor(dock));
         }
         // a panel that scrolls keeps the height it first fitted, so what grows in it (layers, brushes) scrolls
         // instead of pushing the panels below it down; its handle sets another, a right click fits it again
@@ -481,7 +541,8 @@ private:
         const int count = m_start.size();
         if (!m_dragging) return;
         if (line < count && resizedByUser) {
-            const int most = m_filling ? 0 : m_slack + (room ? room() : 0);
+            const bool between = line >= 0 && line < count - 1;
+            const int most = m_filling && between ? 0 : m_slack + (room ? room() : 0);
             const QVector<int> heights = movedLine(m_shares, line, dy, most, m_fromBottom);
             QDockWidget *last = nullptr;
             for (int i = 0; i < count; i++) {
@@ -586,6 +647,7 @@ private:
     bool m_filling {false};
     QTimer m_timer;
     int m_wanted {0};
+    int m_most {0};
     bool m_remeasure {false};
     /// Layouts redone in a row to measure panels that weren't laid out yet
     int m_passes {0};
@@ -946,7 +1008,7 @@ private:
     QString m_iconName;
 };
 
-/// The line between two lanes of a group of panels: dragged, it sets their widths; a click takes them apart
+/// The room between two lanes of a group of panels, a line only near the pointer: dragged, it sets their widths; a click takes them apart
 class LaneDivider : public QWidget
 {
 public:
@@ -973,16 +1035,15 @@ public:
 protected:
     void paintEvent(QPaintEvent *) override
     {
+        if (!underMouse() && !m_pressed) return;
         QPainter painter(this);
-        QColor ink = palette().color(QPalette::WindowText);
-        ink.setAlphaF(underMouse() || m_pressed ? 0.5 : 0.22);
-        const int x = width() / 2;
-        painter.fillRect(QRect(x, KisModernStyle::space2, 1, height() - 2 * KisModernStyle::space2), ink);
+        paintLineMark(painter, this, true, m_at, m_pressed);
     }
 
     bool event(QEvent *event) override
     {
-        if (event->type() == QEvent::HoverEnter || event->type() == QEvent::HoverLeave) update();
+        if (event->type() == QEvent::HoverEnter || event->type() == QEvent::HoverMove) m_at = static_cast<QHoverEvent *>(event)->pos().y();
+        if (event->type() == QEvent::HoverEnter || event->type() == QEvent::HoverMove || event->type() == QEvent::HoverLeave) update();
         return QWidget::event(event);
     }
 
@@ -993,8 +1054,10 @@ protected:
             return;
         }
         m_pressed = true;
+        m_at = event->pos().y();
+        update();
         m_dragging = false;
-        m_pressX = globalMousePos(event).x();
+        m_pressPos = globalMousePos(event);
         if (pressed) pressed();
         event->accept();
     }
@@ -1010,8 +1073,9 @@ protected:
             m_dragging = false;
             return;
         }
-        const int dx = globalMousePos(event).x() - m_pressX;
-        if (!m_dragging && qAbs(dx) < KisModernStyle::dragDistance(event)) return;
+        const QPoint by = globalMousePos(event) - m_pressPos;
+        const int dx = by.x();
+        if (!m_dragging && by.manhattanLength() < KisModernStyle::dragDistance(event)) return;
         m_dragging = true;
         if (dragged) dragged(dx);
     }
@@ -1035,9 +1099,11 @@ protected:
     }
 
 private:
+    /// Where the pointer is along it
+    int m_at {0};
     bool m_pressed {false};
     bool m_dragging {false};
-    int m_pressX {0};
+    QPoint m_pressPos;
 };
 
 } // namespace KisStudioLayoutParts

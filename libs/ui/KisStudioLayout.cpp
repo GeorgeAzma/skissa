@@ -159,7 +159,7 @@ void KisStudioLayout::reloadArrangement()
     d->laneWidths.clear();
     if (d->panelColumn) {
         d->laneWidths.insert(0, readWidths(0));
-        d->panelColumn->setSpot(readSpot(panelSpotKey), readSpotHeight(panelSpotKey));
+        d->panelColumn->setSpot(readSpot(panelSpotKey), readSpotHeight(panelSpotKey), readSpotGiven(panelSpotKey));
     }
     for (auto it = d->groupColumns.constBegin(); it != d->groupColumns.constEnd(); ++it) {
         KisStudioPanelColumn *column = it.value();
@@ -168,7 +168,7 @@ void KisStudioLayout::reloadArrangement()
         d->laneWidths.insert(group, readWidths(group));
         if (group >= 2) column->setLeft(KisConfig(true).readEntry<QString>(groupKey(group, "Side"), QString()) == QLatin1String("left"));
         const QString spotKey = group == 1 ? farSpotKey : groupKey(group, "Spot");
-        column->setSpot(readSpot(spotKey), readSpotHeight(spotKey));
+        column->setSpot(readSpot(spotKey), readSpotHeight(spotKey), readSpotGiven(spotKey));
     }
     d->arrangement.clear();
     arrangePinned();

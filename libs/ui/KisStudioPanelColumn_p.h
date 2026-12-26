@@ -45,8 +45,8 @@ public:
     std::function<bool(KisStudioPanelColumn *column, bool dropped)> joining;
     /// While dragged: its box in the hand (as if open), where it would go let go there, and the pointer, over the canvas area
     QRect heldBox() const { return m_held; }
-    QRect landingBox() const { return m_docking ? sidePlace(m_dockLeft, m_movingSize.width(), this) : m_placed; }
-    /// While dragged: the pointer is at the window's side, where the group would dock
+    QRect landingBox() const { return m_placed; }
+    /// While dragged: the pointer is at the window's side, so it docks there rather than joining a group nearby
     bool isDocking() const { return m_docking; }
     QPoint pointer() const { return m_pointer; }
     /// Whether the drag snaps: a slow approach places it exactly where it is let go
@@ -71,8 +71,8 @@ public:
         m_lanes->setSpacing(0);
         m_layout->addLayout(m_lanes);
         m_layout->setContentsMargins(edge, 1, edge, 1);
-        // the bottom edge is the line under each lane's last panel
-        for (Qt::Edges edges : {Qt::Edges(Qt::LeftEdge), Qt::Edges(Qt::RightEdge), Qt::Edges(Qt::TopEdge), Qt::TopEdge | Qt::LeftEdge,
+        // the bottom edge of a group over the canvas is the line under each lane's last panel (see placeEdges())
+        for (Qt::Edges edges : {Qt::Edges(Qt::LeftEdge), Qt::Edges(Qt::RightEdge), Qt::Edges(Qt::TopEdge), Qt::Edges(Qt::BottomEdge), Qt::TopEdge | Qt::LeftEdge,
                                 Qt::TopEdge | Qt::RightEdge, Qt::BottomEdge | Qt::LeftEdge, Qt::BottomEdge | Qt::RightEdge}) {
             auto *handle = new SizeHandle(this, edges);
             handle->setObjectName(QStringLiteral("studioPanelsEdge"));
@@ -99,52 +99,86 @@ public:
     /// Each lane's width, left to right, with what is outside its stack
     QVector<int> laneWidths() const { return m_widths; }
     bool isLeft() const { return m_left; }
-    /// Against its side's edge, rather than floating over the canvas
+    /**
+     * Against its side of the window: the canvas makes room for it, and its height is its own, shared by its panels.
+     * One floating over the canvas is as tall as its panels.
+     */
     bool isDocked() const { return isFilling() || m_spot.x() <= 0; }
-    /// Docked: it fills its side of the window from top to bottom
+    /// Docked, at a height given to it; until one is, it is as tall as its panels
+    bool hasHeight() const { return isDocked() && (m_given || isFilling()); }
+    /// Docked, from the bars along the top to those along the bottom
     bool isFilling() const { return m_refHeight == fillsSide; }
     /// Where it is going, or is when it isn't gliding
     QRect targetGeometry() const { return m_target.isNull() ? geometry() : m_target; }
 
     /// Where it was dragged to, from its side, as shares of the room it has (see shareOf())
-    void setSpot(const QPointF &spot, int refHeight = 0)
+    void setSpot(const QPointF &spot, int refHeight = 0, bool given = false)
     {
         m_spot = spot;
         m_refHeight = refHeight;
+        m_given = given;
+        m_restored.start();
         // read back, not chosen now: what is in its way while an undo puts everything back is no reason to keep another
         m_chosen.invalidate();
         place();
     }
-    /// Its height when its place was taken (see place()), 0 if not known, or fillsSide
+    /// Its height when its place was taken (see place()), 0 if not known, or fillsSide, or the height given to it
     int refHeight() const { return m_refHeight; }
-
-    /// Takes the place of \p box (canvas area coordinates) from its top and its side's edge, as if dropped there
-    void placeAt(const QRect &box)
+    bool isHeightGiven() const { return m_given; }
+    /// The height its stacks share, 0 if it follows its panels
+    int stackHeight() const
     {
-        const bool left = box.center().x() < parentWidget()->width() / 2;
-        if (isFilling() && left == m_left) {
-            dock(left);
-            return;
-        }
-        placeKeeping(box, left ? Qt::TopEdge | Qt::LeftEdge : Qt::TopEdge | Qt::RightEdge, true);
+        const QPair<int, int> span = spanY();
+        if (!hasHeight()) return 0;
+        return (isFilling() ? sideBox(m_left, 0).height() : qMin(m_refHeight, span.second - span.first)) - outsideStacks();
     }
 
-    /// Its panels were added or taken away: placed so that those \p edges of \p box stay where they are, at the size it now
-    /// has. What it grows over makes way for it, unless it is it that \p makesWay
-    void placeKeeping(const QRect &box, Qt::Edges edges, bool makesWay = false)
+    /// The height of \p other, and its side
+    void takeDockingOf(const KisStudioPanelColumn *other)
+    {
+        setSide(other->m_left);
+        m_spot = other->m_spot;
+        m_refHeight = other->m_refHeight;
+        m_given = other->m_given;
+    }
+
+    /**
+     * Its panels were added or taken away: placed so that those \p edges of \p box stay where they are, at the size it
+     * now has, \p docked at its side or over the canvas. What it grows over makes way for it, unless it is it that
+     * \p makesWay
+     */
+    void placeKeeping(const QRect &box, Qt::Edges edges, bool docked, bool makesWay = false)
     {
         const QWidget *area = parentWidget();
         const QPair<int, int> span = spanY();
-        m_refHeight = 0;
+        m_settled = makesWay ? ++settledCount() : --firstCount();
+        m_chosen.start();
+        if (docked && isFilling()) {
+            place();
+            if (moved) moved(m_left, m_spot);
+            return;
+        }
+        if (!docked) {
+            letHeightGo();
+            m_spot.setX(0.5);
+        } else {
+            m_spot.setX(0);
+        }
         const QSize size = placedSize(sizeNow());
         const int x = edges & Qt::RightEdge ? box.right() + 1 - size.width() : box.left();
         const int y = edges & Qt::BottomEdge ? box.bottom() + 1 - size.height() : box.top();
-        const QRect at(QPoint(qMax(margin, qMin(x, area->width() - margin - size.width())), qMax(span.first, qMin(y, span.second - size.height()))), size);
-        setSide(at.center().x() < area->width() / 2);
+        QRect at(QPoint(qMax(margin, qMin(x, area->width() - margin - size.width())), qMax(span.first, qMin(y, span.second - size.height()))), size);
+        if (!docked) setSide(at.center().x() < area->width() / 2);
+        if (hasHeight()) {
+            // folded, or with less room than that, its place is still that of the height given to it
+            const int height = qMin(m_refHeight, span.second - span.first);
+            if (edges & Qt::BottomEdge) at.setTop(at.bottom() + 1 - height);
+            else at.setHeight(height);
+        } else {
+            m_refHeight = size.height();
+        }
         m_spot = spotOf(at, m_left, false);
-        m_refHeight = size.height();
-        m_settled = makesWay ? ++settledCount() : --firstCount();
-        m_chosen.start();
+        if (docked) m_spot.setX(0);
         place();
         if (moved) moved(m_left, m_spot);
     }
@@ -160,24 +194,6 @@ public:
         return (right ? Qt::RightEdge : Qt::LeftEdge) | (bottom ? Qt::BottomEdge : Qt::TopEdge);
     }
 
-    /// Fills the window's left or right side
-    void dock(bool left)
-    {
-        setSide(left);
-        m_spot = QPointF();
-        m_refHeight = fillsSide;
-        m_settled = ++settledCount();
-        m_chosen.start();
-        place();
-        if (moved) moved(m_left, m_spot);
-    }
-
-    /// Where a group \p width wide would stand docked at a side, beside the groups there but \p leaving
-    QRect sidePlace(bool left, int width, const KisStudioPanelColumn *leaving) const
-    {
-        return clearOfOthers(sideBox(left, width), spanY(), std::numeric_limits<quint64>::max(), leaving);
-    }
-
     /// Where a new group dropped at \p box would go: caught by the edges and the middle, clear of the other groups but \p leaving
     QRect freshPlace(const QRect &box, const KisStudioPanelColumn *leaving) const
     {
@@ -189,7 +205,8 @@ public:
         const int across = offsetOf(spot.x(), area->width() - 2 * margin - box.width(), grown.width());
         const int down = offsetOf(spot.y(), span.second - span.first - box.height(), grown.height());
         const QRect wanted(QPoint(left ? margin + across : area->width() - margin - box.width() - across, span.first + down), box.size());
-        return clearOfOthers(wanted, span, std::numeric_limits<quint64>::max(), leaving);
+        const quint64 all = std::numeric_limits<quint64>::max();
+        return spot.x() <= 0 ? besideOthers(wanted, span, qMin(120, box.height()), all, leaving) : clearOfOthers(wanted, span, all, leaving);
     }
 
     void setStrip(QWidget *strip)
@@ -239,7 +256,7 @@ public:
                 if (held) hold(m_spot.y() >= 1 ? Qt::TopEdge : Qt::BottomEdge);
                 else if (!m_sizing) letGo();
             };
-            stack->tallest = [this]() { return tallestStack(); };
+            stack->tallest = [this]() { return hasHeight() ? 0 : tallestStack(); };
             if (stackMade) stackMade(stack);
             stack->setVisible(m_shownPanels);
             m_stacks << stack;
@@ -280,6 +297,7 @@ public:
         QWidget *area = parentWidget();
         const QPair<int, int> span = spanY();
         applyWidths();
+        const bool learntHeight = followPanels();
         // with only the strip showing, placed as if open, so the strip stays where it was; while the group is
         // dragged its panels don't change, so they are measured once rather than at every move
         if (!m_moving || m_movingSize.isEmpty()) m_movingSize = sizeNow();
@@ -297,8 +315,9 @@ public:
         const int across = offsetOf(m_spot.x(), area->width() - 2 * margin - placed.width(), grown.width());
         // the height its place was taken at: as it grows or folds it keeps its top, or against the bottom its bottom
         // a place saved without it gets the height it settled at, kept with it from then on
-        const bool learnt = m_refHeight == 0 && isVisible() && m_shown.isValid() && m_shown.elapsed() >= 500;
-        if (learnt) m_refHeight = placed.height();
+        const bool learntPlace = m_refHeight == 0 && isVisible() && m_shown.isValid() && m_shown.elapsed() >= 500;
+        if (learntPlace) m_refHeight = placed.height();
+        const bool learnt = learntPlace || learntHeight;
         const int refHeight = m_refHeight > 0 ? m_refHeight : placed.height();
         int y = span.first + offsetOf(m_spot.y(), span.second - span.first - refHeight, grown.height());
         if (m_spot.y() >= 1) y = span.second - placed.height();
@@ -307,9 +326,13 @@ public:
         const QRect wanted(QPoint(m_left ? margin + across : area->width() - margin - placed.width() - across, y), placed);
         // while dragged it stays in the hand, over the others; once dropped it makes way for them all
         m_held = wanted;
-        m_placed = clearOfOthers(wanted, span, m_moving ? std::numeric_limits<quint64>::max() : m_settled, this);
+        const quint64 before = m_moving ? std::numeric_limits<quint64>::max() : m_settled;
+        m_placed = isDocked() && !isFilling() ? besideOthers(wanted, span, qMin(leastHeight(), placed.height()), before, this)
+                                              : clearOfOthers(wanted, span, before, this);
+        if (panelsShown() && !m_moving) m_openSize = m_placed.size();
         for (PanelStack *stack : qAsConst(m_stacks)) {
-            stack->setFilling(isFilling());
+            // in the hand its panels stay as they are, whether it would dock there or not
+            if (!m_moving) stack->setFilling(isDocked());
             stack->setFromBottom(m_spot.y() >= 1);
         }
         const QRect at = m_moving ? wanted : m_placed;
@@ -318,12 +341,17 @@ public:
         bool madeWay = false;
         if (!m_moving && !isFilling() && at != wanted && m_settled == settledCount() && isVisible() && m_shown.isValid() && m_shown.elapsed() >= 500
             && m_chosen.isValid() && m_chosen.elapsed() < 1500) {
-            m_spot = spotOf(at, m_left, false);
-            m_refHeight = at.height();
-            madeWay = true;
+            const bool docked = isDocked();
+            // docked beside another, it goes to the window's side once that one leaves
+            if (!docked || at.x() == wanted.x()) {
+                m_spot = spotOf(at, m_left, false);
+                if (docked) m_spot.setX(0);
+                m_refHeight = at.height();
+                madeWay = true;
+            }
         }
         // a column on the right keeps its right edge when only its strip shows
-        const QRect geometry(m_left ? at.x() : at.right() + 1 - size.width(), at.y(), size.width(), size.height());
+        const QRect geometry(m_left ? at.x() : at.right() + 1 - size.width(), at.y(), size.width(), panelsShown() ? at.height() : size.height());
         const bool changed = geometry != m_target;
         glideTo(geometry, at.topLeft() - wanted.topLeft(), m_moving);
         KisStudioLayout::keepAbove(this);
@@ -337,6 +365,8 @@ protected:
     bool eventFilter(QObject *watched, QEvent *event) override
     {
         if (watched == parentWidget() && event->type() == QEvent::Resize && isVisible()) {
+            // what is in its way now was not there when its place was chosen
+            m_chosen.invalidate();
             place();
         }
         return QWidget::eventFilter(watched, event);
@@ -400,8 +430,8 @@ protected:
         if (!m_moving) {
             if ((global - m_pressPos).manhattanLength() < KisModernStyle::dragDistance(event)) return;
             m_moving = true;
-            m_undocking = isFilling();
-            m_movingSize = QSize();
+            m_undocking = isDocked() && (isFilling() || m_refHeight >= wholeSide);
+            m_movingSize = panelsShown() && !m_undocking ? m_target.size() : QSize();
             // what is carried goes over the other overlays
             raise();
             setCursor(Qt::ClosedHandCursor);
@@ -412,15 +442,15 @@ protected:
         const QWidget *area = parentWidget();
         m_pointer = area->mapFromGlobal(global);
         if (m_undocking) {
-            // docked, it comes off once pulled, at its own height
+            // as tall as the window, it comes off once pulled, at the height of its panels
             if ((global - m_pressPos).manhattanLength() < snapReach(area)) return;
             m_undocking = false;
             m_refHeight = 0;
+            m_given = false;
             m_movingSize = sizeNow();
         }
         const int reach = snapReach(area);
-        m_dockLeft = m_pointer.x() < reach;
-        m_docking = panelsShown() && (m_dockLeft || m_pointer.x() >= area->width() - reach);
+        m_docking = panelsShown() && (m_pointer.x() < reach || m_pointer.x() >= area->width() - reach);
         const QPoint at = m_pointer - m_grab;
         const QSize now = m_movingSize.isEmpty() ? size() : m_movingSize;
         const QSize placed = placedSize(now);
@@ -456,13 +486,11 @@ protected:
         const QPointer<QWidget> self(this);
         const bool joined = joining && joining(this, true);
         if (!self) return;
-        const bool docks = m_docking && !joined;
         m_docking = false;
         if (joined) return;
-        if (docks) {
-            dock(m_dockLeft);
-            return;
-        }
+        // docked, the height it came with is its own; off the side, it is its panels' again
+        if (isDocked() && panelsShown()) m_given = true;
+        else letHeightGo();
         place();
         if (moved) moved(m_left, m_spot);
     }
@@ -523,23 +551,17 @@ private:
         }
     }
 
-    /// Whether \p at can be dragged: not one against the canvas's edge, nor one of what fills its side
-    bool isFree(Qt::Edge at) const
-    {
-        switch (at) {
-        case Qt::LeftEdge: return !(m_left && isDocked());
-        case Qt::RightEdge: return m_left || !isDocked();
-        case Qt::TopEdge: return !isFilling() && m_placed.top() > spanY().first;
-        default: return !isFilling() && m_spot.y() < 1;
-        }
-    }
+    /// Whether \p at can be dragged: not the one against the window's side
+    bool isFree(Qt::Edge at) const { return !isDocked() || (at == Qt::LeftEdge) != m_left; }
 
     /// Takes \p edges in the hand: until letGo() the others stay where they are
     void hold(Qt::Edges edges)
     {
         if (m_heldEdges) return;
+        if (isDocked() && !hasHeight()) giveHeight(m_placed.height());
         m_heldEdges = edges;
         m_heldFrom = m_placed;
+        m_heldRef = m_refHeight;
     }
 
     /// Its place while an edge is held, \p size large
@@ -558,7 +580,11 @@ private:
         for (PanelStack *stack : qAsConst(m_stacks)) stack->keptHeights();
         m_heldEdges = Qt::Edges();
         const bool changed = m_placed != m_heldFrom;
-        if (changed && !isFilling()) {
+        if (isDocked()) {
+            // its height as it was given, also where there was no room for all of it
+            if (m_placed.top() == m_heldFrom.top() && m_placed.bottom() == m_heldFrom.bottom()) m_refHeight = m_heldRef;
+            else takeHeight();
+        } else if (changed) {
             m_spot = spotOf(m_placed, m_left, false);
             m_refHeight = m_placed.height();
         }
@@ -572,7 +598,7 @@ private:
         m_sizing = true;
         hold(edges);
         startLanes();
-        if (edges & Qt::TopEdge) {
+        if (movesAll(edges)) {
             for (PanelStack *stack : qAsConst(m_stacks)) stack->startDrag();
         } else if (edges & Qt::BottomEdge) {
             if (PanelStack *stack = stackAt(edges)) stack->startDrag();
@@ -586,13 +612,20 @@ private:
         if (!m_sizing) return;
         if (edges & Qt::LeftEdge) moveLine(-1, by.x());
         if (edges & Qt::RightEdge) moveLine(m_widths.size() - 1, by.x());
-        if (edges & Qt::TopEdge) {
-            // every lane's top is the group's: they move together, as far as each can
-            int dy = qMax(by.y(), -growth());
-            for (PanelStack *stack : qAsConst(m_stacks)) {
-                if (stack->canStretch()) dy = qMin(dy, stack->spare());
+        if (movesAll(edges)) {
+            // every lane's edge is the group's: they move together, as far as each can
+            const bool top = edges & Qt::TopEdge;
+            int out = qMin(top ? -by.y() : by.y(), growth());
+            if (isDocked()) {
+                out = qMax(out, qMin(0, leastHeight() - m_heldFrom.height()));
+                m_refHeight = m_heldFrom.height() + out;
+                place();
+            } else {
+                for (PanelStack *stack : qAsConst(m_stacks)) {
+                    if (stack->canStretch()) out = qMax(out, -stack->spare());
+                }
             }
-            for (PanelStack *stack : qAsConst(m_stacks)) stack->dragEdge(true, dy, done);
+            for (PanelStack *stack : qAsConst(m_stacks)) stack->dragEdge(top, top ? -out : out, done);
         } else if (edges & Qt::BottomEdge) {
             if (PanelStack *stack = stackAt(edges)) stack->dragEdge(false, by.y(), done);
         }
@@ -613,13 +646,90 @@ private:
             const int by = defaultColumnWidth - m_laneStart[lane].size;
             moveLine(edges & Qt::LeftEdge ? -1 : lane, edges & Qt::LeftEdge ? -by : by);
         }
-        if (edges & Qt::TopEdge) {
-            for (PanelStack *stack : qAsConst(m_stacks)) stack->fitEdge(true);
+        if (movesAll(edges)) {
+            for (PanelStack *stack : qAsConst(m_stacks)) stack->fitEdge(edges & Qt::TopEdge);
         } else if (edges & Qt::BottomEdge) {
             if (PanelStack *stack = stackAt(edges)) stack->fitEdge(false);
         }
+        if (isDocked() && (edges & (Qt::TopEdge | Qt::BottomEdge))) {
+            m_refHeight = qMin(naturalHeight(), m_heldFrom.height() + growth());
+            place();
+        }
         letGo();
         if (resized) resized(true);
+    }
+
+    /// Whether \p edges move every lane's edge, rather than the one of the lane at that corner: over the canvas each
+    /// lane is as tall as its panels
+    bool movesAll(Qt::Edges edges) const
+    {
+        return (edges & Qt::TopEdge) || edges == Qt::BottomEdge || (isDocked() && (edges & Qt::BottomEdge));
+    }
+
+    /// Its height is \p height from now on, its top staying, or against the window's bottom its bottom
+    void giveHeight(int height)
+    {
+        const QPair<int, int> span = spanY();
+        if (m_spot.y() < 1 && m_placed == m_held && !m_placed.isNull()) {
+            QRect at = m_placed;
+            at.setHeight(height);
+            at.moveTop(qMax(span.first, qMin(at.top(), span.second - height)));
+            m_spot.setY(spotOf(at, m_left, false).y());
+        }
+        m_refHeight = height;
+        m_given = true;
+    }
+
+    /// Docked, its height is what it is now, or its whole side if both its ends are at the window's
+    void takeHeight()
+    {
+        const QRect side = sideBox(m_left, m_placed.width());
+        m_spot = QPointF(0, spotOf(m_placed, m_left, false).y());
+        m_refHeight = m_placed.height();
+        m_given = true;
+        if (m_placed.top() > side.top() || m_placed.bottom() < side.bottom()) return;
+        m_spot.setY(0);
+        m_refHeight = m_placed.height() == side.height() ? fillsSide : wholeSide;
+    }
+
+    /// Over the canvas its height is its panels': they keep what they had of the one it was given
+    void letHeightGo()
+    {
+        const bool whole = isFilling() || m_refHeight >= wholeSide;
+        if ((m_given || isFilling()) && !whole) {
+            for (PanelStack *stack : qAsConst(m_stacks)) stack->takeHeights();
+        }
+        if (whole) m_refHeight = 0;
+        m_given = false;
+    }
+
+    /**
+     * Docked, a panel folded or closed gives its room to the others, and one opened makes the group taller only where
+     * they all want more than it has. Returns whether its height changed.
+     */
+    bool followPanels()
+    {
+        if (!panelsShown() || m_moving || m_heldEdges) return false;
+        QSet<const QDockWidget *> open;
+        for (PanelStack *stack : qAsConst(m_stacks)) open += stack->openPanels();
+        const QSet<const QDockWidget *> before = m_open;
+        m_open = open;
+        if (!isDocked() || !isVisible() || !m_shown.isValid() || m_shown.elapsed() < 500 || !m_restored.isValid() || m_restored.elapsed() < 500) return false;
+        bool changed = false;
+        if (!hasHeight() && open.intersects(before) && !open.contains(before)) {
+            giveHeight(m_placed.height());
+            changed = true;
+        }
+        // for as long as what opened takes to find its height
+        if (!before.contains(open)) m_opened.start();
+        if (hasHeight() && !isFilling() && m_opened.isValid() && m_opened.elapsed() < 500) {
+            const int height = qMin(naturalHeight(), mostHeight());
+            if (height > m_refHeight) {
+                giveHeight(height);
+                changed = true;
+            }
+        }
+        return changed;
     }
 
     PanelStack *stackAt(Qt::Edges edges) const { return m_stacks.value(edges & Qt::LeftEdge ? 0 : m_stacks.size() - 1); }
@@ -692,6 +802,7 @@ private:
             }
             m_lanes->addWidget(m_stacks[i]);
         }
+        for (SizeHandle *handle : qAsConst(m_edges)) handle->raise();
         placeEdges();
     }
 
@@ -744,16 +855,43 @@ private:
         const QWidget *area = parentWidget();
         const QPair<int, int> span(area->property(topInsetProperty).toInt() + margin,
                                    area->height() - area->property(bottomInsetProperty).toInt() - margin);
+        // tucked, just the strip, as wide as when open
+        if (!panelsShown()) return QSize(m_openSize.isEmpty() ? totalWidth() : m_openSize.width(), outsideStacks());
+        int height = qBound(0, naturalHeight(), qMax(0, span.second - span.first));
+        if (hasHeight()) {
+            const QPair<int, int> whole = spanY();
+            const int room = isFilling() ? sideBox(m_left, 0).height() : qMax(0, whole.second - whole.first);
+            int most = 0;
+            for (const PanelStack *stack : qAsConst(m_stacks)) most = qMax(most, stack->mostHeight());
+            // never less than its panels need, nor more than they can take: all folded, it is only their titles
+            height = isFilling() ? room : qMin(room, qMax(m_refHeight, leastHeight()));
+            height = qMin(height, outsideStacks() + most);
+        }
+        m_openSize = QSize(totalWidth(), height);
+        return m_openSize;
+    }
+
+    /// The height of what is around its lanes: its strip and its margins
+    int outsideStacks() const
+    {
         const QMargins margins = m_layout->contentsMargins();
         // a grip of fixed height has no size hint
         const int strip = m_strip && !m_strip->isHidden() ? qMax(m_strip->sizeHint().height(), m_strip->minimumHeight()) : 0;
-        // tucked, just the strip, as wide as when open
-        if (!panelsShown()) return QSize(m_openSize.isEmpty() ? totalWidth() : m_openSize.width(), margins.top() + margins.bottom() + strip);
+        return margins.top() + margins.bottom() + strip;
+    }
+
+    /// As tall as its tallest lane's panels want it, and the least they all fit in
+    int naturalHeight() const
+    {
         int tallest = 0;
-        for (PanelStack *stack : qAsConst(m_stacks)) tallest = qMax(tallest, stack->wantedHeight());
-        const int wanted = margins.top() + margins.bottom() + strip + tallest;
-        m_openSize = QSize(totalWidth(), isFilling() ? sideBox(m_left, totalWidth()).height() : qBound(0, wanted, qMax(0, span.second - span.first)));
-        return m_openSize;
+        for (PanelStack *stack : m_stacks) tallest = qMax(tallest, stack->wantedHeight());
+        return outsideStacks() + tallest;
+    }
+    int leastHeight() const
+    {
+        int least = 0;
+        for (PanelStack *stack : m_stacks) least = qMax(least, stack->leastHeight());
+        return outsideStacks() + least;
     }
 
     QSize placedSize(const QSize &size) const { return panelsShown() || m_openSize.isEmpty() ? size : m_openSize; }
@@ -783,7 +921,7 @@ private:
             : at == Qt::RightEdge     ? area->width() - margin - now.right() - 1
             : at == Qt::TopEdge       ? now.top() - span.first
                                       : span.second - now.bottom() - 1;
-        if (!sideways) free = qMin(free, mostHeight() - from.height());
+        if (!sideways && !isDocked()) free = qMin(free, mostHeight() - from.height());
         QVector<QRect> others = barRects();
         for (KisStudioPanelColumn *other : columnsBeside()) {
             if (other != this && !other->isHidden()) others << other->targetGeometry();
@@ -807,9 +945,7 @@ private:
     /// The height a stack can have where the group is, whatever it has now
     int tallestStack() const
     {
-        const QMargins margins = m_layout->contentsMargins();
-        const int strip = m_strip && !m_strip->isHidden() ? qMax(m_strip->sizeHint().height(), m_strip->minimumHeight()) : 0;
-        return m_placed.height() - margins.top() - margins.bottom() - strip + growth();
+        return m_placed.height() - outsideStacks() + growth();
     }
 
     /// The top and bottom it can reach: the whole height, the bars along the edges kept off as obstacles (clearOfOthers),
@@ -819,7 +955,7 @@ private:
         return {margin, parentWidget()->height() - margin - parentWidget()->property("studioTimelineReach").toInt()};
     }
 
-    /// A docked group's place \p width wide: between the bars along the top and bottom
+    /// The place \p width wide between the bars along the top and bottom
     QRect sideBox(bool left, int width) const
     {
         const QWidget *area = parentWidget();
@@ -889,6 +1025,39 @@ private:
         return columns;
     }
 
+    /**
+     * \p wanted, docked, in the room the bars and the groups that settled before \p settled leave along its side: moved
+     * along it, then as short as \p least, and only where that isn't enough beside them (clearOfOthers())
+     */
+    QRect besideOthers(const QRect &wanted, const QPair<int, int> &span, int least, quint64 settled, const KisStudioPanelColumn *moving) const
+    {
+        QVector<QRect> obstacles = barRects();
+        for (KisStudioPanelColumn *other : columnsBeside()) {
+            if (other != moving && !other->isHidden() && other->m_settled <= settled) obstacles << other->targetGeometry();
+        }
+        if (std::none_of(obstacles.cbegin(), obstacles.cend(), [&](const QRect &them) { return them.intersects(wanted); })) return wanted;
+        std::sort(obstacles.begin(), obstacles.end(), [](const QRect &a, const QRect &b) { return a.top() < b.top(); });
+        QRect best;
+        int bestCost = std::numeric_limits<int>::max();
+        int from = span.first;
+        auto consider = [&](int to) {
+            const int height = qMin(wanted.height(), to - from);
+            if (height < least || height <= 0) return;
+            const int y = qBound(from, wanted.top(), to - height);
+            const int cost = 2 * (wanted.height() - height) + qAbs(y - wanted.top());
+            if (cost >= bestCost) return;
+            bestCost = cost;
+            best = QRect(wanted.x(), y, wanted.width(), height);
+        };
+        for (const QRect &them : qAsConst(obstacles)) {
+            if (them.left() > wanted.right() || them.right() < wanted.left()) continue;
+            consider(them.top() - margin);
+            from = qMax(from, them.bottom() + 1 + margin);
+        }
+        consider(span.second);
+        return best.isNull() ? clearOfOthers(wanted, span, settled, moving) : best;
+    }
+
     /// \p wanted moved the least it takes off the bars and the panel groups but \p moving that settled before \p settled (those it overlaps)
     QRect clearOfOthers(QRect wanted, const QPair<int, int> &span, quint64 settled, const KisStudioPanelColumn *moving) const
     {
@@ -941,7 +1110,9 @@ private:
             const Qt::Edges edges = handle->edges();
             // one in the hand stays, wherever it is dragged to
             bool shown = panelsShown();
-            for (Qt::Edge at : {Qt::LeftEdge, Qt::RightEdge, Qt::TopEdge, Qt::BottomEdge}) shown = shown && (!(edges & at) || isFree(at));
+            for (Qt::Edge at : {Qt::LeftEdge, Qt::RightEdge}) shown = shown && (!(edges & at) || isFree(at));
+            // each lane has its own over the canvas, under its last panel
+            if (edges == Qt::BottomEdge) shown = shown && (isDocked() || m_spot.y() >= 1);
             if (!shown && !handle->isPressed()) {
                 handle->hide();
                 continue;
@@ -953,6 +1124,8 @@ private:
                 at = QRect(right ? width() - edge : 0, 0, edge, height());
             } else if (edges == Qt::TopEdge) {
                 at = QRect(0, 0, width(), edge);
+            } else if (edges == Qt::BottomEdge) {
+                at = QRect(0, height() - under, width(), under);
             } else {
                 at = QRect(right ? width() - reach : 0, below ? height() - reach : 0, reach, reach);
                 // along both edges only: what is inside them is the panel's
@@ -978,8 +1151,13 @@ private:
     quint64 m_settled {0};
     bool m_left {false};
     QPointF m_spot;
-    /// Its height when its place was taken (see place())
+    /// Its height when its place was taken (see place()), or, docked, given to it
     int m_refHeight {0};
+    bool m_given {false};
+    /// Its open panels when last placed (see followPanels()), and since one opened and since its place was read back
+    QSet<const QDockWidget *> m_open;
+    QElapsedTimer m_opened;
+    QElapsedTimer m_restored;
     QSize m_openSize;
     bool m_shownPanels {true};
     /// Where it was last placed, as if open; while dragged, where it would go let go there
@@ -1006,13 +1184,13 @@ private:
     /// The edges held (a line inside it holds the one it moves), and the group's place as they were taken
     Qt::Edges m_heldEdges;
     QRect m_heldFrom;
+    int m_heldRef {0};
     bool m_pressed {false};
     bool m_moving {false};
-    /// Dragged while docked, not pulled off yet
+    /// Dragged while as tall as the window, not pulled off yet
     bool m_undocking {false};
-    /// Let go here, it docks, at the left or the right
+    /// Dragged to the window's side
     bool m_docking {false};
-    bool m_dockLeft {false};
     QPoint m_grab;
     QPoint m_pressPos;
     DragPace m_pace;
