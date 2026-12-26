@@ -47,6 +47,8 @@ public:
     std::function<void(bool held)> holding;
     /// One of its panels was shown or hidden
     std::function<void()> shownChanged;
+    /// Whether what moves in it now glides
+    std::function<bool()> eases;
     /// The items the artist put at the foot of \p dock, or null
     std::function<KisStudioBarButtons *(const QDockWidget *dock)> itemsOf;
     /// An item was dropped on \p dock, which has no use for it itself
@@ -79,7 +81,12 @@ public:
             const bool shown = !dock->isHidden();
             KisStudioGlass::setSeeThrough(dock, true);
             keepUpright(dock, true);
-            if (dock->parentWidget() != this) dock->setParent(this);
+            if (dock->parentWidget() != this) {
+                // it goes to its place from where it was
+                if (dock->isVisible()) m_from.insert(dock, dock->mapToGlobal(QPoint()));
+                dock->clearMask();
+                dock->setParent(this);
+            }
             dock->setVisible(shown);
             dock->removeEventFilter(m_watcher);
             watch(dock);
@@ -107,9 +114,48 @@ public:
     /// A line between its panels, or its edge, is in the hand
     bool isDragging() const { return m_dragging; }
 
+    /// The width its panels are laid out for, which it may still be gliding to
+    int laidWidth() const { return m_laidWidth; }
+    void setLaidWidth(int width)
+    {
+        if (width == m_laidWidth) return;
+        m_laidWidth = width;
+        // a new width rewraps grids of tiles
+        later();
+    }
+
+    /// Lays its panels out for the height it is going to
+    void layFor(int height)
+    {
+        const QSize size(m_laidWidth, height);
+        if (size == m_laidFor) return;
+        m_laidFor = size;
+        arrange();
+    }
+
+    /// A panel is folding or opening, step by step: the others go with it at once
+    bool isFolding() const
+    {
+        const QList<QDockWidget *> docks = panels();
+        return std::any_of(docks.cbegin(), docks.cend(), [](const QDockWidget *dock) {
+            // held somewhere between its title and all it wants
+            return !dock->isHidden() && dock->maximumHeight() < QWIDGETSIZE_MAX && dock->maximumHeight() > titleHeightOf(dock);
+        });
+    }
+
+    void finishGlides()
+    {
+        for (QDockWidget *dock : panels()) {
+            if (KisStudioGlide *glide = KisStudioGlide::find(dock)) glide->finish();
+            KisStudioBarButtons *items = itemsOf ? itemsOf(dock) : nullptr;
+            if (KisStudioGlide *glide = KisStudioGlide::find(items)) glide->finish();
+        }
+    }
+
     /// Its panels as a drag of a line finds them
     void startDrag()
     {
+        finishGlides();
         m_start.clear();
         m_shares.clear();
         int total = 0;
@@ -152,13 +198,13 @@ public:
         for (QDockWidget *dock : panels()) {
             if (dock->isHidden() || isFolded(dock) || takesRoom(dock) || (userHeight && userHeight(dock) > 0)) continue;
             m_kept << dock;
-            resizedByUser(dock, qMax(1, dock->height()), false);
+            resizedByUser(dock, qMax(1, heightOf(dock)), false);
         }
     }
     void keptHeights()
     {
         for (const QPointer<QDockWidget> &dock : qAsConst(m_kept)) {
-            if (dock) resizedByUser(dock, qMax(1, dock->height()), true);
+            if (dock) resizedByUser(dock, qMax(1, heightOf(dock)), true);
         }
         m_kept.clear();
     }
@@ -248,8 +294,8 @@ public:
     {
         if (!resizedByUser) return;
         for (QDockWidget *dock : panels()) {
-            if (dock->isHidden() || isFolded(dock) || takesRoom(dock) || (userHeight && userHeight(dock) == dock->height())) continue;
-            resizedByUser(dock, qMax(1, dock->height()), true);
+            if (dock->isHidden() || isFolded(dock) || takesRoom(dock) || (userHeight && userHeight(dock) == heightOf(dock))) continue;
+            resizedByUser(dock, qMax(1, heightOf(dock)), true);
         }
     }
 
@@ -283,9 +329,8 @@ protected:
     void resizeEvent(QResizeEvent *event) override
     {
         QWidget::resizeEvent(event);
-        arrange();
-        // a new width rewraps grids of tiles
-        if (event->oldSize().width() != width()) later();
+        // its panels are laid out for the size it is going to (layFor()); grids rewrap once more when it is there
+        if (event->oldSize().width() != width() && width() == m_laidWidth) later();
     }
 
     // what the panel under it has no use for: it goes to the panel's foot
@@ -368,7 +413,7 @@ private:
     int itemsHeight(const QDockWidget *dock) const
     {
         KisStudioBarButtons *items = itemsOf && !isFolded(dock) ? itemsOf(dock) : nullptr;
-        return items ? items->fitWidth(width() - 2 * KisModernStyle::space2) + KisModernStyle::space1 : 0;
+        return items ? items->fitWidth(m_laidWidth - 2 * KisModernStyle::space2) + KisModernStyle::space1 : 0;
     }
 
     /// \p dock's main scroll area (mainScrollArea()), kept: a drag measures every panel at each move. Looked for
@@ -407,7 +452,7 @@ private:
             natural = chrome + qMax(contents, minimumContents);
             m.minimum = chrome + qMin(qMax(contents, 1), minimumContents);
         } else {
-            natural = dock->hasHeightForWidth() ? dock->heightForWidth(width()) : dock->sizeHint().height();
+            natural = dock->hasHeightForWidth() ? dock->heightForWidth(m_laidWidth) : dock->sizeHint().height();
             m.minimum = dock->minimumSizeHint().height();
             if (byHand <= 0 && takesRoom(dock) && firstTaker() == dock && tallest && tallest() > 0) natural = qMax(natural, roomLeftFor(dock));
         }
@@ -451,7 +496,7 @@ private:
             });
         }
         // too tall: the panels give up room down to their minimum, those fitted to their contents first
-        int deficit = total - height();
+        int deficit = total - m_laidFor.height();
         for (int round = 0; round < 2 && deficit > 0; round++) {
             const bool byHand = round == 1;
             int room = 0;
@@ -491,23 +536,30 @@ private:
             handle->setToolTip(i18nc("@info:tooltip the line under a panel", "Drag: resize\nRight-click: fit"));
             m_handles << handle;
         }
+        // one just shown is where it will be from the start: the others leave it the room, or the glass opens over it
+        const bool glides = eases && eases();
+        const QPoint away = QPoint(0, 0) - onTheWay();
         int y = 0;
         for (int i = 0; i < shown.size(); i++) {
             QDockWidget *dock = shown[i];
-            // only when it moves: a geometry set again can make a panel ask for another layout
-            const QRect place(0, y, width(), sizes[i].want);
-            if (dock->geometry() != place) dock->setGeometry(place);
+            const QRect place(0, y, m_laidWidth, sizes[i].want);
+            const bool there = m_there.contains(dock) || m_from.contains(dock);
+            if (m_from.contains(dock)) dock->move(mapFromGlobal(m_from.take(dock)));
+            else if (!there) dock->setGeometry(place.translated(away));
+            if (!there && glides) m_new << dock;
+            glideOf(dock)->goTo(place, !glides);
             y += sizes[i].want;
             if (itemsOf) {
                 if (KisStudioBarButtons *items = itemsOf(dock)) {
                     if (items->parentWidget() != this) items->setParent(this);
-                    items->setGeometry(KisModernStyle::space2, y, width() - 2 * KisModernStyle::space2, qMax(0, feet[i] - KisModernStyle::space1));
+                    KisStudioGlide::of(items)->goTo(QRect(KisModernStyle::space2, y, m_laidWidth - 2 * KisModernStyle::space2, qMax(0, feet[i] - KisModernStyle::space1)),
+                                                    !glides || !m_there.contains(dock));
                     items->setVisible(feet[i] > 0);
                     y += feet[i];
                 }
             }
             SizeHandle *handle = m_handles[i];
-            handle->setGeometry(0, y, width(), gap());
+            handle->setGeometry(0, y, m_laidWidth, gap());
             handle->raise();
             QPointer<QDockWidget> target = dock;
             handle->pressed = [this]() { startDrag(); };
@@ -517,6 +569,10 @@ private:
             y += gap();
         }
         for (int i = shown.size(); i < m_handles.size(); i++) m_handles[i]->hide();
+        m_there.clear();
+        for (QDockWidget *dock : qAsConst(shown)) m_there << dock;
+        m_from.clear();
+        clipPanels();
         if (itemsOf) {
             for (QDockWidget *dock : panels()) {
                 KisStudioBarButtons *items = dock->isHidden() ? itemsOf(dock) : nullptr;
@@ -527,6 +583,61 @@ private:
             m_passes++;
             m_timer.start();
         }
+    }
+
+    /// The height \p dock has, or is going to
+    static int heightOf(const QDockWidget *dock)
+    {
+        const KisStudioGlide *glide = KisStudioGlide::find(dock);
+        return glide ? glide->targetRect().height() : dock->height();
+    }
+
+    KisStudioGlide *glideOf(QDockWidget *dock)
+    {
+        KisStudioGlide *glide = KisStudioGlide::of(dock);
+        // this lane's now, whichever it was in
+        glide->stepped = [this, dock]() {
+            if (dock->parentWidget() == this) clipPanels();
+        };
+        return glide;
+    }
+
+    /// How far it is from where it is going, with its group
+    QPoint onTheWay() const
+    {
+        const KisStudioGlide *own = KisStudioGlide::find(this);
+        const KisStudioGlide *group = KisStudioGlide::find(parentWidget());
+        if (!own || !group) return QPoint();
+        return pos() - own->target() + parentWidget()->pos() - group->target();
+    }
+
+    /// Panels just shown show only where those above and below have left the room, and one that folds only in the
+    /// room it is given, which its contents don't shrink to
+    void clipPanels()
+    {
+        const bool folding = isFolding();
+        if (m_new.isEmpty() && !folding && !m_clipped) return;
+        bool going = false;
+        for (QDockWidget *dock : qAsConst(m_there)) going = going || (dock && KisStudioGlide::of(dock)->isRunning());
+        m_clipped = false;
+        for (int i = 0; i < m_there.size(); i++) {
+            QDockWidget *dock = m_there[i];
+            if (!dock) continue;
+            int from = 0;
+            int to = folding ? qMin(dock->height(), heightOf(dock)) : dock->height();
+            if (going && m_new.contains(dock)) {
+                if (i > 0 && m_there[i - 1]) from = qMax(from, m_there[i - 1]->geometry().bottom() + 1 - dock->y());
+                if (i + 1 < m_there.size() && m_there[i + 1]) to = qMin(to, m_there[i + 1]->y() - dock->y());
+            }
+            if (from <= 0 && to >= dock->height()) {
+                if (!dock->mask().isEmpty()) dock->clearMask();
+                continue;
+            }
+            // an empty mask is none
+            dock->setMask(to > from ? QRegion(0, from, dock->width(), to - from) : QRegion(-1, -1, 1, 1));
+            m_clipped = true;
+        }
+        if (!going) m_new.clear();
     }
 
     void fit(QDockWidget *dock)
@@ -553,7 +664,7 @@ private:
                 resizedByUser(last, qMax(1, heights[i]), false);
             }
             relayout(true);
-            if (done && last) resizedByUser(last, qMax(1, last->height()), true);
+            if (done && last) resizedByUser(last, qMax(1, heightOf(last)), true);
         }
         if (!done) return;
         m_dragging = false;
@@ -645,6 +756,14 @@ private:
     int m_slack {0};
     bool m_fromBottom {false};
     bool m_filling {false};
+    int m_laidWidth {0};
+    QSize m_laidFor;
+    /// The panels as last laid out, those of them just shown, and where one from another lane was on the screen
+    QList<QPointer<QDockWidget>> m_there;
+    QSet<QDockWidget *> m_new;
+    /// Some of them are clipped
+    bool m_clipped {false};
+    QHash<QDockWidget *, QPoint> m_from;
     QTimer m_timer;
     int m_wanted {0};
     int m_most {0};

@@ -9,6 +9,7 @@
 #include "KisStudioLayoutChrome_p.h"
 
 #include <QElapsedTimer>
+#include <QScopedValueRollback>
 #include <cmath>
 #include <numeric>
 
@@ -63,14 +64,6 @@ public:
         , m_widths(widths.isEmpty() ? QVector<int>{defaultColumnWidth} : widths)
     {
         setObjectName(QStringLiteral("studioPanels"));
-        m_layout = new QVBoxLayout(this);
-        m_layout->setSpacing(0);
-        // it is sized by place(): a minimum kept from when its panels showed would keep it from tucking
-        m_layout->setSizeConstraint(QLayout::SetNoConstraint);
-        m_lanes = new QHBoxLayout();
-        m_lanes->setSpacing(0);
-        m_layout->addLayout(m_lanes);
-        m_layout->setContentsMargins(edge, 1, edge, 1);
         // the bottom edge of a group over the canvas is the line under each lane's last panel (see placeEdges())
         for (Qt::Edges edges : {Qt::Edges(Qt::LeftEdge), Qt::Edges(Qt::RightEdge), Qt::Edges(Qt::TopEdge), Qt::Edges(Qt::BottomEdge), Qt::TopEdge | Qt::LeftEdge,
                                 Qt::TopEdge | Qt::RightEdge, Qt::BottomEdge | Qt::LeftEdge, Qt::BottomEdge | Qt::RightEdge}) {
@@ -84,11 +77,10 @@ public:
             m_edges << handle;
         }
         canvasArea->installEventFilter(this);
-        m_glide.setDuration(KisModernStyle::changeDuration);
-        m_glide.setEasingCurve(KisModernStyle::motionCurve());
-        QObject::connect(&m_glide, &QVariantAnimation::valueChanged, this, [this](const QVariant &value) {
-            setGeometry(m_target.translated(value.toPoint()));
-        });
+        m_glide = new KisStudioGlide(this);
+        m_glide->stepped = [this]() {
+            if (!m_shownPanels && !m_glide->isRunning()) showStacks(false);
+        };
         hide();
     }
 
@@ -109,7 +101,7 @@ public:
     /// Docked, from the bars along the top to those along the bottom
     bool isFilling() const { return m_refHeight == fillsSide; }
     /// Where it is going, or is when it isn't gliding
-    QRect targetGeometry() const { return m_target.isNull() ? geometry() : m_target; }
+    QRect targetGeometry() const { return m_glide->targetRect(); }
 
     /// Where it was dragged to, from its side, as shares of the room it has (see shareOf())
     void setSpot(const QPointF &spot, int refHeight = 0, bool given = false)
@@ -213,7 +205,10 @@ public:
     {
         if (m_strip == strip) return;
         m_strip = strip;
-        m_layout->insertWidget(0, strip);
+        const bool hidden = strip->isHidden() && strip->testAttribute(Qt::WA_WState_ExplicitShowHide);
+        if (strip->parentWidget() != this) strip->setParent(this);
+        strip->setVisible(!hidden);
+        layStrip();
     }
 
     void setLeft(bool left)
@@ -227,9 +222,8 @@ public:
     {
         m_shownPanels = shown;
         if (!shown && !m_sizing) letGo();
-        for (PanelStack *stack : qAsConst(m_stacks)) stack->setVisible(shown);
-        for (LaneDivider *divider : qAsConst(m_dividers)) divider->setVisible(shown);
-        m_layout->invalidate();
+        // the glass closes over them as they go
+        if (shown || !eases()) showStacks(shown);
         place();
         placeEdges();
     }
@@ -248,7 +242,25 @@ public:
         if (!m_sizing) letGo();
         // always a lane, perhaps empty: the column with the panel buttons has one without panels
         const int count = qMax(1, int(lanes.size()));
-        while (m_stacks.size() < count) {
+        // a lane stays the stack it is wherever it goes among them, so it is seen going there
+        QVector<PanelStack *> free = m_stacks;
+        m_stacks.fill(nullptr, count);
+        for (int i = 0; i < count; i++) {
+            for (int j = 0; j < free.size() && !m_stacks[i]; j++) {
+                const QList<QDockWidget *> had = free[j]->panels();
+                for (QDockWidget *dock : lanes.value(i)) {
+                    if (!had.contains(dock)) continue;
+                    m_stacks[i] = free.takeAt(j);
+                    break;
+                }
+            }
+        }
+        for (PanelStack *&lane : m_stacks) {
+            if (lane) continue;
+            if (!free.isEmpty()) {
+                lane = free.takeFirst();
+                continue;
+            }
             auto *stack = new PanelStack(this);
             stack->wantsHeight = [this]() { place(); };
             stack->room = [this]() { return growth(); };
@@ -258,17 +270,20 @@ public:
             };
             stack->tallest = [this]() { return hasHeight() ? 0 : tallestStack(); };
             if (stackMade) stackMade(stack);
+            stack->eases = [this]() { return eases(); };
+            KisStudioGlide::of(stack)->stepped = [this]() { placeDividers(); };
             stack->setVisible(m_shownPanels);
-            m_stacks << stack;
+            lane = stack;
         }
         for (int i = 0; i < count; i++) m_stacks[i]->setPanels(lanes.value(i));
-        while (m_stacks.size() > count) {
-            PanelStack *stack = m_stacks.takeLast();
+        for (PanelStack *stack : qAsConst(free)) {
             // a panel it still holds is on its way to another group's lane (taken later in the same arranging):
             // it stays as shown as it was, rather than going with the stack
             for (QDockWidget *dock : stack->findChildren<QDockWidget *>(QString(), Qt::FindDirectChildrenOnly)) {
                 const bool shown = !dock->isHidden();
+                const QPoint at = dock->mapTo(parentWidget(), QPoint());
                 dock->setParent(parentWidget());
+                dock->move(at);
                 dock->setVisible(shown);
             }
             stack->deleteLater();
@@ -285,10 +300,11 @@ public:
     {
         if (lane < 0 || lane >= m_stacks.size()) return QRect();
         // the first and the last reach the column's edges
-        const QRect stack = m_stacks[lane]->geometry();
+        const QRect stack = KisStudioGlide::of(m_stacks[lane])->targetRect();
+        const QSize size = targetGeometry().size();
         const int left = lane == 0 ? 0 : stack.x();
-        const int right = lane == m_stacks.size() - 1 ? width() : stack.right() + 1;
-        return QRect(mapToParent(QPoint(left, 0)), QSize(right - left, height()));
+        const int right = lane == m_stacks.size() - 1 ? size.width() : stack.right() + 1;
+        return QRect(mapToParent(QPoint(left, 0)), QSize(right - left, size.height()));
     }
 
     /// Places it over the canvas area, as tall as its tallest lane wants within it (just the strip without them)
@@ -306,8 +322,8 @@ public:
         if (m_heldEdges) {
             // an edge in the hand: the others stay where they were, whatever its place says
             m_held = m_placed = heldPlace(placed);
-            const bool changed = m_placed != m_target;
-            glideTo(m_placed, QPoint(), false, true);
+            const bool changed = m_placed != targetGeometry();
+            goTo(m_placed);
             if (changed && resized) resized(false);
             return;
         }
@@ -352,8 +368,8 @@ public:
         }
         // a column on the right keeps its right edge when only its strip shows
         const QRect geometry(m_left ? at.x() : at.right() + 1 - size.width(), at.y(), size.width(), panelsShown() ? at.height() : size.height());
-        const bool changed = geometry != m_target;
-        glideTo(geometry, at.topLeft() - wanted.topLeft(), m_moving);
+        const bool changed = geometry != targetGeometry();
+        goTo(geometry);
         KisStudioLayout::keepAbove(this);
         placeEdges();
         if (changed && resized) resized(false);
@@ -385,7 +401,14 @@ protected:
     void resizeEvent(QResizeEvent *event) override
     {
         QWidget::resizeEvent(event);
+        layStrip();
         placeEdges();
+    }
+
+    bool event(QEvent *event) override
+    {
+        if (event->type() == QEvent::LayoutRequest) layStrip();
+        return QWidget::event(event);
     }
 
     void paintEvent(QPaintEvent *) override
@@ -431,7 +454,7 @@ protected:
             if ((global - m_pressPos).manhattanLength() < KisModernStyle::dragDistance(event)) return;
             m_moving = true;
             m_undocking = isDocked() && (isFilling() || m_refHeight >= wholeSide);
-            m_movingSize = panelsShown() && !m_undocking ? m_target.size() : QSize();
+            m_movingSize = panelsShown() && !m_undocking ? targetGeometry().size() : QSize();
             // what is carried goes over the other overlays
             raise();
             setCursor(Qt::ClosedHandCursor);
@@ -547,7 +570,7 @@ private:
             int width = widths.value(i);
             if (i == 0) width -= edge;
             if (i == m_stacks.size() - 1) width -= edge;
-            if (m_stacks[i]->width() != width || m_stacks[i]->minimumWidth() != width) m_stacks[i]->setFixedWidth(qMax(0, width));
+            m_stacks[i]->setLaidWidth(qMax(0, width));
         }
     }
 
@@ -558,6 +581,14 @@ private:
     void hold(Qt::Edges edges)
     {
         if (m_heldEdges) return;
+        // what is taken in the hand is where it was going, and from then on where the hand puts it
+        if (!m_resetting) {
+            m_glide->finish();
+            for (PanelStack *stack : qAsConst(m_stacks)) {
+                KisStudioGlide::of(stack)->finish();
+                stack->finishGlides();
+            }
+        }
         if (isDocked() && !hasHeight()) giveHeight(m_placed.height());
         m_heldEdges = edges;
         m_heldFrom = m_placed;
@@ -639,6 +670,7 @@ private:
     /// A right click on an edge: back to the width it comes with, or the height of what is in it
     void resetSize(Qt::Edges edges)
     {
+        const QScopedValueRollback<bool> glides(m_resetting, true);
         hold(edges);
         if (edges & (Qt::LeftEdge | Qt::RightEdge)) {
             startLanes();
@@ -764,7 +796,6 @@ private:
     /// The stacks side by side with a line between each two
     void rebuildLanes()
     {
-        while (m_lanes->count() > 0) delete m_lanes->takeAt(0);
         for (LaneDivider *divider : qAsConst(m_dividers)) {
             divider->hide();
             divider->deleteLater();
@@ -783,6 +814,7 @@ private:
                     if (resized) resized(true);
                 };
                 divider->reset = [this, i]() {
+                    const QScopedValueRollback<bool> glides(m_resetting, true);
                     hold(m_left ? Qt::RightEdge : Qt::LeftEdge);
                     startLanes();
                     moveLine(i - 1, (m_laneStart[i].size - m_laneStart[i - 1].size) / 2);
@@ -798,54 +830,75 @@ private:
                 };
                 divider->setVisible(m_shownPanels);
                 m_dividers << divider;
-                m_lanes->addWidget(divider);
             }
-            m_lanes->addWidget(m_stacks[i]);
         }
         for (SizeHandle *handle : qAsConst(m_edges)) handle->raise();
         placeEdges();
     }
 
-    /// How far it still is from where it is going
-    QPoint glideNow() const { return m_glide.state() == QAbstractAnimation::Running ? m_glide.currentValue().toPoint() : QPoint(); }
-
-    /**
-     * Goes to \p target: at once where the pointer takes it, gliding the rest, so a group making way is seen going
-     * there. While \p dragged, \p extra is the part of its place the pointer didn't make.
-     */
-    void glideTo(const QRect &target, const QPoint &extra, bool dragged, bool atOnce = false)
+    void showStacks(bool shown)
     {
-        const QWidget *area = parentWidget();
-        // nothing to glide from: an edge in the hand, just shown (and settling in), or the window changed size
-        const bool fresh = atOnce || !isVisible() || m_target.isNull() || area->size() != m_areaSize || !m_shown.isValid() || m_shown.elapsed() < 500;
-        const QPoint now = glideNow();
-        QPoint from = fresh ? QPoint() : pos() - target.topLeft();
-        if (dragged && !fresh) {
-            // dragged, it follows the pointer or stays put (held off a group) at once, each way apart: sliding
-            // along a group it is held off follows the pointer one way and stays the other; only a jump glides
-            const QPoint moved = target.topLeft() - m_target.topLeft();
-            const QPoint byPointer = moved - (extra - m_extra);
-            auto jump = [](int moved, int byPointer) { return qAbs(moved) > 3 && qAbs(moved - byPointer) > 3 ? moved : 0; };
-            from = now - QPoint(jump(moved.x(), byPointer.x()), jump(moved.y(), byPointer.y()));
+        for (PanelStack *stack : qAsConst(m_stacks)) stack->setVisible(shown);
+        for (LaneDivider *divider : qAsConst(m_dividers)) divider->setVisible(shown);
+    }
+
+    /// Whether what moves now glides: not with an edge in the hand, a panel folding, the window changing size, nor
+    /// just shown (and settling in)
+    bool eases() const
+    {
+        if (!isVisible() || (m_heldEdges && !m_resetting) || !m_shown.isValid() || m_shown.elapsed() < 500 || parentWidget()->size() != m_areaSize) return false;
+        return std::none_of(m_stacks.cbegin(), m_stacks.cend(), [](const PanelStack *stack) { return stack->isFolding(); });
+    }
+
+    /// Goes to \p target, and its lanes to their places in it: they keep in step, so what is in it stays still as it
+    /// grows at another edge
+    void goTo(const QRect &target)
+    {
+        // dragged, the pointer takes it there; only a jump away from it glides
+        m_glide->moveTo(target, m_moving ? std::optional<QPoint>(target.topLeft()) : std::nullopt, !eases());
+        layLanes();
+        m_areaSize = parentWidget()->size();
+    }
+
+    int stripHeight() const
+    {
+        // a grip of fixed height has no size hint
+        return m_strip && !m_strip->isHidden() ? qMax(m_strip->sizeHint().height(), m_strip->minimumHeight()) : 0;
+    }
+
+    void layStrip()
+    {
+        const QRect at(edge, 1, width() - 2 * edge, stripHeight());
+        if (m_strip && m_strip->geometry() != at) m_strip->setGeometry(at);
+    }
+
+    void layLanes()
+    {
+        layStrip();
+        // folded away they stay as they are, the glass closing over them
+        if (!m_shownPanels) return;
+        const QRect target = targetGeometry();
+        const QPoint away = target.topLeft() - pos();
+        const int top = 1 + stripHeight();
+        int x = edge;
+        for (PanelStack *stack : qAsConst(m_stacks)) {
+            const QRect at(x, top, stack->laidWidth(), qMax(0, target.height() - top - 1));
+            // a new one is where it will be from the start, and the glass opens over it
+            if (!m_laid.contains(stack)) stack->setGeometry(at.translated(away));
+            KisStudioGlide::of(stack)->goTo(at, !eases());
+            x += at.width() + LaneDivider::thickness;
         }
-        m_areaSize = area->size();
-        m_target = target;
-        m_extra = extra;
-        // what keeps off it (the zoom pill) keeps off where it is going
-        setProperty("studioTarget", target);
-        if (from.manhattanLength() < 2) {
-            m_glide.stop();
-            setGeometry(target);
-            return;
+        m_laid = m_stacks;
+        for (PanelStack *stack : qAsConst(m_stacks)) stack->layFor(qMax(0, target.height() - top - 1));
+        placeDividers();
+    }
+
+    void placeDividers()
+    {
+        for (int i = 0; i < m_dividers.size() && i + 1 < m_stacks.size(); i++) {
+            const QRect next = m_stacks[i + 1]->geometry();
+            m_dividers[i]->setGeometry(next.x() - LaneDivider::thickness, next.y(), LaneDivider::thickness, next.height());
         }
-        // a new jump starts the glide again; else it keeps going
-        if (m_glide.state() != QAbstractAnimation::Running || from != now) {
-            m_glide.stop();
-            m_glide.setStartValue(from);
-            m_glide.setEndValue(QPoint());
-            m_glide.start();
-        }
-        setGeometry(target.translated(glideNow()));
     }
 
     /// Its size now: as tall as its tallest lane wants within the room, or just the strip without them
@@ -874,10 +927,7 @@ private:
     /// The height of what is around its lanes: its strip and its margins
     int outsideStacks() const
     {
-        const QMargins margins = m_layout->contentsMargins();
-        // a grip of fixed height has no size hint
-        const int strip = m_strip && !m_strip->isHidden() ? qMax(m_strip->sizeHint().height(), m_strip->minimumHeight()) : 0;
-        return margins.top() + margins.bottom() + strip;
+        return 2 + stripHeight();
     }
 
     /// As tall as its tallest lane's panels want it, and the least they all fit in
@@ -1141,9 +1191,9 @@ private:
         }
     }
 
-    QVBoxLayout *m_layout {nullptr};
-    QHBoxLayout *m_lanes {nullptr};
     QVector<PanelStack *> m_stacks;
+    /// Those given a place already
+    QVector<PanelStack *> m_laid;
     QVector<LaneDivider *> m_dividers;
     QPointer<QWidget> m_strip;
     QVector<SizeHandle *> m_edges; ///< the corners after the edges, over them
@@ -1167,11 +1217,12 @@ private:
     QPoint m_pointer; ///< while dragged, over the canvas area
     /// Its size while dragged (see place())
     QSize m_movingSize;
-    /// Where it is going (see glideTo()), from what and in which window size
-    QRect m_target;
-    QVariantAnimation m_glide;
-    QPoint m_extra;
+    /// Takes it where it is going
+    KisStudioGlide *m_glide {nullptr};
+    /// The window's as it was last placed
     QSize m_areaSize;
+    /// An edge is reset, not dragged: it is held, and glides
+    bool m_resetting {false};
     QElapsedTimer m_shown;
     /// Since it was dropped or placed
     QElapsedTimer m_chosen;
