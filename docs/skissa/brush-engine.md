@@ -1,6 +1,6 @@
 # Brush engine design
 
-**Try it: [`brush-lab.html`](brush-lab.html)**, one page with the whole engine, 88 brushes and every parameter. Open it in a browser; a pen gives pressure and tilt. Nothing is in Skissa yet. Where this text and the page differ, section 0 says what building it changed.
+**Try it: [`brush-lab.html`](brush-lab.html)**, one page with the whole engine, 83 brushes and every parameter. Open it in a browser; a pen gives pressure and tilt. Nothing is in Skissa yet. Where this text and the page differ, section 0 says what building it changed.
 
 ## 0. What building it changed
 
@@ -41,11 +41,11 @@ density = log(0.01 + 0.99 band)
 
 The 0.01 is the light even black paint reflects from its surface. The green band sees some blue, as blue paint reflects some green: that makes blue and yellow green. Scored in the pigments lab (`study.py`, `principles`), it passes all seven rules of what paint does whatever its pigments; the cube root it replaced passed four, OKLab three. No paint data and no Mixbox data are in it. What it can't do, since it knows three bands and not which pigment a color is made of: tell two paints apart that look the same but mix differently. Multiply, Screen and Glow work on light; Recolor keeps OKLab lightness.
 
-**A brush is a bundle of bristles, seen across the way it moves** (`Run.bristles`). Each bristle keeps its place in the tip, takes up the color under it, carries it, runs dry by itself and stands a little higher or lower. Seen across the direction of travel the bundle is one profile of ridges, gaps and colors, and that profile is what it drags along. So the profile is worked out once per point and swept as one surface: smooth between bristles, and costing one tip however many there are. Only what the bristles are about to leave is painted; the rest would be covered by the next step. As the paint runs out it reaches less of the canvas weave and breaks up. Oil, gouache, acrylic, brush pen and palette knife are all this. Not in it, and what Rebelle has: paint that keeps flowing after the stroke, bristles that bend, and wetness.
+**A brush is a bundle of bristles, seen across the way it moves** (`Run.bristles`). Each bristle keeps its place in the tip, takes up the color under it, carries it, runs dry by itself and stands a little higher or lower. Seen across the direction of travel the bundle is one profile of ridges, gaps and colors, and that profile is what it drags along. So the profile is worked out once per point and swept as one surface: smooth between bristles, and costing one tip however many there are. Only what the bristles are about to leave is painted; the rest would be covered by the next step. Oil, gouache, acrylic, brush pen and palette knife are all this. Not in it, and what Rebelle has: paint that keeps flowing after the stroke, bristles that bend, and wetness.
 
 **Paint has thickness.** One more number per pixel, kept only once a brush uses it. Hairs leave ridges, light falls on them from the upper left, new paint flattens what is under it, Push moves them, Smudge and transparent wear them down, and a dry brush catches on them as on paper.
 
-**Wet edges follow the paper.** *Bleeds* soaks the stroke's edge outward until the paper's grain stops it; the pigment rim is then worked out from that edge.
+**No water, no light.** Both were built and taken out (owner, Dec 26): the watercolor brushes would never be used, and glow belongs to a picture, where Skissa's Light effect already makes it and keeps it editable.
 
 **Even out** is a blend: over paint already there, the stronger of the two counts, so separate see-through strokes don't get darker where they cross (Krita's *Greater*). Within one stroke that is already so unless *Builds up* is on.
 
@@ -59,7 +59,19 @@ The 0.01 is the light even black paint reflects from its surface. The green band
 
 Its settings: Size, Softness (how round the tip is), Grade, Lies down, Strength and the paper.
 
-**Size can change by ratios** (`ratio` on an input): halving is as big a step anywhere. Only Sketch and shade uses it so far; ink lines stay linear, since a line's width follows force.
+**Force is shared by what touches.** A tip that has spread wider presses less everywhere, so the same graphite covers more paper, paler. That is what makes *Sketch and shade* one lead: light and wide gives faint tone, pressed gives a fine dark line, and the graphite per length stays about the same.
+
+**Size can change by ratios** (`ratio` on an input): halving is as big a step anywhere. Sketch and shade uses it, so the same change of pressure is always the same change of size; ink lines stay linear, since a line's width follows force.
+
+**Paper belongs to dry tools.** Paint brushes carry no grain (owner: "I would almost never use grain the way it is"). The setting shows only for Dry, and for the three brushes whose pattern is the brush: Halftone, Hatching, Crosshatch.
+
+**Smooth shading: the eye sees changes of slope, not tone.** Three things make soft strokes show, each with its own answer.
+
+- *The falloff:* a soft tip fades as `(1 - r²)³` (`fall`), whose slope also starts and ends at nothing. Rows of strokes 30% of the brush apart are then 1.4% uneven, against 1.9% for the smoothstep before; at 40% apart, 2.4% against 6.3% (worked out, even pressure).
+- *The hand:* spacing and pressure never are even. **Melts together** lets the new stroke and what is around it settle toward their shared average, the way wet paint levels (`relax`). It is a guided filter: how much the picture varies nearby decides, so faint unevenness levels, while lines and edges stay as they are, without halos. Only near the stroke. Rows 45% apart: 5.4% uneven, against 9.4% for the airbrush. Smoothing only what was there before the stroke made it worse (17.9%): the stroke and its neighbors have to settle together.
+- *The screen:* 256 steps are too few for a slow fade, so rounding uses a fine fixed pattern.
+
+**Shading is three moves,** one brush each. *Smooth shade* builds tone that has no strokes in it. *Form* is a soft oval that mostly blends when light and lays paint when pressed, so tone is put down and turned into the form with one brush. *Turn* is firm on the side of the line and fades to the other: a plane's edge, a cast shadow, a fold; light, it only pulls out what is there. Form and Turn mix with the canvas as they go. Flip puts Turn's firm side on the other side of the line.
 
 **The whole, as four questions that don't overlap:** what touches (Tip: a shape, picture, hairs), where it goes (Line: on it, linked, bent, inside), what it does there (Paint, Dry, Light, Blur, Push, Clone; Own paint at 0 is Smudge), and what each value follows.
 
@@ -75,13 +87,9 @@ Its settings: Size, Softness (how round the tip is), Grade, Lies down, Strength 
 
 **Edges average light.** The eye blurs neighboring pixels as light, so an edge pixel is the linear-light mix of what is on its two sides, through a filter 1.8 px wide. Color density is for mixing paint, not for this: blended as density, thin lines at an angle came out 62% too heavy, as light 0.3%, with less visible stepping (measured with a simulated eye blur, black on white). So coverage and paint strength are separate: the engine keeps each pixel's strongest paint without its edge, and what is missing to it is coverage. Pictures are sampled four times per pixel.
 
-**Light is an engine of its own.** It adds up in linear light with no limit. A point is brightest at its middle, and air scatters a halo that fades by e over each *Glow reaches*. Each band is then exposed like film, `1 - (1 - paper) * exp(-light)`, so bright cores burn out to white by themselves and crossings get brighter. Neon, Laser, Lightning, Sparks and Glow are this. Light shows only on a dark ground, so an empty page turns dark for these brushes.
-
 **Linked pictures that change size are seen in depth:** a smaller link is farther, so where the chain meets itself the larger one covers it. Links next to each other keep their own over and under.
 
 **Turns with** has *Random*: every picture turned its own way, in one click.
-
-**Light may belong to an effect, not a brush.** Glow is what air and lenses do to light, a property of the picture, and Skissa's Light effect already does it in linear light and stays editable. The lab's light brushes show the look; the owner hasn't decided.
 
 **Still missing, found by comparing with MyPaint:** an input that lags. MyPaint can smooth an input over time, so a value catches up slowly with pressure or speed. Its other inputs and per-setting curves are what the lab has.
 
@@ -93,7 +101,7 @@ Its settings: Size, Softness (how round the tip is), Grade, Lies down, Strength 
 
 **Not in the lab:** corner pictures, closed necklaces, kerning, wetness that moves after the stroke.
 
-**Checked there:** painting as you draw gives exactly the same pixels as painting the whole stroke at once, for every brush. At ordinary sizes most brushes take under 20 ms a frame: Oil 10, Acrylic 9, Pencil 6, Wash 17, Push 18, Glow 21. Each paper takes up to half a second to make, once. Checked with simulated pen events, not a real pen.
+**Checked there:** painting as you draw gives exactly the same pixels as painting the whole stroke at once, for every brush. At ordinary sizes most brushes take under 20 ms a frame: Oil 17, Pencil 6, Form 10, Turn 10, Push 18; Smooth shade 23. Each paper takes up to half a second to make, once. Checked with simulated pen events, not a real pen.
 
 ## 1. The idea
 
