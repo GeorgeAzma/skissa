@@ -7,17 +7,19 @@
 #define KISSTUDIOSMOOTHING_H
 
 #include <QObject>
+#include <QRect>
+#include <QVector>
 #include <QWidget>
 
 #include "kritaui_export.h"
+#include "tool/KisSteadyLine.h"
 #include "tool/kis_smoothing_options.h"
 
 class KisMainWindow;
 class KoCanvasBase;
 
 /**
- * The line smoothing of the brush tool in use, as one amount: 0 is off, and the rest is the smoothing
- * distance by ratios (as sizes are dragged). The brush chip on the top bar shows it behind the brush's name
+ * How steady the brush tool in use makes the line, as one amount, 0 (the pen's own line) to 1. The brush chip on the top bar shows it behind the brush's name
  * and dragging it changes it; the brush editor's Stroke tab (KisStudioStrokePage) has the rest.
  * Each brush keeps its own smoothing, in the fork's config by the brush's name.
  */
@@ -35,9 +37,8 @@ public:
     static KisSmoothingOptionsSP brushOptions(KoCanvasBase *canvas);
     /// 0 when off, up to 1; -1 without smoothing to show
     static qreal amount(KisMainWindow *mainWindow);
-    /// Off at 0; turning it on picks the kind used last (weighted at first)
     static void setAmount(KisMainWindow *mainWindow, qreal amount);
-    /// The amount as the number it is ("50") or "Off"
+    /// The amount as shown, "50%"
     static QString text(KisMainWindow *mainWindow);
     /// The smoothing kind, given to the tool so its own options follow
     static void setType(KisMainWindow *mainWindow, KisSmoothingOptions::SmoothingType type);
@@ -47,16 +48,19 @@ public:
     static bool hasOwn(KisPaintOpPresetSP preset);
     /// \p preset takes the smoothing brushes share again
     static void forget(KisPaintOpPresetSP preset);
-    /// Krita's own default smoothing (the kind and the distances)
+    /// The default amount
     static void reset(KisMainWindow *mainWindow);
     /// Whether the brush in use paints whole pixels (pixel art), where pixel perfect lines are offered
     static bool pixelBrush(KisMainWindow *mainWindow);
 
-    static qreal distanceToAmount(qreal distance);
-    static qreal amountToDistance(qreal amount);
+    /// A stroke ended that the pen drew along \p path, on screen: what the amount does is shown on it from now on
+    static void strokeDrawn(const QVector<KisPenSample> &path);
+    /// Shows that stroke as the amount makes it, near \p beside (on the screen) for a moment, unless the Stroke tab does
+    static void showLine(KisMainWindow *mainWindow, const QRect &beside);
 
 Q_SIGNALS:
     void sigChanged();
+    void sigStrokeDrawn();
     /// Changed through changed(), in \p mainWindow
     void sigChangedIn(KisMainWindow *mainWindow);
     /// A brush lost its own smoothing
@@ -71,8 +75,8 @@ private:
 };
 
 /**
- * How the brush tool lays a stroke down: its smoothing drawn on a wobbly line as it would come out, the kinds
- * as pills and each kind's few settings, pixel perfect lines for pixel brushes, Shapes, snapping to guides
+ * How the brush tool lays a stroke down: how steady, shown on the artist's own last one, how evenly
+ * pressed, pixel perfect lines for pixel brushes, Shapes, snapping to guides
  * when the image has some, and the tool's whole options.
  */
 class KRITAUI_EXPORT KisStudioStrokePage : public QWidget

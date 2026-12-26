@@ -22,7 +22,10 @@ public:
         SIMPLE_SMOOTHING,
         WEIGHTED_SMOOTHING,
         STABILIZER,
-        PIXEL_PERFECT
+        PIXEL_PERFECT,
+        /// Skissa's own: one amount, steadiness() (see KisSteadyLine). It replaces the weighted smoothing and the
+        /// stabilizer, which settings saved with either become. Krita's own settings read it as weighted.
+        STEADY
     };
 
 public:
@@ -32,6 +35,13 @@ public:
 
     SmoothingType smoothingType() const;
     void setSmoothingType(SmoothingType value);
+
+    /// How steady the line is made, 0 to 1 (STEADY)
+    qreal steadiness() const;
+    void setSteadiness(qreal value);
+    static constexpr qreal defaultSteadiness = 0.3;
+    /// The steadiness that evens a line about as much as \p type did at \p distance
+    static qreal steadinessFrom(SmoothingType type, qreal distance);
 
     qreal smoothnessDistanceMin() const;
     void setSmoothnessDistanceMin(qreal value);

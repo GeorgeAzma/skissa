@@ -499,7 +499,10 @@ void KisStudioLayout::createTopBar()
     // a brush tool's chip carries its smoothing, dragged sideways; a click opens the brush editor
     const QPointer<KisMainWindow> window = mainWindow;
     toolChip->amount = [window]() { return KisStudioSmoothing::amount(window); };
-    toolChip->setAmount = [window](qreal amount) { KisStudioSmoothing::setAmount(window, amount); };
+    toolChip->setAmount = [window, toolChip](qreal amount) {
+        KisStudioSmoothing::setAmount(window, amount);
+        KisStudioSmoothing::showLine(window, QRect(toolChip->mapToGlobal(QPoint(0, 0)), toolChip->size()));
+    };
     toolChip->amountText = [window]() { return KisStudioSmoothing::text(window); };
     toolChip->resetAmount = [window]() { KisStudioSmoothing::reset(window); };
     connect(toolChip, &QToolButton::clicked, this, [this, toolChip]() {
@@ -874,7 +877,7 @@ void KisStudioLayout::updateToolChip()
     // a right click resets the smoothing, instead of showing the chip's card
     d->toolChip->setProperty("ownContextMenu", bool(KisStudioSmoothing::options(d->mainWindow)));
     if (KisStudioSmoothing::options(d->mainWindow)) {
-        d->toolChip->setToolTip(i18nc("@info:tooltip the brush chip: drag sideways for smoothing, click for the brush's settings", "Click picture: brushes\nClick name: settings\nDrag: smoothing\nRight-click: reset"));
+        d->toolChip->setToolTip(i18nc("@info:tooltip the brush chip: drag sideways for a steadier line, click for the brush's settings", "Click picture: brushes\nClick name: settings\nDrag: steady line\nRight-click: reset"));
     } else if (KisStudioStrokePage::applies(d->mainWindow)) {
         d->toolChip->setToolTip(i18nc("@info:tooltip the brush chip: click its picture for the brushes", "Click picture: brushes\nClick name: settings"));
     } else {
@@ -1135,6 +1138,8 @@ void KisStudioLayout::tidyCommand(QAction *action)
                                                   {QStringLiteral("KisToolTransformCage"), i18nc("@action transform mode", "Cage")},
                                                   {QStringLiteral("KisToolTransformMesh"), i18nc("@action transform mode", "Mesh")}};
     if (modes.contains(action->objectName())) text = modes.value(action->objectName());
+    if (action->objectName() == QLatin1String("set_stabilizer_brush_smoothing")) text = i18nc("@action the brush's line is steadied", "Steady line");
+    if (action->objectName() == QLatin1String("set_no_brush_smoothing")) text = i18nc("@action the brush's line isn't steadied", "Steady line off");
     if (action->objectName() == QLatin1String("trim_to_image")) {
         text = i18nc("@action cut every layer's paint outside the canvas", "Crop layers to the canvas");
     }

@@ -14,7 +14,7 @@ So an engine is only "what happens", and its parameters are only about that (bru
 
 ## Shared parts (built)
 
-- **One smoothing** (`tool/KisStrokeSmoother`): the brush tool's own weighted smoothing and stabilizer, with the brush's settings and the view's zoom, for lines that aren't painted. The lasso and Push use it, so a selection line and a push trail the pen exactly as a stroke does.
+- **One smoothing** (`tool/KisStrokeSmoother`): the brush tool's own steadied line, with the brush's amount and the view's zoom, for lines that aren't painted. The lasso and Push use it, so a selection line and a push trail the pen exactly as a stroke does.
 - **One "Stay inside the lines"** (`StrokeInsideLines`, action `stroke_inside_lines`, on the brush editor's Stroke tab, the selection bar and in Settings): a stroke keeps to the line-art area it starts in, under the lines as far as fills reach. That is right from the artist's side: color laid under the lines meets them with no gap, and the lines stay on top. The eraser is the brush tool, so it shares it. A drawn selection (lasso, rectangle, ellipse) follows the line art: the areas it mostly covers are taken whole, and a loop inside one area keeps to it (`KisColorDrop::followLines`). A rough loop around a character is a clean selection of its parts.
 - **One area under the pen** (`KisLineArtRegions`): a drop, the Fill tool at Auto and Area select at Auto on line art all take the same area, so "select everything inside the lines" is a tap with the lasso, exactly what a fill there would fill.
 

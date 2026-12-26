@@ -88,7 +88,9 @@ void KisDragValueAction::inputEvent(QEvent *event)
         if (m_startValue < 0) return;
         KisStudioSmoothing::setAmount(mainWindow(), qBound(0.0, KisValueSteps::draggedBy(m_startValue, dx, 1, false), 1.0));
         if (KisCanvas2 *canvas = inputManager()->canvas()) {
-            canvas->viewManager()->showFloatingMessage(i18nc("the smoothing being dragged, e.g. Smoothing: 50", "Smoothing: %1", KisStudioSmoothing::text(mainWindow())),
+            const QPoint pointer = canvas->canvasWidget()->mapToGlobal(m_start.toPoint());
+            KisStudioSmoothing::showLine(mainWindow(), QRect(pointer - QPoint(20, 20), QSize(40, 40)));
+            canvas->viewManager()->showFloatingMessage(i18nc("how steady the line is made, being dragged, e.g. Steady: 50%", "Steady: %1", KisStudioSmoothing::text(mainWindow())),
                                                        QIcon(), 700, KisFloatingMessage::Low);
         }
         return;

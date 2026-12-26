@@ -95,7 +95,7 @@ void KisLiquifyPaintHelper::startPaint(KoPointerEvent *event, const KoCanvasReso
     m_d->smoother.reset();
     if (m_d->smoothing) {
         m_d->smoother.reset(new KisStrokeSmoother(m_d->smoothing, m_d->converter->effectiveZoom()));
-        m_d->smoother->begin(pi.pos(), pi.pressure(), event->pos(), event->time());
+        m_d->smoother->begin(pi.pos());
     }
 }
 
@@ -122,10 +122,7 @@ void KisLiquifyPaintHelper::continuePaint(KoPointerEvent *event)
         m_d->infoBuilder->continueStroke(event, m_d->strokeTime.elapsed());
 
     if (m_d->smoother) {
-        // the stabilizer moves on with the pen's reports
-        QVector<QPointF> points = m_d->smoother->add(pi.pos(), pi.pressure(), event->pos(), event->time());
-        points += m_d->smoother->poll();
-        paintTo(points, pi);
+        paintTo(m_d->smoother->add(pi.pos()), pi);
         return;
     }
     paintTo({pi.pos()}, pi);

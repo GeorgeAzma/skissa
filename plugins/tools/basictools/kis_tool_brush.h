@@ -131,6 +131,7 @@ private:
     void showSmoothnessDistanceRows();
 private:
     QComboBox *m_cmbSmoothingType {0};
+    KisDoubleSliderSpinBox *m_sliderSteady {0};
 
     QCheckBox *m_chkAssistant {0};
     KisSliderSpinBox *m_sliderMagnetism {0};

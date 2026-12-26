@@ -13,8 +13,10 @@
 #include <QMenu>
 #include <QPainter>
 #include <QPainterPath>
+#include <QPolygonF>
 #include <QPointer>
-#include <QQueue>
+#include <QPropertyAnimation>
+#include <QScreen>
 #include <QTimer>
 #include <QToolButton>
 #include <QVBoxLayout>
@@ -39,15 +41,10 @@
 #include "kis_painting_assistants_decoration.h"
 #include "kis_config.h"
 #include "tool/kis_tool_freehand.h"
-#include "tool/kis_tool_freehand_helper.h"
 #include "widgets/KisStudioChips.h"
 #include "widgets/KisStudioValueRow.h"
 
 namespace {
-
-constexpr qreal minDistance = 3.0;
-constexpr qreal maxDistance = 1000.0;
-const QString lastTypeKey = QStringLiteral("StudioSmoothingLastType");
 
 KisToolFreehand *brushTool(KisMainWindow *mainWindow)
 {
@@ -59,45 +56,26 @@ KisToolFreehand *brushTool(KisMainWindow *mainWindow)
     return dynamic_cast<KisToolFreehand *>(view->toolManager()->toolById(view->canvasBase(), id));
 }
 
-/// Both distances (fast and slow strokes) to \p distance, in the proportion they have
-void setDistance(KisSmoothingOptions &options, qreal distance)
-{
-    const qreal ratio = options.smoothnessDistanceMin() > 0 ? options.smoothnessDistanceMax() / options.smoothnessDistanceMin() : 1.0;
-    options.setSmoothnessDistanceMin(distance);
-    options.setSmoothnessDistanceMax(qBound(minDistance, distance * ratio, maxDistance));
-}
-
-bool smooths(KisSmoothingOptions::SmoothingType type)
-{
-    return type == KisSmoothingOptions::WEIGHTED_SMOOTHING || type == KisSmoothingOptions::STABILIZER;
-}
-
-/// A pen sample of the line drawn in the preview
-struct Sample {
-    QPointF pos;
-    qreal pressure {1.0};
-    qreal time {0.0};
-};
-
-constexpr qreal previewWidth = 640;
-constexpr qreal previewHeight = 170;
+/// The line steadied in the pictures of it when the artist hasn't drawn one yet, as large as it is drawn on screen
+constexpr qreal previewWidth = 320;
+constexpr qreal previewHeight = 85;
 
 /// A quick line of handwriting, small loops and all, with a hand's tremor and its pressure wavering: slow and light where it starts and ends
-QVector<Sample> handLine()
+QVector<KisPenSample> handLine()
 {
-    QVector<Sample> line;
+    QVector<KisPenSample> line;
     const int count = 260;
     const qreal duration = 1300.0;
     for (int i = 0; i < count; i++) {
         const qreal t = i / qreal(count - 1);
         const qreal u = t * t * (3 - 2 * t);
-        const qreal tremorX = 2.0 * std::sin(t * 2 * M_PI * 17 + 2);
-        const qreal tremorY = 3.0 * (std::sin(t * 2 * M_PI * 13) + 0.6 * std::sin(t * 2 * M_PI * 21 + 1.3) + 0.4 * std::sin(t * 2 * M_PI * 34 + 0.7));
-        Sample sample;
+        const qreal tremorX = 0.9 * std::sin(t * 2 * M_PI * 17 + 2);
+        const qreal tremorY = 1.1 * (std::sin(t * 2 * M_PI * 13) + 0.6 * std::sin(t * 2 * M_PI * 21 + 1.3) + 0.4 * std::sin(t * 2 * M_PI * 34 + 0.7));
+        KisPenSample sample;
         // cursive loops, like "eeee" on a gently rising and falling line
         const qreal turn = u * 2 * M_PI * 5;
-        sample.pos = QPointF(40 + 560 * u - 30 * std::sin(turn) + tremorX,
-                             95 - 26 * std::cos(turn) - 16 * std::sin(u * 2 * M_PI * 0.8) + tremorY);
+        sample.pos = QPointF(20 + 280 * u - 15 * std::sin(turn) + tremorX,
+                             47 - 13 * std::cos(turn) - 8 * std::sin(u * 2 * M_PI * 0.8) + tremorY);
         const qreal in = qMin(1.0, t / 0.1);
         const qreal out = qMin(1.0, (1 - t) / 0.18);
         const qreal envelope = in * in * (3 - 2 * in) * out * out * (3 - 2 * out);
@@ -110,123 +88,90 @@ QVector<Sample> handLine()
     return line;
 }
 
+/// The artist's last stroke, as the pen drew it on screen; empty before the first
+QVector<KisPenSample> &lastStroke()
+{
+    static QVector<KisPenSample> stroke;
+    return stroke;
+}
+
 using KisStudioPenPreview::ribbon;
 
-/// The smoothing distance at a drawing speed (0 to 1), as the freehand helper takes it
-qreal distanceAt(const KisSmoothingOptions &options, qreal speed)
+/// \p raw as the brush lays it down (KisToolFreehandHelper::addSteady)
+QVector<KisPenSample> steadied(const QVector<KisPenSample> &raw, qreal steadiness)
 {
-    return (1.0 - speed) * options.smoothnessDistanceMax() + speed * options.smoothnessDistanceMin();
-}
-
-/// Krita's weighted smoothing (KisToolFreehandHelper::paint) run over \p raw
-QVector<Sample> weighted(const QVector<Sample> &raw, const KisSmoothingOptions &options)
-{
-    QVector<Sample> out {raw.first()};
-    QVector<Sample> history;
-    QVector<qreal> distances;
-    Sample previous = raw.first();
-    for (int n = 1; n < raw.size(); n++) {
-        Sample info = raw[n];
-        const QPointF prevPos = history.isEmpty() ? previous.pos : history.last().pos;
-        distances << QLineF(prevPos, info.pos).length();
-        history << info;
-        if (history.size() > 3) {
-            // the speed as the painting information builder measures it: view pixels per millisecond, of 30 at most
-            const qreal speed = qMin(1.0, QLineF(raw[n - 1].pos, raw[n].pos).length() / qMax(1.0, raw[n].time - raw[n - 1].time) / 30.0);
-            const qreal sigma = distanceAt(options, speed) / 3.0;
-            const qreal gaussianWeight = 1 / (std::sqrt(2 * M_PI) * sigma);
-            const qreal gaussianWeight2 = sigma * sigma;
-            qreal distanceSum = 0.0;
-            qreal scaleSum = 0.0;
-            qreal baseRate = 0.0;
-            qreal x = 0.0;
-            qreal y = 0.0;
-            for (int i = history.size() - 1; i >= 0; i--) {
-                qreal rate = 0.0;
-                const Sample &next = history[i];
-                qreal distance = distances[i];
-                if (i < history.size() - 1) {
-                    qreal pressureGrad = next.pressure - history[i + 1].pressure;
-                    if (pressureGrad > 0.0) {
-                        pressureGrad *= 40.0 * options.tailAggressiveness() * (1.0 - next.pressure);
-                        distance += pressureGrad * 3.0 * sigma;
-                    }
-                }
-                if (gaussianWeight2 != 0.0) {
-                    distanceSum += distance;
-                    rate = gaussianWeight * std::exp(-distanceSum * distanceSum / (2 * gaussianWeight2));
-                }
-                if (history.size() - i == 1) {
-                    baseRate = rate;
-                } else if (baseRate / rate > 100) {
-                    break;
-                }
-                scaleSum += rate;
-                x += rate * next.pos.x();
-                y += rate * next.pos.y();
-            }
-            if (scaleSum != 0.0) {
-                info.pos = QPointF(x / scaleSum, y / scaleSum);
-                history.last() = info;
-            }
+    KisSteadyLine line(steadiness, 1.0);
+    line.begin(raw.first().pos, raw.first().time);
+    QVector<KisPenSample> out {raw.first()};
+    QVector<KisPenSample> added;
+    auto lay = [&](const QVector<KisSteadyLine::Laid> &laid) {
+        for (const KisSteadyLine::Laid &point : laid) {
+            KisPenSample sample = added[out.size() - 1];
+            sample.pos = point.pos;
+            out << sample;
         }
-        out << info;
-        previous = info;
+    };
+    for (int i = 1; i < raw.size(); i++) {
+        if (line.rested(raw[i].time)) lay(line.takeAll());
+        if (line.add(raw[i].pos, raw[i].time)) added << raw[i];
+        lay(line.takeReady());
     }
+    lay(line.takeAll());
     return out;
 }
 
-/// Krita's stabilizer (KisToolFreehandHelper::stabilizerPollAndPaint): the pen sampled every millisecond, averaged over the last samples
-QVector<Sample> stabilized(const QVector<Sample> &raw, const KisSmoothingOptions &options)
+/// The artist's last stroke (or a line of handwriting) in \p box as \p options make it, the pen's own path faint under it
+void paintLine(QPainter &painter, const QRectF &box, const QColor &ink, KisSmoothingOptionsSP options)
 {
-    const int count = qMax(3, qRound(distanceAt(options, 0.0)));
-    QQueue<Sample> queue;
-    for (int i = 0; i < count; i++) queue.enqueue(raw.first());
-    QVector<Sample> out {raw.first()};
-    Sample previous = raw.first();
-    QVector<Sample> samples;
-    int at = 0;
-    for (qreal time = 0; time <= raw.last().time; time += 1.0) {
-        while (at + 1 < raw.size() && raw[at + 1].time <= time) at++;
-        samples << raw[at];
+    static const QVector<KisPenSample> hand = handLine();
+    const bool own = !lastStroke().isEmpty();
+    const QVector<KisPenSample> &raw = own ? lastStroke() : hand;
+
+    QRectF bounds(0, 0, previewWidth, previewHeight);
+    if (own) {
+        QPolygonF path;
+        for (const KisPenSample &sample : raw) path << sample.pos;
+        bounds = path.boundingRect().adjusted(-1, -1, 1, 1);
     }
-    if (options.finishStabilizedCurve()) {
-        for (int i = 0; i < count; i++) samples << raw.last();
+    const QRectF inside = box.adjusted(KisModernStyle::space3, KisModernStyle::space2, -KisModernStyle::space3, -KisModernStyle::space2);
+    const qreal scale = qMin(1.5, qMin(inside.width() / bounds.width(), inside.height() / bounds.height()));
+    auto map = [&](const QPointF &p) { return inside.center() + (p - bounds.center()) * scale; };
+
+    QVector<KisPenSample> line = raw;
+    if (options) {
+        // the pressure evened out first, as the helper does
+        qreal even = line.first().pressure;
+        for (int i = 1; i < line.size(); i++) {
+            even += (line[i].pressure - even) * KisSmoothingOptions::pressureFollow(options->pressureStrength(), line[i].time - line[i - 1].time);
+            line[i].pressure = even;
+        }
+        if (options->smoothingType() == KisSmoothingOptions::STEADY) line = steadied(line, options->steadiness());
     }
-    Q_FOREACH (const Sample &sample, samples) {
-        if (options.useDelayDistance() && QLineF(sample.pos, previous.pos).length() <= options.delayDistance()) {
-            if (queue.head().pos != previous.pos) {
-                for (Sample &queued : queue) queued = previous;
-            }
-            continue;
-        }
-        Sample result = sample;
-        for (int i = 1; i < queue.size(); i++) {
-            const qreal k = qreal(i) / (i + 1);
-            result.pos = k * result.pos + (1 - k) * queue[i].pos;
-        }
-        if (options.stabilizeSensors()) {
-            // as the helper does: over a few milliseconds around the queue's middle
-            const int count = queue.size();
-            const int middle = count / 2;
-            const int reach = qMin(middle, KisToolFreehandHelper::stabilizedSensorsReach);
-            qreal pressure = 0;
-            int mixed = 0;
-            for (int index = middle - reach; index <= qMin(count - 1, middle + reach); index++) {
-                pressure += index < count - 1 ? queue[index + 1].pressure : sample.pressure;
-                mixed++;
-            }
-            result.pressure = pressure / mixed;
-        }
-        out << result;
-        previous = result;
-        queue.dequeue();
-        queue.enqueue(sample);
+
+    QPainterPath pen;
+    pen.moveTo(map(raw.first().pos));
+    for (int i = 1; i < raw.size(); i++) pen.lineTo(map(raw[i].pos));
+    QColor faint = KisModernStyle::secondaryInk(ink);
+    faint.setAlphaF(faint.alphaF() * 0.7);
+    painter.setPen(QPen(faint, 1.0));
+    painter.setBrush(Qt::NoBrush);
+    painter.drawPath(pen);
+
+    // as wide as the pen presses, without the points it stood still on
+    QVector<QPointF> points;
+    QVector<qreal> widths;
+    for (const KisPenSample &sample : line) {
+        const QPointF at = map(sample.pos);
+        if (!points.isEmpty() && QLineF(points.last(), at).length() < 0.3) continue;
+        points << at;
+        widths << 0.8 + 2.7 * sample.pressure;
     }
-    return out;
+    painter.setPen(Qt::NoPen);
+    painter.setBrush(ink);
+    painter.drawPath(ribbon(points, widths));
 }
 
-/// The line drawn with the smoothing as it is set: the pen's own path faint under it, where the pen let go a dot
+/// The line with the smoothing as it is set, on the Stroke tab
 class SmoothingPreview : public QWidget
 {
     Q_OBJECT
@@ -234,9 +179,21 @@ public:
     explicit SmoothingPreview(QPointer<KisMainWindow> mainWindow, QWidget *parent)
         : QWidget(parent)
         , m_mainWindow(mainWindow)
-        , m_raw(handLine())
     {
         setFixedHeight(96);
+        connect(KisStudioSmoothing::instance(), &KisStudioSmoothing::sigStrokeDrawn, this, qOverload<>(&QWidget::update));
+        all() << this;
+    }
+
+    ~SmoothingPreview() override
+    {
+        all().removeOne(this);
+    }
+
+    /// Whether one is in sight
+    static bool shown()
+    {
+        return std::any_of(all().cbegin(), all().cend(), [](SmoothingPreview *preview) { return preview->isVisible(); });
     }
 
 protected:
@@ -249,89 +206,133 @@ protected:
         ground.setAlphaF(0.05);
         const QRectF box = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
         painter.fillPath(KisModernStyle::squircle(box, KisModernStyle::tileRadius), ground);
+        paintLine(painter, box, ink, KisStudioSmoothing::options(m_mainWindow));
+    }
 
-        const qreal scale = qMin(width() / previewWidth, height() / previewHeight);
-        const QPointF offset((width() - previewWidth * scale) / 2, (height() - previewHeight * scale) / 2);
-        auto map = [&](const QPointF &p) { return offset + p * scale; };
+private:
+    static QList<SmoothingPreview *> &all()
+    {
+        static QList<SmoothingPreview *> previews;
+        return previews;
+    }
 
-        QVector<Sample> line = m_raw;
-        KisSmoothingOptionsSP options = KisStudioSmoothing::options(m_mainWindow);
-        if (options) {
-            // the pressure evened out first, as the helper does
-            qreal even = line.first().pressure;
-            for (int i = 1; i < line.size(); i++) {
-                even += (line[i].pressure - even) * KisSmoothingOptions::pressureFollow(options->pressureStrength(), line[i].time - line[i - 1].time);
-                line[i].pressure = even;
-            }
+    QPointer<KisMainWindow> m_mainWindow;
+};
+
+/// The same line floating beside what is dragged, while the amount changes away from the Stroke tab
+class LineView : public QWidget
+{
+public:
+    explicit LineView(KisMainWindow *mainWindow)
+        : QWidget(mainWindow, Qt::ToolTip | Qt::FramelessWindowHint | Qt::WindowTransparentForInput | Qt::NoDropShadowWindowHint)
+        , m_mainWindow(mainWindow)
+        , m_fade(this, "windowOpacity")
+    {
+        setObjectName(QStringLiteral("studioSteadyView"));
+        setAttribute(Qt::WA_TranslucentBackground);
+        setAttribute(Qt::WA_TransparentForMouseEvents);
+        setAttribute(Qt::WA_ShowWithoutActivating);
+        setFixedSize(320, 112);
+        m_fade.setEasingCurve(KisModernStyle::motionCurve());
+        m_fade.setDuration(KisModernStyle::exitDuration);
+        m_fade.setEndValue(0.0);
+        QObject::connect(&m_fade, &QPropertyAnimation::finished, this, &QWidget::hide);
+        m_linger.setSingleShot(true);
+        m_linger.setInterval(700);
+        QObject::connect(&m_linger, &QTimer::timeout, this, [this]() {
+            m_fade.setStartValue(windowOpacity());
+            m_fade.start();
+        });
+    }
+
+    void present(const QRect &beside)
+    {
+        QPoint at(beside.center().x() - width() / 2, beside.bottom() + KisModernStyle::space2);
+        if (QScreen *screen = m_mainWindow ? m_mainWindow->screen() : nullptr) {
+            const QRect area = screen->availableGeometry();
+            if (at.y() + height() > area.bottom()) at.setY(beside.top() - KisModernStyle::space2 - height());
+            at.setX(qBound(area.left(), at.x(), qMax(area.left(), area.right() - width())));
         }
-        if (options && options->smoothingType() == KisSmoothingOptions::WEIGHTED_SMOOTHING) {
-            line = weighted(line, *options);
-        } else if (options && options->smoothingType() == KisSmoothingOptions::STABILIZER) {
-            line = stabilized(line, *options);
-        }
+        move(at);
+        m_fade.stop();
+        setWindowOpacity(1.0);
+        show();
+        update();
+        m_linger.start();
+    }
 
-        // where the pen went, faint, under the stroke it makes
-        QPainterPath pen;
-        pen.moveTo(map(m_raw.first().pos));
-        for (int i = 1; i < m_raw.size(); i++) pen.lineTo(map(m_raw[i].pos));
-        QColor faint = KisModernStyle::secondaryInk(ink);
-        faint.setAlphaF(faint.alphaF() * 0.7);
-        painter.setPen(QPen(faint, 1.0));
-        painter.setBrush(Qt::NoBrush);
-        painter.drawPath(pen);
-
-        // the stroke, as wide as the pen presses (its pressure smoothed or not), without the points it stood still on
-        QVector<QPointF> points;
-        QVector<qreal> widths;
-        Q_FOREACH (const Sample &sample, line) {
-            const QPointF at = map(sample.pos);
-            if (!points.isEmpty() && QLineF(points.last(), at).length() < 0.3) continue;
-            points << at;
-            widths << 0.8 + 5.0 * sample.pressure;
-        }
-        painter.setPen(Qt::NoPen);
-        painter.setBrush(ink);
-        painter.drawPath(ribbon(points, widths));
-        painter.setBrush(KisModernStyle::secondaryInk(ink));
-        painter.drawEllipse(map(m_raw.last().pos), 2.5, 2.5);
+protected:
+    void paintEvent(QPaintEvent *) override
+    {
+        QPainter painter(this);
+        painter.setRenderHint(QPainter::Antialiasing, true);
+        const QRectF box = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
+        QColor ground = palette().color(QPalette::Window);
+        ground.setAlphaF(1.0);
+        painter.fillPath(KisModernStyle::squircle(box, KisModernStyle::cardRadius), ground);
+        paintLine(painter, box, palette().color(QPalette::WindowText), KisStudioSmoothing::options(m_mainWindow));
     }
 
 private:
     QPointer<KisMainWindow> m_mainWindow;
-    const QVector<Sample> m_raw;
+    QPropertyAnimation m_fade;
+    QTimer m_linger;
 };
 
-/// The settings a brush keeps of its smoothing, as one line of text
+/// The settings a brush keeps of its smoothing, as one line of text. An earlier Skissa reads the steadiness as weighted.
 QString remembered(const KisSmoothingOptions &options)
 {
-    return QStringList({QString::number(int(options.smoothingType())), QString::number(options.smoothnessDistanceMin()),
+    const KisSmoothingOptions::SmoothingType type = options.smoothingType();
+    return QStringList({QString::number(int(type == KisSmoothingOptions::STEADY ? KisSmoothingOptions::WEIGHTED_SMOOTHING : type)),
+                        QString::number(options.smoothnessDistanceMin()),
                         QString::number(options.smoothnessDistanceMax()), QString::number(options.tailAggressiveness()),
                         QStringLiteral("s") + QString::number(options.pressureStrength()), QString::number(int(options.useScalableDistance())),
                         QString::number(options.delayDistance()), QString::number(int(options.useDelayDistance())),
                         QString::number(int(options.finishStabilizedCurve())), QString::number(int(options.stabilizeSensors())),
-                        QString::number(int(options.smoothnessDistanceKeepAspectRatio()))})
+                        QString::number(int(options.smoothnessDistanceKeepAspectRatio())),
+                        QStringLiteral("y") + QString::number(options.steadiness())})
         .join(QLatin1Char(';'));
+}
+
+/// What a brush remembers that comes back: the kind, the steadiness and the pressure's evening
+struct Remembered {
+    KisSmoothingOptions::SmoothingType type;
+    qreal steadiness;
+    qreal pressure;
+
+    bool operator==(const Remembered &other) const
+    {
+        return type == other.type && qAbs(pressure - other.pressure) < 1e-3
+            && (type != KisSmoothingOptions::STEADY || qAbs(steadiness - other.steadiness) < 1e-3);
+    }
+};
+
+std::optional<Remembered> read(const QString &text)
+{
+    const QStringList parts = text.split(QLatin1Char(';'));
+    if (parts.size() < 10) return std::nullopt;
+    Remembered kept;
+    kept.type = KisSmoothingOptions::SmoothingType(qBound(0, parts[0].toInt(), 4));
+    // a strength, or Krita's switch as remembered before there was one
+    if (parts[4].startsWith(QLatin1Char('s'))) kept.pressure = parts[4].mid(1).toDouble();
+    else kept.pressure = parts[4].toInt() ? 0.5 : 0.0;
+    const bool weighted = kept.type == KisSmoothingOptions::WEIGHTED_SMOOTHING || kept.type == KisSmoothingOptions::STABILIZER;
+    if (parts.size() > 11 && parts[11].startsWith(QLatin1Char('y'))) {
+        kept.steadiness = parts[11].mid(1).toDouble();
+    } else {
+        kept.steadiness = weighted ? KisSmoothingOptions::steadinessFrom(kept.type, parts[1].toDouble()) : KisSmoothingOptions::defaultSteadiness;
+    }
+    if (weighted) kept.type = KisSmoothingOptions::STEADY;
+    return kept;
 }
 
 bool recall(const QString &text, KisSmoothingOptions &options)
 {
-    const QStringList parts = text.split(QLatin1Char(';'));
-    if (parts.size() < 10) return false;
-    options.setSmoothingType(KisSmoothingOptions::SmoothingType(qBound(0, parts[0].toInt(), 4)));
-    options.setSmoothnessDistanceMin(parts[1].toDouble());
-    options.setSmoothnessDistanceMax(parts[2].toDouble());
-    options.setTailAggressiveness(parts[3].toDouble());
-    // a strength, or Krita's switch as remembered before there was one
-    if (parts[4].startsWith(QLatin1Char('s'))) options.setPressureStrength(parts[4].mid(1).toDouble());
-    else options.setPressureStrength(parts[4].toInt() ? 0.5 : 0.0);
-    // the stabilizer's distance always scales (Krita refuses to set it)
-    if (options.smoothingType() != KisSmoothingOptions::STABILIZER) options.setUseScalableDistance(parts[5].toInt());
-    options.setDelayDistance(parts[6].toDouble());
-    options.setUseDelayDistance(parts[7].toInt());
-    options.setFinishStabilizedCurve(parts[8].toInt());
-    options.setStabilizeSensors(parts[9].toInt());
-    // kept before the link was: linked when the two are one value
-    options.setSmoothnessDistanceKeepAspectRatio(parts.size() > 10 ? parts[10].toInt() : qFuzzyCompare(parts[1].toDouble(), parts[2].toDouble()));
+    const std::optional<Remembered> kept = read(text);
+    if (!kept) return false;
+    options.setSmoothingType(kept->type);
+    options.setSteadiness(kept->steadiness);
+    options.setPressureStrength(kept->pressure);
     return true;
 }
 
@@ -478,7 +479,10 @@ bool KisStudioSmoothing::hasOwn(KisPaintOpPresetSP preset)
     const KConfigGroup kept = memory();
     QString own = kept.readEntry(preset->filename().isEmpty() ? preset->name() : preset->filename(), QString());
     if (own.isEmpty()) own = kept.readEntry(preset->name(), QString());
-    return !own.isEmpty() && own != kept.readEntry(sharedKey, QString());
+    if (own.isEmpty()) return false;
+    const std::optional<Remembered> mine = read(own);
+    const std::optional<Remembered> shared = read(kept.readEntry(sharedKey, QString()));
+    return !mine || !shared || !(*mine == *shared);
 }
 
 void KisStudioSmoothing::forget(KisPaintOpPresetSP preset)
@@ -510,14 +514,27 @@ KisSmoothingOptionsSP KisStudioSmoothing::options(KisMainWindow *mainWindow)
     return tool ? tool->smoothingOptions() : KisSmoothingOptionsSP();
 }
 
-qreal KisStudioSmoothing::distanceToAmount(qreal distance)
+void KisStudioSmoothing::strokeDrawn(const QVector<KisPenSample> &path)
 {
-    return qBound(0.0, std::log(qMax(minDistance, distance) / minDistance) / std::log(maxDistance / minDistance), 1.0);
+    // a dot or a tick shows nothing; of a long scribble, its end
+    constexpr int most = 800;
+    if (path.size() < 20) return;
+    QVector<KisPenSample> stroke = path.mid(qMax(0, path.size() - most));
+    QPolygonF points;
+    for (const KisPenSample &sample : stroke) points << sample.pos;
+    const QRectF bounds = points.boundingRect();
+    if (qMax(bounds.width(), bounds.height()) < 60) return;
+    lastStroke() = stroke;
+    Q_EMIT instance()->sigStrokeDrawn();
 }
 
-qreal KisStudioSmoothing::amountToDistance(qreal amount)
+void KisStudioSmoothing::showLine(KisMainWindow *mainWindow, const QRect &beside)
 {
-    return minDistance * std::pow(maxDistance / minDistance, qBound(0.0, amount, 1.0));
+    if (!mainWindow || SmoothingPreview::shown()) return;
+    static QPointer<LineView> view;
+    if (view && view->parentWidget() != mainWindow) delete view;
+    if (!view) view = new LineView(mainWindow);
+    view->present(beside);
 }
 
 KisSmoothingOptionsSP KisStudioSmoothing::brushOptions(KoCanvasBase *canvas)
@@ -534,43 +551,30 @@ qreal KisStudioSmoothing::amount(KisMainWindow *mainWindow)
 {
     KisSmoothingOptionsSP options = KisStudioSmoothing::options(mainWindow);
     if (!options) return -1;
-    if (!smooths(options->smoothingType())) return 0;
-    // at least a sliver while on, so on is never shown as off
-    return qMax(0.02, distanceToAmount(options->smoothnessDistanceMin()));
+    return options->smoothingType() == KisSmoothingOptions::STEADY ? options->steadiness() : 0;
 }
 
 void KisStudioSmoothing::setAmount(KisMainWindow *mainWindow, qreal amount)
 {
     KisSmoothingOptionsSP options = KisStudioSmoothing::options(mainWindow);
     if (!options) return;
-    if (amount <= 0.0) {
-        if (smooths(options->smoothingType())) {
-            KisConfig(false).writeEntry(lastTypeKey, int(options->smoothingType()));
-            setType(mainWindow, KisSmoothingOptions::SIMPLE_SMOOTHING);
-        }
-        return;
-    }
-    setDistance(*options, amountToDistance(amount));
-    if (!smooths(options->smoothingType())) {
-        const int last = KisConfig(true).readEntry(lastTypeKey, int(KisSmoothingOptions::WEIGHTED_SMOOTHING));
-        options->setSmoothingType(last == KisSmoothingOptions::STABILIZER ? KisSmoothingOptions::STABILIZER
-                                                                          : KisSmoothingOptions::WEIGHTED_SMOOTHING);
-    }
+    // as fine as it is shown
+    amount = qRound(100 * qBound(0.0, amount, 1.0)) / 100.0;
+    if (qFuzzyCompare(1 + amount, 1 + KisStudioSmoothing::amount(mainWindow))) return;
+    if (amount > 0) options->setSteadiness(amount);
+    options->setSmoothingType(amount > 0 ? KisSmoothingOptions::STEADY : KisSmoothingOptions::SIMPLE_SMOOTHING);
     changed(mainWindow);
 }
 
 QString KisStudioSmoothing::text(KisMainWindow *mainWindow)
 {
-    KisSmoothingOptionsSP options = KisStudioSmoothing::options(mainWindow);
-    if (!options || !smooths(options->smoothingType())) return i18nc("smoothing is off", "Off");
-    return QString::number(qRound(options->smoothnessDistanceMin()));
+    return i18nc("how steady the line is made", "%1%", qRound(100 * qMax(0.0, amount(mainWindow))));
 }
 
 void KisStudioSmoothing::setType(KisMainWindow *mainWindow, KisSmoothingOptions::SmoothingType type)
 {
     KisSmoothingOptionsSP options = KisStudioSmoothing::options(mainWindow);
     if (!options) return;
-    if (smooths(type)) KisConfig(false).writeEntry(lastTypeKey, int(type));
     options->setSmoothingType(type);
     changed(mainWindow);
 }
@@ -592,11 +596,8 @@ void KisStudioSmoothing::reset(KisMainWindow *mainWindow)
 {
     KisSmoothingOptionsSP options = KisStudioSmoothing::options(mainWindow);
     if (!options) return;
-    const KisConfig defaults(true);
-    options->setSmoothingType(KisSmoothingOptions::SmoothingType(defaults.lineSmoothingType(true)));
-    options->setSmoothnessDistanceMin(defaults.lineSmoothingDistanceMin(true));
-    options->setSmoothnessDistanceMax(defaults.lineSmoothingDistanceMax(true));
-    options->setSmoothnessDistanceKeepAspectRatio(defaults.lineSmoothingDistanceKeepAspectRatio(true));
+    options->setSteadiness(KisSmoothingOptions::defaultSteadiness);
+    options->setSmoothingType(KisSmoothingOptions::STEADY);
     changed(mainWindow);
 }
 
@@ -663,10 +664,9 @@ void KisStudioStrokePage::rebuild()
     if (d->preview) d->preview->update();
     // a row's own change keeps the rows, so the drag goes on
     // all it shows but the values of the rows, which follow without a rebuild (one may be dragged)
-    QString shown = KisStudioTools::activeToolId() + QStringLiteral(" %1 %2 %3 %4").arg(bool(options)).arg(int(type)).arg(guides).arg(pixel);
+    QString shown = KisStudioTools::activeToolId() + QStringLiteral(" %1 %2 %3 %4").arg(bool(options)).arg(type == KisSmoothingOptions::PIXEL_PERFECT).arg(guides).arg(pixel);
     if (options) {
-        shown += QStringLiteral(" %1 %2 %3 %4 %5 %6").arg(options->tailAggressiveness()).arg(options->pressureStrength()).arg(options->stabilizeSensors())
-                     .arg(options->useScalableDistance()).arg(options->finishStabilizedCurve()).arg(quintptr(options.data()));
+        shown += QStringLiteral(" %1 %2").arg(options->pressureStrength()).arg(quintptr(options.data()));
     }
     if (QAction *shapes = d->mainWindow ? d->mainWindow->actionCollection()->action(QStringLiteral("stroke_shapes")) : nullptr) {
         shown += shapes->isChecked() ? QStringLiteral(" shapes") : QString();
@@ -677,8 +677,7 @@ void KisStudioStrokePage::rebuild()
     }
     if (d->changing || shown == d->shown) {
         Q_FOREACH (KisStudioValueRow *row, findChildren<KisStudioValueRow *>()) {
-            if (options && row->property("amount").toBool()) row->setValue(options->smoothnessDistanceMin());
-            if (options && row->property("delay").toBool()) row->setValue(options->useDelayDistance() ? options->delayDistance() : 0);
+            if (options && row->property("amount").toBool()) row->setValue(100 * KisStudioSmoothing::amount(d->mainWindow));
         }
         return;
     }
@@ -736,73 +735,19 @@ void KisStudioStrokePage::rebuild()
         d->preview = new SmoothingPreview(d->mainWindow, this);
         d->layout->addWidget(d->preview);
 
-        // the kinds of smoothing; pixel perfect is a switch of its own, for pixel brushes
-        auto *kinds = new KisStudioChips(this);
-        kinds->setTabs(true);
-        static const KisSmoothingOptions::SmoothingType types[] = {KisSmoothingOptions::SIMPLE_SMOOTHING, KisSmoothingOptions::WEIGHTED_SMOOTHING,
-                                                                  KisSmoothingOptions::STABILIZER};
-        QVector<KisStudioChips::Chip> chips;
-        const QStringList names = {i18nc("smoothing is off", "Off"), i18nc("@item:inlistbox Brush Smoothing", "Weighted"),
-                                   i18nc("@item:inlistbox Brush Smoothing", "Stabilizer")};
-        const QStringList tips = {i18nc("@info:tooltip", "Your line, exactly"), i18nc("@info:tooltip", "Trails behind the pen and evens out"),
-                                  i18nc("@info:tooltip", "The steadiest, as if pulled along on a string")};
-        for (int i = 0; i < 3; i++) {
-            KisStudioChips::Chip chip;
-            chip.text = names[i];
-            chip.toolTip = tips[i];
-            chips << chip;
-            if (types[i] == type) kinds->setCurrent(i);
-        }
-        kinds->setChips(chips);
-        connect(kinds, &KisStudioChips::clicked, this, [mainWindow](int index) {
-            if (index >= 0 && index < 3) KisStudioSmoothing::setType(mainWindow, types[index]);
-        });
-        d->layout->addWidget(kinds);
-
-        if (smooths(type)) {
-            // one strength; a slow stroke smoothed more than a fast one only by the proportion Krita's two distances had
-            KisStudioValueRow::Range strength;
-            strength.minimum = minDistance;
-            strength.maximum = maxDistance;
-            strength.size = true;
-            auto *amount = new KisStudioValueRow(i18nc("how much a line is smoothed", "Strength"), this);
-            amount->setRange(strength);
-            amount->setValue(options->smoothnessDistanceMin());
-            amount->setDefaultValue(KisConfig(true).lineSmoothingDistanceMin(true));
-            amount->setProperty("amount", true);
-            connect(amount, &KisStudioValueRow::valueChanged, this, [change](qreal value) {
-                change([value](KisSmoothingOptions &options) { setDistance(options, value); });
+        // a pixel perfect line follows the pen's own pixels
+        if (type != KisSmoothingOptions::PIXEL_PERFECT) {
+            KisStudioValueRow::Range steadiness;
+            steadiness.maximum = 100;
+            steadiness.suffix = QStringLiteral("%");
+            auto *steady = addRow(i18nc("how steady the line is made", "Steady"), steadiness, 100 * KisStudioSmoothing::amount(mainWindow),
+                                  100 * KisSmoothingOptions::defaultSteadiness);
+            steady->setProperty("amount", true);
+            connect(steady, &KisStudioValueRow::valueChanged, this, [this, mainWindow](qreal value) {
+                d->changing = true;
+                KisStudioSmoothing::setAmount(mainWindow, value / 100);
+                d->changing = false;
             });
-            d->layout->addWidget(amount);
-        }
-        if (type == KisSmoothingOptions::WEIGHTED_SMOOTHING) {
-            KisStudioValueRow::Range percent;
-            percent.maximum = 100;
-            percent.suffix = QStringLiteral("%");
-            auto *ending = addRow(i18nc("how a smoothed line ends", "Stroke ending"), percent, options->tailAggressiveness() * 100,
-                                  KisConfig(true).lineSmoothingTailAggressiveness(true) * 100);
-            ending->setToolTip(i18nc("@info:tooltip", "0% the end lags → 100% it ends at the pen"));
-            connect(ending, &KisStudioValueRow::valueChanged, this, [change](qreal value) {
-                change([value](KisSmoothingOptions &options) { options.setTailAggressiveness(value / 100); });
-            });
-        }
-        if (type == KisSmoothingOptions::STABILIZER) {
-            KisStudioValueRow::Range pixels;
-            // the useful delays are small; past this the line hardly follows the pen
-            pixels.maximum = 200;
-            pixels.suffix = i18n(" px");
-            auto *delay = addRow(i18nc("the stabilizer waits until the pen is this far", "Delay"), pixels, options->useDelayDistance() ? options->delayDistance() : 0, 0);
-            delay->setProperty("delay", true);
-            delay->setToolTip(i18nc("@info:tooltip", "The line waits until the pen is this far away"));
-            connect(delay, &KisStudioValueRow::valueChanged, this, [change](qreal value) {
-                change([value](KisSmoothingOptions &options) {
-                    options.setUseDelayDistance(value > 0);
-                    if (value > 0) options.setDelayDistance(value);
-                });
-            });
-            addSwitch(i18nc("the stabilized line goes on to where the pen let go", "Finish line"),
-                      i18nc("@info:tooltip", "Letting go, the line goes on to the pen"), options->finishStabilizedCurve(),
-                      [change](bool on) { change([on](KisSmoothingOptions &options) { options.setFinishStabilizedCurve(on); }); });
         }
         {
             // with any smoothing or none: wavering pressure is evened out on its own
@@ -818,14 +763,10 @@ void KisStudioStrokePage::rebuild()
                 });
             });
         }
-        // smoothing always measured on the screen, where the hand moves, so it feels the same at any zoom
-        if (type == KisSmoothingOptions::WEIGHTED_SMOOTHING && !options->useScalableDistance()) {
-            options->setUseScalableDistance(true);
-        }
         if (pixel) {
             addSwitch(i18nc("pixel art lines without doubled corners", "Pixel perfect"), i18nc("@info:tooltip", "No doubled pixels at corners"),
                       type == KisSmoothingOptions::PIXEL_PERFECT, [mainWindow](bool on) {
-                          KisStudioSmoothing::setType(mainWindow, on ? KisSmoothingOptions::PIXEL_PERFECT : KisSmoothingOptions::SIMPLE_SMOOTHING);
+                          KisStudioSmoothing::setType(mainWindow, on ? KisSmoothingOptions::PIXEL_PERFECT : KisSmoothingOptions::STEADY);
                       });
         }
     }

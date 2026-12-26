@@ -16,9 +16,8 @@
 class KoCanvasBase;
 
 /**
- * A line steadied exactly as the brush tool steadies its strokes (KisToolFreehandHelper's weighted smoothing
- * and stabilizer, with the brush's own settings), for lines that aren't painted: a lasso's.
- * Positions are image pixels; the view's zoom scales the distances as it does for the brush.
+ * A line steadied as the brush tool steadies its strokes (KisSteadyLine, with the brush's own amount), for lines that
+ * aren't painted: a lasso's, a push's. Positions are image pixels; the view's zoom makes distances the hand's.
  */
 class KRITAUI_EXPORT KisStrokeSmoother
 {
@@ -29,20 +28,17 @@ public:
     KisStrokeSmoother(KisSmoothingOptionsSP options, qreal zoom);
     ~KisStrokeSmoother();
 
-    /// The pen touches down at \p pos (image pixels; \p viewPos on screen, for its speed)
-    void begin(const QPointF &pos, qreal pressure, const QPointF &viewPos, ulong time);
+    /// The pen touches down at \p pos
+    void begin(const QPointF &pos);
     /// The line's new points as the pen reaches \p pos
-    QVector<QPointF> add(const QPointF &pos, qreal pressure, const QPointF &viewPos, ulong time);
-    /// The stabilizer moves on its own clock: its new points since the last call
+    QVector<QPointF> add(const QPointF &pos);
+    /// The new points once the pen rests: to ask every pollInterval() ms while it is down
     QVector<QPointF> poll();
+    int pollInterval() const;
     /// The points that finish the line as the pen lifts
     QVector<QPointF> end();
-    /// The pen's whole \p path steadied as much as the line, but centered on the pen rather than trailing it,
-    /// so a loop keeps its size and closes where it was drawn
+    /// The pen's whole \p path steadied as much as the line, with nothing trailing
     QVector<QPointF> settle(const QVector<QPointF> &path) const;
-    /// Whether poll() must be called every pollInterval() ms while the pen is down
-    bool stabilizes() const;
-    int pollInterval() const;
 
 private:
     struct Private;

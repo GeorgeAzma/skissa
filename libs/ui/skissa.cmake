@@ -103,6 +103,7 @@ set(skissa_ui_SRCS
     input/KisLayerHover.cpp
     opengl/KisOpenGLGlass.cpp
     tool/KisStrokeShape.cpp
+    tool/KisSteadyLine.cpp
     tool/KisStrokeSmoother.cpp
     tool/KisStudioShapeEdit.cpp
     tool/strokes/KisCoarseFilterPreview.cpp

@@ -188,6 +188,10 @@ private Q_SLOTS:
     void slotSmoothingTypeChanged();
 
 private:
+    /// The pen's reading joins the line being steadied, and what is steady by now is painted
+    void addSteady(const KisPaintInformation &info);
+    /// Paints what the pen is far enough ahead of, or \p all that waits
+    void paintSteady(bool all);
     /// replayLastStroke() from the pen's own path, through the smoothing as it is now
     void replayFromInput();
 

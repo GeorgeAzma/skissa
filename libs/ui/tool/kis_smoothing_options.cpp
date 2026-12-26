@@ -26,11 +26,19 @@ struct KisSmoothingOptions::Private {
         useDelayDistance = cfg.lineSmoothingUseDelayDistance(!useSavedSmoothing);
         finishStabilizedCurve = cfg.lineSmoothingFinishStabilizedCurve(!useSavedSmoothing);
         stabilizeSensors = cfg.lineSmoothingStabilizeSensors(!useSavedSmoothing);
+
+        steadiness = useSavedSmoothing ? cfg.readEntry("LineSteadiness", -1.0) : defaultSteadiness;
+        if (smoothingType == WEIGHTED_SMOOTHING || smoothingType == STABILIZER) {
+            if (steadiness < 0) steadiness = steadinessFrom(smoothingType, smoothnessDistanceMin);
+            smoothingType = STEADY;
+        }
+        if (steadiness < 0) steadiness = defaultSteadiness;
     }
 
     KisSignalCompressor writeCompressor;
 
     SmoothingType smoothingType;
+    qreal steadiness;
     qreal smoothnessDistanceMin;
     qreal smoothnessDistanceMax;
     bool smoothnessDistanceKeepAspectRatio;
@@ -64,6 +72,31 @@ void KisSmoothingOptions::setSmoothingType(KisSmoothingOptions::SmoothingType va
     m_d->smoothingType = value;
     Q_EMIT sigSmoothingTypeChanged();
     m_d->writeCompressor.start();
+}
+
+qreal KisSmoothingOptions::steadiness() const
+{
+    return m_d->steadiness;
+}
+
+void KisSmoothingOptions::setSteadiness(qreal value)
+{
+    m_d->steadiness = qBound<qreal>(0, value, 1);
+    m_d->writeCompressor.start();
+}
+
+qreal KisSmoothingOptions::steadinessFrom(SmoothingType type, qreal distance)
+{
+    // Krita's default distance is the default here; the rest by ratios, as distances were dragged
+    constexpr qreal least = 3;
+    constexpr qreal usual = 85;
+    constexpr qreal most = 1000;
+    distance = qBound(least, distance, most);
+    qreal steadiness = distance < usual
+        ? defaultSteadiness * std::log(distance / least) / std::log(usual / least)
+        : defaultSteadiness + (1 - defaultSteadiness) * std::log(distance / usual) / std::log(most / usual);
+    if (type == STABILIZER) steadiness += 0.2;
+    return qBound<qreal>(0.05, steadiness, 1);
 }
 
 qreal KisSmoothingOptions::smoothnessDistanceMin() const
@@ -203,7 +236,8 @@ bool KisSmoothingOptions::stabilizeSensors() const
 void KisSmoothingOptions::slotWriteConfig()
 {
     KisConfig cfg(false);
-    cfg.setLineSmoothingType(m_d->smoothingType);
+    cfg.setLineSmoothingType(m_d->smoothingType == STEADY ? WEIGHTED_SMOOTHING : m_d->smoothingType);
+    cfg.writeEntry("LineSteadiness", m_d->steadiness);
     cfg.setLineSmoothingDistanceMin(m_d->smoothnessDistanceMin);
     cfg.setLineSmoothingDistanceMax(m_d->smoothnessDistanceMax);
     cfg.setLineSmoothingDistanceKeepAspectRatio(m_d->smoothnessDistanceKeepAspectRatio);

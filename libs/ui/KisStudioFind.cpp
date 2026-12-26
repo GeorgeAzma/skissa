@@ -460,7 +460,7 @@ QHash<QString, QStringList> aliasTable()
         {"action:toggle_layer_visibility", i18nc("@info find aliases, comma separated", "hide layer, show layer")},
         {"action:layer_properties", i18nc("@info find aliases, comma separated", "layer settings, layer options, rename layer")},
         {"action:paste_as_reference", i18nc("@info find aliases, comma separated", "reference image, paste reference")},
-        {"action:set_stabilizer_brush_smoothing", i18nc("@info find aliases, comma separated", "stabilizer, streamline, lazy mouse, lazy nezumi, smoothing, stroke smoothing")},
+        {"action:set_stabilizer_brush_smoothing", i18nc("@info find aliases, comma separated", "stabilizer, streamline, lazy mouse, lazy nezumi, smoothing, stroke smoothing, stabilize, smooth line")},
         {"action:toggle_brush_outline", i18nc("@info find aliases, comma separated", "brush cursor, cursor outline")},
         {"panel:StudioColor", i18nc("@info find aliases, comma separated", "palette, swatches, color picker, colour")},
         {"panel:ReferencesDocker", i18nc("@info find aliases, comma separated", "reference, ref, reference image, mood board, pureref, inspiration")},

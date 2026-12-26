@@ -265,8 +265,8 @@ void KisToolOutlineBase::beginPrimaryAction(KoPointerEvent *event)
         m_smoother.reset(new KisStrokeSmoother(KisStrokeSmoother::brushOptions(canvas()), zoom));
         m_penTrail = {m_points.last()};
         m_strokeStart = m_points.size() - 1;
-        m_smoother->begin(m_points.last(), event->pressure(), event->pos(), event->time());
-        if (m_smoother->stabilizes()) m_poll.start(m_smoother->pollInterval());
+        m_smoother->begin(m_points.last());
+        m_poll.start(m_smoother->pollInterval());
     }
 }
 
@@ -308,7 +308,7 @@ void KisToolOutlineBase::continuePrimaryAction(KoPointerEvent *event)
     }
     if (m_smoother) {
         m_penTrail.append(point);
-        appendLine(m_smoother->add(point, event->pressure(), event->pos(), event->time()));
+        appendLine(m_smoother->add(point));
         return;
     }
     m_points.append(point);

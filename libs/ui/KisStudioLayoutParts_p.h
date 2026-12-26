@@ -145,14 +145,16 @@ namespace KisStudioLayoutParts
 {
 
 /// Menu items only the classic layout has: toolbars, styles and themes of their own, a status bar, tiled windows; and
-/// the resource database's explorer, a developer's tool; pinning to the timeline, which the timeline's own rows do
+/// the resource database's explorer, a developer's tool; pinning to the timeline, which the timeline's own rows do; Krita's kinds of smoothing,
+/// which are one amount here
 inline const QStringList &classicOnlyActions()
 {
     static const QStringList names = {QStringLiteral("options_configure_toolbars"), QStringLiteral("lock_toolbars"), QStringLiteral("dbexplorer"),
                                       QStringLiteral("toolbars_submenu_action"), QStringLiteral("style_menu"),
                                       QStringLiteral("theme_menu"), QStringLiteral("showStatusBar"), QStringLiteral("windows_tile"),
                                       QStringLiteral("windows_cascade"), QStringLiteral("windows_next"),
-                                      QStringLiteral("windows_previous"), QStringLiteral("help_about_kde"), QStringLiteral("pin_to_timeline")};
+                                      QStringLiteral("windows_previous"), QStringLiteral("help_about_kde"), QStringLiteral("pin_to_timeline"),
+                                      QStringLiteral("set_simple_brush_smoothing"), QStringLiteral("set_weighted_brush_smoothing")};
     return names;
 }
 
@@ -507,7 +509,7 @@ public:
         const QString label = QString(text()).remove(QLatin1Char('&'));
         int textWidth = fontMetrics().horizontalAdvance(label);
         // room for the smoothing while it is dragged, at its widest
-        if (amount && amount() >= 0) textWidth = qMax(textWidth, fontMetrics().horizontalAdvance(scrubText(QStringLiteral("1000"))));
+        if (amount && amount() >= 0) textWidth = qMax(textWidth, fontMetrics().horizontalAdvance(scrubText(QStringLiteral("100%"))));
         return QSize(padding + icon + gap + textWidth + padding, qMax(28, icon + 8));
     }
 
@@ -607,6 +609,17 @@ protected:
         QToolButton::mouseReleaseEvent(event);
     }
 
+    void leaveEvent(QEvent *event) override
+    {
+        // a release that went to a popup closing under the press
+        if (m_scrubbing && !(QGuiApplication::mouseButtons() & Qt::LeftButton)) {
+            m_scrubbing = false;
+            setDown(false);
+            update();
+        }
+        QToolButton::leaveEvent(event);
+    }
+
     void contextMenuEvent(QContextMenuEvent *event) override
     {
         // right click: the smoothing back to its default; not a finger held still after a drag
@@ -620,7 +633,7 @@ protected:
 private:
     static QString scrubText(const QString &value)
     {
-        return i18nc("the brush chip while its smoothing is dragged, e.g. Smoothing 50", "Smoothing %1", value);
+        return i18nc("the brush chip while the steadiness of its line is dragged, e.g. Steady 50%", "Steady %1", value);
     }
 
     bool m_scrubbing {false};

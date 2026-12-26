@@ -16,6 +16,7 @@
 #include <klocalizedstring.h>
 #include <QAction>
 #include <QLabel>
+#include <QListView>
 #include <kactioncollection.h>
 
 #include <KoCanvasBase.h>
@@ -65,8 +66,8 @@ KisToolBrush::KisToolBrush(KoCanvasBase * canvas)
 
     addSmoothingAction(KisSmoothingOptions::NO_SMOOTHING, "set_no_brush_smoothing");
     addSmoothingAction(KisSmoothingOptions::SIMPLE_SMOOTHING, "set_simple_brush_smoothing");
-    addSmoothingAction(KisSmoothingOptions::WEIGHTED_SMOOTHING, "set_weighted_brush_smoothing");
-    addSmoothingAction(KisSmoothingOptions::STABILIZER, "set_stabilizer_brush_smoothing");
+    addSmoothingAction(KisSmoothingOptions::STEADY, "set_weighted_brush_smoothing");
+    addSmoothingAction(KisSmoothingOptions::STEADY, "set_stabilizer_brush_smoothing");
     addSmoothingAction(KisSmoothingOptions::PIXEL_PERFECT, "set_pixel_perfect_smoothing");
 }
 
@@ -138,6 +139,8 @@ void KisToolBrush::slotSetSmoothingType(int index)
         m_cmbSmoothingType->setCurrentIndex(index);
     }
 
+    showControl(m_sliderSteady, index == KisSmoothingOptions::STEADY);
+
     switch (index) {
     case KisSmoothingOptions::NO_SMOOTHING:
         smoothingOptions()->setSmoothingType(KisSmoothingOptions::NO_SMOOTHING);
@@ -154,7 +157,8 @@ void KisToolBrush::slotSetSmoothingType(int index)
         showControl(m_chkStabilizeSensors, false);
         break;
     case KisSmoothingOptions::SIMPLE_SMOOTHING:
-        smoothingOptions()->setSmoothingType(KisSmoothingOptions::SIMPLE_SMOOTHING);
+    case KisSmoothingOptions::STEADY:
+        smoothingOptions()->setSmoothingType(KisSmoothingOptions::SmoothingType(index));
         m_lblSmoothnessDistanceMin->setVisible(false);
         m_sliderSmoothnessDistanceMin->setVisible(false);
         m_lblSmoothnessDistanceMax->setVisible(false);
@@ -471,9 +475,10 @@ void KisToolBrush::updateSettingsViews()
         KisSignalsBlocker blocker(m_cmbSmoothingType, m_distanceAspectButton, m_sliderSmoothnessDistanceMin, m_sliderSmoothnessDistanceMax,
                                   m_chkDelayDistance, m_sliderDelayDistance);
         KisSignalsBlocker more(m_sliderTailAggressiveness, m_chkSmoothPressure, m_chkUseScalableDistance, m_chkFinishStabilizedCurve,
-                               m_chkStabilizeSensors);
+                               m_chkStabilizeSensors, m_sliderSteady);
         // the kind's rows and ranges first, then the values in them
         slotSetSmoothingType(type);
+        m_sliderSteady->setValue(100 * options->steadiness());
         m_distanceAspectButton->setKeepAspectRatio(options->smoothnessDistanceKeepAspectRatio());
         m_sliderSmoothnessDistanceMin->setValue(distanceMin);
         m_sliderSmoothnessDistanceMax->setValue(distanceMax);
@@ -521,9 +526,25 @@ QWidget * KisToolBrush::createOptionWidget()
                                  << i18nc("@item:inlistbox Brush Smoothing", "Basic")
                                  << i18nc("@item:inlistbox Brush Smoothing", "Weighted")
                                  << i18nc("@item:inlistbox Brush Smoothing", "Stabilizer")
-                                 << i18nc("@item:inlistbox Brush Smoothing", "Pixel"));
+                                 << i18nc("@item:inlistbox Brush Smoothing", "Pixel")
+                                 << i18nc("@item:inlistbox Brush Smoothing", "Steady"));
+    // Steady took the place of these two
+    for (int kind : {KisSmoothingOptions::WEIGHTED_SMOOTHING, KisSmoothingOptions::STABILIZER}) {
+        if (QListView *list = qobject_cast<QListView *>(m_cmbSmoothingType->view())) list->setRowHidden(kind, true);
+        m_cmbSmoothingType->setItemData(kind, 0, Qt::UserRole - 1);
+    }
     connect(m_cmbSmoothingType, SIGNAL(currentIndexChanged(int)), this, SLOT(slotSetSmoothingType(int)));
     addOptionWidgetOption(m_cmbSmoothingType, new QLabel(i18n("Brush Smoothing:"), optionsWidget));
+
+    m_sliderSteady = new KisDoubleSliderSpinBox(optionsWidget);
+    m_sliderSteady->setRange(0.0, 100.0, 0);
+    m_sliderSteady->setSuffix(i18n("%"));
+    m_sliderSteady->setValue(100 * smoothingOptions()->steadiness());
+    connect(m_sliderSteady, &KisDoubleSliderSpinBox::valueChanged, this, [this](qreal value) {
+        smoothingOptions()->setSteadiness(value / 100);
+        Q_EMIT smoothnessQualityChanged();
+    });
+    addOptionWidgetOption(m_sliderSteady, new QLabel(i18nc("@label:slider how steady the line is made", "Steady:"), optionsWidget));
 
     // Smoothness Distance
     m_sliderSmoothnessDistanceMin = new KisDoubleSliderSpinBox(optionsWidget);
@@ -705,9 +726,7 @@ QWidget * KisToolBrush::createOptionWidget()
     connect(m_chkAssistant, SIGNAL(toggled(bool)), snapSingleLabel, SLOT(setVisible(bool)));
     connect(m_chkAssistant, SIGNAL(toggled(bool)), snapEraserLabel, SLOT(setVisible(bool)));
 
-    KisConfig cfg(true);
-
-    slotSetSmoothingType(cfg.lineSmoothingType());
+    slotSetSmoothingType(smoothingOptions()->smoothingType());
 
     return optionsWidget;
 }

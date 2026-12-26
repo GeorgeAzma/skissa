@@ -44,7 +44,9 @@
 #include "kis_canvas_resource_provider.h"
 #include <KisOptimizedBrushOutline.h>
 #include "KisColorDrop.h"
+#include "KisSteadyLine.h"
 #include "KisStudioBrushMemory.h"
+#include "KisStudioSmoothing.h"
 
 #include <math.h>
 
@@ -172,6 +174,16 @@ struct KisToolFreehandHelper::Private
 
     KisSmoothingOptionsSP smoothingOptions;
 
+    /// The stroke being steadied (KisSmoothingOptions::STEADY), and the pen's readings not painted yet
+    QScopedPointer<KisSteadyLine> steady;
+    QQueue<KisPaintInformation> steadyWaiting;
+    /// Which way the line goes where it is painted up to
+    QPointF steadyDirection;
+    /// Paints what waits once the pen rests
+    QTimer steadyTimer;
+    /// The pen's path on screen, for the Studio to show how it is steadied
+    QVector<KisPenSample> penPath;
+
     // fake random sources for hovering outline *only*
     KisRandomSourceSP fakeDabRandomSource;
     KisPerStrokeRandomSourceSP fakeStrokeRandomSource;
@@ -235,6 +247,11 @@ KisToolFreehandHelper::KisToolFreehandHelper(KisPaintingInformationBuilder *info
 
     m_d->strokeTimeoutTimer.setSingleShot(true);
     connect(&m_d->strokeTimeoutTimer, SIGNAL(timeout()), SLOT(finishStroke()));
+    m_d->steadyTimer.setSingleShot(true);
+    m_d->steadyTimer.setTimerType(Qt::PreciseTimer);
+    connect(&m_d->steadyTimer, &QTimer::timeout, this, [this]() {
+        if (m_d->steady && isRunning()) paintSteady(true);
+    });
     connect(&m_d->airbrushingTimer, SIGNAL(timeout()), SLOT(doAirbrushing()));
     connect(&m_d->stabilizerPollTimer, SIGNAL(timeout()), SLOT(stabilizerPollAndPaint()));
     connect(m_d->smoothingOptions.data(), SIGNAL(sigSmoothingTypeChanged()), SLOT(slotSmoothingTypeChanged()));
@@ -368,6 +385,7 @@ void KisToolFreehandHelper::initPaint(KoPointerEvent *event,
     KisPenLatency::arrived(pi.currentTime(), pi.pos(), event->time());
     KisPenRecorder::begin(event, pi.pos(), currentZoom());
     m_d->lastInput = pi;
+    m_d->penPath = {{event->pos(), pi.pressure(), pi.currentTime()}};
     qreal startAngle = KisAlgebra2D::directionBetweenPoints(prevPoint, pixelCoords, 0.0);
 
     initPaintImpl(startAngle,
@@ -477,6 +495,16 @@ void KisToolFreehandHelper::initPaintImpl(qreal startAngle,
 
     if (m_d->smoothingOptions->smoothingType() == KisSmoothingOptions::STABILIZER) {
         stabilizerStart(m_d->previousPaintInformation);
+    }
+
+    // the whole stroke is steadied as it began
+    m_d->steady.reset();
+    m_d->steadyWaiting.clear();
+    m_d->steadyDirection = QPointF();
+    m_d->steadyTimer.stop();
+    if (m_d->smoothingOptions->smoothingType() == KisSmoothingOptions::STEADY) {
+        m_d->steady.reset(new KisSteadyLine(m_d->smoothingOptions->steadiness(), m_d->resources->effectiveZoom()));
+        m_d->steady->begin(pi.pos(), pi.currentTime());
     }
 
     // If airbrushing, paint an initial dab immediately. This is a workaround for an issue where
@@ -619,6 +647,7 @@ void KisToolFreehandHelper::paintEvent(KoPointerEvent *event)
     KisPenRecorder::add(event, info.pos());
     m_d->lastInput = info;
     if (m_d->recording) m_d->recordInput(info);
+    if (m_d->penPath.size() < 20000) m_d->penPath.append({event->pos(), info.pressure(), info.currentTime()});
 
     paint(info);
 }
@@ -645,6 +674,11 @@ void KisToolFreehandHelper::paint(KisPaintInformation &info)
         if (m_d->pressureSeen) info.setPressure(m_d->evenPressure);
     }
     m_d->evenPressureTime = info.currentTime();
+
+    if (m_d->steady) {
+        addSteady(info);
+        return;
+    }
 
     /**
      * Smooth the coordinates out using the history and the
@@ -845,9 +879,61 @@ void KisToolFreehandHelper::paint(KisPaintInformation &info)
     }
 }
 
+void KisToolFreehandHelper::addSteady(const KisPaintInformation &info)
+{
+    // the pen rested since its last reading; when painted live, the timer has done this
+    if (m_d->steady->rested(info.currentTime())) paintSteady(true);
+
+    if (m_d->steady->add(info.pos(), info.currentTime())) {
+        m_d->steadyWaiting.enqueue(info);
+        paintSteady(false);
+        if (!m_d->steadyWaiting.isEmpty()) m_d->steadyTimer.start(qCeil(m_d->steady->patience()));
+    } else if (m_d->steadyWaiting.isEmpty()) {
+        // pressed harder in place: a dot grows as it does without smoothing
+        if (info.pressure() > m_d->previousPaintInformation.pressure()) {
+            paintLine(m_d->previousPaintInformation, info);
+            m_d->previousPaintInformation = info;
+        }
+    } else if (info.pressure() > m_d->steadyWaiting.last().pressure()) {
+        m_d->steadyWaiting.last().setPressure(info.pressure());
+    }
+
+    if (m_d->airbrushingTimer.isActive()) {
+        m_d->airbrushingTimer.start();
+    }
+}
+
+void KisToolFreehandHelper::paintSteady(bool all)
+{
+    const QVector<KisSteadyLine::Laid> laid = all ? m_d->steady->takeAll() : m_d->steady->takeReady();
+    for (const KisSteadyLine::Laid &point : laid) {
+        if (m_d->steadyWaiting.isEmpty()) break;
+        KisPaintInformation info = m_d->steadyWaiting.dequeue();
+        info.setPos(point.pos);
+        const QPointF from = m_d->previousPaintInformation.pos();
+        const QPointF chord = info.pos() - from;
+        // each end leaves along the line's own direction there; one that points back is no help
+        auto handle = [&chord](const QPointF &direction) {
+            const qreal length = std::hypot(chord.x(), chord.y());
+            return KisAlgebra2D::dotProduct(direction, chord) > 0 ? direction * length / 3 : chord / 3;
+        };
+        paintBezierCurve(m_d->previousPaintInformation, from + handle(m_d->steadyDirection),
+                         info.pos() - handle(point.direction), info);
+        m_d->steadyDirection = point.direction;
+        m_d->previousPaintInformation = info;
+    }
+    if (m_d->steadyWaiting.isEmpty()) m_d->steadyTimer.stop();
+}
+
 void KisToolFreehandHelper::endPaint()
 {
     KisPenRecorder::end();
+    if (m_d->steady) {
+        paintSteady(true);
+        m_d->steady.reset();
+    }
+    KisStudioSmoothing::strokeDrawn(m_d->penPath);
+    m_d->penPath.clear();
     if (!m_d->hasPaintAtLeastOnce) {
         paintAt(m_d->previousPaintInformation);
     } else if (m_d->smoothingOptions->smoothingType() != KisSmoothingOptions::NO_SMOOTHING) {
@@ -978,6 +1064,9 @@ KisNodeSP KisToolFreehandHelper::lastStrokeNode() const
 QString KisToolFreehandHelper::smoothingKey() const
 {
     const KisSmoothingOptions &o = *m_d->smoothingOptions;
+    if (o.smoothingType() == KisSmoothingOptions::STEADY) {
+        return QStringLiteral("steady %1 %2").arg(o.steadiness()).arg(o.pressureStrength());
+    }
     return QStringLiteral("%1 %2 %3 %4 %5 %6 %7 %8 %9 %10")
         .arg(int(o.smoothingType())).arg(o.smoothnessDistanceMin()).arg(o.smoothnessDistanceMax()).arg(o.tailAggressiveness())
         .arg(o.pressureStrength()).arg(o.useScalableDistance()).arg(o.useDelayDistance()).arg(o.delayDistance())
@@ -1104,6 +1193,7 @@ void KisToolFreehandHelper::replayFromInput()
         Q_FOREACH (KisPaintInformation info, m_d->rawInputs) {
             paint(info);
         }
+        if (m_d->steady) paintSteady(true);
         if (!m_d->hasPaintAtLeastOnce) {
             paintAt(m_d->previousPaintInformation);
         } else if (type != KisSmoothingOptions::NO_SMOOTHING) {
@@ -1111,6 +1201,8 @@ void KisToolFreehandHelper::replayFromInput()
         }
     }
     m_d->strokeTimeoutTimer.stop();
+    m_d->steadyTimer.stop();
+    m_d->steady.reset();
 
     if (m_d->asyncUpdateHelper.isActive()) {
         m_d->asyncUpdateHelper.endUpdateStream();
@@ -1131,6 +1223,10 @@ void KisToolFreehandHelper::cancelPaint()
     KisPenRecorder::end();
 
     m_d->strokeTimeoutTimer.stop();
+    m_d->steadyTimer.stop();
+    m_d->steady.reset();
+    m_d->steadyWaiting.clear();
+    m_d->penPath.clear();
 
     if (m_d->airbrushingTimer.isActive()) {
         m_d->airbrushingTimer.stop();
@@ -1347,7 +1443,7 @@ void KisToolFreehandHelper::stabilizerEnd()
 
 void KisToolFreehandHelper::slotSmoothingTypeChanged()
 {
-    if (!isRunning()) {
+    if (!isRunning() || m_d->steady) {
         return;
     }
     KisSmoothingOptions::SmoothingType currentSmoothingType =
@@ -1397,6 +1493,15 @@ void KisToolFreehandHelper::doAirbrushing()
         nextPaint.setCanvasRotation(prevPaint.canvasRotation());
         nextPaint.setCanvasMirroredH(prevPaint.canvasMirroredH());
         nextPaint.setCanvasMirroredV(prevPaint.canvasMirroredV());
+        if (m_d->steady) {
+            // more paint where the line has got to; the pen itself didn't move
+            if (m_d->steadyWaiting.isEmpty()) {
+                paintLine(prevPaint, nextPaint);
+                m_d->previousPaintInformation = nextPaint;
+            }
+            m_d->airbrushingTimer.start();
+            return;
+        }
         paint(nextPaint);
     }
 }
