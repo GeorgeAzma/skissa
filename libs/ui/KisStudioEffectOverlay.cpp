@@ -1400,7 +1400,7 @@ void KisStudioEffectOverlay::reposition()
     if (!d->overAge.isValid() || d->overAge.elapsed() > 500) {
         d->overAge.start();
         d->over.clear();
-        static const QStringList names = {QStringLiteral("studioToolRail"), QStringLiteral("studioPanels"), QStringLiteral("studioFarPanels"),
+        static const QStringList names = {QStringLiteral("studioPanels"), QStringLiteral("studioFarPanels"),
                                           QStringLiteral("studioSettings")};
         Q_FOREACH (QWidget *other, window()->findChildren<QWidget *>()) {
             const QString name = other->objectName();

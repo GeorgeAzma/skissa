@@ -6,13 +6,15 @@
 #ifndef KISSTUDIOTOOLSTRIP_H
 #define KISSTUDIOTOOLSTRIP_H
 
+#include <functional>
+
+#include <QComboBox>
 #include <QIcon>
 #include <QPointer>
 #include <QWidget>
 
 class QAbstractButton;
 class QHBoxLayout;
-class QComboBox;
 class QToolButton;
 class QSpinBox;
 class QMenu;
@@ -39,6 +41,12 @@ public:
     bool optionsLeft() const;
     /// Opens the tool's ⋯ menu, if it has one
     void showMore();
+
+    /// Whether the shape being drawn is outlined with the brush, and filled with a pattern (each true for other tools)
+    bool outlines() const { return !m_outline || m_outline->currentIndex() != 0; }
+    bool fillsWithPattern() const { return !m_fill || m_fill->currentIndex() == 3; }
+    /// Called when either of them changes
+    std::function<void()> shapeChanged;
 
 private:
     void clear();
@@ -90,6 +98,8 @@ private:
 
     QList<QPointer<QWidget>> m_options;
     QPointer<QToolButton> m_more;
+    QPointer<QComboBox> m_fill;
+    QPointer<QComboBox> m_outline;
     /// What goes behind ⋯ once the bar is made: a switch (checkable) or a command, and its text
     struct MoreEntry {
         QPointer<QAbstractButton> source;

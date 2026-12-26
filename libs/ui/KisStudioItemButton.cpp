@@ -98,16 +98,6 @@ void KisStudioItemButton::mouseReleaseEvent(QMouseEvent *event)
     QToolButton::mouseReleaseEvent(event);
 }
 
-void KisStudioItemButton::wheelEvent(QWheelEvent *event)
-{
-    if (onWheel) {
-        if (const int steps = KisModernStyle::wheelSteps(event, this)) onWheel(-steps);
-        event->accept();
-        return;
-    }
-    QToolButton::wheelEvent(event);
-}
-
 void KisStudioItemButton::paintEvent(QPaintEvent *event)
 {
     if (tint.isValid()) {
@@ -130,14 +120,6 @@ void KisStudioItemButton::paintEvent(QPaintEvent *event)
         painter.setPen(QPen(palette().color(QPalette::Base), 1.5));
         painter.setBrush(palette().color(QPalette::Highlight));
         painter.drawEllipse(QPointF(width() - 7, 7), 3.5, 3.5);
-    }
-    if (hasVariants) {
-        QColor mark = palette().color(QPalette::ButtonText);
-        mark.setAlphaF(isChecked() ? 0.8 : 0.4);
-        painter.setPen(Qt::NoPen);
-        painter.setBrush(mark);
-        const QPointF corner(width() - 5, 5);
-        painter.drawPolygon(QPolygonF() << corner << corner - QPointF(5, 0) << corner + QPointF(0, 5));
     }
     if (!showsKey) return;
     QAction *keyed = shortcutAction && !shortcutAction->shortcut().isEmpty() ? shortcutAction.data() : (placeAction ? placeAction() : nullptr);

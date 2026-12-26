@@ -149,16 +149,8 @@ void KisStudioLayout::positionFlyout()
         if (pill.intersects(global)) global.moveRight(pill.left() - 1 - margin);
     }
     if (d->flyoutAnchor) {
-        // below what opened it, as tall as its contents, beside a group in a box rather than over it
+        // below what opened it, as tall as its contents
         int left = qMax(area.left() + margin, d->flyoutAnchor->mapToGlobal(QPoint(0, 0)).x());
-        const QWidget *canvas = d->mainWindow->centralWidget();
-        for (const QRect &box : KisStudioGroups::boxRects(canvas)) {
-            const QRect at(canvas->mapToGlobal(box.topLeft()), box.size());
-            // one lying along an edge is over or under it, not beside
-            if (at.width() <= at.height() && at.left() < left + width && at.right() >= left) {
-                left = at.center().x() < area.center().x() ? at.right() + 1 + margin : at.left() - margin - width;
-            }
-        }
         left = qBound(area.left() + margin, left, area.right() + 1 - margin - width);
         global = QRect(left, area.top() + margin, width, qBound(80, contentsHeight, area.height() - 2 * margin));
         // above a button low in the window (the timeline's), so it opens beside what opened it
@@ -774,22 +766,6 @@ void KisStudioLayout::showStartPage(bool show)
         }
         delete d->startPage;
     }
-}
-
-void KisStudioLayout::placeWelcomePage()
-{
-    QWidget *welcome = d->startPage ? static_cast<QWidget *>(d->startPage) : d->mainWindow->findChild<KisWelcomePageWidget *>();
-    if (!welcome) return;
-    QMargins room;
-    const QWidget *canvas = d->mainWindow->centralWidget();
-    for (const QRect &box : KisStudioGroups::boxRects(canvas)) {
-        const QRect at(canvas->mapTo(d->mainWindow, box.topLeft()), box.size());
-        const QRect page(welcome->mapTo(d->mainWindow, QPoint()), welcome->size());
-        if (at.width() > at.height()) continue;
-        if (at.center().x() < page.center().x()) room.setLeft(qMax(room.left(), at.right() + 13 - page.left()));
-        else room.setRight(qMax(room.right(), page.right() + 13 - at.left()));
-    }
-    if (welcome->contentsMargins() != room) welcome->setContentsMargins(room);
 }
 
 void KisStudioLayout::foldGroup(int group)

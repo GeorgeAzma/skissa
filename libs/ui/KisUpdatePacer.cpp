@@ -14,9 +14,11 @@
 #include <QFile>
 #include <QHash>
 #include <QOpenGLContext>
+#include <QOpenGLWidget>
 #include <QPaintEvent>
 #include <QPointer>
 #include <QScreen>
+#include <QSet>
 #include <QTimer>
 #include <QWidget>
 #include <QWindow>
@@ -223,7 +225,20 @@ public:
     void canvasChanged(QWidget *canvas)
     {
         m_canvases.insert(canvas, canvas);
+        watchWait(canvas);
         wake();
+    }
+
+    void setDragged(KisUpdatePacer::Dragged dragged)
+    {
+        if (m_dragged == dragged) return;
+        m_dragged = dragged;
+        if (dragged == KisUpdatePacer::Dragged::No) {
+            m_settleUntil = m_clock.nsecsElapsed() + settleNs;
+            wake();
+        } else {
+            m_settleUntil = 0;
+        }
     }
 
 protected:
@@ -250,8 +265,14 @@ protected:
                 top = static_cast<QWidget *>(watched);
             }
             if (top) {
+                // Windows moves the picture along, also what was past the screen's edge
+                if (m_dragged == KisUpdatePacer::Dragged::Moved && event->type() == QEvent::Expose
+                    && static_cast<QWindow *>(watched)->isExposed()) {
+                    return true;
+                }
                 heartbeatOf(top);
                 if (top->isVisible()) composedOf(top)->place();
+                if (m_dragged != KisUpdatePacer::Dragged::No) return false;
                 m_settleUntil = m_clock.nsecsElapsed() + settleNs;
                 wake();
             }
@@ -309,6 +330,31 @@ private:
         QPointer<Composed> &composed = m_composed[top];
         if (!composed) composed = new Composed(top);
         return composed;
+    }
+
+    /// Times how long showing \p canvas's window waits for the screen: graphics drivers can hold each frame of the window
+    /// in front until the next refresh (vertical sync forced in their settings), whatever swap interval is asked for
+    void watchWait(QWidget *canvas)
+    {
+        if (m_watched.contains(canvas)) return;
+        QOpenGLWidget *gl = qobject_cast<QOpenGLWidget *>(canvas);
+        if (!gl) return;
+        m_watched.insert(canvas);
+        connect(canvas, &QObject::destroyed, this, [this, canvas]() { m_watched.remove(canvas); });
+        connect(gl, &QOpenGLWidget::aboutToCompose, this, [this]() { m_composing = m_clock.nsecsElapsed(); });
+        connect(gl, &QOpenGLWidget::frameSwapped, this, [this]() {
+            if (m_composing < 0) return;
+            m_waited += qMin(m_clock.nsecsElapsed() - m_composing, qint64(refresh()));
+            m_composing = -1;
+        });
+    }
+
+    /// Repaints \p window now. The request that marking it changed has posted is dropped: it would show the same frame again
+    void repaintNow(QWidget *window)
+    {
+        QCoreApplication::removePostedEvents(window, QEvent::UpdateRequest);
+        QEvent request(QEvent::UpdateRequest);
+        QCoreApplication::sendEvent(window, &request);
     }
 
     /// One refresh of \p window's own screen, in ns.
@@ -419,6 +465,7 @@ private:
         // the frame as a whole, widgets and canvas together, is what has to fit the refresh
         QElapsedTimer took;
         took.start();
+        m_waited = 0;
         if (settling) {
             // Present settling windows even if nothing changed, using the heartbeat.
             for (auto it = m_beats.constBegin(); it != m_beats.constEnd(); ++it) {
@@ -426,7 +473,8 @@ private:
             }
         }
         deliver();
-        measured(took.nsecsElapsed());
+        // waiting for the screen is not work: counted, a synced screen would look like slow frames and halve the rate
+        measured(took.nsecsElapsed() - m_waited);
         schedule();
     }
 
@@ -452,8 +500,7 @@ private:
             took.start();
             m_delivering = true;
             canvas->update();
-            QEvent request(QEvent::UpdateRequest);
-            QCoreApplication::sendEvent(canvas->window(), &request);
+            repaintNow(canvas->window());
             m_delivering = false;
             if (frameLog) frameLog->write(QStringLiteral("%1 canvas shown %2 us\n").arg(m_clock.nsecsElapsed() / 1000).arg(took.nsecsElapsed() / 1000).toUtf8());
         }
@@ -483,8 +530,7 @@ private:
             heartbeat->repaint();
         } else {
             if (canvas) canvas->update(QRect(0, 0, 1, 1));
-            QEvent request(QEvent::UpdateRequest);
-            QCoreApplication::sendEvent(window, &request);
+            repaintNow(window);
         }
         m_delivering = false;
         if (frameLog) {
@@ -512,7 +558,12 @@ private:
     QHash<QWindow *, QPointer<QWidget>> m_tops;
     QHash<QWidget *, QPointer<QWidget>> m_waiting;
     QHash<QWidget *, QPointer<QWidget>> m_canvases;
+    /// Canvases whose waits are timed, when the frame being shown was handed over (-1: none is), and this tick's waits
+    QSet<QWidget *> m_watched;
+    qint64 m_composing {-1};
+    qint64 m_waited {0};
     bool m_delivering {false};
+    KisUpdatePacer::Dragged m_dragged {KisUpdatePacer::Dragged::No};
 };
 
 /// Development aid (KRITA_DEV_FRAMELOG=file): logs pointer moves, repaints and frames.
@@ -583,6 +634,15 @@ bool KisUpdatePacer::presentCanvas(QWidget *canvas)
 #else
     Q_UNUSED(canvas);
     return false;
+#endif
+}
+
+void KisUpdatePacer::setDragged(Dragged dragged)
+{
+#ifdef Q_OS_WIN
+    if (thePacer) thePacer->setDragged(dragged);
+#else
+    Q_UNUSED(dragged);
 #endif
 }
 

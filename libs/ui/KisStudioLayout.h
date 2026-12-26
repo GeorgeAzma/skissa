@@ -60,6 +60,8 @@ public:
     static QString committedArrangement();
     /// An undo or redo of the arrangement: writes \p arrangement and arranges every window by it
     static void restoreArrangement(const QString &arrangement);
+    /// Panels, bars and floating groups as a first start has them, one step to undo
+    static void resetArrangement();
 
     bool isActive() const;
     /// Switches between the studio layout and Krita's classic dockers
@@ -197,10 +199,8 @@ private:
     void releaseTopBars();
     void syncRail();
     void fitRail();
-    /// Keeps the start page clear of the tool rail over it
     /// The Studio's start page in place of Krita's welcome page, or Krita's back
     void showStartPage(bool show);
-    void placeWelcomePage();
     /// Places the window handle in the top-left corner and the top pill after it
     void placeWindowHandle();
 

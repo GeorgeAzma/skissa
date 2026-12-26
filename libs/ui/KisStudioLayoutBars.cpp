@@ -526,13 +526,15 @@ void KisStudioLayout::createTopBar()
     d->toolStripAction = bar->addWidget(strip);
     d->toolStripAction->setVisible(false);
     d->toolStrip = strip;
+    strip->shapeChanged = [this]() { updateContextBar(); };
 
     // size and opacity, only for the tools that paint with them
     if (KisPaintopBox *paintopBox = mainWindow->viewManager() ? mainWindow->viewManager()->paintOpBox() : nullptr) {
         auto *values = new QWidget(bar);
         auto *valuesLayout = new QHBoxLayout(values);
-        valuesLayout->setContentsMargins(KisModernStyle::space2, 0, 0, 0);
-        valuesLayout->setSpacing(0);
+        valuesLayout->setContentsMargins(0, 0, 0, 0);
+        valuesLayout->setSpacing(tiledSpacing);
+        values->setProperty(tiledProperty, true);
         const QVector<QPair<QString, KisStudioScrubber::Kind>> scrubbers = {
             {QStringLiteral("size"), KisStudioScrubber::Kind::Size},
             {QStringLiteral("opacity"), KisStudioScrubber::Kind::Opacity},
@@ -553,6 +555,7 @@ void KisStudioLayout::createTopBar()
             scrubber->setValue(source->value());
             valuesLayout->addWidget(scrubber);
             if (entry.second == KisStudioScrubber::Kind::Opacity) d->opacityValue = scrubber;
+            else if (entry.second == KisStudioScrubber::Kind::Size) d->sizeValue = scrubber;
             connect(scrubber, &KisStudioScrubber::valueCommitted, source, [source](qreal value) {
                 source->setValue(value);
             });
@@ -711,22 +714,12 @@ void KisStudioLayout::placeWindowHandle()
     TopPill *pill = d->topPill;
     if (!handle || !pill) return;
     const int height = pill->height();
-    QRect place(TopPill::margin, TopPill::margin, height, height);
-    // cap a box standing in the top left corner, matching its width
-    QWidget *area = handle->parentWidget();
-    for (const QRect &box : KisStudioGroups::boxRects(area)) {
-        if (box.x() > area->property(leftPillProperty).toInt() + 16 || box.y() >= place.bottom() + 24) continue;
-        // one lying along the top is no column to cap
-        if (box.width() > box.height() && box.height() > height) continue;
-        place.setLeft(box.x());
-        place.setWidth(box.width());
-        break;
-    }
+    const QRect place(TopPill::margin, TopPill::margin, height, height);
     if (handle->geometry() != place) handle->setGeometry(place);
     keepAbove(handle);
-    area->setProperty(handleBottomProperty, handle->isVisible() ? place.bottom() + 1 : 0);
     TopPill *window = d->windowPill;
-    pill->setInsets(handle->isVisible() ? place.right() + 1 : 0, window && window->isVisible() ? area->width() - window->x() : 0);
+    // the handle's shadow and the grip share the room between them
+    pill->setInsets(handle->isVisible() ? place.right() + 1 - tileMargin : 0, window && window->isVisible() ? handle->parentWidget()->width() - window->x() : 0);
 }
 
 void KisStudioLayout::releaseTopBars()
@@ -764,11 +757,11 @@ void KisStudioLayout::ensureSettings()
     d->settings = new KisStudioSettings(d->mainWindow, area);
     // below the window pill on the right, as tall as the canvas allows
     d->settings->setPlacement([this, area](const QSize &wanted) {
-        const int margin = TopPill::margin;
+        const int margin = TopPill::margin + tileMargin;
         const QRect pill = d->windowPill && d->windowPill->isVisible() ? d->windowPill->geometry() : QRect(area->width() - margin, margin, 0, 0);
-        const int top = pill.bottom() + 1 + margin;
+        const int top = pill.bottom() + 1 + KisModernStyle::hairline;
         const int width = qMin(wanted.width(), area->width() - 2 * margin);
-        const int right = pill.isEmpty() ? area->width() - margin : pill.right() + 1;
+        const int right = area->width() - margin;
         return QRect(qMax(margin, right - width), top, width, qMax(120, area->height() - top - margin));
     });
 }
@@ -918,7 +911,7 @@ void KisStudioLayout::updateContextBar()
         // moved into Symmetry on the tool strip
         {"mirror_actions", false},
         {"gradients", gradient},
-        {"patterns", fills || shapeTool},
+        {"patterns", fills || (shapeTool && d->toolStrip && d->toolStrip->fillsWithPattern())},
         // the color panel has them
         {"dual", false},
         // set up once rather than per stroke; available in Find
@@ -929,6 +922,8 @@ void KisStudioLayout::updateContextBar()
     if (d->brushValuesAction) {
         d->brushValuesAction->setVisible((paints || sizeOnly) && (!isRailHidden() || d->peeking.contains(QPointer<QWidget>(d->topPill.data()))));
         if (d->opacityValue) d->opacityValue->setVisible(!sizeOnly);
+        // a shape without an outline has no use for the brush's size
+        if (d->sizeValue) d->sizeValue->setVisible(!shapeTool || !d->toolStrip || d->toolStrip->outlines());
     }
     updateToolChip();
     if (d->flyout && d->flyoutAnchor) {
@@ -1049,7 +1044,7 @@ void KisStudioLayout::peek(const QPoint &global)
     if (d->peeking.isEmpty() && area->rect().adjusted(reach, reach, -reach, -reach).contains(at)) {
         return;
     }
-    // what each edge brings back: the bars at the top, the groups in a box and the panels at their sides
+    // what each edge brings back: the bars at the top, the groups and the panels at their sides
     struct Edge {
         QWidget *widget;
         bool near;
@@ -1064,10 +1059,10 @@ void KisStudioLayout::peek(const QPoint &global)
         if (other == d->panelColumn) continue;
         edges.append({other, other->panelsShown() && (other->isLeft() ? at.x() < reach : at.x() >= area->width() - reach)});
     }
-    const QList<QWidget *> boxes = d->floatingGroups ? d->floatingGroups->boxes() : QList<QWidget *>();
-    for (QWidget *box : boxes) {
-        const Qt::Edge side = KisStudioGroups::edgeOf(box);
-        edges.append({box, side == Qt::LeftEdge ? at.x() < reach : side == Qt::RightEdge ? at.x() >= area->width() - reach
+    const QList<QWidget *> groups = d->floatingGroups ? d->floatingGroups->widgets() : QList<QWidget *>();
+    for (QWidget *group : groups) {
+        const Qt::Edge side = KisStudioGroups::edgeOf(group);
+        edges.append({group, side == Qt::LeftEdge ? at.x() < reach : side == Qt::RightEdge ? at.x() >= area->width() - reach
                           : side == Qt::TopEdge ? at.y() < reach : at.y() >= area->height() - reach});
     }
     for (const Edge &edge : edges) {

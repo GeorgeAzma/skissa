@@ -4,6 +4,8 @@
  *  SPDX-License-Identifier: GPL-2.0-or-later
  */
 #include "KisStudioToolStrip.h"
+
+#include "KisStudioTiles.h"
 #include "KisSelectionGestures.h"
 
 #include <QAbstractButton>
@@ -576,13 +578,16 @@ KisStudioToolStrip::KisStudioToolStrip(QWidget *parent)
 {
     setObjectName(QStringLiteral("studioToolStrip"));
     m_layout = new QHBoxLayout(this);
-    m_layout->setContentsMargins(KisModernStyle::space1, 0, KisModernStyle::space1, 0);
-    m_layout->setSpacing(KisModernStyle::hairline);
+    m_layout->setContentsMargins(0, 0, 0, 0);
+    m_layout->setSpacing(tiledSpacing);
+    setProperty(tiledProperty, true);
 }
 
 void KisStudioToolStrip::clear()
 {
     m_more = nullptr;
+    m_fill = nullptr;
+    m_outline = nullptr;
     m_moreLater.clear();
     while (QLayoutItem *item = m_layout->takeAt(0)) {
         if (QWidget *widget = item->widget()) {
@@ -595,46 +600,14 @@ void KisStudioToolStrip::clear()
 }
 
 namespace {
-/// A faint line between groups on the bar, as between groups of tools on the rail
-class StripDivider : public QWidget
+/// A wider gap between groups on the bar
+class StripGap : public QWidget
 {
 public:
-    explicit StripDivider(QWidget *parent) : QWidget(parent)
+    explicit StripGap(QWidget *parent) : QWidget(parent)
     {
-        setFixedWidth(KisModernStyle::space3 + 1);
+        setFixedWidth(KisModernStyle::space1);
         setAttribute(Qt::WA_TransparentForMouseEvents);
-    }
-
-protected:
-    void paintEvent(QPaintEvent *) override
-    {
-        if (!betweenShown()) return;
-        QPainter painter(this);
-        QColor ink = palette().color(QPalette::WindowText);
-        ink.setAlphaF(0.16);
-        const qreal x = width() / 2.0;
-        const qreal half = qMin<qreal>(10, height() / 2.0 - KisModernStyle::space1);
-        painter.setRenderHint(QPainter::Antialiasing, false);
-        painter.fillRect(QRectF(qFloor(x), height() / 2.0 - half, 1, half * 2), ink);
-    }
-
-private:
-    /// Parts come and go with what the tool shows: a line only between two shown ones, and one line per gap
-    bool betweenShown() const
-    {
-        QLayout *layout = parentWidget() ? parentWidget()->layout() : nullptr;
-        if (!layout) return false;
-        const int at = layout->indexOf(const_cast<StripDivider *>(this));
-        auto shownFrom = [layout](int i, int step, bool overLines) -> QWidget * {
-            for (; i >= 0 && i < layout->count(); i += step) {
-                QWidget *w = layout->itemAt(i)->widget();
-                if (w && !w->isHidden() && !(overLines && dynamic_cast<StripDivider *>(w))) return w;
-            }
-            return nullptr;
-        };
-        // of lines with nothing shown between them, the first draws
-        QWidget *before = shownFrom(at - 1, -1, false);
-        return before && !dynamic_cast<StripDivider *>(before) && shownFrom(at + 1, 1, true);
     }
 };
 }
@@ -643,8 +616,8 @@ void KisStudioToolStrip::addGap()
 {
     if (m_layout->count() == 0) return;
     QLayoutItem *last = m_layout->itemAt(m_layout->count() - 1);
-    if (last && dynamic_cast<StripDivider *>(last->widget())) return;
-    m_layout->addWidget(new StripDivider(this));
+    if (last && dynamic_cast<StripGap *>(last->widget())) return;
+    m_layout->addWidget(new StripGap(this));
 }
 
 QToolButton *KisStudioToolStrip::addButton(const QIcon &icon, const QString &toolTip)
@@ -1172,8 +1145,7 @@ void KisStudioToolStrip::addSelectionCommands()
         QAction *action = window->actionCollection()->action(command.first);
         if (!action) continue;
         if (shown.isEmpty() && m_layout->count() > 0) {
-            auto *gap = new QWidget(this);
-            gap->setFixedWidth(10);
+            auto *gap = new StripGap(this);
             m_layout->addWidget(gap);
             shown << gap;
         }
@@ -1416,6 +1388,11 @@ void KisStudioToolStrip::setOptionWidgets(const QList<QPointer<QWidget>> &widget
                 });
             }
             tuckRow(fill);
+            m_fill = fill;
+            const auto tell = [this]() { if (shapeChanged) shapeChanged(); };
+            // as long as this bar's own button for it
+            QWidget *button = m_layout->itemAt(m_layout->count() - 1)->widget();
+            connect(fill, QOverload<int>::of(&QComboBox::currentIndexChanged), button, tell);
             // what is left of them is the pattern's turn and scale: shown, title and all, while it fills with one
             if (widget->findChild<QWidget *>(QStringLiteral("gbPatternTransform"))) {
                 QPointer<QComboBox> by = fill;
@@ -1438,6 +1415,8 @@ void KisStudioToolStrip::setOptionWidgets(const QList<QPointer<QWidget>> &widget
                 for (int i = 0; i < 3; i++) outlines << outlineIcon(ink, paper, i);
                 mirrorComboAsMenu(outline, outlines, i18nc("@info:tooltip a shape's outline", "Outline"));
                 tuckRow(outline);
+                m_outline = outline;
+                connect(outline, QOverload<int>::of(&QComboBox::currentIndexChanged), button, tell);
             }
         }
 
@@ -1539,6 +1518,7 @@ void KisStudioToolStrip::setOptionWidgets(const QList<QPointer<QWidget>> &widget
 
     m_hasOptions = m_layout->count() > 0;
     updateGeometry();
+    if (shapeChanged) shapeChanged();
     // the card may be laid out after the bar
     QTimer::singleShot(0, this, [widgets]() { tidySections(widgets); });
 }

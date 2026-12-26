@@ -362,11 +362,9 @@ struct Entry {
 QHash<QString, QStringList> aliasTable()
 {
     const QVector<QPair<const char *, QString>> table = {
-        {"tool:KisToolSelectContiguous", i18nc("@info find aliases, comma separated", "magic wand, wand, contiguous, flood select, select color area")},
-        {"tool:KisToolSelectOutline", i18nc("@info find aliases, comma separated", "lasso, lasso tool, freehand selection, snap selection, quick selection, polygonal lasso, polygon selection")},
+        {"tool:KisToolSelectOutline", i18nc("@info find aliases, comma separated", "lasso, lasso tool, freehand selection, snap selection, quick selection, polygonal lasso, polygon selection, magic wand, wand, contiguous, similar color, flood select, select color area, color range")},
         {"tool:KisToolSelectPolygonal", i18nc("@info find aliases, comma separated", "polygonal lasso")},
         {"tool:KisToolSelectMagnetic", i18nc("@info find aliases, comma separated", "magnetic lasso")},
-        {"tool:KisToolSelectSimilar", i18nc("@info find aliases, comma separated", "color range, select color range")},
         {"tool:KisToolSelectRectangular", i18nc("@info find aliases, comma separated", "marquee, rectangular marquee")},
         {"tool:KisToolSelectElliptical", i18nc("@info find aliases, comma separated", "elliptical marquee")},
         {"tool:KritaSelected/KisToolColorSampler", i18nc("@info find aliases, comma separated", "eyedropper, color picker, pipette, picker")},
@@ -480,6 +478,7 @@ QHash<QString, QStringList> aliasTable()
         {"action:file_close", i18nc("@info find aliases, comma separated", "close image, close document, close file")},
         {"action:save_incremental_version", i18nc("@info find aliases, comma separated", "save version, save iteration, incremental save")},
         {"action:paste_new", i18nc("@info find aliases, comma separated", "new from clipboard, paste as new image, paste as new document")},
+        {"action:studio_reset_layout", i18nc("@info find aliases, comma separated", "reset workspace, reset windows, reset panels, reset toolbar, default layout, restore layout, factory layout")},
         {"action:studio_home", i18nc("@info find aliases, comma separated", "start page, home screen, welcome, recent files, gallery")},
         {"action:studio_color_picker", i18nc("@info find aliases, comma separated", "color selector, color wheel, color popup, choose color, colour picker")},
         {"action:studio_effects", i18nc("@info find aliases, comma separated", "filters, adjustments, image adjustments")},
@@ -1001,6 +1000,8 @@ void KisStudioFind::rebuildIndex()
                                               QStringLiteral("KritaShape/KisToolLine"), QStringLiteral("KisToolPolygon"),
                                               QStringLiteral("KisToolPolyline"), QStringLiteral("KisToolPencil"),
                                               QStringLiteral("KarbonCalligraphyTool"),
+                                              // a tap of the lasso takes an area or a color
+                                              QStringLiteral("KisToolSelectContiguous"), QStringLiteral("KisToolSelectSimilar"),
                                               // Transform moves too, and is named Move
                                               QStringLiteral("KritaTransform/KisToolMove")};
         if (covered.contains(id)) continue;
@@ -1016,11 +1017,7 @@ void KisStudioFind::rebuildIndex()
         d->entries.append({QStringLiteral("tool:") + id, Kind::Tool,
                            KisStudioToolRail::toolName(factory), QString(),
                            factory->section(), shortcut, KisIconUtils::loadIcon(factory->iconName()),
-                           [id, mainWindow]() {
-                               // hidden in its slot, it comes back
-                               if (auto *rail = mainWindow->findChild<KisStudioToolRail *>()) rail->bringBack(id);
-                               KisStudioTools::switchTo(id);
-                           }});
+                           [id]() { KisStudioTools::switchTo(id); }});
         d->entries.last().action = action;
     }
 
@@ -1673,11 +1670,16 @@ void KisStudioFind::updateResults()
         }
         auto frecency = [&]() { return entry.key.isEmpty() ? 0.0 : d->frecency(entry.key); };
         if (query.isEmpty() && d->picker) {
-            const bool browsable = d->pickPrefix.isEmpty() ? (entry.kind == Kind::Tool || entry.kind == Kind::Effect) : true;
-            if (browsable && !entry.key.isEmpty()) {
-                // tools before effects; each group is sorted by title below
-                scored.append({i, entry.kind == Kind::Tool ? 2.0 : 1.0});
+            if (entry.key.isEmpty()) continue;
+            // tools, then the commands used, panels and effects; each group is sorted by title below
+            qreal rank = 1.0;
+            if (d->pickPrefix.isEmpty()) {
+                if (entry.kind == Kind::Tool) rank = 4.0;
+                else if (entry.kind == Kind::Command && frecency() > 0.0) rank = 3.0;
+                else if (entry.kind == Kind::Panel) rank = 2.0;
+                else if (entry.kind != Kind::Effect) continue;
             }
+            scored.append({i, rank});
             continue;
         }
         if (query.isEmpty()) {

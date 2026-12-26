@@ -27,9 +27,6 @@ public:
 
     std::function<void()> onDrag;
     std::function<void(bool touch)> onCard;
-    std::function<void(int steps)> onWheel;
-    /// More than one tool behind it, marked in its corner
-    bool hasVariants {false};
     /// The color the artist gave it, filling its tile; invalid: none
     QColor tint;
     /// A picture of its own (a brush's stroke, a pattern, a gradient), which covers the tile
@@ -47,7 +44,6 @@ protected:
     void mouseMoveEvent(QMouseEvent *event) override;
     void mouseReleaseEvent(QMouseEvent *event) override;
     void contextMenuEvent(QContextMenuEvent *event) override;
-    void wheelEvent(QWheelEvent *event) override;
     void paintEvent(QPaintEvent *event) override;
 
 private:

@@ -45,8 +45,6 @@ public:
     /// As many tools side by side as fit in \p width; returns how tall that comes out
     int fitWidth(int width);
     int columns() const;
-    /// Its lines run along a group that lies flat, not across one that stands
-    void setFlat(bool flat);
     /// The number keys pick its buttons in order: it is the tools group
     void setNumbered(bool numbered);
     /// The \p n th button, as a click on it unless it is in use

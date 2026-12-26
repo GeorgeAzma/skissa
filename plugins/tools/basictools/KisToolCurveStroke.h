@@ -98,7 +98,7 @@ public:
         setSection(ToolBoxSection::Shape);
         setActivationShapeId(KRITA_TOOL_ACTIVATION_ID);
         setPriority(2);
-        setIconName(QStringLiteral("studio_curve"));
+        setIconName(QStringLiteral("studio_line"));
     }
 
     KoToolBase *createTool(KoCanvasBase *canvas) override

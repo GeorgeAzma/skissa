@@ -12,7 +12,7 @@
 
 /**
  * Lays a strip's items out from its shape: as thick as \c thickness, they fill line after line, each at its own size. One
- * item thick it is a column (or a row, lying flat), thicker a grid; an item as wide as the strip (a gap, a slider)
+ * item thick it is a column, thicker a grid; an item as wide as the strip (a gap, a slider)
  * has a line of its own.
  */
 class KisStudioStripLayout : public QLayout
@@ -21,8 +21,6 @@ public:
     KisStudioStripLayout();
     ~KisStudioStripLayout() override;
 
-    /// Its lines run down a standing strip (across it), or along a lying one
-    void setFlat(bool flat);
     void setThickness(int thickness);
     int thickness() const { return m_thickness; }
 
@@ -61,12 +59,10 @@ private:
         int length {0};
     };
     Places places(int thickness, int open) const;
-    QRect turned(const QRect &standing) const;
     int thicknessNow() const { return m_open >= 0 ? m_openThickness : m_thickness; }
     void step(qreal progress);
 
     QVector<QLayoutItem *> m_items;
-    bool m_flat {false};
     int m_thickness {40};
     int m_open {-1};
     int m_openThickness {40};

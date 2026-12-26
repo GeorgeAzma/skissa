@@ -55,10 +55,12 @@ public:
     static QStringList itemsBeforeGroups();
     /// \p items as saved by an older version: the tools it came with, never changed, are those of now
     static QStringList untouchedNow(const QStringList &items);
+    /// \p items with Line after Shape, which held it before it had a button of its own
+    static QStringList withLine(QStringList items);
+    /// Adds the colors item \p key can have to its card; \p anchor is its button
+    void addTintRow(KisStudioItemCard *card, const QString &key, QWidget *anchor);
     /// The number keys, for the first nine buttons of the tools group
     QVector<QPointer<QAction>> numberKeys() const;
-    /// The tools hidden from their slot's card come back
-    void showEveryVariant();
 
     /// What adding \p key puts in a group: a slot's first tool is the slot, any other tool a button of its own
     QString itemOf(const QString &key);
@@ -66,8 +68,6 @@ public:
     void addItem(const QString &key);
     bool hasItem(const QString &key) const;
     void removeItem(const QString &key);
-    /// Shows a variant again that was hidden from its slot's card
-    void bringBack(const QString &toolId);
     struct SlotEntry {
         QString id;
         QString title;

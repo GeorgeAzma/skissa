@@ -27,6 +27,10 @@ KRITAUI_EXPORT void install();
  * canvas updates itself.
  */
 KRITAUI_EXPORT bool presentCanvas(QWidget *canvas);
+/// While the hand moves or resizes a window: no frames beyond those something changed for. Each can wait several refreshes
+/// for the screen while the window floats, and the window would lag the hand by as much
+enum class Dragged { No, Moved, Resized };
+KRITAUI_EXPORT void setDragged(Dragged dragged);
 /// Whether canvas frames wait for the pacer's clock (one a refresh), so the canvas needn't hold back its own updates
 KRITAUI_EXPORT bool paces();
 

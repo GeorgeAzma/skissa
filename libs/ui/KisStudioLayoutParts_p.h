@@ -10,6 +10,7 @@
 #include "KisStudioLayout.h"
 #include "KisStudioGlide.h"
 #include "KisStudioTools.h"
+#include "KisStudioTiles.h"
 
 #include <KisSentenceCase.h>
 #include <KisResourceItemChooser.h>
@@ -112,6 +113,7 @@
 #include "KisStudioToolRail.h"
 #include "KisStudioToolStrip.h"
 #include "KisStudioPanelPages.h"
+#include "KisStudioWindowDrag.h"
 #include "KisStudioWindowFrame.h"
 #include "KisTouchMode.h"
 #include "KisView.h"
@@ -831,8 +833,6 @@ inline void writeSpot(const QString &key, const QPointF &spot, int height = 0)
 /// How far the pinned panels' pill reaches in from the left and right edges, even when only its strip shows
 const char *const leftPillProperty = "studioPanelPillLeft";
 const char *const rightPillProperty = "studioPanelPillRight";
-/// Where the window's handle in the top left corner ends, or 0 while it is hidden
-const char *const handleBottomProperty = "studioWindowHandleBottom";
 
 /// Paints \p widget as glass with a rim of opacity \p rim
 inline void paintGlass(QPainter &painter, QWidget *widget, qreal radius, qreal rim)

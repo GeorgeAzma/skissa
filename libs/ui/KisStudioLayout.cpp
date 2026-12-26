@@ -69,6 +69,22 @@ KisStudioLayout::~KisStudioLayout()
     }
 }
 
+namespace
+{
+/// Where a first start puts the panels painting needs: color and brushes together at the bottom by the tools, away from
+/// the hand that paints; the layers with the panel buttons
+QString firstArrangement()
+{
+    const QJsonObject keys {
+        {pinnedKey, QStringLiteral("StudioColor,PresetDocker,KisLayerBox")},
+        {groupsKey, QStringLiteral("StudioColor=2,PresetDocker=2")},
+        {groupKey(2, "Side"), QStringLiteral("left")},
+        {groupKey(2, "Spot"), QStringLiteral("0,1")},
+    };
+    return QString::fromUtf8(QJsonDocument(keys).toJson(QJsonDocument::Compact));
+}
+}
+
 QString KisStudioLayout::arrangementNow()
 {
     QJsonObject keys;
@@ -100,6 +116,19 @@ void KisStudioLayout::restoreArrangement(const QString &arrangement)
     Q_FOREACH (const QPointer<KisStudioLayout> &layout, everyLayout()) {
         if (layout) layout->reloadArrangement();
     }
+}
+
+void KisStudioLayout::resetArrangement()
+{
+    const QString panels = QString::fromUtf8(QJsonDocument(QJsonArray::fromStringList(defaultRailPanels())).toJson(QJsonDocument::Compact));
+    KisSettingsRegistry *registry = KisSettingsRegistry::instance();
+    // the panel buttons first, as commitArrangement() has them
+    QVector<QPair<QString, QVariant>> values {{panelsKey, QVariant(panels)},
+                                              {QStringLiteral("StudioLayoutArrangement"), QVariant(firstArrangement())}};
+    for (const char *id : {"StudioGroups", "StudioBarItems", "StudioPanelItems"}) {
+        if (const KisSettingsRegistry::Setting *setting = registry->setting(QLatin1String(id))) values << qMakePair(QString::fromLatin1(id), setting->fallback);
+    }
+    registry->setValues(values);
 }
 
 void KisStudioLayout::reloadArrangement()
@@ -258,10 +287,8 @@ QRect KisStudioLayout::clearOfOthers(const QWidget *overlay, const QRect &wanted
     static const QStringList pills = {QStringLiteral("studioPanels"), QStringLiteral("studioFarPanels"),
                                       QStringLiteral("studioTopPill"), QStringLiteral("studioWindowPill"), QStringLiteral("studioWindowHandle")};
     QVector<QRect> taken;
-    // a group has its place among the groups, those in a box and then the older ones first; anything else keeps off them
-    // all. The panels keep off a box, not a box off them
+    // a group has its place among the groups, the older ones first; anything else keeps off them all
     const QVariant own = overlay->property(KisStudioGroups::orderProperty);
-    const bool inBox = own.isValid() && overlay->property(KisStudioGroups::boxProperty).toBool();
     // in the hand, off them all: what is put down makes way, not what is there
     const bool held = overlay->property(KisStudioGroups::heldProperty).toBool();
     for (QObject *child : overlay->parentWidget()->children()) {
@@ -269,9 +296,7 @@ QRect KisStudioLayout::clearOfOthers(const QWidget *overlay, const QRect &wanted
         if (!widget || widget == overlay || widget->isHidden() || widget->property(KisStudioGroups::heldProperty).toBool()) continue;
         const QString name = widget->objectName();
         const QVariant order = widget->property(KisStudioGroups::orderProperty);
-        const bool box = widget->property(KisStudioGroups::boxProperty).toBool();
-        const bool group = order.isValid() && (!own.isValid() || (box == inBox ? held || order.toInt() < own.toInt() : box));
-        if (inBox && !group) continue;
+        const bool group = order.isValid() && (!own.isValid() || held || order.toInt() < own.toInt());
         if (!group && !pills.contains(name) && !name.startsWith(QLatin1String("studioPanelGroup"))) continue;
         // a group gliding somewhere is already there
         const QRect target = widget->property("studioTarget").toRect();
@@ -402,19 +427,14 @@ void KisStudioLayout::enter()
     KisConfig cfg(true);
     // a first start shows the panels painting needs together, not one at a time
     const bool firstStart = cfg.readEntry<QString>(pinnedKey, QStringLiteral("\x1f")) == QLatin1String("\x1f");
-    readArrangement();
     if (firstStart) {
-        d->pinned = {QStringLiteral("StudioColor"), QStringLiteral("PresetDocker"), QStringLiteral("KisLayerBox")};
+        KConfigGroup group = KSharedConfig::openConfig()->group(QString());
+        const QJsonObject keys = QJsonDocument::fromJson(firstArrangement().toUtf8()).object();
+        for (auto it = keys.constBegin(); it != keys.constEnd(); ++it) {
+            if (!group.hasKey(it.key())) group.writeEntry(it.key(), it.value().toString());
+        }
     }
-    if (firstStart && cfg.readEntry<QStringList>(groupsKey).isEmpty()) {
-        // color and brushes together at the bottom by the tools, away from the hand that paints; the layers with the
-        // panel buttons
-        d->groups.insert(QStringLiteral("StudioColor"), 2);
-        d->groups.insert(QStringLiteral("PresetDocker"), 2);
-        KisConfig out(false);
-        out.writeEntry(groupKey(2, "Side"), QStringLiteral("left"));
-        out.writeEntry(groupKey(2, "Spot"), QStringLiteral("0,1"));
-    }
+    readArrangement();
     d->arrangement.clear();
 
     Q_FOREACH (QDockWidget *dock, mainWindow->dockWidgets()) {
@@ -586,16 +606,7 @@ void KisStudioLayout::enter()
     showStartPage(true);
     if (!d->floatingGroups) {
         d->floatingGroups = new KisStudioGroups(mainWindow, this);
-        d->floatingGroups->isPeeking = [this](QWidget *box) { return d->peeking.contains(QPointer<QWidget>(box)); };
-        connect(d->floatingGroups, &KisStudioGroups::boxesMoved, this, [this](bool done) {
-            if (!d->active) return;
-            placeWelcomePage();
-            placeWindowHandle();
-            if (!done) return;
-            // the panels keep off the groups in a box
-            Q_FOREACH (KisStudioPanelColumn *column, d->columns()) column->place();
-            updateCanvasInsets();
-        });
+        d->floatingGroups->isPeeking = [this](QWidget *group) { return d->peeking.contains(QPointer<QWidget>(group)); };
     }
     createRail();
     createToolRail();
@@ -611,6 +622,7 @@ void KisStudioLayout::enter()
         mainWindow->addAction(action);
         connect(action, &QAction::triggered, mainWindow, open);
     };
+    addPicker(QStringLiteral("studio_reset_layout"), QStringLiteral("view-refresh"), i18nc("@action", "Reset Layout"), []() { resetArrangement(); });
     addPicker(QStringLiteral("studio_effects"), QStringLiteral("studio_effects"), i18nc("@action", "Effects"), [mainWindow]() {
         (new KisStudioEffectsPicker(mainWindow))->popupNear(QCursor::pos());
     });

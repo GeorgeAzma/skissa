@@ -40,7 +40,8 @@ public:
     /// Call from the window's nativeEvent(); \p result is a long* in Qt 5 and a qintptr* in Qt 6.
     bool handleNativeEvent(void *message, void *result);
 
-    /// Creates the minimize, maximize and close buttons
+    /// Creates the minimize and close buttons. There is no maximize one: the window is dragged to the screen's top for that
+    /// (KisStudioWindowDrag)
     QWidget *createButtons(QWidget *parent);
 
 protected:

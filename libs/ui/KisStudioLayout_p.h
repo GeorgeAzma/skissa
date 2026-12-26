@@ -117,6 +117,7 @@ struct KisStudioLayout::Private
     QPointer<QAction> brushValuesAction;
     /// The opacity among them, left out for tools that only use the brush's size
     QPointer<QWidget> opacityValue;
+    QPointer<QWidget> sizeValue;
     /// The brush bar's preset button: a click opens the brush picker, the wheel steps through your brushes
     QPointer<QWidget> presetChip;
     QString presetChipToolTip;

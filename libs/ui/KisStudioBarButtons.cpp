@@ -5,6 +5,8 @@
  */
 #include "widgets/KisPopupCloser.h"
 #include "KisStudioBarButtons.h"
+
+#include "KisStudioTiles.h"
 #include "KisStudioTools.h"
 
 #include "KisStudioBrushEditor.h"
@@ -139,7 +141,6 @@ struct KisStudioBarButtons::Private {
     int columns {1};
     /// A tile's side in the grid
     int side {KisStudioToolRail::side};
-    bool flat {false};
     bool numbered {false};
     /// Where a press held in the space under the pointer adds a gap, or -1; that press, until it counts as held
     int hoverGap {-1};
@@ -252,9 +253,10 @@ KisStudioBarButtons::KisStudioBarButtons(KisMainWindow *mainWindow, QWidget *par
         });
     } else {
         d->layout = d->row = new QHBoxLayout(this);
-        d->row->setContentsMargins(KisModernStyle::space2, 0, KisModernStyle::space1, 0);
+        d->row->setContentsMargins(0, 0, 0, 0);
+        setProperty(tiledProperty, true);
     }
-    d->layout->setSpacing(d->grid ? KisModernStyle::space1 : KisModernStyle::hairline);
+    d->layout->setSpacing(d->grid ? KisModernStyle::space1 : tiledSpacing);
 
     d->indicator = new QFrame(this);
     d->indicator->setAutoFillBackground(true);
@@ -367,14 +369,6 @@ int KisStudioBarButtons::columns() const
     return d->columns;
 }
 
-void KisStudioBarButtons::setFlat(bool flat)
-{
-    if (!d->grid || d->flat == flat) return;
-    d->flat = flat;
-    d->grid->setFlat(flat);
-    rebuild();
-}
-
 void KisStudioBarButtons::setNumbered(bool numbered)
 {
     if (d->numbered == numbered) return;
@@ -469,13 +463,12 @@ void KisStudioBarButtons::rebuild()
             // a setting pinned here (a brush's, if this brush has it)
             KisStudioValueRow *value = KisStudioControls::create(d->mainWindow, key, this);
             if (!value) continue;
-            if (d->grid && !d->flat && columns < KisStudioToolRail::sliderColumns) {
+            if (d->grid && columns < KisStudioToolRail::sliderColumns) {
                 value->setUpright(true);
                 value->setFixedSize(d->side, d->side);
             } else {
                 value->setCompact(true);
-                if (d->flat) value->setFixedSize(qMax(132, value->sizeHint().width() + 24), d->side);
-                else if (d->grid) value->setFixedSize(thickness, value->sizeHint().height() * qMax(d->side, KisStudioToolRail::side) / KisStudioToolRail::side);
+                if (d->grid) value->setFixedSize(thickness, value->sizeHint().height() * qMax(d->side, KisStudioToolRail::side) / KisStudioToolRail::side);
                 else value->setFixedWidth(qMax(132, value->sizeHint().width() + 24));
             }
             value->setPinnable(true, true);
@@ -496,7 +489,7 @@ void KisStudioBarButtons::rebuild()
             continue;
         }
         if (key.startsWith(KisStudioItems::gapPrefix())) {
-            auto *gap = new KisStudioGap(key.mid(KisStudioItems::gapPrefix().size()), !d->grid || d->flat, d->grid ? thickness : d->iconSide() + 8, this);
+            auto *gap = new KisStudioGap(key.mid(KisStudioItems::gapPrefix().size()), !d->grid, d->grid ? thickness : d->iconSide() + 8, this);
             gap->onRename = [this, index](const QString &name) {
                 QStringList items = d->items;
                 if (index < items.size()) items[index] = KisStudioItems::gapPrefix() + name;
@@ -532,7 +525,7 @@ void KisStudioBarButtons::rebuild()
                 continue;
             }
             connect(button, &QToolButton::clicked, this, [this, key, button]() {
-                if (KisStudioToolRail *rail = d->rail()) rail->runItem(key, button, d->grid && !d->flat ? Qt::RightEdge : Qt::BottomEdge);
+                if (KisStudioToolRail *rail = d->rail()) rail->runItem(key, button, d->grid ? Qt::RightEdge : Qt::BottomEdge);
             });
             if (d->grid && KisStudioItems::inPalette(d->items, i)) KisStudioToolRail::makeSmallDrop(button, d->side);
         } else {
@@ -613,14 +606,13 @@ bool KisStudioBarButtons::eventFilter(QObject *watched, QEvent *event)
 int KisStudioBarButtons::gapAt(const QPoint &pos) const
 {
     if (!d->grid) return -1;
-    const int along = d->flat ? pos.x() : pos.y();
     for (int w = 1; w < d->widgets.size(); w++) {
         const QRect before = d->widgets[w - 1]->geometry();
         const QRect after = d->widgets[w]->geometry();
-        const int from = d->flat ? before.right() : before.bottom();
-        const int to = d->flat ? after.left() : after.top();
+        const int from = before.bottom();
+        const int to = after.top();
         // side by side in a grid: no line between them
-        if (to > from && along > from - 1 && along < to + 1) return d->widgetItem[w];
+        if (to > from && pos.y() > from - 1 && pos.y() < to + 1) return d->widgetItem[w];
     }
     return -1;
 }
@@ -756,18 +748,7 @@ void KisStudioBarButtons::showCard(int index, bool touch)
     d->resolve(key, &item);
     auto *card = new KisStudioItemCard(d->mainWindow, item.icon, item.title, item.action);
     if (key == KisStudioStayInside::itemKey()) card->addRow(KisStudioStayInside::makeChoices(d->mainWindow, card));
-    card->addCommand({KisIconUtils::loadIcon(QStringLiteral("list-add")), i18nc("@info:tooltip", "Add a button"),
-                      [this, index]() {
-                          if (KisStudioFind *find = d->mainWindow->studioFind()) {
-                              find->pick(i18nc("@info:placeholder", "Add to the bar"), [this, index](const QString &key) {
-                                  const QString picked = d->itemOf(key);
-                                  QStringList items = d->items;
-                                  items.removeAll(picked);
-                                  items.insert(qBound(0, index + 1, items.size()), picked);
-                                  setItems(items);
-                              });
-                          }
-                      }});
+    if (rail) rail->addTintRow(card, key, d->widgets[widgetIndex]);
     KisStudioGroups::addNewGroup(card, d->mainWindow, key, this);
     card->addHeaderCommand({KisIconUtils::loadIcon(QStringLiteral("edit-delete")), i18nc("@info:tooltip", "Remove"),
                       [remove, key]() { remove(key); }});
@@ -809,14 +790,14 @@ void KisStudioBarButtons::showRestoreCard(const QPoint &globalPos, const QList<s
     if (!choices.isEmpty()) {
         card->setChoices(choices);
     }
-    card->addCommand({KisIconUtils::loadIcon(QStringLiteral("list-add")), i18nc("@info:tooltip", "Add a button"),
-                      [this]() {
-                          if (KisStudioFind *find = d->mainWindow->studioFind()) {
-                              find->pick(i18nc("@info:placeholder", "Add to the bar"),
-                                         [this](const QString &picked) { setItems(d->items + QStringList{d->itemOf(picked)}); });
-                          }
-                      }});
     if (!d->grid) {
+        card->addCommand({KisIconUtils::loadIcon(QStringLiteral("list-add")), i18nc("@info:tooltip", "Add a button"),
+                          [this]() {
+                              if (KisStudioFind *find = d->mainWindow->studioFind()) {
+                                  find->pick(i18nc("@info:placeholder", "Add to the bar"),
+                                             [this](const QString &picked) { setItems(d->items + QStringList{d->itemOf(picked)}); });
+                              }
+                          }});
         card->addCommand({KisIconUtils::loadIcon(QStringLiteral("view-refresh")), i18nc("@info:tooltip", "Reset buttons"),
                           [this]() { setItems(d->defaults()); }});
     }
@@ -967,10 +948,7 @@ void KisStudioBarButtons::open(int index, int columns, const QString &key)
     const bool wide = KisStudioControls::isControl(key) || key.startsWith(KisStudioItems::gapPrefix());
     if (!wide && !hasWide()) columns = qBound(1, columns, standing() + 1);
     const int thickness = d->thicknessOf(columns);
-    // a gap or a value lies along a group that lies
-    const QSize size = !wide ? QSize(d->side, d->side) : !d->flat ? QSize(thickness, d->side)
-        : KisStudioControls::isControl(key) ? QSize(132, d->side) : QSize(14, thickness);
-    d->grid->open(d->layoutIndex(index), size, thickness);
+    d->grid->open(d->layoutIndex(index), QSize(wide ? thickness : d->side, d->side), thickness);
     updateGeometry();
     d->grid->activate();
 }

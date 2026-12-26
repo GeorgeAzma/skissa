@@ -5,6 +5,8 @@
  */
 #include "KisStudioWindowFrame.h"
 
+#include "KisStudioTiles.h"
+
 #include <QAbstractButton>
 #include <QEvent>
 #include <QHBoxLayout>
@@ -29,7 +31,6 @@ namespace {
 
 enum class WindowButtonKind {
     Minimize,
-    Maximize,
     Close,
 };
 
@@ -37,29 +38,20 @@ enum class WindowButtonKind {
 class WindowButton : public QAbstractButton
 {
 public:
-    WindowButton(WindowButtonKind kind, QMainWindow *window, QWidget *parent)
-        : QAbstractButton(parent), m_kind(kind), m_window(window)
+    WindowButton(WindowButtonKind kind, QWidget *parent)
+        : QAbstractButton(parent), m_kind(kind)
     {
-        setFixedSize(46, 32);
+        setFixedSize(34, 32);
         setFocusPolicy(Qt::NoFocus);
         setAttribute(Qt::WA_Hover);
-        window->installEventFilter(this);
         // no tooltip, as their glyphs are what every window has; named for screen readers and scripts
         switch (kind) {
         case WindowButtonKind::Minimize: setObjectName(QStringLiteral("studio_window_minimize")); setAccessibleName(i18nc("@action:button", "Minimize")); break;
-        case WindowButtonKind::Maximize: setObjectName(QStringLiteral("studio_window_maximize")); setAccessibleName(i18nc("@action:button", "Maximize")); break;
         case WindowButtonKind::Close: setObjectName(QStringLiteral("studio_window_close")); setAccessibleName(i18nc("@action:button", "Close")); break;
         }
     }
 
 protected:
-    bool eventFilter(QObject *watched, QEvent *event) override
-    {
-        // the maximize icon differs between maximized and normal
-        if (watched == m_window && event->type() == QEvent::WindowStateChange) update();
-        return QAbstractButton::eventFilter(watched, event);
-    }
-
     void paintEvent(QPaintEvent *) override
     {
         QPainter painter(this);
@@ -83,15 +75,6 @@ protected:
         case WindowButtonKind::Minimize:
             painter.drawLine(QPointF(c.x() - s, c.y()), QPointF(c.x() + s, c.y()));
             break;
-        case WindowButtonKind::Maximize:
-            if (m_window->isMaximized()) {
-                painter.drawPath(KisModernStyle::squircle(QRectF(c.x() - s, c.y() - s + 2, 2 * s - 2, 2 * s - 2), 1.5));
-                painter.drawPolyline(QPolygonF({QPointF(c.x() - s + 2, c.y() - s), QPointF(c.x() + s, c.y() - s),
-                                                QPointF(c.x() + s, c.y() + s - 2)}));
-            } else {
-                painter.drawPath(KisModernStyle::squircle(QRectF(c.x() - s, c.y() - s, 2 * s, 2 * s), 1.5));
-            }
-            break;
         case WindowButtonKind::Close:
             painter.drawLine(QPointF(c.x() - s, c.y() - s), QPointF(c.x() + s, c.y() + s));
             painter.drawLine(QPointF(c.x() + s, c.y() - s), QPointF(c.x() - s, c.y() + s));
@@ -101,7 +84,6 @@ protected:
 
 private:
     WindowButtonKind m_kind;
-    QMainWindow *m_window;
 };
 
 #ifdef Q_OS_WIN
@@ -361,20 +343,15 @@ QWidget *KisStudioWindowFrame::createButtons(QWidget *parent)
 {
     auto *buttons = new QWidget(parent);
     auto *layout = new QHBoxLayout(buttons);
-    layout->setContentsMargins(KisModernStyle::space2, 0, 0, 0);
-    layout->setSpacing(0);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->setSpacing(tiledSpacing);
+    buttons->setProperty(tiledProperty, true);
 
-    auto *minimize = new WindowButton(WindowButtonKind::Minimize, m_window, buttons);
+    auto *minimize = new WindowButton(WindowButtonKind::Minimize, buttons);
     connect(minimize, &QAbstractButton::clicked, m_window, &QWidget::showMinimized);
-    auto *maximize = new WindowButton(WindowButtonKind::Maximize, m_window, buttons);
-    connect(maximize, &QAbstractButton::clicked, m_window, [this]() {
-        if (m_window->isMaximized()) m_window->showNormal();
-        else m_window->showMaximized();
-    });
-    auto *close = new WindowButton(WindowButtonKind::Close, m_window, buttons);
+    auto *close = new WindowButton(WindowButtonKind::Close, buttons);
     connect(close, &QAbstractButton::clicked, m_window, &QWidget::close);
     layout->addWidget(minimize);
-    layout->addWidget(maximize);
     layout->addWidget(close);
     return buttons;
 }

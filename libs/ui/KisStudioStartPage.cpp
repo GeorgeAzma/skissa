@@ -74,6 +74,7 @@
 #include "KisSkissaUpdater.h"
 #include "KisPart.h"
 #include "KisStudioGlass.h"
+#include "KisStudioWindowDrag.h"
 #include "KisView.h"
 #include <KisProfile.h>
 #include "kis_clipboard.h"
@@ -2383,6 +2384,8 @@ void createImage(const QSize &pixels, qreal pixelsPerPoint)
 struct KisStudioStartPage::Private
 {
     /// The button held on the page's empty part, where it was pressed, and the window's edges it pulls (-1, 0, 1)
+    /// Moves the window by the page's empty parts
+    std::unique_ptr<KisStudioWindowDrag> windowDrag;
     Qt::MouseButton held {Qt::NoButton};
     QPoint pressedAt;
     bool resizing {false};
@@ -2834,6 +2837,10 @@ void KisStudioStartPage::mousePressEvent(QMouseEvent *event)
     if (event->buttons() != event->button() || (event->button() != Qt::LeftButton && event->button() != Qt::RightButton)) return;
     d->held = event->button();
     d->pressedAt = event->globalPos();
+    if (d->held == Qt::LeftButton) {
+        if (!d->windowDrag) d->windowDrag.reset(new KisStudioWindowDrag(this, false));
+        d->windowDrag->press(event);
+    }
 }
 
 void KisStudioStartPage::mouseMoveEvent(QMouseEvent *event)
@@ -2844,15 +2851,14 @@ void KisStudioStartPage::mouseMoveEvent(QMouseEvent *event)
         endHold();
         return;
     }
+    if (d->held == Qt::LeftButton) {
+        d->windowDrag->move(event);
+        return;
+    }
     QWidget *window = this->window();
     const QPoint moved = event->globalPos() - d->pressedAt;
     if (!d->resizing) {
         if (moved.manhattanLength() <= KisModernStyle::dragDistance(event)) return;
-        if (d->held == Qt::LeftButton) {
-            d->held = Qt::NoButton;
-            if (window->windowHandle()) window->windowHandle()->startSystemMove();
-            return;
-        }
         // a window that fills the screen has no edges to pull
         if (window->isMaximized() || window->isFullScreen()) return;
         d->resizing = true;
@@ -2886,6 +2892,7 @@ void KisStudioStartPage::endHold()
 {
     if (d->resizing) QApplication::restoreOverrideCursor();
     d->resizing = false;
+    if (d->windowDrag) d->windowDrag->release();
     d->held = Qt::NoButton;
 }
 

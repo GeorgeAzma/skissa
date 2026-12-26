@@ -56,22 +56,13 @@ namespace
 const QString floatingGroupsKey = QStringLiteral("StudioGroups");
 /// Written with every group since the tools come as few; without it, saved by an older version
 const QString leanKey = QStringLiteral("lean");
+/// Line has a button of its own
+const QString lineKey = QStringLiteral("line");
 const QString panelItemsKey = QStringLiteral("StudioPanelItems");
 constexpr int mostColumns = 12;
-constexpr int margin = KisModernStyle::space1;
+constexpr int margin = tileMargin;
 constexpr int leastSide = KisStudioToolRail::leastSide;
 constexpr int mostSide = KisStudioToolRail::mostSide;
-
-const QString brushKind = QStringLiteral("brush");
-const QString selectKind = QStringLiteral("select");
-
-/// What \p tool is for: painting, selecting, or a thing of its own
-QString kindOf(const QString &tool)
-{
-    if (KisStudioBarButtons::paintsWithBrush(tool)) return brushKind;
-    KoToolFactoryBase *factory = KoToolRegistry::instance()->value(tool);
-    return factory && factory->section() == ToolBoxSection::Select ? selectKind : tool;
-}
 
 struct Group {
     QStringList items;
@@ -80,14 +71,8 @@ struct Group {
     int side {KisStudioToolRail::side};
     /// Shares of the room it can move in (see shareOf())
     QPointF spot;
-    /// The kind of tools it shows with (see kindOf()); empty: always
-    QString with;
-    /// Put away: into one tile that pictures what it holds, or in a box into its grip
+    /// Put away into one tile that pictures what it holds
     bool folded {false};
-    /// On a pane of glass which the panels and the other groups keep off
-    bool box {false};
-    /// In a box along the top or bottom edge: its lines run along it, columns of them
-    bool flat {false};
 
     QJsonObject json() const
     {
@@ -96,11 +81,9 @@ struct Group {
                 {QStringLiteral("side"), side},
                 {QStringLiteral("x"), spot.x()},
                 {QStringLiteral("y"), spot.y()},
-                {QStringLiteral("with"), with},
                 {QStringLiteral("folded"), folded},
-                {QStringLiteral("box"), box},
-                {QStringLiteral("flat"), flat},
-                {leanKey, true}};
+                {leanKey, true},
+                {lineKey, true}};
     }
 
     static Group from(const QJsonObject &json)
@@ -108,18 +91,18 @@ struct Group {
         Group group;
         Q_FOREACH (const QJsonValue &item, json[QStringLiteral("items")].toArray()) {
             const QString key = KisStudioToolRail::slotNow(item.toString());
-            // Paint, Blend and Erase are one brush button, where the first of them stood
-            if (key == KisStudioItems::colorsKey() || (key == KisStudioToolRail::brushItem() && group.items.contains(key))) continue;
+            // what were several tools and are one now (Paint, Blend and Erase; Area and Similar color) stands where the first stood
+            if (key == KisStudioItems::colorsKey() || (key.startsWith(QLatin1String("slot:")) && group.items.contains(key))) continue;
             group.items << key;
         }
         if (!json[leanKey].toBool()) group.items = KisStudioToolRail::untouchedNow(group.items);
+        if (!json[lineKey].toBool()) group.items = KisStudioToolRail::withLine(group.items);
         group.columns = qBound(1, json[QStringLiteral("columns")].toInt(1), mostColumns);
         group.side = qBound(leastSide, json[QStringLiteral("side")].toInt(KisStudioToolRail::side), mostSide);
         group.spot = QPointF(qBound(0.0, json[QStringLiteral("x")].toDouble(), 1.0), qBound(0.0, json[QStringLiteral("y")].toDouble(), 1.0));
-        group.with = json[QStringLiteral("with")].toString(json[QStringLiteral("brushTools")].toBool() ? brushKind : QString());
         group.folded = json[QStringLiteral("folded")].toBool();
-        group.box = json[QStringLiteral("box")].toBool();
-        group.flat = group.box && json[QStringLiteral("flat")].toBool();
+        // one that lay in a box (older versions) counted its lines, not what stands side by side
+        if (json[QStringLiteral("flat")].toBool()) group.columns = qBound(1, (int(group.items.size()) + group.columns - 1) / group.columns, mostColumns);
         return group;
     }
 
@@ -133,7 +116,6 @@ struct Group {
     {
         Group group;
         group.items = KisStudioToolRail::defaultItems();
-        group.box = true;
         return group;
     }
 
@@ -155,7 +137,7 @@ int toolsAmong(const QList<Group> &groups)
         if (groups[i].hasSlot()) return i;
     }
     for (int i = 0; i < groups.size(); i++) {
-        if (groups[i].box) return i;
+        if (std::any_of(groups[i].items.cbegin(), groups[i].items.cend(), &KisStudioToolRail::isTool)) return i;
     }
     return -1;
 }
@@ -180,7 +162,7 @@ QString written(const QList<Group> &groups)
     return QString::fromUtf8(QJsonDocument(all).toJson(QJsonDocument::Compact));
 }
 
-/// The "+" beside a box, which adds anything Find knows. It stands outside so that showing it never shifts what is in the box
+/// The "+" where a group's next item goes, which adds anything Find knows. It stands outside the group, so showing it never shifts what is in it
 class PlusButton : public QToolButton
 {
 public:
@@ -188,7 +170,6 @@ public:
 
     explicit PlusButton(QWidget *parent) : QToolButton(parent)
     {
-        setFixedSize(30, 30);
         setAttribute(Qt::WA_Hover);
         setFocusPolicy(Qt::NoFocus);
         setCursor(Qt::PointingHandCursor);
@@ -206,25 +187,28 @@ protected:
     {
         QPainter painter(this);
         painter.setRenderHint(QPainter::Antialiasing, true);
-        const QRectF round = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
-        const QPainterPath shape = KisStudioGlass::paint(painter, this, round, round.width() / 2);
-        QColor border = palette().color(QPalette::WindowText);
-        border.setAlphaF(0.12);
-        KisStudioGlass::paintBorder(painter, this, shape, border);
+        const QPainterPath tile = KisModernStyle::squircle(rect(), qMin<qreal>(KisModernStyle::tileRadius, height() / 3.0));
+        QColor ground = palette().color(QPalette::Window);
+        ground.setAlphaF(underMouse() ? 0.86 : 0.6);
+        painter.fillPath(tile, ground);
         QColor ink = palette().color(QPalette::ButtonText);
+        if (underMouse()) {
+            ink.setAlphaF(0.09);
+            painter.fillPath(tile, ink);
+        }
         ink.setAlphaF(underMouse() ? 0.9 : 0.55);
         QPen pen(ink, 1.6);
         pen.setCapStyle(Qt::RoundCap);
         painter.setPen(pen);
         const QPointF c = QRectF(rect()).center();
-        painter.drawLine(c - QPointF(6, 0), c + QPointF(6, 0));
-        painter.drawLine(c - QPointF(0, 6), c + QPointF(0, 6));
+        const qreal arm = width() / 6.0;
+        painter.drawLine(c - QPointF(arm, 0), c + QPointF(arm, 0));
+        painter.drawLine(c - QPointF(0, arm), c + QPointF(0, arm));
     }
 };
 }
 
-/// A group over the canvas: its items as tiles with nothing behind them, a grip above them while the pointer is on it; or
-/// on a pane of glass with the grip at its start
+/// A group over the canvas: its items as tiles with nothing behind them, a grip above them while the pointer is on it
 class KisStudioGroups::Overlay : public QWidget
 {
 public:
@@ -240,8 +224,10 @@ public:
         QSizePolicy policy = m_grip->sizePolicy();
         policy.setRetainSizeWhenHidden(true);
         m_grip->setSizePolicy(policy);
+        m_grip->setFixedHeight(gripHeight);
         m_grip->hide();
         layout->addWidget(m_grip);
+        layout->setSpacing(KisModernStyle::hairline);
         m_buttons = new KisStudioBarButtons(mainWindow, this, KisStudioBarButtons::Floating);
         m_buttons->store = [this](const QStringList &items) {
             group.items = items;
@@ -307,14 +293,13 @@ public:
     {
         m_columns = columns;
         QScopedValueRollback<bool> laying(m_laying, true);
-        m_buttons->setFlat(group.flat);
         m_buttons->show(group.items, columns, group.side);
     }
 
     /// With too little height for all its lines, more side by side than set, and back once there is room
     void fitLines()
     {
-        if (group.flat || group.folded || m_pressed || m_held) return;
+        if (group.folded || m_pressed || m_held) return;
         const int most = qMin(mostColumns, int(group.items.size()));
         const QPair<int, int> span = this->span();
         const int highest = span.second - span.first;
@@ -342,8 +327,7 @@ public:
     /// The tile of a folded group, or where its items are
     QRect body() const
     {
-        return group.box ? rect() : group.folded ? QRect(margin, m_grip->height() + KisModernStyle::hairline, group.side, group.side)
-                            : m_buttons->geometry();
+        return group.folded ? QRect(margin, m_grip->height() + KisModernStyle::hairline, group.side, group.side) : m_buttons->geometry();
     }
 
     /// Its size is what it holds, at once
@@ -369,9 +353,8 @@ public:
         // dragged it stays in the hand, over whatever it passes
         const QPoint target = pulled || m_moving ? wanted : KisStudioLayout::clearOfOthers(this, QRect(wanted, size()), room).topLeft();
         m_glide->moveTo(target, pulled ? std::optional<QPoint>(wanted) : m_byPointer);
-        KisStudioLayout::keepAbove(this, m_moving ? KisStudioLayout::Level::Held : group.box ? KisStudioLayout::Level::Bars : KisStudioLayout::Level::Floating);
+        KisStudioLayout::keepAbove(this, m_moving ? KisStudioLayout::Level::Held : KisStudioLayout::Level::Floating);
         updatePlus();
-        if (group.box && !m_moving) m_groups->updateReach(!pulled);
         fitSoon();
         // the modes pill keeps off where it goes
         if (!m_byPointer && property("studioTarget") != before) QApplication::postEvent(parentWidget(), new QEvent(QEvent::LayoutRequest));
@@ -487,37 +470,14 @@ public:
     void showCard()
     {
         m_buttons->showRestoreCard(mapToGlobal(m_grip->geometry().bottomLeft()), {[this](KisStudioItemCard *card) {
-            const QString tool = KisStudioTools::activeToolId();
-            const QString kind = kindOf(tool);
-            KoToolFactoryBase *factory = KoToolRegistry::instance()->value(tool);
-            if (factory) {
-                const QString text = kind == brushKind ? i18nc("@option:check a group of tools shows only while painting", "Only with brushes")
-                    : kind == selectKind ? i18nc("@option:check a group of tools shows only while selecting", "Only with selection tools")
-                    : i18nc("@option:check a group of tools shows only with the tool %1", "Only with %1", KisStudioToolRail::toolName(factory));
-                KisStudioItemCard::Command only {KisIconUtils::loadIcon(kind == brushKind ? QStringLiteral("studio_brushes") : factory->iconName()), text,
-                                                 [this, kind]() {
-                                                     group.with = group.with == kind ? QString() : kind;
-                                                     m_groups->save();
-                                                 }};
-                only.checkable = true;
-                only.checked = group.with == kind;
-                card->addCommand(only);
-            }
-            KisStudioItemCard::Command box {KisIconUtils::loadIcon(QStringLiteral("studio_group")),
-                                            i18nc("@option:check a group of tools stands on a pane of glass", "Background"), [this]() { setBox(!group.box); }};
-            box.checkable = true;
-            box.checked = group.box;
-            card->addCommand(box);
-            // the tools go back to how they come; any other group can go
+            // the tools can go back to how they come
             if (m_groups->toolsGroup() == this) {
                 card->addCommand({KisIconUtils::loadIcon(QStringLiteral("view-refresh")), i18nc("@info:tooltip", "Reset tools"), [this]() {
-                                      if (auto *rail = window()->findChild<KisStudioToolRail *>()) rail->showEveryVariant();
                                       QTimer::singleShot(0, this, [this]() {
                                           show(Group::tools());
                                           m_groups->save();
                                       });
                                   }});
-                return;
             }
             card->addHeaderCommand({KisIconUtils::loadIcon(QStringLiteral("edit-delete")), i18nc("@info:tooltip", "Remove"),
                                     [this]() { m_groups->remove(this); }});
@@ -539,7 +499,6 @@ protected:
         m_widening = !m_onGrip && !m_sizing && onFreeEdge(event->pos());
         m_startAcross = qMax(1, qRound(qreal(m_buttons->width() + KisModernStyle::space1) / step()));
         m_startRows = qMax(1, qRound(qreal(m_buttons->height() + KisModernStyle::space1) / step()));
-        m_startColumns = group.flat ? m_startRows : m_startAcross;
         m_setColumns = group.columns;
         m_startSide = group.side;
     }
@@ -567,9 +526,8 @@ protected:
             return;
         }
         if (m_widening) {
-            const int more = group.flat ? (global.y() - m_pressPos.y()) * (growsDown() ? 1 : -1)
-                                        : (global.x() - m_pressPos.x()) * (inLeftHalf() ? 1 : -1);
-            const int columns = qBound(1, m_startColumns + qRound(qreal(more) / step()), mostColumns);
+            const int more = (global.x() - m_pressPos.x()) * (inLeftHalf() ? 1 : -1);
+            const int columns = qBound(1, m_startAcross + qRound(qreal(more) / step()), mostColumns);
             if (columns == m_columns) return;
             group.columns = columns;
             const QRect before(m_glide->target(), size());
@@ -586,14 +544,8 @@ protected:
             setCursor(Qt::ClosedHandCursor);
         }
         m_pace.follow(global);
-        QRect room = this->room();
-        QPoint at = parentWidget()->mapFromGlobal(global) - m_grab;
-        if (group.box && turns(at, room)) {
-            // held by the grip as before, which is at its start either way
-            m_grab = m_grip->geometry().center();
-            at = parentWidget()->mapFromGlobal(global) - m_grab;
-            room = this->room();
-        }
+        const QRect room = this->room();
+        const QPoint at = parentWidget()->mapFromGlobal(global) - m_grab;
         m_byPointer = QPoint(qBound(room.left(), at.x(), room.left() + room.width()), qBound(room.top(), at.y(), room.top() + room.height()));
         // brought in slowly it stands just where it is put, as the panels do
         if (m_pace.isSlow()) setCorner(at, false);
@@ -649,24 +601,7 @@ protected:
     {
         QPainter painter(this);
         painter.setRenderHint(QPainter::Antialiasing, true);
-        if (group.box) {
-            paintGlass(painter, this, KisModernStyle::panelRadius, m_moving ? 0.3 : 0.12);
-            const QRect room = group.folded ? QRect() : m_buttons->room();
-            if (room.isValid()) {
-                QColor light = palette().color(QPalette::WindowText);
-                light.setAlphaF(0.12);
-                painter.fillPath(KisModernStyle::squircle(room.translated(m_buttons->pos()), KisModernStyle::tileRadius), light);
-            }
-            paintPulled(painter, QRectF(rect()).adjusted(2.5, 2.5, -2.5, -2.5), KisModernStyle::panelRadius);
-            return;
-        }
-        QColor ground = palette().color(QPalette::Window);
-        ground.setAlphaF(0.86);
-        auto tile = [&](const QRect &rect) {
-            const qreal radius = qMin<qreal>(KisModernStyle::tileRadius, rect.height() / 3.0);
-            KisStudioGlass::paintShadow(painter, rect, radius, margin, 40, 1);
-            painter.fillPath(KisModernStyle::squircle(rect, radius), ground);
-        };
+        auto tile = [&](const QRect &rect) { paintTile(painter, rect, palette()); };
         if (group.folded) {
             tile(body());
             paintFolded(painter);
@@ -677,6 +612,7 @@ protected:
                 const QPainterPath shape = KisModernStyle::squircle(room.translated(m_buttons->pos()), KisModernStyle::tileRadius);
                 QColor light = palette().color(QPalette::WindowText);
                 light.setAlphaF(0.16);
+                QColor ground = palette().color(QPalette::Window);
                 ground.setAlphaF(0.5);
                 painter.fillPath(shape, ground);
                 painter.fillPath(shape, light);
@@ -700,8 +636,7 @@ protected:
         } else if (m_edgeLit || m_widening) {
             QColor ink = palette().color(QPalette::WindowText);
             ink.setAlphaF(0.4);
-            const QRectF bar = group.flat ? QRectF(box.center().x() - 10, growsDown() ? box.bottom() - 1 : box.top() - 1, 20, 2)
-                                          : QRectF(inLeftHalf() ? box.right() - 1 : box.left() - 1, box.center().y() - 10, 2, 20);
+            const QRectF bar(inLeftHalf() ? box.right() - 1 : box.left() - 1, box.center().y() - 10, 2, 20);
             painter.fillPath(KisModernStyle::squircle(bar, 1), ink);
         }
     }
@@ -710,14 +645,12 @@ protected:
     {
         QWidget::showEvent(event);
         updatePlus();
-        if (group.box) m_groups->updateReach(true);
     }
 
     void hideEvent(QHideEvent *event) override
     {
         QWidget::hideEvent(event);
         updatePlus();
-        if (group.box) m_groups->updateReach(true);
     }
 
     void moveEvent(QMoveEvent *event) override
@@ -730,7 +663,6 @@ protected:
     {
         QWidget::resizeEvent(event);
         updatePlus();
-        if (group.box) m_groups->updateReach(!m_pressed);
     }
 
 #if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
@@ -753,7 +685,7 @@ protected:
         // delayed, so the pointer can reach the "+"
         m_plusHide.start();
         showEdge(false);
-        if (!m_moving && !group.box) m_grip->hide();
+        if (!m_moving) m_grip->hide();
         update();
     }
 
@@ -805,8 +737,7 @@ private:
         const int standing = m_buttons->standing();
         m_held->columns = m_columns;
         m_held->index = m_buttons->dropIndex(at);
-        // a box keeps its lines
-        if (group.box || m_buttons->hasWide()) return;
+        if (m_buttons->hasWide()) return;
         if (standing == 1) {
             const QPoint off = at - strip.center();
             const bool beside = qAbs(off.x()) > qAbs(off.y());
@@ -824,55 +755,10 @@ private:
 
     bool inLeftHalf() const { return QRect(m_glide->target(), size()).center().x() < parentWidget()->width() / 2; }
 
-    /// In a box or out of it. A row in the open is a box lying flat when it is along the top or bottom
-    void setBox(bool box)
-    {
-        const QRect before(m_glide->target(), size());
-        const int count = group.items.size();
-        if (box) {
-            group.flat = group.columns >= count && count > 1 && (group.spot.y() <= 0 || group.spot.y() >= 1);
-            if (group.flat) group.columns = 1;
-        } else if (group.flat) {
-            group.columns = qBound(1, (count + group.columns - 1) / group.columns, mostColumns);
-            group.flat = false;
-        }
-        group.box = box;
-        m_heights.clear();
-        layItems(group.columns);
-        measureOpen();
-        showFolded();
-        fitLines();
-        keepCorner(before);
-        update();
-        m_groups->save();
-        m_groups->updateReach(true);
-    }
-
-    /// Against the top or bottom edge a box lies flat, against a side it stands; in a corner or in the open it stays as it
-    /// is. \p at: where the pointer has its corner; whether it turned
-    bool turns(const QPoint &at, const QRect &room)
-    {
-        constexpr int touching = 24;
-        constexpr int clear = 60;
-        const int alongTopOrBottom = qMin(at.y() - room.top(), room.top() + room.height() - at.y());
-        const int alongSide = qMin(at.x() - room.left(), room.left() + room.width() - at.x());
-        const bool lie = alongTopOrBottom < touching && alongSide > clear;
-        const bool stand = alongSide < touching && alongTopOrBottom > clear;
-        if (group.flat ? !stand : !lie) return false;
-        group.flat = lie;
-        m_heights.clear();
-        layItems(group.columns);
-        measureOpen();
-        showFolded();
-        layout()->activate();
-        adjustSize();
-        return true;
-    }
-
     /// After the events under way: folding its lines makes its buttons again
     void fitSoon()
     {
-        if (m_fitting || group.flat || group.folded || m_pressed || m_held || isHidden()) return;
+        if (m_fitting || group.folded || m_pressed || m_held || isHidden()) return;
         m_fitting = true;
         QTimer::singleShot(0, this, [this]() {
             const int before = m_columns;
@@ -882,11 +768,31 @@ private:
         });
     }
 
-    /// The "+" below a box, or after one that lies, over the canvas beside it: while the box or the "+" is hovered, and always
-    /// for touch, which has no hover
+    /// Where the next item goes: after the last in its line, in a new line under a full one, or beside it for want of room there
+    QRect nextPlace() const
+    {
+        const QRect items = m_buttons->geometry().translated(m_glide->target());
+        const int count = group.items.size();
+        const bool row = m_columns > 1 && count <= m_columns;
+        QPoint at(0, items.height() + KisModernStyle::space1);
+        if (row) at = QPoint(items.width() + KisModernStyle::space1, 0);
+        else if (!m_buttons->hasWide() && count % m_columns != 0) at = QPoint(count % m_columns * step(), count / m_columns * step());
+        QRect place(items.topLeft() + at, QSize(group.side, group.side));
+        const QRect area = parentWidget()->rect();
+        // under or beside a panel it would be behind it
+        if (KisStudioLayout::clearOfOthers(this, place, area) != place) {
+            const QRect beside(QPoint(inLeftHalf() ? items.right() + 1 + KisModernStyle::space1 : items.left() - step(), items.top()), place.size());
+            if (!row) return beside;
+        }
+        if (row && place.right() > area.right()) place.moveRight(items.left() - 1 - KisModernStyle::space1);
+        else if (place.bottom() > area.bottom()) place.moveTopLeft(QPoint(inLeftHalf() ? items.right() + 1 + KisModernStyle::space1 : items.left() - step(), items.top()));
+        return place;
+    }
+
+    /// The "+" while the group or it is hovered, and always for touch, which has no hover
     void updatePlus()
     {
-        const bool wanted = group.box && isVisible() && !group.folded && !m_moving;
+        const bool wanted = isVisible() && !group.folded && !m_moving;
         if (!m_plus) {
             if (!wanted) return;
             m_plus = new PlusButton(parentWidget());
@@ -896,18 +802,20 @@ private:
                 auto *window = qobject_cast<KisMainWindow *>(this->window());
                 KisStudioFind *find = window ? window->studioFind() : nullptr;
                 if (!find) return;
-                find->pick(i18nc("@info:placeholder", "Add to the tools"), [this](const QString &key) {
+                find->pick(i18nc("@info:placeholder", "Add"), [this](const QString &key) {
                     auto *rail = this->window()->findChild<KisStudioToolRail *>();
                     const QString item = rail ? rail->itemOf(key) : key;
-                    if (!group.items.contains(item)) m_buttons->setItems(group.items + QStringList{item});
+                    if (group.items.contains(item)) return;
+                    // a row stays one
+                    if (m_columns > 1 && group.items.size() == group.columns) group.columns = qMin(group.columns + 1, mostColumns);
+                    m_columns = group.columns;
+                    m_buttons->setColumns(group.columns);
+                    m_buttons->setItems(group.items + QStringList{item});
                 });
             });
         }
         if (wanted && (m_hovered || m_plus->underMouse() || KisTouchMode::isActive())) {
-            const QRect at = geometry();
-            m_plus->move(group.flat ? QPoint(at.right() + 6, at.center().y() - m_plus->height() / 2)
-                                    : QPoint(at.center().x() - m_plus->width() / 2, at.bottom() + 6));
-            if (m_plus->isVisible()) return;
+            m_plus->setGeometry(nextPlace());
             m_plus->raise();
             KisStudioMotion::showFaded(m_plus);
         } else if (!isVisible()) {
@@ -928,7 +836,7 @@ private:
     {
         if (group.folded || !rect().contains(pos)) return false;
         const int reach = KisModernStyle::space3;
-        const QRect items = group.box ? rect() : m_buttons->geometry();
+        const QRect items = m_buttons->geometry();
         const QPoint corner(inLeftHalf() ? items.right() : items.left(), growsDown() ? items.bottom() : items.top());
         return qAbs(pos.x() - corner.x()) < reach && qAbs(pos.y() - corner.y()) < reach;
     }
@@ -947,46 +855,14 @@ private:
     bool onFreeEdge(const QPoint &pos) const
     {
         if (group.folded || !rect().contains(pos)) return false;
-        if (group.box) {
-            constexpr int reach = 7;
-            if (group.flat) return growsDown() ? pos.y() >= height() - reach : pos.y() < reach;
-            return inLeftHalf() ? pos.x() >= width() - reach : pos.x() < reach;
-        }
         if (pos.y() < m_buttons->y()) return false;
         return inLeftHalf() ? pos.x() >= width() - margin : pos.x() < margin;
     }
 
     void showFolded()
     {
-        setProperty(boxProperty, group.box);
-        // the effect panel looks for what it keeps off by name
-        setObjectName(group.box ? QStringLiteral("studioToolRail") : QStringLiteral("studioGroup"));
+        setObjectName(QStringLiteral("studioGroup"));
         m_buttons->setVisible(!group.folded);
-        auto *box = static_cast<QVBoxLayout *>(layout());
-        box->setDirection(group.flat ? QBoxLayout::LeftToRight : QBoxLayout::TopToBottom);
-        // the grip runs across the group
-        m_grip->setMinimumSize(0, 0);
-        m_grip->setMaximumSize(QWIDGETSIZE_MAX, QWIDGETSIZE_MAX);
-        if (group.flat) m_grip->setFixedWidth(14);
-        else m_grip->setFixedHeight(14);
-        if (group.box) {
-            const int start = KisModernStyle::space1;
-            const int side = group.folded ? start : KisModernStyle::space2;
-            const int end = group.folded ? start : KisModernStyle::space3;
-            box->setSpacing(end);
-            if (group.flat) box->setContentsMargins(start, side, end, side);
-            else box->setContentsMargins(side, start, side, end);
-            // folded, as long as it was open, so the next click finds it under the pointer
-            const QSize open = m_openSize.expandedTo(QSize(group.side, group.side) + QSize(4, 4) * KisModernStyle::space1);
-            if (group.folded && group.flat) m_grip->setFixedHeight(open.height() - 2 * start);
-            else if (group.folded) m_grip->setFixedWidth(open.width() - 2 * start);
-            m_grip->setToolTip(group.folded ? i18nc("@info:tooltip", "Click: show tools\nDrag: move") : i18nc("@info:tooltip", "Drag: move\nClick: hide"));
-            m_grip->show();
-            unsetCursor();
-            return;
-        }
-        m_grip->setToolTip(QString());
-        box->setSpacing(KisModernStyle::hairline);
         const QRect tile = body();
         layout()->setContentsMargins(margin, 0, margin, margin + KisModernStyle::hairline + (group.folded ? tile.height() : 0));
         m_grip->setMinimumWidth(group.folded ? tile.width() : 0);
@@ -1027,10 +903,9 @@ private:
         }
     }
 
-    /// The strip at \p global takes this group in when it is let go there; its place is marked. A box stays one
+    /// The strip at \p global takes this group in when it is let go there; its place is marked
     void aimAt(const QPoint &global)
     {
-        if (group.box) return;
         auto under = [&global](const QWidget *strip) { return strip->isVisible() && strip->rect().contains(strip->mapFromGlobal(global)); };
         KisStudioBarButtons *bar = nullptr;
         for (KisStudioBarButtons *strip : window()->findChildren<KisStudioBarButtons *>()) {
@@ -1064,12 +939,12 @@ private:
      */
     std::optional<Joint> jointAt(const QRect &me) const
     {
-        if (group.box || group.folded) return std::nullopt;
+        if (group.folded) return std::nullopt;
         const int reach = snapReach(this);
         std::optional<Joint> best;
         int nearest = std::numeric_limits<int>::max();
         for (Overlay *to : m_groups->overlays()) {
-            if (to == this || to->isHidden() || to->group.box || to->group.folded || to->group.with != group.with) continue;
+            if (to == this || to->isHidden() || to->group.folded) continue;
             const QRect them(to->m_glide->target(), to->size());
             const QRect mine = itemsAt(me.topLeft());
             const QRect theirs = to->itemsAt(them.topLeft());
@@ -1164,8 +1039,8 @@ private:
 
     void showGrip()
     {
-        // folded, its tile is what moves it; on a box it always shows
-        if (group.folded || group.box) {
+        // folded, its tile is what moves it
+        if (group.folded) {
             update();
             return;
         }
@@ -1181,7 +1056,7 @@ private:
         m_cornerLit = corner;
         if (corner) setCursor(inLeftHalf() == growsDown() ? Qt::SizeFDiagCursor : Qt::SizeBDiagCursor);
         else if (lit) setCursor(Qt::SizeHorCursor);
-        else setCursor(group.folded && !group.box ? Qt::PointingHandCursor : Qt::ArrowCursor);
+        else setCursor(group.folded ? Qt::PointingHandCursor : Qt::ArrowCursor);
         update();
     }
 
@@ -1206,10 +1081,9 @@ private:
             // whatever it was let go on or beside makes way now
             QApplication::postEvent(parentWidget(), new QEvent(QEvent::LayoutRequest));
         }
-        setCursor(group.folded && !group.box ? Qt::PointingHandCursor : Qt::ArrowCursor);
-        if (!underMouse() && !group.box) m_grip->hide();
+        setCursor(group.folded ? Qt::PointingHandCursor : Qt::ArrowCursor);
+        if (!underMouse()) m_grip->hide();
         updatePlus();
-        if (group.box) m_groups->updateReach(true);
         fitSoon();
         update();
         if (m_overBar) {
@@ -1267,10 +1141,9 @@ private:
         const QWidget *area = parentWidget();
         const int bars = area->property(topInsetProperty).toInt();
         const int below = area->property(bottomInsetProperty).toInt();
-        if (!group.box) return {qMax(10, bars + 6), area->height() - qMax(below, area->property("studioTimelineReach").toInt()) - 6};
-        // and below the window's handle, which stays when the top bar goes elsewhere
-        const int handle = area->property(handleBottomProperty).toInt();
-        return {qMax(bars > 0 ? bars + 6 : boxMargin, handle > 0 ? handle + 6 : 0), area->height() - (below > 0 ? below + 6 : boxMargin)};
+        // its grip shows in the gap under the bars, so the items themselves stand close to them
+        // (what is around the bars' tiles is empty)
+        return {qMax(KisModernStyle::hairline, bars - tileMargin - KisModernStyle::hairline), area->height() - qMax(below, area->property("studioTimelineReach").toInt()) - 6};
     }
 
     /// Where its corner can go, as offset and extent
@@ -1279,16 +1152,11 @@ private:
         const QWidget *area = parentWidget();
         const int first = span().first;
         const int last = span().second;
-        if (group.box) {
-            // placed as if open, so its grip stays where it was when folded
-            const QSize open = group.folded ? size().expandedTo(m_openSize) : size();
-            return QRect(boxMargin, first, qMax(0, area->width() - 2 * boxMargin - (group.flat ? open.width() : width())),
-                         qMax(0, last - first - (group.flat ? height() : open.height())));
-        }
-        return QRect(6, first, qMax(0, area->width() - 12 - width()), qMax(0, last - first - height()));
+        // the margin around its items is part of it, so they line up with the bars
+        return QRect(2, first, qMax(0, area->width() - 4 - width()), qMax(0, last - first - height()));
     }
 
-    static constexpr int boxMargin = 10;
+    static constexpr int gripHeight = 10;
 
     KisStudioGroups *m_groups;
     DragGrip *m_grip {nullptr};
@@ -1305,7 +1173,6 @@ private:
     /// The tiles across and down as the pull began, how many side by side those are and how many were set
     int m_startAcross {1};
     int m_startRows {1};
-    int m_startColumns {1};
     int m_setColumns {1};
     int m_startSide {KisStudioToolRail::side};
     QPoint m_grab;
@@ -1349,9 +1216,6 @@ struct KisStudioGroups::Private {
     /// What the panels hold, by their names, and the strips made to show it
     QHash<QString, QStringList> panelItems;
     QHash<QString, QPointer<KisStudioBarButtons>> panelStrips;
-    /// Where the boxes were when last told of (see boxesMoved())
-    QVector<QRect> boxes;
-    bool boxesSettled {true};
 };
 
 KisStudioGroups::KisStudioGroups(KisMainWindow *mainWindow, QObject *parent)
@@ -1371,9 +1235,6 @@ KisStudioGroups::KisStudioGroups(KisMainWindow *mainWindow, QObject *parent)
         if (id == floatingGroupsKey) sync();
         else if (id == panelItemsKey) syncPanels();
     });
-    if (KoToolManager *tools = KisStudioTools::manager(mainWindow)) {
-        connect(tools, &KoToolManager::changedTool, this, &KisStudioGroups::updateVisible);
-    }
     if (QWidget *area = mainWindow->centralWidget()) area->installEventFilter(this);
     syncPanels();
     // once the rail, which knows the tools, is in its place
@@ -1491,10 +1352,9 @@ void KisStudioGroups::carryOver()
     // the tool rail: what it held, where it stood and how
     if (!cfg.readEntry(toolsMadeKey, false)) {
         Group tools = Group::tools();
-        tools.items = KisStudioToolRail::untouchedNow(KisStudioToolRail::itemsBeforeGroups());
+        tools.items = KisStudioToolRail::withLine(KisStudioToolRail::untouchedNow(KisStudioToolRail::itemsBeforeGroups()));
         tools.columns = qBound(1, cfg.readEntry<int>(QStringLiteral("StudioLayoutToolRailColumns"), 1), mostColumns);
         tools.side = qBound(leastSide, cfg.readEntry<int>(QStringLiteral("StudioLayoutToolRailToolSize"), KisStudioToolRail::side), mostSide);
-        tools.flat = cfg.readEntry<bool>(QStringLiteral("StudioLayoutToolRailFlat"), false);
         tools.folded = cfg.readEntry<bool>(QStringLiteral("StudioLayoutToolRailTucked"), false);
         // across was from the side it stood on
         tools.spot = readSpot(QStringLiteral("StudioLayoutToolRailSpot"));
@@ -1566,35 +1426,20 @@ void KisStudioGroups::saveTools(const QStringList &items)
     KisSettingsRegistry::instance()->setValue(floatingGroupsKey, written(groups));
 }
 
-QList<QWidget *> KisStudioGroups::boxes() const
+QList<QWidget *> KisStudioGroups::widgets() const
 {
-    const QString kind = kindOf(KisStudioTools::activeToolId());
-    QList<QWidget *> boxes;
-    for (Overlay *overlay : qAsConst(d->overlays)) {
-        if (overlay->group.box && (overlay->group.with.isEmpty() || overlay->group.with == kind)) boxes << overlay;
-    }
-    return boxes;
+    QList<QWidget *> widgets;
+    for (Overlay *overlay : qAsConst(d->overlays)) widgets << overlay;
+    return widgets;
 }
 
-QVector<QRect> KisStudioGroups::boxRects(const QWidget *canvasArea)
+Qt::Edge KisStudioGroups::edgeOf(const QWidget *group)
 {
-    QVector<QRect> rects;
-    if (!canvasArea) return rects;
-    for (const QObject *child : canvasArea->children()) {
-        const auto *widget = qobject_cast<const QWidget *>(child);
-        if (!widget || !widget->property(boxProperty).toBool() || !widget->property(orderProperty).isValid() || widget->isHidden()) continue;
-        // one gliding somewhere is already there
-        const QRect target = widget->property("studioTarget").toRect();
-        rects << (target.isValid() ? QRect(target.topLeft(), widget->size()) : widget->geometry());
-    }
-    return rects;
-}
-
-Qt::Edge KisStudioGroups::edgeOf(const QWidget *box)
-{
-    const Group &group = static_cast<const Overlay *>(box)->group;
-    if (group.flat) return group.spot.y() < 0.5 ? Qt::TopEdge : Qt::BottomEdge;
-    return group.spot.x() < 0.5 ? Qt::LeftEdge : Qt::RightEdge;
+    const QRect at = group->geometry();
+    const QRect area = group->parentWidget()->rect();
+    const QList<QPair<int, Qt::Edge>> edges = {{at.left(), Qt::LeftEdge}, {area.right() - at.right(), Qt::RightEdge},
+                                               {at.top(), Qt::TopEdge}, {area.bottom() - at.bottom(), Qt::BottomEdge}};
+    return std::min_element(edges.cbegin(), edges.cend(), [](const auto &a, const auto &b) { return a.first < b.first; })->second;
 }
 
 bool KisStudioGroups::holds(const QWidget *widget)
@@ -1610,22 +1455,9 @@ void KisStudioGroups::showMissing()
     for (Overlay *overlay : qAsConst(d->overlays)) overlay->buttons()->showMissing();
 }
 
-void KisStudioGroups::updateReach(bool done)
-{
-    const QVector<QRect> now = boxRects(d->mainWindow->centralWidget());
-    if (now == d->boxes && done == d->boxesSettled) return;
-    d->boxes = now;
-    d->boxesSettled = done;
-    Q_EMIT boxesMoved(done);
-}
-
 void KisStudioGroups::updateVisible()
 {
-    const QString kind = kindOf(KisStudioTools::activeToolId());
-    for (Overlay *overlay : qAsConst(d->overlays)) {
-        const bool shown = d->shown || (isPeeking && isPeeking(overlay));
-        overlay->setVisible(shown && (overlay->group.with.isEmpty() || overlay->group.with == kind));
-    }
+    for (Overlay *overlay : qAsConst(d->overlays)) overlay->setVisible(d->shown || (isPeeking && isPeeking(overlay)));
     placeAll();
 }
 
@@ -1677,7 +1509,6 @@ void KisStudioGroups::sync()
     }
     if (KisStudioBarButtons *tools = toolButtons()) tools->setNumbered(true);
     updateVisible();
-    updateReach(true);
     // the modes pill keeps off them
     QApplication::postEvent(area, new QEvent(QEvent::LayoutRequest));
 }

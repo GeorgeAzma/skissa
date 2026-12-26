@@ -28,8 +28,8 @@ class QWidget;
  * The artist's own groups of items (tools, brushes, colors, switches, values) floating over the canvas. One is made by
  * dropping an item on the canvas, or from an item's card;
  * what is let go on a group or close by joins it. Empty, it is gone. All of them are one arranged
- * setting, a JSON list, so each change is a step of the undo history. The first is the tools: a group in a glass box, which
- * the panels and the other groups keep off, as any group can be. A panel is a group too: items dropped on it stand
+ * setting, a JSON list, so each change is a step of the undo history. The tools are the first that
+ * holds any, a group like the others. A panel is a group too: items dropped on it stand
  * at its foot and go where it goes (another setting, by the panel's name).
  */
 class KisStudioGroups : public QObject
@@ -58,7 +58,7 @@ public:
     void setShown(bool shown);
     bool isShown() const;
 
-    /// The group of tools: the first that holds a tool slot, else the first in a box
+    /// The group of tools: the first that holds a tool slot, else any tool
     KisStudioBarButtons *toolButtons() const;
     QStringList tools() const;
     /// Makes that group when there is none
@@ -67,14 +67,12 @@ public:
     static QStringList savedTools();
     static void saveTools(const QStringList &items);
 
-    /// The groups in a box that go with the tool in hand, shown or not
-    QList<QWidget *> boxes() const;
-    /// Where the boxes shown over \p canvasArea are going to be
-    static QVector<QRect> boxRects(const QWidget *canvasArea);
-    /// The edge of the canvas a box stands at, which brings it back when only the canvas shows
-    static Qt::Edge edgeOf(const QWidget *box);
-    /// Whether \p box is shown for a while over a bare canvas, which another tool doesn't end
-    std::function<bool(QWidget *box)> isPeeking;
+    /// The groups, shown or not
+    QList<QWidget *> widgets() const;
+    /// The edge of the canvas \p group is nearest to, which brings it back when only the canvas shows
+    static Qt::Edge edgeOf(const QWidget *group);
+    /// Whether \p group is shown for a while over a bare canvas
+    std::function<bool(QWidget *group)> isPeeking;
     /// Whether \p widget is in a group
     static bool holds(const QWidget *widget);
     /// Makes the buttons whose commands exist by now
@@ -89,13 +87,9 @@ public:
     static constexpr const char *orderProperty = "studioGroupOrder";
     /// Set while a group is in the hand: nothing makes way for it before it is let go, so it can be dropped on it
     static constexpr const char *heldProperty = "studioGroupHeld";
-    /// Set on a group in a box
-    static constexpr const char *boxProperty = "studioGroupBox";
 
 Q_SIGNALS:
     void panelItemsChanged();
-    /// A box moved, came or went; \p done: let go, so what keeps off it makes way
-    void boxesMoved(bool done);
 
 protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
@@ -106,11 +100,9 @@ private:
     void carryOver();
     Overlay *toolsGroup() const;
     QList<Overlay *> overlays() const;
-    void updateReach(bool done);
     /// Makes the overlays what the setting says
     void sync();
     void save();
-    /// Which of them show with the tool in hand
     void updateVisible();
     void placeAll();
     /// Reads the panels' items again

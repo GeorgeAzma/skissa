@@ -588,7 +588,9 @@ private:
 class TopPill : public QWidget
 {
 public:
-    static constexpr int margin = 6;
+    /// From the canvas's edges; its tiles stand a tileMargin further in
+    static constexpr int margin = KisModernStyle::hairline;
+    static constexpr int tileHeight = 40;
 
     TopPill(QWidget *canvasArea, bool right)
         : QWidget(canvasArea)
@@ -597,12 +599,12 @@ public:
         setObjectName(right ? QStringLiteral("studioWindowPill") : QStringLiteral("studioTopPill"));
         setProperty(captionProperty, true);
         auto *layout = new QHBoxLayout(this);
-        layout->setContentsMargins(right ? 4 : 3, 1, 4, 1);
+        layout->setContentsMargins(right ? tileMargin : 0, tileMargin, 0, tileMargin);
         layout->setSpacing(0);
         layout->setSizeConstraint(QLayout::SetFixedSize);
         if (!right) {
             m_grip = new TopGrip(this);
-            m_grip->setFixedSize(22, 30);
+            m_grip->setFixedSize(gripWidth, tileHeight);
             layout->addWidget(m_grip);
             m_grip->pressed = [this](const QPoint &globalPos) { m_grab = mapFromGlobal(globalPos); };
             m_grip->dragged = [this](const QPoint &globalPos) { dragTo(globalPos); };
@@ -610,6 +612,7 @@ public:
         }
         // hidden when the pill is tucked away to its grip
         m_contents = new QWidget(this);
+        m_contents->setFixedHeight(tileHeight);
         auto *contents = new QHBoxLayout(m_contents);
         contents->setContentsMargins(0, 0, 0, 0);
         contents->setSpacing(0);
@@ -627,7 +630,8 @@ public:
         QLayout *contents = m_contents->layout();
         const int at = m_grip ? index - 1 : index;
         static_cast<QHBoxLayout *>(contents)->insertWidget(qBound(0, at, contents->count()), widget);
-        keepHeight();
+        spaceOut(widget);
+        widget->installEventFilter(this);
     }
 
     QWidget *contents() const { return m_contents; }
@@ -636,18 +640,11 @@ public:
     /// What gives up width when the pill doesn't fit its row (the tool chip, whose name is shortened)
     void setSqueezable(QWidget *widget) { m_squeezable = widget; }
 
-    /// Keeps the grip as tall as the open bar, so tucking it doesn't move the window handle or what is below
-    void keepHeight()
-    {
-        if (m_grip) m_grip->setFixedHeight(qMax(30, m_contents->sizeHint().height()));
-    }
-
     void setTucked(bool tucked)
     {
         if (tucked && m_contents->isVisibleTo(this)) m_openWidth = layout()->sizeHint().width();
         m_tucked = tucked;
         m_contents->setVisible(!tucked);
-        keepHeight();
         if (m_grip) {
             m_grip->setToolTip(tucked ? i18nc("@info:tooltip", "Click: show the bar\nDrag: move")
                                       : i18nc("@info:tooltip", "Drag: move\nClick: hide"));
@@ -720,6 +717,13 @@ protected:
                 || (event->type() == QEvent::DynamicPropertyChange
                     && static_cast<QDynamicPropertyChangeEvent *>(event)->propertyName() == "studioTimelineReach"))) {
             place();
+        } else if (watched != parentWidget()) {
+            // the style sets a tool bar's spacing again when it changes
+            if (event->type() == QEvent::StyleChange && !watched->property(tiledProperty).toBool()) spaceOut(static_cast<QWidget *>(watched));
+            // the tiles follow what lies on them, once it is laid out
+            if (event->type() == QEvent::LayoutRequest || event->type() == QEvent::Resize || event->type() == QEvent::StyleChange) {
+                QTimer::singleShot(0, this, qOverload<>(&QWidget::update));
+            }
         }
         return QWidget::eventFilter(watched, event);
     }
@@ -746,10 +750,52 @@ protected:
     void paintEvent(QPaintEvent *) override
     {
         QPainter painter(this);
-        paintGlass(painter, this, 12, 0.12);
+        painter.setRenderHint(QPainter::Antialiasing, true);
+        if (m_tucked) {
+            paintTile(painter, m_grip->geometry().adjusted(KisModernStyle::hairline, 0, -KisModernStyle::hairline, 0), palette());
+            return;
+        }
+        for (QObject *child : m_contents->children()) {
+            if (auto *bar = qobject_cast<QWidget *>(child)) paintTiles(painter, bar);
+        }
     }
 
 private:
+    static constexpr int gripWidth = 14;
+
+    /// Room for each widget's tile, and a gap after the last: a bar that shows nothing takes none
+    static void spaceOut(QWidget *bar)
+    {
+        QLayout *layout = bar->layout();
+        if (!layout) return;
+        layout->setSpacing(tiledSpacing);
+        layout->setContentsMargins(KisModernStyle::space1, 0, 2 * KisModernStyle::space1, 0);
+    }
+
+    /// A tile under each widget of \p bar, or of one in it that holds several
+    void paintTiles(QPainter &painter, QWidget *bar)
+    {
+        if (!bar->isVisible() || bar->width() <= 0) return;
+        for (QObject *child : bar->children()) {
+            auto *widget = qobject_cast<QWidget *>(child);
+            if (!widget || !widget->isVisible() || widget->width() <= 0 || widget->testAttribute(Qt::WA_TransparentForMouseEvents)
+                || widget->inherits("QToolBarSeparator")) continue;
+            if (widget->property(tiledProperty).toBool()) {
+                // its own widgets come, go and move without the bar around it hearing
+                widget->installEventFilter(this);
+                paintTiles(painter, widget);
+                continue;
+            }
+            // a wrapper with all it wraps hidden
+            QList<QWidget *> parts = widget->findChildren<QWidget *>(QString(), Qt::FindDirectChildrenOnly);
+            // a button's menu is a window of its own
+            parts.erase(std::remove_if(parts.begin(), parts.end(), [](const QWidget *part) { return part->isWindow(); }), parts.end());
+            if (!parts.isEmpty() && std::none_of(parts.cbegin(), parts.cend(), [](const QWidget *part) { return part->isVisible(); })) continue;
+            const int left = widget->mapTo(this, QPoint()).x();
+            paintTile(painter, QRect(left - KisModernStyle::space1, tileMargin, widget->width() + 2 * KisModernStyle::space1, tileHeight), palette());
+        }
+    }
+
     /// Down to the canvas's bottom edge, or the timeline along it
     int roomY() const { return parentWidget()->height() - parentWidget()->property("studioTimelineReach").toInt() - 2 * margin - height(); }
 
@@ -819,44 +865,39 @@ public:
         : QWidget(canvasArea)
     {
         setObjectName(QStringLiteral("studioWindowHandle"));
-        setToolTip(i18nc("@info:tooltip the app's icon in the window's corner: your artworks", "Home\nDrag: move"));
+        setToolTip(i18nc("@info:tooltip the app's icon in the window's corner: your artworks", "Home\nDrag: move\nRight-drag: resize"));
         hide();
     }
 
 protected:
     void mousePressEvent(QMouseEvent *event) override
     {
-        if (event->button() != Qt::LeftButton) return;
-        m_press = event->globalPos();
-        m_pressed = true;
+        if (event->buttons() != event->button() || (event->button() != Qt::LeftButton && event->button() != Qt::RightButton)) return;
+        m_drag.press(event);
     }
 
     void mouseMoveEvent(QMouseEvent *event) override
     {
-        if (!m_pressed || (event->globalPos() - m_press).manhattanLength() <= KisModernStyle::dragDistance(event)) return;
-        m_pressed = false;
-        if (QWindow *window = this->window()->windowHandle()) window->startSystemMove();
+        m_drag.move(event);
     }
 
-    void mouseReleaseEvent(QMouseEvent *) override
+    void mouseReleaseEvent(QMouseEvent *event) override
     {
-        if (!m_pressed) return;
-        m_pressed = false;
-        if (clicked) clicked();
+        if (!m_drag.release() && event->button() == Qt::LeftButton && rect().contains(event->pos()) && clicked) clicked();
     }
 
     void paintEvent(QPaintEvent *) override
     {
         QPainter painter(this);
-        paintGlass(painter, this, 12, 0.12);
+        painter.setRenderHint(QPainter::Antialiasing, true);
+        paintTile(painter, rect().adjusted(tileMargin, tileMargin, -tileMargin, -tileMargin), palette());
         const int side = qMin(20, qMin(width(), height()) - 12);
         painter.setOpacity(0.85);
         KisIconUtils::loadIcon(QStringLiteral("krita-branding")).paint(&painter, QRect(QPoint(), QSize(side, side)).translated(rect().center() - QPoint(side / 2, side / 2)));
     }
 
 private:
-    QPoint m_press;
-    bool m_pressed {false};
+    KisStudioWindowDrag m_drag {this, true};
 };
 
 /// A button on the window pill: the menu, Settings or Find

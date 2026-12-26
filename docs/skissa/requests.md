@@ -4,19 +4,19 @@ Only what is still open, grouped by area; finished items live in git history and
 
 ## Owner's list, Dec 26 (work top to bottom; the owner's words kept)
 
-- [ ] "cursor moves at 60Hz, it should use full refresh rate, everything should."
-- [ ] "dragging with the "S" home button is very slow, also I should be able to snap it to the top edge of the screen to use maximum screen width/height and to the left or right edges to snap and resize them to left or right halves. also maybe by right click dragging on it I should be able to resize window (with cursor wrapping around the screen edges)? I just want some great intuitive way to resize the window. do we need maximize button if we have this system?"
-- [ ] "color selector wastes too much space, and selected color squircle outline is bit small."
-- [ ] "tools thing has a bit too much wasted space on top. maybe toolbar should not be anything special, but just a group of widgets (gaps between), with plus button widget that appears on hover, able to add anything, most useful stuff like tools listed first." The top bar in the same widget style with gaps.
-- [ ] "I don't know what "Only with brushes" thing is but I doubt we need it."
-- [ ] "no tools have subtools except shape, feels off, maybe we should stop having subtools? for shape top bar may have bugs or at least unprincipled things."
-- [ ] "not sure about similar color selection and contiguous selection being separate tools."
-- [ ] "patch tool brush feels underpowered, or unresponsive, maybe it should somehow use current brush and its pen pressure settings?"
-- [ ] "how can I reset the window layout to Skissa default (new releases change a lot so i want to make sure to have best latest release layout)?"
-- [ ] "for some reason "Effects" tool has "Add button" thing which is weird and it does not have color tag/selection thing."
+- [x] "cursor moves at 60Hz, it should use full refresh rate, everything should." Fixed, measured 240 a second.
+- [ ] "dragging with the "S" home button is very slow, also I should be able to snap it to the top edge of the screen to use maximum screen width/height and to the left or right edges to snap and resize them to left or right halves. also maybe by right click dragging on it I should be able to resize window (with cursor wrapping around the screen edges)? I just want some great intuitive way to resize the window. do we need maximize button if we have this system?" Built (`KisStudioWindowDrag`); snapping, halves and right-drag resizing tried with the real pointer, maximize button gone. Left: moving was 55 a second and sizing about 9 while floating (Present waits); frames are now held during a drag, not measured since (needs the real pointer: `win.ps1`, owner idle).
+- [x] "color selector wastes too much space, and selected color squircle outline is bit small." Built; the ring round a selected swatch not looked at.
+- [ ] "tools thing has a bit too much wasted space on top. maybe toolbar should not be anything special, but just a group of widgets (gaps between), with plus button widget that appears on hover, able to add anything, most useful stuff like tools listed first." The top bar in the same widget style with gaps. Built. Left: the "+" never showed in simulated hovers (`Overlay::updatePlus` is not getting as far as showing it).
+- [x] "I don't know what "Only with brushes" thing is but I doubt we need it."
+- [x] "no tools have subtools except shape, feels off, maybe we should stop having subtools? for shape top bar may have bugs or at least unprincipled things." Line has its own button; the shape bar shows the size only with an outline and the pattern only when filled with one (built, not looked at).
+- [x] "not sure about similar color selection and contiguous selection being separate tools." Both are the lasso.
+- [ ] "patch tool brush feels underpowered, or unresponsive, maybe it should somehow use current brush and its pen pressure settings?" Built, not tried yet: needs a stroke with pressure (`penrate.ps1`).
+- [x] "how can I reset the window layout to Skissa default (new releases change a lot so i want to make sure to have best latest release layout)?" "Reset layout" in Find and Settings ⋯, one undo.
+- [x] "for some reason "Effects" tool has "Add button" thing which is weird and it does not have color tag/selection thing." Built, not looked at.
 - [ ] "if you have great ideas of fluid animation to add to places that definitely need it, feel free (as long as it does not reduce responsiveness)."
-- [ ] Smaller downloads and updates ("continue finishing all the work"): the numbers are under Brushes' chain item below.
-- [ ] Brush lab: Frill redraws less per frame.
+- [x] Smaller downloads and updates ("continue finishing all the work"). Copies inside Rakurri's presets left out (177 to 59 MB), Krita 3's bundle, debug files and vpl too: about 270 MB. Updates fetch only changed files (tried whole, swap included; the fall back to the full zip not tried). In effect one release after the next.
+- [x] Brush lab: Frill redraws less per frame. About a quarter faster, same pixels.
 
 ## Systems from first principles (owner approved Dec 24: "do literally all of it, then release it"; work top to bottom)
 
@@ -94,7 +94,6 @@ Owner's words, in short: unify every tool that can be unified without losing fun
 - **A real blur brush** (Dec 26; the owner likes the lab's and asked whether Skissa should have it, and on Dec 26 asked for the leftover tasks to be done: next): blurs the picture as it was before the stroke, pressure sets how much, with its own blur size. Skissa's Blur preset is a smudge (`colorsmudge`) that drags color.
 - **Smooth shade and Form** (lean the pen for a firm edge) (Dec 26; in the brush lab, `brush-engine.md`): wait for the owner to try them.
 - **Chain brushes in Skissa** (Dec 26; the lab has the engine and the maker, `brush-engine.md`): wait for the owner to try the maker. Long repeats are slow in the lab (Frill about 58 ms a frame: its last three repeats are redrawn each time); redraw less there first. A paint op of its own, so upstream Krita can't load its presets (pictures painted with it open fine). Default ones to consider: Frill, Chain, Lace, Braid.
-- **Smaller downloads** (asked Dec 26, measured on 0.4.27, 421 MB; waits for the owner's go): Rakurri's bundle is 177 MB of it, Krita 3's old bundle 16, `.debug` files and `share/vpl` examples 17; the rest (189 zipped) is 124 with LZMA. So about 145 to 160 MB in full. Updates: only 9 MB of files changed from 0.4.26, so an update of changed files only is some 45 times smaller (`KisSkissaUpdater`, `skissa-files.txt`).
 - Later (owner): chain and frill brushes, a paint op bending the tip image along the smoothed path, width by pressure, no gaps at curves; only if it works as CSP's does, with a minimal UI.
 - Owner's answers (Dec 13): masks and textures more intuitive (Krita-compatible) after the one tool system; one brush editor, settings as on-canvas widgets; smooth pressure and jumpy pen rotation are decision 3. Dropped: G-Pen comparison, opacity stacking (fine as is), textured MyPaint tips (if ever, rework the brush system on principle instead), replaying strokes with other brushes.
 - Skipped for now: editable vector strokes (a stroke layer kept as data: vector eraser, width by brushing, re-brushing).

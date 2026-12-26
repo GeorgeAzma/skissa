@@ -88,6 +88,7 @@ set(skissa_ui_SRCS
     KisStudioTools.cpp
     KisStudioToolRail.cpp
     KisStudioToolStrip.cpp
+    KisStudioWindowDrag.cpp
     KisStudioWindowFrame.cpp
     KisCanvasSizeCatch.cpp
     KisPenLatency.cpp

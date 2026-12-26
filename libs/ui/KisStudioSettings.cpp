@@ -3322,6 +3322,7 @@ struct KisStudioSettings::Private
         QMenu menu(q);
         QAction *backUpAction = menu.addAction(i18nc("@action:inmenu", "Back up…"));
         QAction *restoreAction = menu.addAction(i18nc("@action:inmenu", "Restore…"));
+        QAction *resetLayout = menu.addAction(i18nc("@action:inmenu", "Reset layout"));
         const QString folder = KisSettingsTransfer::backupFolder();
         QAction *daily = menu.addAction(folder.isEmpty() ? i18nc("@action:inmenu", "Back up each day to…")
                                                          : i18nc("@action:inmenu, %1 a folder", "Back up each day to %1", QDir(folder).dirName()));
@@ -3338,7 +3339,8 @@ struct KisStudioSettings::Private
         if (brushes) resources = menu.addAction(i18nc("@action:inmenu", "Take Krita's brushes"));
         QAction *chosen = menu.exec(anchor->mapToGlobal(QPoint(0, anchor->height())));
         if (!chosen) return;
-        if (chosen == backUpAction) backUpFile();
+        if (chosen == resetLayout) KisStudioLayout::resetArrangement();
+        else if (chosen == backUpAction) backUpFile();
         else if (chosen == restoreAction) restoreFile();
         else if (chosen == daily) dailyBackups();
         else if (chosen == from) fromKrita();

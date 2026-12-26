@@ -24,12 +24,6 @@ KisStudioStripLayout::~KisStudioStripLayout()
     qDeleteAll(m_items);
 }
 
-void KisStudioStripLayout::setFlat(bool flat)
-{
-    m_flat = flat;
-    invalidate();
-}
-
 void KisStudioStripLayout::setThickness(int thickness)
 {
     m_thickness = thickness;
@@ -79,8 +73,7 @@ KisStudioStripLayout::Places KisStudioStripLayout::places(int thickness, int ope
         for (QRect *r : qAsConst(lineItems)) r->translate(0, (longest - r->height()) / 2);
         lineItems.clear();
     };
-    auto place = [&](QRect *at, const QSize &own) {
-        const QSize size = m_flat ? own.transposed() : own;
+    auto place = [&](QRect *at, const QSize &size) {
         if (across > 0 && across + size.width() > thickness) {
             finish();
             line += longest + spacing();
@@ -104,21 +97,14 @@ KisStudioStripLayout::Places KisStudioStripLayout::places(int thickness, int ope
     return all;
 }
 
-QRect KisStudioStripLayout::turned(const QRect &r) const
-{
-    return m_flat ? QRect(r.y(), r.x(), r.height(), r.width()) : r;
-}
-
 QSize KisStudioStripLayout::sizeHint() const
 {
-    const int length = places(thicknessNow(), m_open).length;
-    return m_flat ? QSize(length, thicknessNow()) : QSize(thicknessNow(), length);
+    return QSize(thicknessNow(), places(thicknessNow(), m_open).length);
 }
 
 QSize KisStudioStripLayout::closedSize() const
 {
-    const int length = places(m_thickness, -1).length;
-    return m_flat ? QSize(length, m_thickness) : QSize(m_thickness, length);
+    return QSize(m_thickness, places(m_thickness, -1).length);
 }
 
 QSize KisStudioStripLayout::minimumSize() const
@@ -146,7 +132,7 @@ void KisStudioStripLayout::close()
 
 QRect KisStudioStripLayout::room() const
 {
-    return m_open < 0 ? QRect() : turned(places(m_openThickness, m_open).room).translated(geometry().topLeft());
+    return m_open < 0 ? QRect() : places(m_openThickness, m_open).room.translated(geometry().topLeft());
 }
 
 void KisStudioStripLayout::setLifted(int index)
@@ -162,7 +148,7 @@ void KisStudioStripLayout::setGeometry(const QRect &rect)
     const QVector<QRect> all = places(thicknessNow(), m_open).items;
     QVector<QPoint> to;
     for (int i = 0; i < all.size(); i++) {
-        const QRect at = turned(all[i]).translated(rect.topLeft());
+        const QRect at = all[i].translated(rect.topLeft());
         // where it is now, for one in the hand
         to << (all[i].isValid() ? at.topLeft() : m_items[i]->geometry().topLeft());
     }
@@ -174,7 +160,7 @@ void KisStudioStripLayout::setGeometry(const QRect &rect)
     m_to = to;
     for (int i = 0; i < all.size(); i++) {
         if (glides) m_from << m_items[i]->geometry().topLeft();
-        else if (all[i].isValid()) m_items[i]->setGeometry(QRect(to[i], turned(all[i]).size()));
+        else if (all[i].isValid()) m_items[i]->setGeometry(QRect(to[i], all[i].size()));
     }
     if (glides) m_glide.start();
 }
@@ -193,25 +179,21 @@ void KisStudioStripLayout::step(qreal progress)
 
 bool KisStudioStripLayout::fillsLine(int index) const
 {
-    const QSize size = m_items[index]->geometry().size();
-    return (m_flat ? size.height() : size.width()) >= m_thickness;
+    return m_items[index]->geometry().width() >= m_thickness;
 }
 
 int KisStudioStripLayout::indexAt(const QPoint &pos) const
 {
     const QVector<QRect> all = places(m_thickness, -1).items;
     const QPoint from = pos - geometry().topLeft();
-    // as if the strip stood
-    const int along = m_flat ? from.x() : from.y();
-    const int across = m_flat ? from.y() : from.x();
     for (int i = 0; i < all.size(); i++) {
         const QRect r = all[i];
         if (!r.isValid()) continue;
         const int middle = r.center().y();
         const int half = (r.height() + spacing()) / 2;
         // before one with a line to itself, or before one further along its line or on a line below
-        const bool before = r.width() >= m_thickness ? along < middle
-                                                     : along < middle - half || (along <= middle + half && across < r.center().x());
+        const bool before = r.width() >= m_thickness ? from.y() < middle
+                                                     : from.y() < middle - half || (from.y() <= middle + half && from.x() < r.center().x());
         if (before) return i;
     }
     return m_items.size();
@@ -223,11 +205,9 @@ QRect KisStudioStripLayout::markBefore(int index, int thickness) const
     const QRect r = m_items.isEmpty() ? QRect() : m_items[atEnd ? m_items.size() - 1 : index]->geometry();
     // between two in a line of a grid: a bar beside the one it goes before, or after the last
     if (!m_items.isEmpty() && !fillsLine(atEnd ? m_items.size() - 1 : index)) {
-        if (m_flat) return QRect(r.left() + 2, atEnd ? r.bottom() + 2 : qMax(0, r.top() - 3), r.width() - 4, thickness);
         return QRect(atEnd ? r.right() + 2 : qMax(0, r.left() - 3), r.top() + 2, thickness, r.height() - 4);
     }
-    const int along = m_items.isEmpty() ? 6 : atEnd ? (m_flat ? r.right() : r.bottom()) + 2 : (m_flat ? r.left() : r.top()) - 3;
+    const int along = m_items.isEmpty() ? 6 : atEnd ? r.bottom() + 2 : r.top() - 3;
     const QSize strip = parentWidget() ? parentWidget()->size() : geometry().size();
-    if (m_flat) return QRect(along - thickness / 2, 8, thickness, strip.height() - 16);
     return QRect(8, along - thickness / 2, strip.width() - 16, thickness);
 }
