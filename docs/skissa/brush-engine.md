@@ -1,6 +1,6 @@
 # Brush engine design
 
-**Try it: [`brush-lab.html`](brush-lab.html)**, one page with the whole engine, 82 brushes and every parameter. Open it in a browser; a pen gives pressure and tilt. Nothing is in Skissa yet. Where this text and the page differ, section 0 says what building it changed.
+**Try it: [`brush-lab.html`](brush-lab.html)**, one page with the whole engine, 50 brushes and every parameter. Open it in a browser; a pen gives pressure and tilt. Nothing is in Skissa yet. Where this text and the page differ, section 0 says what building it changed.
 
 ## 0. What building it changed
 
@@ -71,7 +71,13 @@ Its settings: Size, Softness (how round the tip is), Grade, Lies down, Strength 
 - *The hand:* spacing and pressure never are even. **Melts together** lets the new stroke and what is around it settle toward their shared average, the way wet paint levels (`relax`). It is a guided filter: how much the picture varies nearby decides, so faint unevenness levels, while lines and edges stay as they are, without halos. Only near the stroke. Rows 45% apart: 5.4% uneven, against 9.4% for the airbrush. Smoothing only what was there before the stroke made it worse (17.9%): the stroke and its neighbors have to settle together.
 - *The screen:* 256 steps are too few for a slow fade, so rounding uses a fine fixed pattern.
 
-**Shading is three moves,** one brush each. *Smooth shade* builds tone that has no strokes in it. *Form* is a soft oval that turns with the stroke, rounder and mostly blending when light, thinner and laying paint when pressed, so tone is put down and turned into the form with one brush. *Turn* is firmer on the side of the line (its edge gives over about a tenth of the brush and wanders a little, since a perfect line is jarring when shading goes wrong) and fades to the other: a plane's edge, a cast shadow, a fold; light, it only pulls out what is there. Form and Turn mix with the canvas as they go. Flip puts Turn's firm side on the other side of the line.
+**A soft spray is a sum.** One color sprayed softly only adds up, so each dab adds to one number per pixel (`mist`), and coverage, `1 - exp(-sum)`, is worked out once at the end. That made spraying about 15 times faster (17.6 to about 1.5 ms a frame at 120 px); leveling is now the larger cost.
+
+**Wide things bend by their width.** The pen's points go through a centripetal Catmull-Rom spline, which has no visible corners in direction but does in curvature, like a rounded rectangle's. The bell-shaped average after it (Steady) evens the curvature out. A bent picture also needs a radius over half its width, or its inner edge folds: so Bent lines may leave the pen by about a quarter of their width at corners, links by half of that. Straight and gently curved parts stay on the pen.
+
+**One brush per job** (owner, Dec 26). What differs only by a slider isn't a brush: hard and soft pencils are Grade, the side of a pencil is the pen's lean, impasto is Oil's thickness, a highlighter is Marker with Multiply, the airbrush is Smooth shade without Melts together. The pictures of the brushes taken out are still in the tip gallery.
+
+**Shading is three moves,** one brush each. *Smooth shade* builds tone that has no strokes in it. *Form* is a soft oval that turns with the stroke, rounder and mostly blending when light, thinner and laying paint when pressed, so tone is put down and turned into the form with one brush. *Edge shade* is firmer on the side of the line (its edge gives over about a tenth of the brush and wanders a little, since a perfect line is jarring when shading goes wrong) and fades to the other: a plane's edge, a cast shadow, a fold; light, it only pulls out what is there. Form and Edge shade mix with the canvas as they go. Flip puts its firm side on the other side of the line.
 
 **The whole, as four questions that don't overlap:** what touches (Tip: a shape, picture, hairs), where it goes (Line: on it, linked, bent, inside), what it does there (Paint, Dry, Light, Blur, Push, Clone; Own paint at 0 is Smudge), and what each value follows.
 
@@ -101,7 +107,7 @@ Its settings: Size, Softness (how round the tip is), Grade, Lies down, Strength 
 
 **Not in the lab:** corner pictures, closed necklaces, kerning, wetness that moves after the stroke.
 
-**Checked there:** painting as you draw gives exactly the same pixels as painting the whole stroke at once, for every brush. At ordinary sizes most brushes take under 20 ms a frame: Oil 17, Pencil 6, Form 10, Turn 10, Push 18; Smooth shade 23. Each paper takes up to half a second to make, once. Checked with simulated pen events, not a real pen.
+**Checked there:** painting as you draw gives exactly the same pixels as painting the whole stroke at once, for every brush. At ordinary sizes most brushes take under 20 ms a frame: Oil 17, Pencil 6, Sketch and shade 4, Smooth shade 13, Edge shade 18, Form 19; Push 32. Each paper takes up to half a second to make, once. Checked with simulated pen events, not a real pen.
 
 ## 1. The idea
 

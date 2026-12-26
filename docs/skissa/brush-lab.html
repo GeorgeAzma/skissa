@@ -178,13 +178,15 @@ function kernel(k) {
     return K;
 }
 class Line {
-    constructor(steady, pull, scr) {
+    constructor(steady, pull, scr, wide = 0) {
         this.scr = scr;                         // canvas pixels per screen pixel
         this.h = clamp(scr, .75, 2);            // distance between samples
         // How far the line may stray from the pen. The first part is the pen's own error: tablets report whole
         // pixels, and a line through whole pixels is a staircase
-        this.stray = (.7 + steady) * scr;
-        this.k = Math.round(clamp(26 + steady * 14, 26, 130) * scr / this.h);
+        // Something wide can't bend as tightly as a pen turns: it rounds corners by its own width, with no point where
+        // straight visibly becomes round
+        this.stray = (.7 + steady) * scr + .24 * wide;
+        this.k = Math.round(Math.min(170, Math.max(clamp(26 + steady * 14, 26, 130) * scr, wide * 1.8) / this.h));
         this.wins = []; for (let k = this.k; k >= 2; k = Math.floor(k * .78)) this.wins.push(k);
         this.pull = pull * scr; this.tip = null;
         this.raw = []; this.U = {}; this.S = {}; this.L = [];
@@ -405,6 +407,8 @@ function grainAt(g, x, y) {
 const RND = {}; let rndN = 0;
 // Five equal shares of a rough surface's heights
 const HEIGHTS = [-1.4, -.53, 0, .53, 1.4];
+// The soft falloff read by the square of the distance, so no root is needed
+const FALLS = new Map(), fallBy = soft => { const key = Math.round(soft * 100); let T = FALLS.get(key); if (!T) { T = Float32Array.from({ length: 1024 }, (_, i) => fall(1 - (1 - Math.sqrt((i + .5) / 1024)) / Math.max(.01, soft))); FALLS.set(key, T); } return T; };
 const STILL = new Set(['copyRandom', 'strokeRandom']);
 class Run {
     constructor(stroke, part, first) {
@@ -451,6 +455,9 @@ class Run {
         this.solid = !part.build;
         this.melt = this.kind == 'color' && !this.reads ? this.fix.melt : 0;
         if (this.kind == 'blur') this.blur = new BlurCache(this.paper, clamp(this.fix.blurr * this.size0, 2, 80));
+        // One color sprayed softly only adds up: how much landed is a sum, and becomes coverage at the end. So a dab costs
+        // an addition per pixel, however many lie over each other
+        this.mist = this.kind == 'color' && !this.solid && this.round && !this.reads && !this.grain && !this.thick && !this.hairs && !this.colorMoves && !this.paper.high && part.draw == 'at' && part.soft >= .5 && !(part.drives.soft || []).length && !part.crisp;
         this.sinks = new Map(); this.web = []; this.smooth = part.gap <= 0; this.probe = null;
     }
     free() { for (const b of [this.S, this.T, this.nS, this.nT]) if (b) this.paper.give(b); for (const b of [this.hS, this.hT, this.zS, this.zT, this.lS, this.lT]) if (b) this.paper.pool1.push(b); }
@@ -602,6 +609,17 @@ class Run {
         if (hx < .05 || hy < .05 || q.str <= 0) return;
         let str = q.str, body = 1;
         if (!q.pic) { const thin = Math.min(hx, hy); if (thin < .2) { str *= thin / .2; hx = Math.max(hx, .2); hy = Math.max(hy, .2); } }
+        if (this.mist) {
+            const c = Math.cos(q.ang), s = Math.sin(q.ang), ex = Math.hypot(c * hx, s * hy), ey = Math.hypot(s * hx, c * hy), B = this.open(q.x - ex, q.y - ey, q.x + ex, q.y + ey); if (!B) return;
+            this.sprayed = q.col; const w = this.paper.w, E = D === this.T ? this.lT : this.lS, F = fallBy(q.soft), k = -Math.log(1 - Math.min(.98, str)) * (ds == null ? 1 : ds / Math.max(1, q.size) / (1 - q.soft * .54));
+            const xx = (c * c) / (hx * hx) + (s * s) / (hy * hy), yy = (s * s) / (hx * hx) + (c * c) / (hy * hy), xy = 2 * c * s * (1 / (hx * hx) - 1 / (hy * hy));
+            for (let py = B[1]; py < B[3]; py++) {
+                const Y = py + .5 - q.y, hb = xy * Y / 2, disc = hb * hb - xx * (yy * Y * Y - 1); if (disc <= 0) continue; const root = Math.sqrt(disc);
+                const x0 = Math.max(B[0], Math.ceil(q.x - .5 + (-hb - root) / xx)), x1 = Math.min(B[2] - 1, Math.floor(q.x - .5 + (-hb + root) / xx)); let X = x0 + .5 - q.x;
+                for (let i = py * w + x0, e = py * w + x1; i <= e; i++, X++) { const t = ((xx * X + xy * Y) * X + yy * Y * Y) * 1024; E[i] += k * F[t > 1023 ? 1023 : t | 0]; }
+            }
+            return;
+        }
         const c = Math.cos(q.ang), s = Math.sin(q.ang), ex = Math.abs(c) * hx + Math.abs(s) * hy + 1, ey = Math.abs(s) * hx + Math.abs(c) * hy + 1;
         const B = this.open(q.x - ex, q.y - ey, q.x + ex, q.y + ey); if (!B) return;
         const w = this.paper.w, pic = q.pic, sq = this.p.tip == 'square', soft = q.soft, grain = this.grain, build = !this.solid;
@@ -894,6 +912,7 @@ class Run {
             for (; g > 2; g *= .6) { const u = q.u, v = L.find(q.d + g, u), m = L.find(q.d + g / 2, u); if (Math.hypot(L.get('x', m) - (L.get('x', u) + L.get('x', v)) / 2, L.get('y', m) - (L.get('y', u) + L.get('y', v)) / 2) < .15) break; }
             return g;
         }
+        if (this.mist) return Math.max(1, r * q.round * .25);
         const thin = r * (q.pic ? Math.min(1, q.pic.h / q.pic.w) : q.round);
         if (q.pic || this.p.tip == 'square') return Math.max(.75, thin * .12);
         // Largest step whose edge stays within a fraction of a pixel of perfect
@@ -997,7 +1016,7 @@ class Run {
             return was.join(this.tail);
         }
         this.march(this.S, this.nS, this.st, false);
-        const R = was.join(this.fresh); copyRect(this.S, this.T, w, R); if (this.thick) copyOne(this.hS, this.hT, w, R); if (this.deep) copyOne(this.zS, this.zT, w, R); if (this.lims) copyOne(this.lS, this.lT, w, R); if (this.reads) copyRect(this.nS, this.nT, w, R);
+        const R = was.join(this.fresh); if (!this.mist) copyRect(this.S, this.T, w, R); if (this.thick) copyOne(this.hS, this.hT, w, R); if (this.deep) copyOne(this.zS, this.zT, w, R); if (this.lims) copyOne(this.lS, this.lT, w, R); if (this.reads) copyRect(this.nS, this.nT, w, R);
         this.tail.clear(); this.box = this.tail;
         const st = { ...this.st, pend: [...this.st.pend], pick: this.st.pick && this.st.pick.slice() };
         this.march(this.T, this.nT, st, true); this.caps(this.T);
@@ -1009,7 +1028,7 @@ class Run {
         const w = b.x1 - b.x0, h = b.y1 - b.y0, W = this.paper.w, A = new Float32Array(w * h), f = this.fix;
         const has = !this.touched.empty; if (!has) return A;
         for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-            const X = x + b.x0, Y = y + b.y0; if (!this.tiles[(Y >> 6) * this.tw + (X >> 6)]) continue; A[y * w + x] = this.T[(Y * W + X) * 4 + 3];
+            const X = x + b.x0, Y = y + b.y0; if (!this.tiles[(Y >> 6) * this.tw + (X >> 6)]) continue; A[y * w + x] = this.mist ? 1 - Math.exp(-this.lT[Y * W + X]) : this.T[(Y * W + X) * 4 + 3];
         }
         if (this.p.crisp) for (let i = 0; i < A.length; i++) A[i] = A[i] > .5 ? 1 : 0;
         return A;
@@ -1034,7 +1053,7 @@ class Stroke {
         Object.assign(this, { paper, seed: o.seed, clear: !o.color, color: paintOf(o.color || [1, 1, 1]), color2: paintOf(o.color2 || [1, 1, 1]), scr: o.scr || 1, cloneFrom: o.cloneFrom, trace: o.trace ? [] : null });
         this.controls = (brush.controls || []).map((c, i) => ({ v: c.v, drives: c.drives.map((d, j) => compileDrive(d, 4000 + i * 8 + j)) }));
         const p = brush.parts[0], mm = 96 / 25.4;
-        this.line = new Line(p.steady * mm, p.pull * mm, this.scr);
+        this.line = new Line(p.steady * mm, p.pull * mm, this.scr, p.draw == 'bent' ? p.size : p.draw == 'between' ? p.size * .5 : 0);
         this.holds = []; this.first = null; this.brush = brush;
     }
     add(s) { this.first ||= s; if (this.line.add(s)) { this.moved = true; } }
@@ -1053,7 +1072,7 @@ class Stroke {
         if (!R) return this.laid(b, out);
         // Fixed squares, so the same place is worked out the same way whatever part of the picture is asked for
         const W = this.paper.w, k = R.cell, pad = 13 * k, g = new Box(); g.add(Math.floor((b.x0 - pad) / k) * k, Math.floor((b.y0 - pad) / k) * k, Math.ceil((b.x1 + pad) / k) * k, Math.ceil((b.y1 + pad) / k) * k); const c = g.grown(0, W, this.paper.h);
-        const S = this.laid(c); this.relax(S, R, c, k, b);
+        const S = this.runs.length == 1 && R.mist && R.p.blend == 'normal' && !R.clear ? this.misted(R, c, b, k) : this.laid(c); this.relax(S, R, c, k, b);
         const w = b.x1 - b.x0, h = b.y1 - b.y0, dst = out || new Float32Array(w * h * 4), cw = c.x1 - c.x0;
         for (let y = 0; y < h; y++) { const o = ((y + b.y0 - c.y0) * cw + b.x0 - c.x0) * 4; dst.set(S.subarray(o, o + w * 4), y * w * 4); }
         return dst;
@@ -1076,12 +1095,35 @@ class Stroke {
             for (let q = 0; q < 4; q++) v[o + q] *= 1 - keep; v[o + 4] = keep;
         }
         boxBlur(v, gw, gh, 5, 1, 3);
-        for (let y = b.y0 - c.y0; y < b.y1 - c.y0; y++) for (let x = b.x0 - c.x0; x < b.x1 - c.x0; x++) {
-            const fx = clamp((x + .5) / k - .5, 0, gw - 1.001), fy = clamp((y + .5) / k - .5, 0, gh - 1.001), ix = fx | 0, iy = fy | 0, tx = fx - ix, ty = fy - iy, j = iy * gw + ix, w00 = (1 - tx) * (1 - ty), w10 = tx * (1 - ty), w01 = (1 - tx) * ty, w11 = tx * ty;
-            const u = m[j] * w00 + m[j + 1] * w10 + m[j + gw] * w01 + m[j + gw + 1] * w11; if (u < 1e-4) continue;
-            const o = j * 5, o1 = o + gw * 5, i = (y * w + x) * 4, t = R.melt * u / (u + .06), keep = v[o + 4] * w00 + v[o + 9] * w10 + v[o1 + 4] * w01 + v[o1 + 9] * w11;
-            for (let q = 0; q < 4; q++) S[i + q] += t * (v[o + q] * w00 + v[o + 5 + q] * w10 + v[o1 + q] * w01 + v[o1 + 5 + q] * w11 - (1 - keep) * S[i + q]);
+        // Each row of the grid is blended once, then read along
+        const row = new Float32Array(gw * 6), X0 = b.x0 - c.x0, X1 = b.x1 - c.x0;
+        for (let y = b.y0 - c.y0; y < b.y1 - c.y0; y++) {
+            const fy = clamp((y + .5) / k - .5, 0, gh - 1.001), iy = fy | 0, ty = fy - iy, sy = 1 - ty; let any = false;
+            for (let g = 0, o = iy * gw * 5, o1 = o + gw * 5, j = iy * gw, r = 0; g < gw; g++, o += 5, o1 += 5, j++, r += 6) {
+                const u = row[r + 5] = m[j] * sy + m[j + gw] * ty; if (u > 1e-4) any = true;
+                row[r] = v[o] * sy + v[o1] * ty; row[r + 1] = v[o + 1] * sy + v[o1 + 1] * ty; row[r + 2] = v[o + 2] * sy + v[o1 + 2] * ty; row[r + 3] = v[o + 3] * sy + v[o1 + 3] * ty; row[r + 4] = v[o + 4] * sy + v[o1 + 4] * ty;
+            }
+            if (!any) continue;
+            for (let x = X0, i = (y * w + X0) * 4; x < X1; x++, i += 4) {
+                const fx = clamp((x + .5) / k - .5, 0, gw - 1.001), ix = fx | 0, tx = fx - ix, sx = 1 - tx, r = ix * 6, u = row[r + 5] * sx + row[r + 11] * tx; if (u < 1e-4) continue;
+                const t = R.melt * u / (u + .06), n = 1 - t * (1 - row[r + 4] * sx - row[r + 10] * tx), a = t * sx, z = t * tx;
+                S[i] = S[i] * n + row[r] * a + row[r + 6] * z; S[i + 1] = S[i + 1] * n + row[r + 1] * a + row[r + 7] * z; S[i + 2] = S[i + 2] * n + row[r + 2] * a + row[r + 8] * z; S[i + 3] = S[i + 3] * n + row[r + 3] * a + row[r + 9] * z;
+            }
         }
+    }
+    // The same as laid() for one sprayed color. Around b only the pixels that relax() samples are worked out
+    misted(R, c, b, k) {
+        const P = this.paper, W = P.w, w = c.x1 - c.x0, h = c.y1 - c.y0, D = P.data, E = R.lT, S = new Float32Array(w * h * 4), A = new Float32Array(w * h), op = R.fix.opacity, [r, g, u] = R.sprayed || [0, 0, 0], e = k >= 4 ? 2 : 1;
+        for (let y = 0; y < h; y++) {
+            const Y = y + c.y0, inY = Y >= b.y0 && Y < b.y1; if (!inY && y % e) continue;
+            for (let x = 0; x < w; x++) {
+                const X = x + c.x0; if (e == 2 && x & 1 && !(inY && X >= b.x0 && X < b.x1)) continue;
+                const j = Y * W + X, i = j * 4, o = (y * w + x) * 4, v = R.tiles[(Y >> 6) * R.tw + (X >> 6)] ? E[j] : 0;
+                if (v > 0) { const a = 1 - Math.exp(-v), m = a * op, n = 1 - m; A[o >> 2] = a; S[o] = D[i] * n + r * m; S[o + 1] = D[i + 1] * n + g * m; S[o + 2] = D[i + 2] * n + u * m; S[o + 3] = D[i + 3] * n + m; }
+                else { S[o] = D[i]; S[o + 1] = D[i + 1]; S[o + 2] = D[i + 2]; S[o + 3] = D[i + 3]; }
+            }
+        }
+        this.felt = new Map([[R, A]]); return S;
     }
     laid(b, out) {
         const P = this.paper, w = b.x1 - b.x0, h = b.y1 - b.y0, D = P.data, tint = P.tint, runs = [], q = [0, 0, 0, 0];
@@ -1105,7 +1147,7 @@ class Stroke {
                 }
                 if (kind == 'blur') { r.blur.read(X, Y, a, q); for (let j = 0; j < 4; j++) dst[o + j] = mix(dst[o + j], q[j], op); continue; }
                 if (kind == 'clone') { const sx = X + off[0], sy = Y + off[1]; if (sx < 0 || sy < 0 || sx >= P.w || sy >= P.h) continue; const s = (sy * P.w + sx) * 4; for (let j = 0; j < 4; j++) dst[o + j] = mix(dst[o + j], D[s + j], a * op); continue; }
-                const most0 = r.lims && !r.dry && !r.p.crisp ? r.lT[Y * P.w + X] : 0, cov = most0 > 0 ? Math.min(1, T[i + 3] / most0) : 1, d0 = dst[o], d1 = dst[o + 1], d2 = dst[o + 2], d3 = dst[o + 3];
+                const most0 = r.lims && !r.dry && !r.mist && !r.p.crisp ? r.lT[Y * P.w + X] : 0, cov = most0 > 0 ? Math.min(1, T[i + 3] / most0) : 1, d0 = dst[o], d1 = dst[o + 1], d2 = dst[o + 2], d3 = dst[o + 3];
                 if (cov < .997) a /= cov;
                 done: {
                     if (r.clear) { const m = 1 - a * op; for (let j = 0; j < 4; j++) dst[o + j] *= m; break done; }
@@ -1117,7 +1159,7 @@ class Stroke {
                         for (let j = 0; j < 3; j++) { const pg = T[i + j] / Ta, v = dst[o + j] + un * tint[j] - pg; far += v * v; most += (tint[j] - pg) ** 2; }
                         if (far > 1e-6) sa = e * Math.min(lim, Math.max(0, 1 - (1 - lim) * Math.sqrt(most / far)));
                         if (sa <= 0) break done;
-                    } const cr = T[i] / Ta, cg = T[i + 1] / Ta, cb = T[i + 2] / Ta, ba = dst[o + 3];
+                    } const Q = r.mist ? r.sprayed : null, cr = Q ? Q[0] : T[i] / Ta, cg = Q ? Q[1] : T[i + 1] / Ta, cb = Q ? Q[2] : T[i + 2] / Ta, ba = dst[o + 3];
                     // Over paint already there the stronger of the two counts, so overlapping strokes don't get darker
                     if (bl == 'even') { const M = Math.max(sa, ba), t = sa / M, k = ba > 0 ? (1 - t) * M / ba : 0, q = t * M; dst[o] = dst[o] * k + cr * q; dst[o + 1] = dst[o + 1] * k + cg * q; dst[o + 2] = dst[o + 2] * k + cb * q; dst[o + 3] = M; break done; }
                     if (bl == 'behind') sa *= 1 - ba;
@@ -1406,50 +1448,32 @@ const ALT = (lo, hi) => D('index', lo, hi, {  });
 const INK = '#23262d';
 const B = (name, group, p, d, more = [], controls = [], color) => ({ name, group, parts: [part(p, d), ...more.map(m => part(m[0], m[1]))], controls, color: color || INK });
 const BRUSHES = [
-    B('Ink pen', 'Lines', { size: 9, steady: 0.25 }, { size: [lightP(.08)] }),
     B('G-pen', 'Lines', { size: 16, steady: 0.38 }, { size: [D('pressure', .03, 1, { pts: [[0, 0], [.5, .4], [1, 1]] })] }),
     B('Fineliner', 'Lines', { size: 4, steady: 0.25 }, {}),
-    B('Slow curve', 'Lines', { size: 6, steady: 0.38, pull: 9 }, { size: [lightP(.3)] }),
     B('Calligraphy', 'Lines', { size: 34, tip: 'square', round: .12, angle: -40, steady: 0.31 }, { size: [D('pressure', .8, 1)] }),
-    B('Copperplate', 'Lines', { size: 20, steady: 0.5 }, { size: [D('direction', .06, 1, { pts: [[0, .05], [.12, .25], [.25, 1], [.4, .25], [.5, 0], [1, 0]] }), early(.4)] }),
     B('Brush pen', 'Lines', { size: 30, strands: 48, strandw: 5, steady: 0.25 }, { size: [lightP(.06)], strength: [D('formula', 0, 1, { formula: '(1.7-speed*1.5-copyRandom)*6' })] }),
     B('Marker', 'Lines', { size: 26, tip: 'square', round: .45, angle: -30, opacity: .6, blend: 'even', steady: 0.19 }, {}, [], [], '#e8743b'),
-    B('Highlighter', 'Lines', { size: 34, tip: 'square', round: .3, angle: -70, opacity: .8, blend: 'multiply', steady: 0.5 }, {}, [], [], '#ffe23e'),
     B('Pixel', 'Lines', { size: 3, tip: 'square', crisp: true, steady: 0.06 }, {}),
 
     B('Pencil', 'Dry', { paint: 'dry', size: 5, soft: .9, grade: .55, lay: 7, grain: 'paper', gscale: .5, steady: 0.1 }, { strength: [D('pressure', 0, 1)] }),
-    B('Hard pencil', 'Dry', { paint: 'dry', size: 3.2, soft: .8, grade: .15, lay: 7, grain: 'paper', gscale: .5, steady: 0.12 }, { strength: [D('pressure', 0, 1)] }),
-    B('Soft pencil', 'Dry', { paint: 'dry', size: 9, soft: .9, grade: .9, lay: 6, grain: 'paper', gscale: .5, steady: 0.1 }, { strength: [D('pressure', 0, 1)] }),
-    B('Pencil side', 'Dry', { paint: 'dry', size: 44, soft: .8, round: .45, angle: -40, grade: .65, grain: 'paper', gscale: .5, steady: 0.06 }, { strength: [D('pressure', 0, 1)] }),
-    B('Sketch and shade', 'Dry', { paint: 'dry', size: 28, soft: .9, grade: .72, lay: 2, grain: 'paper', gscale: .5, steady: 0.1 }, { size: [D('pressure', 1, .1, { ratio: true, pts: [[0, 0], [.4, .6], [1, 1]] })], strength: [D('pressure', 0, .27, { pts: [[0, 0], [.2, .33], [1, 1]] })] }),
+    B('Sketch and shade', 'Dry', { paint: 'dry', size: 24, soft: .9, grade: .72, lay: 4, grain: 'paper', gscale: .5, steady: 0.1 }, { size: [D('pressure', 1, .12, { ratio: true, pts: [[0, 0], [.12, .35], [.3, .75], [.6, .94], [1, 1]] })], strength: [D('pressure', 0, .42, { pts: [[0, 0], [.1, .24], [.3, .33], [.6, .55], [1, 1]] })] }),
     B('Charcoal', 'Dry', { paint: 'dry', size: 15, soft: .7, grade: 1, lay: 5, grain: 'rough', gscale: .5, steady: 0.06 }, { strength: [D('pressure', 0, 1)] }),
-    B('Vine charcoal', 'Dry', { paint: 'dry', size: 58, soft: .8, round: .55, angle: -35, grade: .6, grain: 'rough', gscale: .5, steady: 0.06 }, { strength: [D('pressure', 0, .85)] }),
     B('Chalk', 'Dry', { paint: 'dry', size: 28, tip: 'square', round: .55, angle: -15, soft: .3, grade: .95, grain: 'rough', gscale: .5, steady: 0.12 }, { strength: [D('pressure', 0, 1)] }, [], [], '#4f86c6'),
-    B('Pastel', 'Dry', { paint: 'dry', size: 40, soft: .5, round: .8, grade: 1, grain: 'rough', gscale: .5, steady: 0.1 }, { strength: [D('pressure', .03, 1.0, { pts: [[0, 0], [.5, .62], [1, 1]] })], light: [D('drift', -.03, .03, { span: 3 })] }, [], [], '#c9789a'),
-    B('Crayon', 'Dry', { paint: 'dry', size: 15, soft: .5, grade: .85, lay: 3, grain: 'paper', gscale: 1, steady: 0.1 }, { strength: [D('pressure', 0, 1)] }, [], [], '#d8433b'),
 
     B('Opaque', 'Paint', { size: 40, soft: .12, steady: 0.1 }, { size: [lightP(.25)] }, [], [], '#2f6f8f'),
     B('Oil', 'Paint', { size: 56, strands: 110, strandw: 7, load: 1, carry: 4, thick: .55, steady: 0.1 }, { size: [D('pressure', .5, 1)], load: [D('start', 1, .15, { span: 14 })], light: [D('copyRandom', -.05, .05), D('drift', -.03, .03, { span: 4 })], strength: [D('formula', 0, 1, { formula: '(pressure*2.2+.35-copyRandom)*5' })] }, [], [], '#d59a2c'),
     B('Flat oil', 'Paint', { size: 64, tip: 'square', round: .16, follow: 'stroke', strands: 90, strandw: 4.5, load: 1, carry: 5, thick: .6, steady: 0.12 }, { size: [D('pressure', .75, 1)], load: [D('start', 1, .2, { span: 10 })], light: [D('copyRandom', -.05, .05)], strength: [D('formula', 0, 1, { formula: '(pressure*2.2+.3-copyRandom)*5' })] }, [], [], '#b8533a'),
-    B('Gouache', 'Paint', { size: 48, strands: 90, strandw: 9, load: .9, carry: 1, steady: 0.1 }, { size: [D('pressure', .4, 1)], light: [D('copyRandom', -.025, .025)] }, [], [], '#c8573a'),
-    B('Acrylic', 'Paint', { size: 52, strands: 120, strandw: 6, load: .95, carry: 1.5, thick: .3, steady: 0.1 }, { size: [D('pressure', .45, 1)], strength: [D('formula', 0, 1, { formula: '(1.5-start/18-copyRandom)*5' })], light: [D('copyRandom', -.05, .05)] }, [], [], '#2f7f8f'),
-    B('Impasto', 'Paint', { size: 44, strands: 70, strandw: 8, load: .95, carry: 3, thick: 1, steady: 0.1 }, { size: [D('pressure', .6, 1)], light: [D('copyRandom', -.04, .04)], hue: [D('copyRandom', -5, 5)], thick: [D('pressure', .4, 1)] }, [], [], '#e0b23a'),
     B('Palette knife', 'Paint', { size: 76, tip: 'square', round: .05, follow: 'stroke', strands: 80, strandw: 4.5, load: .35, carry: 14, thick: .35, steady: 0.12 }, { size: [D('pressure', .8, 1)], load: [D('start', 1, .3, { span: 5 })], strength: [D('drift', 0, 1, { span: 8, pts: stairs([[0, 1], [.88, 0]]) })], light: [D('copyRandom', -.02, .03)] }, [], [], '#e6d9c2'),
     B('Dry brush', 'Paint', { size: 60, strands: 130, strandw: 3, steady: 0.12 }, { size: [D('pressure', .7, 1)], strength: [D('formula', 0, 1, { formula: '(pressure*1.1+.25-start/60-copyRandom)*5' })], light: [D('copyRandom', -.08, .08)] }, [], [], '#a4552f'),
-    B('Two-tone', 'Paint', { size: 46, strands: 90, strandw: 6, load: .92, carry: 2, thick: .35, steady: 0.19 }, { mix2: [D('copyRandom', 0, 1, { pts: [[0, 0], [.4, .1], [.6, .9], [1, 1]] })], size: [D('pressure', .6, 1)] }, [], [], '#e0503f'),
-    B('Wet blend', 'Paint', { size: 80, soft: .8, load: .45, carry: 3, steady: 0.12 }, { strength: [lightP(.15)] }, [], [], '#4aa38a'),
-    B('Airbrush', 'Paint', { size: 110, soft: 1, build: true, strength: .4, steady: 0.06, held: 1.5 }, { strength: [D('pressure', 0, 1)] }, [], [], '#7a4fb5'),
     B('Broken color', 'Paint', { size: 34, follow: 'random', tip: 'chalk', order: 'random', gap: .3, scatter: .25, steady: 0.06 }, { hue: [D('random', -28, 28)], light: [D('random', -.14, .14)], size: [D('pressure', .5, 1)] }, [], [], '#5f9e4a'),
 
-    B('Smooth shade', 'Shade', { size: 120, soft: 1, build: true, strength: .3, opacity: .85, melt: .8, steady: 0.12 }, { strength: [D('pressure', 0, 1)] }, [], [], '#5f5a86'),
+    B('Smooth shade', 'Shade', { size: 120, soft: 1, build: true, strength: .85, melt: .8, held: 1.2, steady: 0.08 }, { strength: [D('pressure', 0, 1, { pts: [[0, 0], [.25, .12], [.6, .5], [1, 1]] })] }, [], [], '#5f5a86'),
     B('Form', 'Shade', { size: 104, soft: .95, round: .42, follow: 'stroke', load: .3, carry: .7, steady: 0.12 }, { round: [D('pressure', 1.8, 1, { pts: [[0, 0], [.6, .8], [1, 1]] })], load: [D('pressure', 0, 1, { pts: [[0, 0], [.25, .02], [.6, .35], [1, 1]] })], strength: [D('pressure', .35, 1, { pts: [[0, 0], [.4, .6], [1, 1]] })] }, [], [], '#5f5a86'),
-    B('Turn', 'Shade', { size: 90, tip: 'turn', follow: 'stroke', offset: .5, load: .42, carry: .7, steady: 0.25 }, { load: [D('pressure', 0, 1, { pts: [[0, 0], [.2, .03], [.6, .45], [1, 1]] })], strength: [D('pressure', .3, 1)], size: [D('pressure', .7, 1)], offset: [D('drift', -.045, .045, { span: .7 })] }, [], [], '#5f5a86'),
-    B('Edge shade', 'Shade', { size: 80, tip: 'fade', draw: 'bent', blend: 'multiply', opacity: .6, melt: .5, offset: .5, steady: 0.3 }, { strength: [D('pressure', .1, 1)], size: [D('pressure', .4, 1)], offset: [D('drift', -.03, .03, { span: .7 })] }, [], [], '#6d6a94'),
+    B('Edge shade', 'Shade', { size: 90, tip: 'turn', follow: 'stroke', offset: .5, load: .6, carry: .7, steady: 0.25 }, { load: [D('pressure', 0, 1, { pts: [[0, 0], [.18, .05], [.5, .5], [1, 1]] })], strength: [D('pressure', .3, 1)], size: [D('pressure', .7, 1)], offset: [D('drift', -.045, .045, { span: .7 })] }, [], [], '#5f5a86'),
 
     B('Smudge', 'Change', { size: 44, soft: .5, load: 0, carry: 4, steady: 0.04 }, { strength: [early(.2)] }),
     B('Blur', 'Change', { size: 70, soft: .6, paint: 'blur', blurr: .3, build: true, strength: .6, steady: 0.04 }, { strength: [lightP(.1)] }),
     B('Push', 'Change', { size: 100, soft: 1, paint: 'push', steady: 0.04 }, { strength: [early(.2)] }),
-    B('Bristle smudge', 'Change', { size: 60, strands: 90, strandw: 6, load: 0, carry: 5, steady: 0.04 }, { strength: [D('formula', 0, 1, { formula: '(pressure*2.4+.3-copyRandom)*4' })], size: [D('pressure', .7, 1)] }),
     B('Clone', 'Change', { size: 60, soft: .4, paint: 'clone', steady: 0.04 }, {}),
     B('Recolor', 'Change', { size: 70, soft: .4, blend: 'color', steady: 0.06 }, { strength: [early(.3)] }, [], [], '#d2438c'),
 
@@ -1457,45 +1481,31 @@ const BRUSHES = [
     B('Lasso soft', 'Areas', { draw: 'inside', size: 60, soft: .5, opacity: .7, steady: 0.25 }, {}, [], [], '#e0774a'),
     B('Halftone', 'Areas', { size: 90, soft: .8, grain: 'dots', gscale: .8, gsoft: .06, gfill: .8, steady: 0.06 }, { gfill: [D('pressure', .15, 1)] }),
     B('Hatching', 'Areas', { size: 80, grain: 'lines', gscale: 1, gsoft: .12, gfill: .5, steady: 0.06 }, { gfill: [D('pressure', .2, 1)] }),
-    B('Crosshatch', 'Areas', { size: 80, grain: 'cross', gscale: 1, gsoft: .12, gfill: .6, steady: 0.06 }, { gfill: [D('pressure', .1, 1)] }),
 
     B('Chain', 'Linked', { size: 30, tip: 'chain', draw: 'between', steady: 0.38 }, {}, [], [], '#8d939c'),
-    B('Rings', 'Linked', { size: 34, tip: 'rings', draw: 'between', link: true, steady: 0.38 }, {}, [], [], '#c79a3a'),
     B('Far chain', 'Linked', { size: 44, tip: 'rings', draw: 'between', link: true, steady: 0.5 }, { size: [D('c:0', 1, .2)], light: [D('c:0', 0, .7)] }, [], [{ n: 'Distance', v: 1, drives: [D('pressure', 1, 0, { op: '×' })] }], '#5f6670'),
     B('Rope', 'Linked', { size: 22, tip: 'rope', draw: 'bent', steady: 0.38 }, {}, [], [], '#b98d56'),
     B('Braid', 'Linked', { size: 34, tip: 'braid', draw: 'bent', steady: 0.38 }, { size: [outward(3, .3)] }, [], [], '#a8642f'),
     B('Zipper', 'Linked', { size: 30, tip: 'zipper', draw: 'bent', endPic: 'slider', capSize: 1.9, steady: 0.5 }, {}, [], [], '#7d8590'),
-    B('Barbed wire', 'Linked', { size: 26, tip: 'barbed', draw: 'bent', steady: 0.25 }, {}, [], [], '#7b7f86'),
-    B('Fence', 'Linked', { size: 60, tip: 'fence', draw: 'bent', steady: 0.5 }, {}, [], [], '#a97a4b'),
-    B('Railway', 'Linked', { size: 38, tip: 'track', draw: 'bent', steady: 0.62 }, {}, [], [], '#7a6a5a'),
     B('Lace', 'Linked', { size: 48, tip: 'lace', draw: 'bent', steady: 0.5 }, {}, [], [], '#5d5866'),
     B('Ribbon', 'Linked', { size: 36, tip: 'ribbon', draw: 'bent', steady: 0.5 }, { size: [D('direction', .25, 1, { pts: [[0, 1], [.25, 0], [.5, 1], [.75, 0], [1, 1]] })] }, [], [], '#d8415c'),
     B('Pearls', 'Linked', { size: 18, tip: 'pearl', gap: 1, steady: 0.38 }, { size: [D('index', .55, 1, { span: 5, loop: 'mirror' })] }, [], [], '#cdbfae'),
-    B('Stitches', 'Linked', { size: 26, tip: 'stitch', follow: 'stroke', gap: 1, steady: 0.38 }, {}, [], [], '#c2473d'),
     B('Arrow', 'Linked', { size: 9, endPic: 'arrow', capSize: 3.6, steady: 0.62 }, {}, [], [], '#d8433b'),
     B('Dashed', 'Linked', { size: 7, tip: 'dash', draw: 'bent', steady: 0.38 }, {}),
     B('Letters', 'Linked', { size: 44, tip: 'text', text: 'skissa is swedish for sketch  ', follow: 'stroke', gap: 1, steady: 0.75 }, {}),
 
-    B('Leaves', 'Nature', { size: 34, follow: 'random', tip: 'leaves', order: 'random', gap: .25, scatter: .9, steady: 0 }, { size: [D('random', .45, 1), D('pressure', .5, 1)], light: [D('random', -.22, .2)], hue: [D('random', -14, 18)] }, [], [], '#4f8f3a'),
     B('Vine', 'Nature', { size: 6, steady: 0.5 }, { size: [outward(14, .2)] }, [[{ size: 28, tip: 'leaves', order: 'random', follow: 'stroke', gap: .75, offset: .1 }, { angle: [ALT(-52, 52), D('random', -14, 14)], offset: [ALT(-.5, .3)], size: [outward(5, .2), D('random', .7, 1)], light: [D('random', -.1, .15)] }]], [], '#4d8a3c'),
     B('Foliage', 'Nature', { size: 80, follow: 'random', tip: 'foliage', order: 'random', gap: .22, scatter: .35, steady: 0 }, { light: [D('random', -.28, .2)], hue: [D('random', -16, 16)], size: [D('pressure', .4, 1)] }, [], [], '#3f7d3a'),
     B('Grass', 'Nature', { size: 90, tip: 'grass', order: 'random', gap: .3, copies: 2, scatter: .12, offset: 0, steady: 0 }, { angle: [D('random', -22, 22)], size: [D('random', .5, 1), D('pressure', .5, 1.1)], light: [D('random', -.2, .16)], hue: [D('random', -12, 14)] }, [], [], '#5b9a3e'),
-    B('Petals', 'Nature', { size: 24, follow: 'random', tip: 'petals', order: 'random', gap: .9, scatter: 2.4, steady: 0 }, { round: [D('random', .3, 1)], size: [D('random', .4, 1)], light: [D('random', -.05, .3)], strength: [D('random', .6, 1)] }, [], [], '#f08db0'),
     B('Clouds', 'Nature', { size: 110, tip: 'cloud', order: 'random', gap: .16, scatter: .3, build: true, strength: .5, steady: 0 }, { angle: [D('random', -25, 25)], size: [D('random', .5, 1), D('pressure', .5, 1)], strength: [early(.2)] }, [], [], '#b9c9da'),
     B('Fur', 'Nature', { size: 34, tip: 'grass', order: 'random', follow: 'stroke', angle: 90, gap: .12, copies: 3, scatter: .55, round: .55, steady: 0 }, { angle: [D('random', -16, 16)], light: [D('random', -.3, .25)], size: [D('pressure', .4, 1), D('random', .6, 1)] }, [], [], '#9a6a3f'),
-    B('Feathers', 'Nature', { size: 60, tip: 'feather', follow: 'stroke', gap: .4, scatter: .3, steady: 0 }, { angle: [D('random', -28, 28)], light: [D('random', -.2, .25)], size: [D('random', .6, 1)] }, [], [], '#5a7fa8'),
     B('Scales', 'Nature', { size: 26, tip: 'scales', follow: 'stroke', gap: .5, copies: 5, steady: 0.25 }, { offset: [D('copy', -1, 1, { span: 5 }), ALT(-.12, .12)] }, [], [], '#3f8f86'),
-    B('Snow', 'Nature', { size: 26, follow: 'random', tip: 'flakes', order: 'random', gap: .9, scatter: 2.2, steady: 0 }, { size: [D('random', .25, 1)] }, [], [], '#7fb2dd'),
     B('Splatter', 'Nature', { size: 70, follow: 'random', tip: 'splat', order: 'random', gap: .5, scatter: .9, steady: 0 }, { size: [D('random', .3, 1), D('speed', .5, 1.4)] }, [], [], '#8c2f39'),
 
     B('Web', 'Strange', { size: 2.2, web: .3, webr: 20, strength: .6, gap: 2, steady: 0.04 }, {}),
     B('Rainbow', 'Strange', { size: 26, soft: .1, steady: 0.19 }, { hue: [D('start', 0, 360, { span: 14, loop: 'repeat' })] }, [], [], '#f0503c'),
-    B('Bubbles', 'Strange', { size: 40, tip: 'bubble', gap: .7, scatter: 1.4, steady: 0 }, { size: [D('random', .2, 1, { pts: [[0, 0], [.6, .3], [1, 1]] })], hue: [D('random', -50, 50)] }, [], [], '#4aa3d8'),
     B('Stars', 'Strange', { size: 30, follow: 'random', tip: 'stars', order: 'random', gap: .8, scatter: 1.8, steady: 0 }, { size: [D('random', .15, 1, { pts: [[0, 0], [.7, .3], [1, 1]] })] }, [], [], '#f2b632'),
-    B('Footprints', 'Strange', { size: 34, tip: 'foot', follow: 'stroke', gap: 1.1, steady: 0.62 }, { offset: [ALT(-.42, .42)], flip: [ALT(0, 1)] }, [], [], '#6b5b4d'),
     B('Coil', 'Strange', { size: 3.5, steady: 0.5, screenSize: false }, { offset: [D('formula', -5, 5, { formula: '0.5+0.5*sin(start*0.8)' })] }),
-    B('Glitch', 'Strange', { size: 40, tip: 'square', round: .18, gap: .16, steady: 0.06 }, { offset: [D('random', -.8, .8)], size: [D('random', .3, 1.4)], hue: [D('random', -170, 170, { pts: stairs([[0, 0], [.33, .5], [.66, 1]]) })] }, [], [], '#17c3b2'),
-    B('Smoke', 'Strange', { size: 70, follow: 'random', tip: 'cloud', order: 'random', gap: .14, scatter: .5, build: true, strength: .3, steady: 0.12 }, { size: [D('start', .25, 2, { span: 9 }), D('random', .7, 1)], strength: [D('start', 1, .25, { span: 9 })], scatter: [D('start', 0, 1, { span: 9 })],  }, [], [], '#6d7480'),
 ];
 
 // ───────────────────────── PAGE ─────────────────────────

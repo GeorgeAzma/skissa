@@ -77,7 +77,7 @@ Owner's words, in short: unify every tool that can be unified without losing fun
 - **Set a brush by touch, in Skissa's brush editor** (Dec 26; built in the brush lab and described in `brush-engine.md`): waits for the owner to try it there.
 - **Sharper Push, warp and perspective** (found Dec 26, waits for the owner): they still sample with bilinear (`KisRandomSubAccessor::sampledOldRawData`, `KisGridRenderer`), while scaling and the canvas use Lanczos 3. Give them a cubic or Lanczos kernel kept within the pixels it covers, as `KisResampling` does.
 - **A real blur brush** (Dec 26; the owner likes the lab's and asked whether Skissa should have it, waits for their go): blurs the picture as it was before the stroke, pressure sets how much, with its own blur size. Skissa's Blur preset is a smudge (`colorsmudge`) that drags color.
-- **Smooth shade, Form and Turn** (Dec 26; in the brush lab, `brush-engine.md`): wait for the owner to try them.
+- **Smooth shade, Form and Edge shade** (Dec 26; in the brush lab, `brush-engine.md`): wait for the owner to try them.
 - **Softness for the lasso brush** (Krita's Shape engine, `plugins/paintops/experiment`; the owner liked "Lasso soft" in the brush lab, Dec 26): it has only smoothing, speed, displacement, winding and hard edge. Add Softness as the round tip has it: the filled shape blurred by a width before it is painted.
 - Later (owner): chain and frill brushes, a paint op bending the tip image along the smoothed path, width by pressure, no gaps at curves; only if it works as CSP's does, with a minimal UI.
 - [ ] Check that pushed areas stay sharp. (Push in the brush list is the one list of items above; no special row.)
