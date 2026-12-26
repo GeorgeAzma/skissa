@@ -27,6 +27,25 @@
 
 **Solid round strokes aren't dabs.** The shape swept between two points is computed directly: no scallops, and far less work for large brushes.
 
+**Erasing is a color.** Transparent is something any brush can paint with, so there are no eraser brushes and no Erase mode. E or the pen's eraser end picks it.
+
+**Smudging is having no paint of its own.** One value, *Own paint*: at 100% the brush lays only its color, at 0 only what it takes up from the canvas, and between them it is a wet brush. It replaces Smear and *Picks up color*.
+
+**Color is stored as paint.** Each buffer holds three numbers per color whose plain average is what mixing paint gives, so covering, smearing, blurring and soft edges mix like paint with no special cases:
+
+```
+light = linear RGB
+paint = cbrt(R), cbrt(0.85 G + 0.15 B), cbrt(B)
+```
+
+The cube root is how light looks to the eye, so black to white fades evenly. The green band sees a little blue, as blue paint reflects some green: that alone makes blue and yellow green. No paint data is used, and it costs nothing while painting. Multiply, Screen and Glow work on light; Recolor keeps OKLab lightness.
+
+**Hairs hold their own paint.** Each hair takes up the color under it, carries it and runs dry by itself. That gives oil, gouache, acrylic and a palette knife from one mechanism.
+
+**Builds up is a yes or no.** Its amount was the same thing as Strength.
+
+**A value is shown as the stroke it makes.** Each slider is a strip painted by the engine, from the value's least to its most (the value follows *whole stroke*). A value that follows an input is a range on that strip: the thin handle is a light touch, the thick one a full touch. The panel shows only what the brush uses; the rest is behind a +.
+
 **Not in the lab:** corner pictures, closed necklaces, kerning, wetness that moves after the stroke.
 
 **Checked there:** painting as you draw gives exactly the same pixels as painting the whole stroke at once, for every brush. At ordinary sizes a frame took 2 to 11 ms on average; smear, blur and push at 200 px and more take 30 to 45 ms, and blur can pause at the start. Checked with simulated pen events, not a real pen.
@@ -43,7 +62,7 @@ pen → LINE → [ steps ] → POINTS → draw → SHAPE → paint → canvas
 |---|---|---|
 | **Steps** | Where do things go, and how do they vary? | **Space** (re-place points), **Copy** (one becomes many), **Change** (set a value from another) |
 | **Draw** | What appears there? | **At** each point, **between** two points, **bent** along the line, **inside** the line |
-| **Paint** | What does it do to the canvas? | Color, erase, smear, blur, clone, push |
+| **Paint** | What does it do to the canvas? | Color (transparent included), blur, clone, push |
 
 Four rules hold it together:
 
@@ -411,7 +430,7 @@ Every number here can follow pressure, tilt, speed or any other input (section 5
 |---|---|---|---|---|
 | 1 | **Size** | How big | 20 px | – |
 | 2 | **Tip** | What it looks like: shape, picture or set | Round | – |
-| 3 | **Paint** | Color, erase, smear, blur, clone, push | Color | Separate tools |
+| 3 | **Paint** | Color (transparent included), blur, clone, push | Color | Separate tools |
 | 4 | **Pressure** | What pressing does, as a curve | Size | Lifeless lines |
 | 5 | **Opacity** | How see-through the stroke is | 100% | Use layers |
 | 6 | **Steady** | How far the line may stray from the pen: wobbles smaller than this disappear | 0.2 mm | Shaky lines |

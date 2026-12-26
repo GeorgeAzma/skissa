@@ -75,6 +75,7 @@ Owner's words, in short: unify every tool that can be unified without losing fun
 - Closing gaps by hand should need nothing special (switch to a brush and back); build nothing for it unless that turns out hard.
 
 ## Brushes
+- **Softness for the lasso brush** (Krita's Shape engine, `plugins/paintops/experiment`; the owner liked "Lasso soft" in the brush lab, Dec 26): it has only smoothing, speed, displacement, winding and hard edge. Add Softness as the round tip has it: the filled shape blurred by a width before it is painted.
 - Later (owner): chain and frill brushes, a paint op bending the tip image along the smoothed path, width by pressure, no gaps at curves; only if it works as CSP's does, with a minimal UI.
 - [ ] Check that pushed areas stay sharp. (Push in the brush list is the one list of items above; no special row.)
 - Owner's answers (Dec 13): masks and textures more intuitive (Krita-compatible) after the one tool system; one brush editor, settings as on-canvas widgets; smooth pressure and jumpy pen rotation are decision 3. Dropped: G-Pen comparison, opacity stacking (fine as is), textured MyPaint tips (if ever, rework the brush system on principle instead), replaying strokes with other brushes.
