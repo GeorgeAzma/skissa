@@ -78,6 +78,8 @@ constexpr qreal sampleScale = 0.25; ///< CPU glass renders at quarter resolution
 const char *const drawnByCanvasProperty = "studioGlassDrawnByCanvas";
 const char *const maskedProperty = "studioGlassMasked";
 const char *const overOverlaysProperty = "studioGlassOverOverlays";
+/// Where among its parent's children it was then
+const char *const stackPlaceProperty = "studioStackPlace";
 const char *const savedPaletteProperty = "studioGlassSavedPalette";
 const char *const seeThroughProperty = "studioGlassSeeThrough";
 const char *const unfilledViewProperty = "studioGlassUnfilledView";
@@ -867,11 +869,16 @@ public:
                 continue;
             }
             QWidget *canvas = canvasWidgetOf(panel);
-            if (drawnByCanvas(canvas)) {
-                const QRect now = it->rect.translated(panel->mapToGlobal(QPoint()) - canvas->mapToGlobal(QPoint())).toAlignedRect();
-                canvases[canvas] += now.adjusted(-2, -2, 2, 2) & canvas->rect();
-            }
             QWidget *before = it->shownOn.data();
+            QRect now; // as shownAt has it
+            if (drawnByCanvas(canvas)) {
+                now = it->rect.translated(panel->mapToGlobal(QPoint()) - canvas->mapToGlobal(QPoint())).toAlignedRect() & canvas->rect();
+                if (!now.isEmpty()) now.adjust(-1, -1, 1, 1);
+            }
+            // one drawn where it still is needs nothing: painting every bar at each step of a group's resize was most of its cost
+            if (!everywhere && !panel->isWindow() && panel != widget && !widget->isAncestorOf(panel) && before == canvas && now == it->shownAt) continue;
+            if (!now.isEmpty()) canvases[canvas] += now.adjusted(-1, -1, 1, 1) & canvas->rect();
+            else if (drawnByCanvas(canvas)) canvases[canvas];
             if (drawnByCanvas(before)) canvases[before] += it->shownAt;
         }
         for (auto it = canvases.constBegin(); it != canvases.constEnd(); ++it) {
@@ -1873,7 +1880,12 @@ void KisStudioGlass::setGlow(qreal glow)
 
 void KisStudioGlass::setOverOverlays(QWidget *panel, bool over)
 {
+    // asked at every move of what is placed around it: every overlay is painted again only if it or its place in the stack changed
+    const QVariant before = panel->property(overOverlaysProperty);
+    const int place = panel->parentWidget() ? panel->parentWidget()->children().indexOf(panel) : -1;
+    if (before.isValid() && before.toBool() == over && panel->property(stackPlaceProperty) == QVariant(place)) return;
     panel->setProperty(overOverlaysProperty, over);
+    panel->setProperty(stackPlaceProperty, place);
     changed(panel);
 }
 

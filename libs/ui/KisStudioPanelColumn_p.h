@@ -126,11 +126,12 @@ public:
             dock(left);
             return;
         }
-        placeKeeping(box, left ? Qt::TopEdge | Qt::LeftEdge : Qt::TopEdge | Qt::RightEdge);
+        placeKeeping(box, left ? Qt::TopEdge | Qt::LeftEdge : Qt::TopEdge | Qt::RightEdge, true);
     }
 
-    /// Its panels were added or taken away: placed so that those \p edges of \p box stay where they are, at the size it now has
-    void placeKeeping(const QRect &box, Qt::Edges edges)
+    /// Its panels were added or taken away: placed so that those \p edges of \p box stay where they are, at the size it now
+    /// has. What it grows over makes way for it, unless it is it that \p makesWay
+    void placeKeeping(const QRect &box, Qt::Edges edges, bool makesWay = false)
     {
         const QWidget *area = parentWidget();
         const QPair<int, int> span = spanY();
@@ -142,7 +143,7 @@ public:
         setSide(at.center().x() < area->width() / 2);
         m_spot = spotOf(at, m_left, false);
         m_refHeight = size.height();
-        m_settled = ++settledCount();
+        m_settled = makesWay ? ++settledCount() : --firstCount();
         m_chosen.start();
         place();
         if (moved) moved(m_left, m_spot);
@@ -868,7 +869,13 @@ private:
     /// One more each time a group is made or moved: the one moved last makes way for the others
     static quint64 &settledCount()
     {
-        static quint64 count = 0;
+        static quint64 count = quint64(1) << 32;
+        return count;
+    }
+    /// One less each time a group is to stay where it is and the others make way
+    static quint64 &firstCount()
+    {
+        static quint64 count = quint64(1) << 32;
         return count;
     }
 

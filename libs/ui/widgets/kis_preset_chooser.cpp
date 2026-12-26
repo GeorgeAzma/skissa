@@ -45,6 +45,7 @@
 #include <QHelpEvent>
 #include <QCursor>
 #include <QAbstractScrollArea>
+#include <QPointer>
 #include <QTimer>
 #include <QRegularExpression>
 #include <QLinearGradient>
@@ -68,7 +69,15 @@ public:
     KisPresetDelegate(QObject * parent = 0)
         : QAbstractItemDelegate(parent)
         , m_showText(false)
-        , m_useDirtyPresets(false) {}
+        , m_useDirtyPresets(false)
+    {
+        m_sharpen.setSingleShot(true);
+        m_sharpen.setInterval(KisModernStyle::changeDuration);
+        connect(&m_sharpen, &QTimer::timeout, this, [this]() {
+            m_sharp = m_latest;
+            if (m_shownIn) m_shownIn->update();
+        });
+    }
 
     ~KisPresetDelegate() override {}
 
@@ -120,6 +129,29 @@ public:
 
 private:
     void paintItem(QPainter *, const QStyleOptionViewItem &, const QModelIndex &) const;
+
+    /**
+     * The size to make a brush's picture at for a tile of \p pixels: a fine one takes a while, so as the list is resized
+     * those there are stretched, and made anew once it rests.
+     */
+    QSize pictureSize(const QSize &pixels, const QWidget *view) const
+    {
+        const QSize off = pixels - m_sharp;
+        // tiles side by side can differ by a pixel
+        if (m_sharp.isEmpty() || (qAbs(off.width()) <= 1 && qAbs(off.height()) <= 1)) {
+            if (m_sharp.isEmpty()) m_sharp = pixels;
+            m_sharpen.stop();
+            return pixels;
+        }
+        if (pixels != m_latest || !m_sharpen.isActive()) m_sharpen.start();
+        m_latest = pixels;
+        m_shownIn = const_cast<QWidget *>(view);
+        return m_sharp;
+    }
+    mutable QSize m_sharp;
+    mutable QSize m_latest;
+    mutable QTimer m_sharpen;
+    mutable QPointer<QWidget> m_shownIn;
 
     bool m_strokes {false};
     bool m_strokePictures {true};
@@ -265,7 +297,7 @@ void KisPresetDelegate::paintItem(QPainter * painter, const QStyleOptionViewItem
     };
     auto picture = [&](const QRectF &tile, qreal radius) {
         const QSize pixels = (tile.size() * devicePixelRatioF).toSize();
-        QImage preview = KisResourceThumbnailCache::instance()->getImage(index, pixels, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+        QImage preview = KisResourceThumbnailCache::instance()->getImage(index, pictureSize(pixels, option.widget), Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
         painter->save();
         painter->setClipPath(KisModernStyle::squircle(tile, radius));
         if (preview.isNull()) {
@@ -273,8 +305,13 @@ void KisPresetDelegate::paintItem(QPainter * painter, const QStyleOptionViewItem
             empty.setAlphaF(0.08);
             painter->fillRect(tile, empty);
         } else {
-            preview.setDevicePixelRatio(devicePixelRatioF);
-            painter->drawImage(tile.topLeft(), preview);
+            if (preview.size() == pixels) {
+                preview.setDevicePixelRatio(devicePixelRatioF);
+                painter->drawImage(tile.topLeft(), preview);
+            } else {
+                painter->setRenderHint(QPainter::SmoothPixmapTransform);
+                painter->drawImage(tile, preview);
+            }
         }
         painter->restore();
         // a light picture keeps its edge on a light panel

@@ -531,7 +531,7 @@ void KisStudioLayout::separateLanes(KisStudioPanelColumn *column, int lane)
     arrangePinned();
     // both keep the place they had
     column->placeKeeping(stay, Qt::TopEdge | Qt::LeftEdge);
-    if (KisStudioPanelColumn *off = groupColumn(group)) off->placeKeeping(go.translated(KisModernStyle::space3, 0), Qt::TopEdge | Qt::LeftEdge);
+    if (KisStudioPanelColumn *off = groupColumn(group)) off->placeKeeping(go.translated(KisModernStyle::space3, 0), Qt::TopEdge | Qt::LeftEdge, true);
 }
 
 void KisStudioLayout::writeGroupPlace(int group, const QRect &rect, QWidget *area)
@@ -1064,11 +1064,6 @@ bool KisStudioLayout::dropPanel(const QString &id, const QPoint &globalPos, bool
         return false;
     }
 
-    d->pinned.insert(id);
-    d->hiddenPinned.remove(id);
-    const int group = drop.fresh ? newPanelGroup(drop.place, drop.fills) : drop.group;
-    if (group > 0) d->groups.insert(id, group);
-    else d->groups.remove(id);
     const int width = d->widthOf(id);
     // what is in the group it leaves, and in the one it comes to, stays where it is
     struct Kept {
@@ -1106,6 +1101,11 @@ bool KisStudioLayout::dropPanel(const QString &id, const QPoint &globalPos, bool
             keep(groupColumn(drop.group), drop.lane, drop.newLane, !there.isEmpty() && there.first()->objectName() == drop.before);
         }
     }
+    d->pinned.insert(id);
+    d->hiddenPinned.remove(id);
+    const int group = drop.fresh ? newPanelGroup(drop.place, drop.fills) : drop.group;
+    if (group > 0) d->groups.insert(id, group);
+    else d->groups.remove(id);
     const int lane = drop.fresh ? 0 : drop.lane;
     if (drop.newLane && !drop.fresh) {
         // a new lane: those from there on move one along, and it is as wide as it was
@@ -1138,14 +1138,14 @@ bool KisStudioLayout::dropPanel(const QString &id, const QPoint &globalPos, bool
     d->arrangement.clear();
     dock->show();
     setRailPanels(panels, true);
+    for (const Kept &group : qAsConst(kept)) {
+        if (group.column) group.column->placeKeeping(group.box, group.edges);
+    }
     return false;
 }
 
 void KisStudioLayout::savePinned()
 {
-    for (const Kept &group : qAsConst(kept)) {
-        if (group.column) group.column->placeKeeping(group.box, group.edges);
-    }
     QStringList pinned = d->pinned.values();
     pinned.sort();
     KisSettingsRegistry::writeLater(pinnedKey, pinned);
