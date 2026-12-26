@@ -24,6 +24,11 @@ Only what is still open, grouped by area; finished items live in git history and
 - [ ] "resizing panel groups does not feel very nice. I think panel layout stuff in general has small bugs or at least unprincipled or unexpected behaviors in some cases, I want it to feel elegant intuitive and controllable."
 - [ ] "I mostly like all the ghost animations and stuff, and fluidity, so I want everything to be as fluid and nice as possible, with anything that would benefit from ghost animations and animations in general to be with animations."
 
+## History panel and panel edges (owner, Dec 26, evening; the owner's words kept)
+
+- [ ] The History panel's rows (his capture: a picture and "Select color", the current row lit as two boxes): "this is pretty ugly, redesign make it nice make it feel fluid and good."
+- [ ] "it is a little hard to differentiate panels and their boundaries, but not sure if that is something that should be fixed and if we should redesign UI a little." To answer with pictures of a few ways, on his choice.
+
 ## Systems from first principles (owner approved Dec 24: "do literally all of it, then release it"; work top to bottom)
 
 The owner reviewed the suggestions and answered each. His standing words: "design all systems I approve of in the best way you can, most principled/fundamental/minimal and nice"; "you can delete anything you want, especially if it does not regress anything or mess up Krita compatibility". Skissa's own timeline stays ("hell no" to deleting it). Commit each item as it is finished; update its area doc.
