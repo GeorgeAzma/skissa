@@ -3,10 +3,11 @@ set(kritahistorydocker_SOURCES
     History.cpp
     HistoryDock.h
     HistoryDock.cpp
-    KisUndoView.cpp
-    KisUndoView.h
-    KisUndoModel.h
-    KisUndoModel.cpp
+    # in place of Krita's KisUndoView and KisUndoModel
+    KisStudioHistoryList.cpp
+    KisStudioHistoryList.h
+    KisStudioHistoryModel.cpp
+    KisStudioHistoryModel.h
 )
 
 kis_add_library(kritahistorydocker MODULE ${kritahistorydocker_SOURCES})

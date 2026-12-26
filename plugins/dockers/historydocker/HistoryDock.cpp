@@ -9,6 +9,8 @@
 #include <kis_config.h>
 #include <kis_icon_utils.h>
 
+#include "KisStudioHistoryModel.h"
+
 #include <QDebug>
 #include <QHBoxLayout>
 #include <QVBoxLayout>
@@ -16,32 +18,27 @@
 
 HistoryDock::HistoryDock()
     : QDockWidget()
-    , m_undoView(new KisUndoView(this))
+    , m_list(new KisStudioHistoryList(this))
 {
-    setWidget(m_undoView);
+    setWidget(m_list);
     setWindowTitle(i18n("Undo History"));
-    // the image as it was before any step, in place of Qt's "<empty>"
-    m_undoView->setEmptyLabel(i18nc("@item:inlistbox the image before any undoable step", "Opened"));
 }
 
 void HistoryDock::setCanvas(KoCanvasBase *canvas)
 {
     setEnabled(canvas != 0);
-    QPointer<KisCanvas2> myCanvas = dynamic_cast<KisCanvas2*>(canvas);
+    KisCanvas2 *myCanvas = dynamic_cast<KisCanvas2*>(canvas);
+    KUndo2Stack *undoStack = nullptr;
     if (myCanvas
             && myCanvas->shapeController()
-            && myCanvas->shapeController()->resourceManager()
-            && myCanvas->shapeController()->resourceManager()->undoStack()) {
-        KUndo2Stack* undoStack = myCanvas->shapeController()->resourceManager()->undoStack();
-
-        m_undoView->setStack(undoStack);
+            && myCanvas->shapeController()->resourceManager()) {
+        undoStack = myCanvas->shapeController()->resourceManager()->undoStack();
     }
-    m_undoView->setCanvas( myCanvas );
-
+    m_list->steps()->setCanvas(myCanvas, undoStack);
 }
 
 void HistoryDock::unsetCanvas()
 {
     setEnabled(false);
-    m_undoView->setStack(0);
+    m_list->steps()->setCanvas(nullptr, nullptr);
 }

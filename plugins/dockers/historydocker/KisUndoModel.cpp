@@ -45,7 +45,6 @@
 ****************************************************************************/
 #include "KisUndoModel.h"
 #include <klocalizedstring.h>
-#include <KisStudioStepName.h>
 
 KisUndoModel::KisUndoModel(QObject *parent)
     : QAbstractItemModel(parent)
@@ -82,7 +81,6 @@ void KisUndoModel::setStack(KUndo2QStack *stack)
     }
 
     m_stack = stack;
-    m_openedImage = QImage();
 
     if (m_stack != 0) {
         connect(m_stack, SIGNAL(canRedoChanged(bool)), this, SLOT(stackChanged()));
@@ -206,15 +204,12 @@ QVariant KisUndoModel::data(const QModelIndex &index, int role) const
         }
         KUndo2Command* currentCommand = const_cast<KUndo2Command*>(m_stack->command(index.row() - 1));
 
-        // as an artist would say it ("Stroke ×3", not "Freehand Brush Stroke (Merged 3)")
-        return KisStudioStepName::of(currentCommand->text().toString(),
-                                     currentCommand->isMerged() ? calcNumMergedCommands(currentCommand) : 0);
+        return currentCommand->isMerged() ?
+            QString("%1 (Merged %2)").arg(currentCommand->text().toString()).arg(calcNumMergedCommands(currentCommand)) :
+            currentCommand->text().toString();
     }
     else if (role == Qt::DecorationRole) {
-        if (index.row() == 0) {
-            const_cast<KisUndoModel *>(this)->keepOpenedImage();
-            if (!m_openedImage.isNull()) return m_openedImage;
-        } else {
+        if (index.row() > 0) {
             const KUndo2Command* currentCommand = m_stack->command(index.row() - 1);
             if (m_imageMap.contains(currentCommand)) {
                 return m_imageMap[currentCommand];
@@ -249,25 +244,6 @@ QIcon KisUndoModel::cleanIcon() const
 void KisUndoModel::setCanvas(KisCanvas2 *canvas)
 {
     m_canvas = canvas;
-    m_openedImage = QImage();
-}
-
-QImage KisUndoModel::thumbnail() const
-{
-    if (!m_canvas || !m_canvas->image()) return QImage();
-    // large enough for the history line's preview (KisStudioHistoryScrubber); the list shows it smaller
-    const QSize size = QSize(128, 128) * m_devicePixelRatioF;
-    QImage image = m_canvas->image()->projection()->createThumbnail(size.width(), size.height(), KisThumbnailBoundsMode::Coarse);
-    image.setDevicePixelRatio(m_devicePixelRatioF);
-    return image;
-}
-
-void KisUndoModel::keepOpenedImage()
-{
-    // once, when first shown while the image is as it was before any step: undoing runs in the background, so
-    // right after everything is undone the image may not be back yet
-    if (!m_stack || m_stack->index() != 0 || !m_openedImage.isNull()) return;
-    m_openedImage = thumbnail();
 }
 
 void KisUndoModel::addImage(int idx)
@@ -279,7 +255,12 @@ void KisUndoModel::addImage(int idx)
 
     const KUndo2Command* currentCommand = m_stack->command(idx-1);
     if (m_stack->count() == idx && !m_imageMap.contains(currentCommand)) {
-        m_imageMap[currentCommand] = thumbnail();
+        KisImageSP historyImage = m_canvas->image();
+        KisPaintDeviceSP paintDevice = historyImage->projection();
+        QSize size = QSize(32, 32)*m_devicePixelRatioF;
+        QImage image = paintDevice->createThumbnail(size.width(), size.height(), KisThumbnailBoundsMode::Coarse);
+        image.setDevicePixelRatio(m_devicePixelRatioF);
+        m_imageMap[currentCommand] = image;
     }
 
     QList<const KUndo2Command*> list;

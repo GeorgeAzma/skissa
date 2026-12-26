@@ -138,10 +138,27 @@ QColor selectionTint(const QPalette &pal)
     return KisModernStyle::mix(base, pal.color(QPalette::Highlight), base.lightness() >= 128 ? 0.75 : 0.55);
 }
 
+/// WCAG's contrast of two opaque colors
+qreal contrastOf(const QColor &a, const QColor &b)
+{
+    auto luminance = [](const QColor &color) {
+        auto linear = [](qreal value) { return value <= 0.04045 ? value / 12.92 : std::pow((value + 0.055) / 1.055, 2.4); };
+        return 0.2126 * linear(color.redF()) + 0.7152 * linear(color.greenF()) + 0.0722 * linear(color.blueF());
+    };
+    const qreal first = luminance(a), second = luminance(b);
+    return (qMax(first, second) + 0.05) / (qMin(first, second) + 0.05);
+}
+
 /// The text on selectionTint()
 QColor selectionInk(const QPalette &pal)
 {
-    return accentless(pal) ? pal.color(QPalette::Text) : pal.color(QPalette::HighlightedText);
+    const QColor text = pal.color(QPalette::Text);
+    if (accentless(pal)) return text;
+    // white on a light accent such as tan can't be read: then the text's own color, if it reads better
+    const QColor ink = pal.color(QPalette::HighlightedText);
+    const QColor tint = selectionTint(pal);
+    const qreal contrast = contrastOf(ink, tint);
+    return contrast < 3 && contrastOf(text, tint) > contrast ? text : ink;
 }
 
 /// A rect whose 1px outline lands exactly on the pixels of \p rect.

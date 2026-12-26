@@ -8,7 +8,7 @@
 
 #include <QDockWidget>
 
-#include "KisUndoView.h"
+#include "KisStudioHistoryList.h"
 
 #include <KoCanvasObserverBase.h>
 #include <klocalizedstring.h>
@@ -32,7 +32,7 @@ public:
     void unsetCanvas() override;
 
 private:
-    KisUndoView *m_undoView;
+    KisStudioHistoryList *m_list;
 };
 
 
