@@ -20,8 +20,8 @@
 
 #include <KoColor.h>
 #include <KoColorSpace.h>
-#include <KoMixColorsOp.h>
 
+#include "KisCubicSampler.h"
 #include "kis_grid_interpolation_tools.h"
 #include "kis_paint_device.h"
 
@@ -141,7 +141,6 @@ struct Job {
     KisPaintDeviceSP src;
     KisPaintDeviceSP dst;
     bool sameColorSpace;
-    const KoMixColorsOp *mixOp;
     int pixelSize;
     bool nudged;
     QRect clip;
@@ -307,7 +306,6 @@ void KisGridRenderer::draw(KisPaintDeviceSP src, KisPaintDeviceSP dst, const QVe
                 const QRect tile((tileLeft + x) * tileSize, (tileTop + y) * tileSize, tileSize, tileSize);
                 Job job {src, dst,
                          src->colorSpace() == dst->colorSpace(),
-                         src->colorSpace()->mixColorsOp(),
                          int(dst->pixelSize()),
                          m_cells == Nudged,
                          tile & clip, clear, {}};
@@ -357,51 +355,30 @@ void drawJob(const Job &job,
     QRect sources;
     for (const Cell *cell : job.cells) {
         cellPolygons(cell->index, gridSize.width(), originalPoints, transformedPoints, job.nudged, srcPolygon, dstPolygon);
-        sources |= srcPolygon.boundingRect().toAlignedRect().adjusted(-1, -1, 2, 2);
+        sources |= srcPolygon.boundingRect().toAlignedRect().adjusted(-2, -2, 3, 3);
     }
     const qint64 near = 4 * qint64(tileSize + 16) * (tileSize + 16);
     if (!sources.isEmpty() && qint64(sources.width()) * sources.height() <= near) {
         window.read(sources);
     }
 
-    std::vector<quint8> corners(4 * pixelSize);
+    std::vector<quint8> around(16 * pixelSize);
+    KisCubicSampler sampler(job.src->colorSpace());
     std::vector<quint8> fallback(pixelSize);
 
     // KisRandomSubAccessor::sampledOldRawData, from the window
     auto sample = [&](const QPointF &point, quint8 *dst) {
-        const quint8 *pixels[4];
-        qint16 weights[4];
         const int x = qFloor(point.x());
         const int y = qFloor(point.y());
-
-        double hsub = point.x() - x;
-        if (hsub < 0.0) hsub = 1.0 + hsub;
-        double vsub = point.y() - y;
-        if (vsub < 0.0) vsub = 1.0 + vsub;
-
-        int sumOfWeights = 0;
-        weights[0] = qRound((1.0 - hsub) * (1.0 - vsub) * 255);
-        sumOfWeights += weights[0];
-        weights[1] = qRound((1.0 - vsub) * hsub * 255);
-        sumOfWeights += weights[1];
-        weights[2] = qRound(vsub * (1.0 - hsub) * 255);
-        sumOfWeights += weights[2];
-        weights[3] = qRound(hsub * vsub * 255);
-        sumOfWeights += weights[3];
-
-        if (window.rect.contains(x, y) && window.rect.contains(x + 1, y + 1)) {
-            pixels[0] = window.at(x, y);
-            pixels[1] = pixels[0] + pixelSize;
-            pixels[2] = window.at(x, y + 1);
-            pixels[3] = pixels[2] + pixelSize;
+        if (window.rect.contains(QRect(x - 1, y - 1, 4, 4))) {
+            const quint8 *origin = window.at(x, y);
+            const qptrdiff stride = qptrdiff(window.rect.width()) * pixelSize;
+            sampler.sample(point.x() - x, point.y() - y, [=](int dx, int dy) { return origin + dy * stride + dx * pixelSize; }, dst);
         } else {
-            job.src->readBytes(corners.data(), x, y, 2, 2);
-            pixels[0] = corners.data();
-            pixels[1] = corners.data() + pixelSize;
-            pixels[2] = corners.data() + 2 * pixelSize;
-            pixels[3] = corners.data() + 3 * pixelSize;
+            job.src->readBytes(around.data(), x - 1, y - 1, 4, 4);
+            const quint8 *origin = around.data() + 5 * pixelSize;
+            sampler.sample(point.x() - x, point.y() - y, [=](int dx, int dy) { return origin + (dy * 4 + dx) * pixelSize; }, dst);
         }
-        job.mixOp->mixColors(pixels, weights, 4, dst, sumOfWeights);
     };
 
     for (const Cell *cell : job.cells) {
@@ -427,7 +404,7 @@ void drawJob(const Job &job,
             continue;
         }
 
-        if (!window.rect.contains(srcPolygon.boundingRect().toAlignedRect().adjusted(0, 0, 1, 1))) {
+        if (!window.rect.contains(srcPolygon.boundingRect().toAlignedRect().adjusted(-1, -1, 2, 2))) {
             const QRect cellSource = srcPolygon.boundingRect().toAlignedRect();
             window.read(cellSource.adjusted(-16, -16, 16 + tileSize, 16));
         }

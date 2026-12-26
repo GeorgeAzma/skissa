@@ -639,10 +639,10 @@ QRect KisTransformMask::needRect(const QRect& rect, PositionToFilthy pos) const
 
         /**
          * When sampling affine transformations we use KisRandomSubAccessor,
-         * which uses bilinear interpolation for calculating pixels. Therefore,
-         * we need to extend the sides of the need rect by one pixel.
+         * which reads the 4 x 4 pixels around a point. Therefore,
+         * we need to extend the sides of the need rect by two pixels.
          */
-        needRect = kisGrowRect(needRect, 1);
+        needRect = kisGrowRect(needRect, 2);
 
     } else {
         needRect = params->nonAffineNeedRect(rect, interestRect);

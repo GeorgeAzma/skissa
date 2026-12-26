@@ -14,6 +14,7 @@
 #include "kis_types.h"
 #include <kritaimage_export.h>
 #include "kis_shared.h"
+#include "KisCubicSampler.h"
 
 /**
  * Gives a random access to the sampled subpixels of an image. Use the
@@ -26,7 +27,7 @@ public:
     KisRandomSubAccessor(KisPaintDeviceSP device);
     ~KisRandomSubAccessor();
     /**
-     * Copy the sampled old value to destination
+     * Copy the sampled old value to destination, read with a cubic (KisCubicSampler)
      */
     void sampledOldRawData(quint8* dst);
 
@@ -46,6 +47,7 @@ private:
     KisPaintDeviceSP m_device;
     QPointF m_currentPoint;
     KisRandomConstAccessorSP m_randomAccessor;
+    KisCubicSampler m_sampler;
 };
 
 #endif
