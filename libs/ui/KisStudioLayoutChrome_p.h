@@ -136,10 +136,12 @@ public:
     /// A panel is folding or opening, step by step: the others go with it at once
     bool isFolding() const
     {
+        // the fold's own animation (see KisStudioLayout::gripClicked()): a dock's maximum height is also its layout's to set
+        if (!m_layout) m_layout = window()->findChild<KisStudioLayout *>();
         const QList<QDockWidget *> docks = panels();
-        return std::any_of(docks.cbegin(), docks.cend(), [](const QDockWidget *dock) {
-            // held somewhere between its title and all it wants
-            return !dock->isHidden() && dock->maximumHeight() < QWIDGETSIZE_MAX && dock->maximumHeight() > titleHeightOf(dock);
+        return m_layout && std::any_of(docks.cbegin(), docks.cend(), [this](const QDockWidget *dock) {
+            const auto *fold = m_layout->findChild<QVariantAnimation *>(QStringLiteral("studioFold_") + dock->objectName(), Qt::FindDirectChildrenOnly);
+            return fold && fold->state() == QAbstractAnimation::Running;
         });
     }
 
@@ -764,6 +766,7 @@ private:
     /// Some of them are clipped
     bool m_clipped {false};
     QHash<QDockWidget *, QPoint> m_from;
+    mutable QPointer<KisStudioLayout> m_layout;
     QTimer m_timer;
     int m_wanted {0};
     int m_most {0};
