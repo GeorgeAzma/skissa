@@ -18,6 +18,7 @@ button,input,select,textarea{font:inherit;color:inherit}button{border:0;backgrou
 .tiles{display:grid;grid-template-columns:1fr 1fr;gap:4px}.tile{border-radius:8px;padding:4px;text-align:center}.tile:hover{background:var(--fill)}.tile.on{background:var(--ink);color:var(--card)}
 .pv{display:block;height:42px;background:#fff;border-radius:5px;overflow:hidden}.pv canvas{width:100%;height:100%;display:block;object-fit:cover}.nm{display:block;font-size:12px;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #right{right:12px;top:64px;bottom:12px;width:312px;display:flex;flex-direction:column}
+#penbox{position:fixed;right:12px;top:64px;width:264px;padding:12px;z-index:9;display:grid;gap:8px;height:auto}#penbox canvas{width:100%;cursor:move;touch-action:none;border-radius:8px;background:#8881}#penbox button:disabled{opacity:.4}
 #head{padding:10px 10px 6px;border-bottom:1px solid var(--line)}#test{position:relative;cursor:ew-resize;touch-action:none;height:75px;background:#fff;border-radius:8px;overflow:hidden}#test canvas{width:100%;height:100%;display:block}#touch{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:#e0702c;pointer-events:none}#touch::after{content:attr(data-v);position:absolute;top:4px;left:6px;font-size:11px;color:#fff;background:#e0702c;border-radius:5px;padding:1px 5px}#touch.left::after{left:auto;right:6px}
 .hrow{display:flex;gap:4px;align-items:center;margin-bottom:8px}#name{flex:1;border:0;background:none;font-size:17px;font-weight:600;padding:2px 4px;border-radius:5px;user-select:text}
 .hrow button,#parts button,.add,.cedit button{padding:5px 9px;border-radius:8px;background:var(--fill)}.hrow button:hover,#parts button:hover,.add:hover{background:var(--fill2)}
@@ -29,7 +30,7 @@ button,input,select,textarea{font:inherit;color:inherit}button{border:0;backgrou
 .track .dim{position:absolute;top:0;bottom:0;background:var(--card);opacity:.72}.dim:nth-of-type(1){left:0;border-radius:8px 0 0 8px}.dim:nth-of-type(2){right:0;border-radius:0 8px 8px 0}
 .track .h{position:absolute;top:-3px;bottom:-3px;width:7px;margin-left:-3.5px;border-radius:4px;background:var(--ink);box-shadow:0 0 0 2px var(--card)}.track .h.thin{width:3px;margin-left:-1.5px}.track .mark{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--hot);opacity:0}
 .chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:7px}.chip{display:flex;align-items:center;gap:5px;height:24px;padding:0 9px;border-radius:8px;background:var(--fill);font-size:12px;white-space:nowrap}.chip:hover{background:var(--fill2)}.chip.on{background:var(--ink);color:var(--card)}.chip.shared{font-weight:600}.menu{padding:8px;border-radius:10px;background:var(--fill)}.mini{width:20px;height:12px}
-.pics{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}.pics.many{grid-template-columns:repeat(5,1fr)}.pics button{border-radius:8px;padding:3px;min-width:0}.pics button:hover{background:var(--fill)}.pics .on{background:var(--ink)!important;color:var(--card)}.pics .pv{height:34px}.pics .nm{font-size:11.5px}
+.pics{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}.pics.many{grid-template-columns:repeat(6,1fr)}.pics button{border-radius:8px;padding:3px;min-width:0}.pics button:hover{background:var(--fill)}.pics .on{background:var(--ink)!important;color:var(--card)}.pics .pv{height:34px}.pics .nm{font-size:11.5px}
 .drives{margin:2px 0 8px;padding:8px;border-radius:10px;background:var(--fill)}.drive+.drive{border-top:1px solid var(--line);margin-top:10px;padding-top:10px}
 .dtop{display:flex;gap:6px;align-items:center;justify-content:space-between}.dtop select{flex:1;border:0;border-radius:8px;background:var(--fill2);padding:6px 8px}.dtop option{background:var(--card);color:var(--ink)}.x{width:28px;height:28px;border-radius:8px;color:var(--soft);font-size:16px}.x:hover{background:var(--fill2)}
 .curve{display:grid;grid-template-columns:48px 1fr;margin:8px 0 6px;column-gap:4px}.curve canvas{grid-column:2;grid-row:1/3;width:100%;height:104px;display:block;background:var(--card);border-radius:8px;cursor:crosshair;touch-action:none}
@@ -51,7 +52,7 @@ dialog{border:0;border-radius:14px;background:var(--card);color:var(--ink);width
 </style></head><body>
 <div id="stage"><canvas id="cv"></canvas><canvas id="over"></canvas><div id="cursor" hidden></div><i id="probe" hidden></i></div>
 <div class="card" id="bar">
-<label class="sw" title="Color"><input type="color" id="c1" value="#23262d"></label><button id="swap" title="Swap colors (X)">⇄</button><label class="sw" title="Second color"><input type="color" id="c2" value="#f0a33a"></label><button id="clearc" class="sw" title="Transparent (E)" aria-label="Transparent" aria-pressed="false"></button><hr>
+<label class="sw" title="Color"><input type="color" id="c1" value="#23262d"></label><button id="swap" title="Swap colors (X)">⇄</button><label class="sw" title="Second color"><input type="color" id="c2" value="#f0a33a"></label><button id="clearc" class="sw" title="Transparent (E)" aria-label="Transparent" aria-pressed="false"></button><hr><label class="sw" title="Paper" style="background:#fff;border-radius:8px"><input type="color" id="pc" value="#ffffff"></label><hr>
 <button id="undo">Undo</button><button id="redo">Redo</button><button id="clear">Clear</button><button id="sample" title="A picture to smear, blur and push">Test picture</button><hr>
 <button id="again" role="switch" aria-checked="false" title="Your last stroke follows the changes you make">Edit last stroke</button><button id="pts" title="The points a stroke is made of">Points</button><button id="hide" title="Hide panels (Tab)">Panels</button><hr>
 <button id="pen" title="Pressure and tilt. Press to turn the mouse's made-up pressure on or off"><span id="penk">Mouse</span><span id="penb"><span id="penp" style="display:block"></span></span><span id="pent"></span></button>
@@ -188,6 +189,11 @@ class Line {
     }
     add(s) {
         s = { ...s };
+        // Pressure and tilt are the hand's own and answer at once. They are only cleaned of the sensor's noise, by
+        // looking back and never ahead, so what is painted already keeps its width
+        const f = this.felt;
+        if (f) { const dt = Math.max(0, s.tm - f.tm), a = 1 - Math.exp(-dt / 6), b = 1 - Math.exp(-dt / 40); f.p += (s.p - f.p) * a; for (const c of ['tl', 'tx', 'ty']) f[c] += (s[c] - f[c]) * b; f.tm = s.tm; s.p = f.p; s.tl = f.tl; s.tx = f.tx; s.ty = f.ty; }
+        else this.felt = { p: s.p, tl: s.tl, tx: s.tx, ty: s.ty, tm: s.tm };
         if (this.pull > 0) {
             // The tip hangs on a string: it moves only when the string is tight
             if (!this.tip) this.tip = { x: s.x, y: s.y };
@@ -197,7 +203,8 @@ class Line {
         }
         const r = this.raw, l = r[r.length - 1];
         if (l && Math.hypot(s.x - l.x, s.y - l.y) < .5 * this.scr) {
-            if (r.length == 1 && s.p > l.p) { l.p = s.p; this.keep = null; }
+            // Pressing harder in place counts too
+            if (s.p > l.p) { l.p = s.p; if (r.length == 1) this.keep = null; }
             return false;
         }
         r.push(s); return true;
@@ -254,7 +261,7 @@ class Line {
             const K = kernel(r);
             for (const c of CH) {
                 const a = U[c];
-                if (c == 'tm' || c == 'tw') { S[c][i] = a[i]; continue; }
+                if (c != 'x' && c != 'y') { S[c][i] = a[i]; continue; }
                 let v = a[i] * K[0];
                 for (let j = 1; j <= r; j++) v += (a[i - j] + a[i + j]) * K[j];
                 S[c][i] = v;
@@ -308,8 +315,35 @@ class Box {
     join(b) { if (!b.empty) this.add(b.x0, b.y0, b.x1, b.y1); return this; }
     grown(r, w, h) { const b = new Box(); if (!this.empty) b.add(Math.max(0, this.x0 - r), Math.max(0, this.y0 - r), Math.min(w, this.x1 + r), Math.min(h, this.y1 + r)); return b; }
 }
+// ── Edges. The eye blurs neighboring pixels as light, so an edge pixel is the average of the light on its two sides,
+// through a filter slightly wider than a pixel. That is what coverage is; how strong the paint is stays separate
+const EDGE = .9, soften = x => { if (x <= -EDGE) return 0; if (x >= EDGE) return 1; const t = (x + EDGE) / (2 * EDGE); return t * t * (3 - 2 * t); };
+// How much of a pixel lies in a band `half` wide to each side, `inside` being how far within its edge the pixel is.
+// Bands thinner than a pixel come out fainter by themselves
+const covers = (inside, half) => half > EDGE ? soften(inside) : soften(inside) - soften(inside - 2 * half);
+const WHITE = [1, 1, 1];
+
+// A picture under one pixel: four samples spread over the area that pixel covers, so shrunk pictures keep smooth
+// outlines. (ux, vx) and (uy, vy) are one pixel's step across and down, in the picture's own pixels
+const TAP = [0, 0, 0, 0];
+function sampled(M, u, v, ux, vx, uy, vy, wrap) {
+    const P = M.d, w = M.w, h = M.h; let r = 0, g = 0, b = 0, a = 0;
+    for (let n = 0; n < 4; n++) {
+        const p = n & 1 ? .25 : -.25, q = n & 2 ? .25 : -.25, x = u + ux * p + uy * q - .5, y = v + vx * p + vy * q - .5, ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy;
+        for (let k = 0; k < 4; k++) {
+            let xx = ix + (k & 1); const yy = iy + (k >> 1); if (yy < 0 || yy >= h) continue; if (wrap) xx = (xx % w + w) % w; else if (xx < 0 || xx >= w) continue;
+            const W = (k & 1 ? fx : 1 - fx) * (k >> 1 ? fy : 1 - fy) * .25, o = (yy * w + xx) * 4; r += P[o] * W; g += P[o + 1] * W; b += P[o + 2] * W; a += P[o + 3] * W;
+        }
+    }
+    TAP[0] = r; TAP[1] = g; TAP[2] = b; TAP[3] = a; return a;
+}
+
+// The same three curves read from tables: light touches many pixels, each needing all of them
+const table = (f, to) => { const n = 8192, t = new Float32Array(n + 2), k = n / to; for (let i = 0; i < n + 2; i++) t[i] = f(i / k); return x => { x = x < 0 ? 0 : x > to ? n : x * k; const i = x | 0; return t[i] + (t[i + 1] - t[i]) * (x - i); }; };
+const fadeT = table(x => Math.exp(-x), 12), inT = table(x => lightIn(x), 1), densT = table(x => density(x), 1);
+
 class Paper {
-    constructor(w, h) { this.w = w; this.h = h; this.data = new Float32Array(w * h * 4); this.high = null; this.pool = []; this.pool1 = []; }
+    constructor(w, h) { this.w = w; this.h = h; this.data = new Float32Array(w * h * 4); this.high = null; this.tint = WHITE; this.pool = []; this.pool1 = []; }
     take() { return this.pool.pop() || new Float32Array(this.w * this.h * 4); }
     give(b) { this.pool.push(b); }
     takeOne() { return this.pool1.pop() || new Float32Array(this.w * this.h); }
@@ -356,7 +390,7 @@ class BlurCache {
 // Grain is a height map whose heights are spread evenly: filling it to 40% covers exactly 40% of the paper
 const GN = 512;
 function grainAt(g, x, y) {
-    const fx = Math.floor(x), fy = Math.floor(y), u = x - fx, v = y - fy, X = fx & 511, Y = (fy & 511) * GN, X1 = (X + 1) & 511, Y1 = ((fy + 1) & 511) * GN;
+    const n = g.n, M = n - 1, fx = Math.floor(x), fy = Math.floor(y), u = x - fx, v = y - fy, X = fx & M, Y = (fy & M) * n, X1 = (X + 1) & M, Y1 = ((fy + 1) & M) * n;
     return (g[Y + X] * (1 - u) + g[Y + X1] * u) * (1 - v) + (g[Y1 + X] * (1 - u) + g[Y1 + X1] * u) * v;
 }
 
@@ -385,17 +419,19 @@ class Run {
         this.reads = this.takes && !(part.strands > 0 && !this.pics);
         if (this.reads) { this.nS = this.paper.take(); this.nT = this.paper.take(); }
         // A brush with no paint of its own smudges whatever the picked color is, transparent too
-        this.dry = this.kind == 'dry'; if (this.dry) { this.lS = this.paper.takeOne(); this.lT = this.paper.takeOne(); }
-        this.clear = stroke.clear && (this.dry || this.kind == 'color') && !(this.takes && !part.load && !(part.drives.load || []).length);
+        this.dry = this.kind == 'dry'; this.light = this.kind == 'light';
+        // The strongest paint each pixel got, edges left out: what is missing to it is coverage
+        this.lims = this.dry || this.kind == 'color' && !this.reads; if (this.lims) { this.lS = this.paper.takeOne(); this.lT = this.paper.takeOne(); }
+        this.clear = stroke.clear && (this.dry || this.light || this.kind == 'color') && !(this.takes && !part.load && !(part.drives.load || []).length);
         this.thick = !this.reads && this.kind == 'color' && (part.thick > 0 || (part.drives.thick || []).length > 0);
         if (this.thick) { this.hS = this.paper.takeOne(); this.hT = this.paper.takeOne(); }
-        this.hairs = !this.pics && !this.dry && part.strands > 0 && part.draw == 'at' && this.kind != 'push' && !this.reads;
+        this.hairs = !this.pics && !this.dry && !this.light && part.strands > 0 && part.draw == 'at' && this.kind != 'push' && !this.reads;
         if (this.hairs) { this.zS = this.paper.takeOne(); this.zT = this.paper.takeOne(); }
         this.tiles = new Uint8Array(((this.paper.w >> 6) + 1) * ((this.paper.h >> 6) + 1)); this.tw = (this.paper.w >> 6) + 1;
         this.fresh = new Box(); this.tail = new Box(); this.touched = new Box();
         this.st = { d: 0, i: 0, u: 0, ph: 0, prev: null, pend: [], hold: 0, box: null, pick: null, cap: false };
         const e0 = this.env(0, 0, 0, 0);
-        this.fix = { opacity: this.val('opacity', e0), gscale: this.val('gscale', e0), edge: this.val('edge', e0), edgew: this.val('edgew', e0), strands: Math.round(this.val('strands', e0)), strandw: this.val('strandw', e0), blurr: this.val('blurr', e0), bleed: this.val('bleed', e0) };
+        this.fix = { opacity: this.val('opacity', e0), gscale: this.val('gscale', e0), edge: this.val('edge', e0), edgew: this.val('edgew', e0), strands: Math.round(this.val('strands', e0)), strandw: this.val('strandw', e0), blurr: this.val('blurr', e0), bleed: this.val('bleed', e0), glow: this.val('glow', e0), reach: this.val('reach', e0) }; this.bright = this.val('bright', e0);
         this.round = !this.pics && part.tip == 'round';
         this.colorMoves = ['hue', 'light', 'sat', 'mix2'].some(k => this.num[k].dr.length);
         this.color0 = this.color(e0);
@@ -501,7 +537,7 @@ class Run {
             for (let y = ty * 64; y < Math.min(h, ty * 64 + 64); y++) {
                 const a = (y * w + tx * 64) * 4, b = (y * w + Math.min(w, tx * 64 + 64)) * 4;
                 if (this.reads) { const r = D.subarray(a, b); this.S.set(r, a); this.T.set(r, a); this.nS.set(r, a); this.nT.set(r, a); }
-                else { this.S.fill(0, a, b); this.T.fill(0, a, b); if (this.thick) { this.hS.fill(0, a / 4, b / 4); this.hT.fill(0, a / 4, b / 4); } if (this.hairs) { this.zS.fill(0, a / 4, b / 4); this.zT.fill(0, a / 4, b / 4); } if (this.dry) { this.lS.fill(0, a / 4, b / 4); this.lT.fill(0, a / 4, b / 4); } }
+                else { this.S.fill(0, a, b); this.T.fill(0, a, b); if (this.thick) { this.hS.fill(0, a / 4, b / 4); this.hT.fill(0, a / 4, b / 4); } if (this.hairs) { this.zS.fill(0, a / 4, b / 4); this.zT.fill(0, a / 4, b / 4); } if (this.lims) { this.lS.fill(0, a / 4, b / 4); this.lT.fill(0, a / 4, b / 4); } }
             }
         }
     }
@@ -514,8 +550,11 @@ class Run {
     }
 
     // ── Laying paint down
-    put(D, i, a, c, build, high, z) {
+    // full: the same without its edge
+    put(D, i, a, c, build, high, z, full = a) {
         if (a <= 0) return;
+        if (this.light) { const e = this.glare(c), m = a * this.bright; D[i] += e[0] * m; D[i + 1] += e[1] * m; D[i + 2] += e[2] * m; D[i + 3] += m; return; }
+        if (this.lims) { const L = D === this.T ? this.lT : this.lS, j = i >> 2; if (build) L[j] += (1 - L[j]) * full; else if (full > L[j]) L[j] = full; }
         const A = D[i + 3];
         if (build) { const k = 1 - a; D[i] = D[i] * k + c[0] * a; D[i + 1] = D[i + 1] * k + c[1] * a; D[i + 2] = D[i + 2] * k + c[2] * a; D[i + 3] = A * k + a; if (this.thick) { const H = D === this.T ? this.hT : this.hS; H[i >> 2] = H[i >> 2] * k + high * a; } return; }
         // Even: the strongest touch counts, so crossing your own stroke changes nothing
@@ -547,51 +586,62 @@ class Run {
     // One picture or shape. hx, hy: half its length and width
     stamp(D, q, hx, hy, ds, clip) {
         if (hx < .05 || hy < .05 || q.str <= 0) return;
-        let str = q.str;
-        const thin = Math.min(hx, hy);
-        if (!q.pic && thin < .5) { str *= thin * 2; if (hx < .5) hx = .5; if (hy < .5) hy = .5; }
+        let str = q.str, body = 1;
+        if (!q.pic) { const thin = Math.min(hx, hy); if (thin < .2) { str *= thin / .2; hx = Math.max(hx, .2); hy = Math.max(hy, .2); } }
         const c = Math.cos(q.ang), s = Math.sin(q.ang), ex = Math.abs(c) * hx + Math.abs(s) * hy + 1, ey = Math.abs(s) * hx + Math.abs(c) * hy + 1;
         const B = this.open(q.x - ex, q.y - ey, q.x + ex, q.y + ey); if (!B) return;
         const w = this.paper.w, pic = q.pic, sq = this.p.tip == 'square', soft = q.soft, grain = this.grain, build = !this.solid;
         const minR = Math.min(hx, hy), avg = pic ? .6 : 1 - soft * .5, own = this.p.own, col = q.col, cc = [0, 0, 0];
         const lg = build ? Math.log(1 - Math.min(.98, str)) * (ds == null ? 1 : ds / Math.max(1, q.size) / avg) : 0;
         let mip, mw, mh;
-        if (pic) { let l = 0; while (l < pic.mips.length - 1 && pic.mips[l].w > hx * 2.6) l++; mip = pic.mips[l]; mw = mip.w; mh = mip.h; }
+        if (pic) { let l = 0; while (l < pic.mips.length - 1 && pic.mips[l].w > hx * 3.4) l++; mip = pic.mips[l]; mw = mip.w; mh = mip.h; }
         for (let py = B[1]; py < B[3]; py++) for (let px = B[0]; px < B[2]; px++) {
             const X = px + .5 - q.x, Y = py + .5 - q.y, lx = X * c + Y * s, ly = -X * s + Y * c;
-            let nx = lx / hx, ny = ly / hy, m, pr = .5, pg = .5, pb = .5;
+            let nx = lx / hx, ny = ly / hy, m, edge = 1, pr = .5, pg = .5, pb = .5;
             if (clip) { const quarter = nx < 0 && ny < 0; if (quarter != (clip == 1)) continue; }
             if (pic) {
                 if (nx <= -1 || nx >= 1 || ny <= -1 || ny >= 1) continue;
                 if (q.flip) ny = -ny; if (q.flipX) nx = -nx;
-                const u = (nx + 1) * .5 * mw - .5, v = (ny + 1) * .5 * mh - .5, iu = Math.floor(u), iv = Math.floor(v), fu = u - iu, fv = v - iv, P = mip.d;
-                let a = 0, r = 0, g = 0, b = 0;
-                for (let k = 0; k < 4; k++) {
-                    const xx = iu + (k & 1), yy = iv + (k >> 1); if (xx < 0 || yy < 0 || xx >= mw || yy >= mh) continue;
-                    const W = (k & 1 ? fu : 1 - fu) * (k >> 1 ? fv : 1 - fv), o = (yy * mw + xx) * 4;
-                    r += P[o] * W; g += P[o + 1] * W; b += P[o + 2] * W; a += P[o + 3] * W;
-                }
+                const sx = (q.flipX ? -.5 : .5) * mw / hx, sy = (q.flip ? -.5 : .5) * mh / hy, a = sampled(mip, (nx + 1) * .5 * mw, (ny + 1) * .5 * mh, c * sx, -s * sy, s * sx, c * sy, false), r = TAP[0], g = TAP[1], b = TAP[2];
                 if (a < .003) continue;
-                m = a; pr = r / a; pg = g / a; pb = b / a;
+                m = edge = a; pr = r / a; pg = g / a; pb = b / a;
             } else if (sq) {
-                const ox = (Math.abs(nx) - 1) * hx, oy = (Math.abs(ny) - 1) * hy, sd = Math.max(ox, oy); if (sd > .5) continue;
-                m = clamp(.5 - sd); if (soft > 0) m *= ease(clamp(-sd / (soft * minR)));
+                const ox = (Math.abs(nx) - 1) * hx, oy = (Math.abs(ny) - 1) * hy, sd = Math.max(ox, oy); if (sd > EDGE) continue;
+                m = edge = covers(-ox, hx) * covers(-oy, hy); if (soft > 0) m *= ease(clamp(-sd / (soft * minR)));
             } else {
                 const r2 = nx * nx + ny * ny, r = Math.sqrt(r2);
-                const gr = r > 1e-4 ? Math.sqrt((nx / hx) ** 2 + (ny / hy) ** 2) / r : 1 / minR, sd = (r - 1) / gr; if (sd > .5) continue;
-                m = clamp(.5 - sd); if (soft > 0) m *= ease(clamp((1 - r) / soft));
+                const gr = r > 1e-4 ? Math.sqrt((nx / hx) ** 2 + (ny / hy) ** 2) / r : 1 / minR, sd = (r - 1) / gr; if (sd > EDGE) continue;
+                m = edge = covers(-sd, minR); if (soft > 0) m *= ease(clamp((1 - r) / soft));
             }
-            if (grain) m = this.touch(m, q, px, py, lx, ly);
+            if (grain) { m = this.touch(m, q, px, py, lx, ly); edge = 1; }
             if (m <= 0) continue;
-            let cl = col;
+            body = edge > 0 ? m / edge : m; let cl = col;
             if (pic) {
                 if (own) [cc[0], cc[1], cc[2]] = paintOf([pr, pg, pb]);
                 else { const l = .3 * pr + .59 * pg + .11 * pb; for (let k = 0; k < 3; k++) cc[k] = l < .5 ? col[k] * 2 * l : col[k] + (1 - col[k]) * (2 * l - 1); }
                 cl = cc;
             }
             const a = build ? 1 - Math.exp(lg * m) : m * str;
-            this.put(D, (py * w + px) * 4, a, cl, build, this.thick ? q.high * m * (pic ? .3 * pr + .59 * pg + .11 * pb + .5 : 1) : 0);
+            this.put(D, (py * w + px) * 4, a, cl, build, this.thick ? q.high * m * (pic ? .3 * pr + .59 * pg + .11 * pb + .5 : 1) : 0, 0, build ? 1 - Math.exp(lg * body) : body * str);
         }
+    }
+    // ── Light. A glowing point is brightest at its middle, and air scatters the rest around it, fading by e over each
+    // reach. Points add up along the line, so bends, ends and crossings glow as they should
+    glare(c) { if (c === this.glareOf) return this.glareIs; const l = lightOf(c), m = Math.max(l[0], l[1], l[2], .02); this.glareOf = c; return this.glareIs = l.map(v => .035 + .965 * v / m); }
+    glow(D, q, size, ds, halo) {
+        const a = Math.max(.5, size * .3), reach = Math.max(1, this.fix.reach * this.size0), R = halo ? reach * 2.6 : a * 5, B = q.str > 0 && this.open(q.x - R, q.y - R, q.x + R, q.y + R); if (!B) return;
+        const w = this.paper.w, e = this.glare(q.col), k = q.str * this.bright * ds / a * (halo ? .05 * this.fix.glow : .5), a2 = a * a, end = 1 / R, R2 = R * R;
+        // The falloff is round, so it is worked out once along the radius
+        const n = Math.max(16, Math.ceil(R * 2)), F = this.fall && this.fall.length > n + 1 ? this.fall : (this.fall = new Float32Array(n * 2 + 2)), st = n / R;
+        for (let i = 0; i <= n + 1; i++) { const r = i / st, f = Math.max(0, 1 - r * end); if (halo) F[i] = k * Math.exp(-r / reach) * a / (r + a) * f; else { const t = a2 / (r * r + a2); F[i] = k * t * Math.sqrt(t) * f * f; } }
+        for (let py = B[1]; py < B[3]; py++) for (let px = B[0]; px < B[2]; px++) {
+            const X = px + .5 - q.x, Y = py + .5 - q.y, r2 = X * X + Y * Y; if (r2 >= R2) continue; const z = Math.sqrt(r2) * st, zi = z | 0, m = F[zi] + (F[zi + 1] - F[zi]) * (z - zi);
+            const i = (py * w + px) * 4; D[i] += e[0] * m; D[i + 1] += e[1] * m; D[i + 2] += e[2] * m; D[i + 3] += m;
+        }
+    }
+    beam(D, a, b, ra, rb) {
+        const l = Math.hypot(b.x - a.x, b.y - a.y), go = (step, halo) => { const n = Math.max(1, Math.round(l / step)); for (let i = 0; i < n; i++) { const t = (i + .5) / n; this.glow(D, { x: mix(a.x, b.x, t), y: mix(a.y, b.y, t), str: mix(a.str, b.str, t), col: b.col }, 2 * mix(ra, rb, t), l / n, halo); } };
+        go(Math.max(.7, Math.min(ra, rb) * .35), false); if (this.fix.glow > 0) go(Math.max(1, this.fix.reach * this.size0 * .3), true);
     }
     // Something dry rubbed over paper. Pressed lightly it only meets the paper's peaks; pressed harder it reaches into the
     // valleys. Every bit of travel leaves some behind, up to what that pressure can reach and no further, so going over a
@@ -599,16 +649,16 @@ class Run {
     rub(D, q, hx, hy, ds) {
         let force = q.str * (.9 + .2 * drift(this.s.seed, q.d / this.size0 / 5, 0, 91)); if (force <= 0 || hx < .05 || hy < .05) return;
         const w = this.paper.w, pic = q.pic, sq = this.p.tip == 'square', col = q.col, T = D === this.T ? this.lT : this.lS, gs = this.fix.gscale, high = this.paper.high;
-        // Leaned over, it lies on its side: longer, and the same force spread thinner. Its point stays under the pen
-        const len = 1 + q.lay * ease(clamp((q.lean - .38) / .37)); let cx = q.x, cy = q.y, ang = q.ang;
+        // Leaned past about 47°, further than a hand holds a pen to write, it lies on its side: longer, and the same force spread thinner. Its point stays under the pen
+        const len = 1 + q.lay * ease(clamp((q.lean - .76) / .22)); let cx = q.x, cy = q.y, ang = q.ang;
         if (len > 1.01) { ang = q.leanTo; hx *= len; cx += Math.cos(ang) * (hx - hx / len); cy += Math.sin(ang) * (hx - hx / len); force /= len ** .2; }
         // A point thinner than a pixel leaves less, not nothing
         let thin = 1; const mn = Math.min(hx, hy); if (mn < .6) { thin = mn / .6; hx = Math.max(hx, .6); hy = Math.max(hy, .6); }
         const c = Math.cos(ang), s = Math.sin(ang), ex = Math.abs(c) * hx + Math.abs(s) * hy + 1, ey = Math.abs(s) * hx + Math.abs(c) * hy + 1, B = this.open(cx - ex, cy - ey, cx + ex, cy + ey); if (!B) return;
         // Hard ones slide over evenly and never get dark. Soft ones crumble: darker, and grainier when light
         const g = q.grade, depth = mix(1.1, .85, g), dark = mix(.4, 1, g ** .7), rate = -ds / Math.max(1, 2 * hy) * mix(.6, 1.3, g) * (.4 + 1.8 * force);
-        // A sharp point dips into the valleys, a broad one bridges them: to a point, paper is smoother
-        const relief = mix(.3, 1, ease(clamp((Math.sqrt(hx * hy) / gs - 1) / 11)));
+        // A sharp point follows the paper down into its larger hollows, a broad one bridges them
+        const rides = 1 - ease(clamp((Math.sqrt(hx * hy) / gs - 1.5) / 9)), relief = .8 - .3 * rides, fine = mix(3.5, 5.5, g), some = Math.min(1, force * 7), G = this.grain, ahead = 1.3 / gs;
         // Its own roughness travels with it and leaves streaks
         const R = Math.ceil(Math.max(ex, ey) * 1.5) + 2, grit = this.grit && this.grit.length >= 2 * R + 1 ? this.grit : (this.grit = new Float32Array(4 * R + 1)), amt = .55 * Math.min(1, hy / 7), z = q.d / Math.max(12, this.size0 * 1.5), zi = Math.floor(z), zf = ease(z - zi), sd = this.s.seed;
         for (let k = -R; k <= R; k++) { const a = k / 1.7, i = Math.floor(a), f = a - i, n = j => mix(hash(sd, i + j, zi, 92), hash(sd, i + j, zi + 1, 92), zf); grit[k + R] = 1 + amt * (mix(n(0), n(1), f) - .5) * 2; }
@@ -621,17 +671,35 @@ class Run {
             else { const r2 = nx * nx + ny * ny, r = Math.sqrt(r2), gr = r > 1e-4 ? Math.sqrt((nx / hx) ** 2 + (ny / hy) ** 2) / r : 1; m = clamp(.5 - (r - 1) / gr); near = 1 - q.soft * r2; }
             if (m <= 0) continue; if (len > 1.01) near *= .8 - .2 * nx;
             const i = py * w + px, across = Math.round(Y * q.dx - X * q.dy) + R;
-            let h = this.grain ? grainAt(this.grain, px / gs, py / gs) : .6; h += (hash(sd, px, py, 3) - .5) * .4; if (high) h += .25 * high[i];
-            const reach = clamp((force * near * grit[across] * (relief + depth) - relief * (1 - Math.min(1, h))) / depth); if (reach <= 0) continue;
+            let h = .6;
+            if (G) {
+                const gx = px / gs, gy = py / gs, n = G.n - 1; h = grainAt(G, gx, gy);
+                // It rubs off on the side of each bump it runs into, so crossing strokes fill what the first ones missed
+                h += .5 * (h - grainAt(G, gx - q.dx * ahead, gy - q.dy * ahead)); h -= rides * (G.low[(Math.round(gy) & n) * G.n + (Math.round(gx) & n)] - .5);
+            }
+            h += (hash(sd, px, py, 3) - .5) * .12; if (high) h += .25 * high[i];
+            // A pixel holds many bumps finer than itself, so it is never just touched or not: the share of it that touches
+            // grows smoothly as the tip sinks in
+            const reach = Math.min(1, some * Math.log1p(Math.exp(fine * (force * near * grit[across] * (relief + depth) - relief * (1 - clamp(h))) / depth)) / fine); if (reach < .004) continue;
             const L = reach * dark * m * thin, o = i * 4, A = D[o + 3]; if (L > T[i]) T[i] = L; if (L <= A) continue;
             const a = (L - A) * (1 - Math.exp(rate)); D[o] += col[0] * a; D[o + 1] += col[1] * a; D[o + 2] += col[2] * a; D[o + 3] = A + a;
         }
     }
     // A round tip swept from a to b, exact at any speed: no dabs to see or space
     capsule(D, a, b, ra, rb) {
-        let sa = a.str, sb = b.str;
-        if (ra < .5) { sa *= ra * 2; ra = .5; } if (rb < .5) { sb *= rb * 2; rb = .5; }
-        if (sa <= 0 && sb <= 0) return;
+        const sa = a.str, sb = b.str;
+        if (sa <= 0 && sb <= 0 || ra <= 0 && rb <= 0) return;
+        if (this.light) return this.beam(D, a, b, ra, rb);
+        // Strength changing fast along a soft sweep would show each one's round end
+        const parts = Math.min(24, Math.ceil(Math.max(Math.abs(sb - sa) / .02, Math.abs(rb - ra) / 1.5)));
+        if (parts > 1 && (a.soft > 0 || b.soft > 0) && !this.hairs) {
+            let from = a, r0 = ra; for (let k = 1; k <= parts; k++) { const t = k / parts, to = k == parts ? b : { ...b, x: mix(a.x, b.x, t), y: mix(a.y, b.y, t), str: mix(sa, sb, t), soft: mix(a.soft, b.soft, t), fill: mix(a.fill, b.fill, t), d: mix(a.d, b.d, t), high: mix(a.high, b.high, t), col: a.col === b.col ? b.col : a.col.map((v, j) => mix(v, b.col[j], t)) }, r1 = mix(ra, rb, t); this.sweepOne(D, from, to, r0, r1); from = to; r0 = r1; }
+            return;
+        }
+        this.sweepOne(D, a, b, ra, rb);
+    }
+    sweepOne(D, a, b, ra, rb) {
+        const sa = a.str, sb = b.str;
         const R = Math.max(ra, rb) + 1, B = this.open(Math.min(a.x, b.x) - R, Math.min(a.y, b.y) - R, Math.max(a.x, b.x) + R, Math.max(a.y, b.y) + R); if (!B) return;
         const w = this.paper.w, vx = b.x - a.x, vy = b.y - a.y, l2 = vx * vx + vy * vy, l = Math.sqrt(l2) || 1, inv = l2 > 1e-6 ? 1 / l2 : 0, grain = this.grain, c1 = a.col, c2 = b.col, same = c1 === c2, cc = [0, 0, 0];
         const q = { fill: 1, d: 0, i: b.i };
@@ -642,13 +710,13 @@ class Run {
             if (Math.abs(vy) > 1e-3) { const h = R * l / Math.abs(vy), cx = a.x + Y * vx / vy; x0 = Math.max(x0, Math.floor(cx - h - 1)); x1 = Math.min(x1, Math.ceil(cx + h + 1)); }
             for (let px = x0; px < x1; px++) {
                 const X = px + .5 - a.x, t = clamp((X * vx + Y * vy) * inv), ox = X - vx * t, oy = Y - vy * t, dist = Math.sqrt(ox * ox + oy * oy), r = ra + (rb - ra) * t;
-                if (dist > r + .5) continue;
-                let m = clamp(r + .5 - dist); const soft = a.soft + (b.soft - a.soft) * t;
-                if (soft > 0) m *= ease(clamp((1 - dist / r) / soft));
-                if (grain) { q.fill = mix(a.fill, b.fill, t); q.d = mix(a.d, b.d, t); const across = (X * -vy + Y * vx) / l; m = this.touch(m, q, px, py, 0, across * (this.size0 / 2 / r)); }
+                if (dist > r + EDGE) continue;
+                let edge = covers(r - dist, r), m = edge; const soft = a.soft + (b.soft - a.soft) * t;
+                if (soft > 0 && r > 1) m *= ease(clamp((1 - dist / r) / soft));
+                if (grain) { q.fill = mix(a.fill, b.fill, t); q.d = mix(a.d, b.d, t); const across = (X * -vy + Y * vx) / l; m = this.touch(m, q, px, py, 0, across * (this.size0 / 2 / Math.max(.5, r))); edge = 1; }
                 if (m <= 0) continue;
-                const hump = b.z || this.thick ? Math.sqrt(Math.max(0, 1 - (dist / r) ** 2)) : 0; let c = c1; if (!same) { cc[0] = mix(c1[0], c2[0], t); cc[1] = mix(c1[1], c2[1], t); cc[2] = mix(c1[2], c2[2], t); c = cc; }
-                this.put(D, (py * w + px) * 4, m * (sa + (sb - sa) * t), c, false, this.thick ? mix(a.high, b.high, t) * hump : 0, b.z ? b.z * hump + mix(a.over, b.over, t) : 0);
+                const hump = b.z || this.thick ? Math.sqrt(Math.max(0, 1 - (dist / Math.max(.5, r)) ** 2)) : 0, str = sa + (sb - sa) * t; let c = c1; if (!same) { cc[0] = mix(c1[0], c2[0], t); cc[1] = mix(c1[1], c2[1], t); cc[2] = mix(c1[2], c2[2], t); c = cc; }
+                this.put(D, (py * w + px) * 4, m * str, c, false, this.thick ? mix(a.high, b.high, t) * hump : 0, b.z ? b.z * hump + mix(a.over, b.over, t) : 0, edge > 0 ? m / edge * str : 0);
             }
         }
     }
@@ -661,20 +729,21 @@ class Run {
     tri(D, A, B, C, us, vs, a, b) {
         const det = (B.x - A.x) * (C.y - A.y) - (C.x - A.x) * (B.y - A.y); if (Math.abs(det) < 1e-4) return;
         const R = this.open(Math.min(A.x, B.x, C.x) - 1, Math.min(A.y, B.y, C.y) - 1, Math.max(A.x, B.x, C.x) + 1, Math.max(A.y, B.y, C.y) + 1); if (!R) return;
-        const w = this.paper.w, own = this.p.own, col = b.col, cc = [0, 0, 0], n = this.pics.length, e = -.02;
+        const w = this.paper.w, own = this.p.own, col = b.col, cc = [0, 0, 0], n = this.pics.length, e = -.02, len = this.line.len, edges = this.p.draw == 'bent';
+        const ax = (C.y - A.y) / det, ay = -(C.x - A.x) / det, bx = -(B.y - A.y) / det, by = (B.x - A.x) / det, slope = (f, p, q) => f[0] * (-p - q) + f[1] * p + f[2] * q, ux = slope(us, ax, bx), uy = slope(us, ay, by), vx = slope(vs, ax, bx), vy = slope(vs, ay, by);
         for (let py = R[1]; py < R[3]; py++) for (let px = R[0]; px < R[2]; px++) {
             const X = px + .5, Y = py + .5, w1 = ((X - A.x) * (C.y - A.y) - (C.x - A.x) * (Y - A.y)) / det, w2 = ((B.x - A.x) * (Y - A.y) - (X - A.x) * (B.y - A.y)) / det, w0 = 1 - w1 - w2;
             if (w0 < e || w1 < e || w2 < e) continue;
             const u = us[0] * w0 + us[1] * w1 + us[2] * w2, v = clamp(vs[0] * w0 + vs[1] * w1 + vs[2] * w2), pi = Math.floor(u), pic = this.pics[((pi % n) + n) % n];
-            let l = 0; while (l < pic.mips.length - 1 && pic.mips[l].h > b.size * 1.4) l++;
-            const M = pic.mips[l], fx = (u - pi) * M.w - .5, fy = v * M.h - .5, ix = Math.floor(fx), iy = Math.floor(fy), tx = fx - ix, ty = fy - iy;
-            let r = 0, g = 0, bl = 0, al = 0;
-            for (let k = 0; k < 4; k++) { const xx = (ix + (k & 1) + M.w) % M.w, yy = iy + (k >> 1); if (yy < 0 || yy >= M.h) continue; const W = (k & 1 ? tx : 1 - tx) * (k >> 1 ? ty : 1 - ty), o = (yy * M.w + xx) * 4; r += M.d[o] * W; g += M.d[o + 1] * W; bl += M.d[o + 2] * W; al += M.d[o + 3] * W; }
+            let l = 0; while (l < pic.mips.length - 1 && pic.mips[l].h > b.size * 1.7) l++;
+            const M = pic.mips[l]; let al = sampled(M, (u - pi) * M.w, v * M.h, ux * M.w, vx * M.h, uy * M.w, vy * M.h, true), r = TAP[0], g = TAP[1], bl = TAP[2];
             if (al < .003) continue;
             r /= al; g /= al; bl /= al;
             if (own) [cc[0], cc[1], cc[2]] = paintOf([r, g, bl]); else { const q = .3 * r + .59 * g + .11 * bl; for (let k = 0; k < 3; k++) cc[k] = q < .5 ? col[k] * 2 * q : col[k] + (1 - col[k]) * (2 * q - 1); }
+            // The cut ends and long sides fade over a pixel like any other edge
+            if (edges) { const d = us[0] == us[2] ? a.d : a.d + (b.d - a.d) * clamp((u - a.ph) / ((b.ph - a.ph) || 1)); al *= soften(d - EDGE) * soften(len - d - EDGE) * soften((.5 - Math.abs(v - .5)) * b.size - EDGE + .3); }
             if (this.grain) al = this.touch(al, b, px, py, 0, (v - .5) * b.size);
-            this.put(D, (py * w + px) * 4, al * b.str, cc, false, this.thick ? b.high * (.3 * r + .59 * g + .11 * bl + .5) : 0);
+            this.put(D, (py * w + px) * 4, al * b.str, cc, false, this.thick ? b.high * (.3 * r + .59 * g + .11 * bl + .5) : 0, 0, this.grain ? al * b.str : b.str);
         }
     }
     // Paint that takes canvas color along
@@ -767,6 +836,10 @@ class Run {
     }
     one(D, q, ds) {
         const h = q.size / 2, as = q.pic ? q.pic.w / q.pic.h : 1, hx = as >= 1 ? h : h * as, hy = (as >= 1 ? h / as : h) * q.round;
+        if (this.light) {
+            if (!this.smooth) { this.glow(D, q, q.size, q.size * .6, false); if (this.fix.glow > 0) this.glow(D, q, q.size, q.size * .6, true); return; }
+            this.glow(D, q, q.size, ds, false); const every = Math.max(1, Math.round(this.fix.reach * this.size0 * .25 / this.gapOf(q))); if (this.fix.glow > 0 && q.i % every == 0) this.glow(D, q, q.size, ds * every, true); return;
+        }
         if (this.dry) return this.rub(D, q, hx, hy, this.smooth ? ds : q.size);
         this.stamp(D, q, hx, hy, this.smooth ? ds : null, 0);
     }
@@ -782,6 +855,7 @@ class Run {
         if (!this.smooth) return Math.max(1, this.val('gap', this.env(q.u, q.d, q.i, 0)) * (q.pic && p.draw == 'at' ? q.size * this.roomFor(q) : q.size));
         if (this.hairs) return clamp(q.size * .08, 1.5, 5);
         if (this.dry) return clamp(r * q.round * .22, .5, 6);
+        if (this.light) return clamp(this.size0 * .12, .7, 8);
         if (this.sweep) {
             let g = Math.max(1, r * .4); const L = this.line;
             for (; g > 2; g *= .6) { const u = q.u, v = L.find(q.d + g, u), m = L.find(q.d + g / 2, u); if (Math.hypot(L.get('x', m) - (L.get('x', u) + L.get('x', v)) / 2, L.get('y', m) - (L.get('y', u) + L.get('y', v)) / 2) < .15) break; }
@@ -799,7 +873,7 @@ class Run {
     }
     march(D, N, st, live) {
         const L = this.line, p = this.p, end = L.len, joints = p.draw == 'between';
-        this.sweep = this.smooth && this.round && p.draw == 'at' && this.solid && !this.dry && p.round >= 1 && !(p.drives.round || []).length && p.copies <= 1 && !this.reads && this.kind != 'push' && p.scatter == 0 && !(p.drives.scatter || []).length;
+        this.sweep = this.smooth && this.round && p.draw == 'at' && this.solid && !this.dry && !this.light && p.round >= 1 && !(p.drives.round || []).length && p.copies <= 1 && !this.reads && this.kind != 'push' && p.scatter == 0 && !(p.drives.scatter || []).length;
         for (let guard = 0; guard < 30000; guard++) {
             let d = st.d, last = false;
             if (joints) {
@@ -878,18 +952,18 @@ class Run {
         const im = g.getImageData(0, 0, w, h).data, A = new Float32Array(w * h); for (let i = 0; i < A.length; i++) A[i] = im[i * 4 + 3] / 255;
         if (soft > 1) boxBlur(A, w, h, 1, Math.max(1, soft >> 2), 2);
         const q = this.point(this.env(L.n - 1, L.len, 0, 0)); q.str = clamp(this.p.strength); if (this.grain) q.fill = this.p.gfill;
-        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let m = A[y * w + x]; if (!m) continue; if (this.grain) m = this.touch(m, q, x + R[0], y + R[1], x, y); this.put(this.T, ((y + R[1]) * P.w + x + R[0]) * 4, m * q.str, q.col, false, this.thick ? q.high * m : 0); }
+        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let m = A[y * w + x]; if (!m) continue; if (this.grain) m = this.touch(m, q, x + R[0], y + R[1], x, y); this.put(this.T, ((y + R[1]) * P.w + x + R[0]) * 4, m * q.str, q.col, false, this.thick ? q.high * m : 0, 0, this.grain || soft > 1 ? m * q.str : q.str); }
     }
     frame(final) {
         const w = this.paper.w, was = new Box().join(this.tail);
         this.box = this.fresh; this.fresh.clear();
         if (this.p.draw == 'inside') {
-            for (let y = was.y0; y < was.y1; y++) this.T.fill(0, (y * w + was.x0) * 4, (y * w + was.x1) * 4);
+            for (let y = was.y0; y < was.y1; y++) { this.T.fill(0, (y * w + was.x0) * 4, (y * w + was.x1) * 4); if (this.lims) this.lT.fill(0, y * w + was.x0, y * w + was.x1); }
             this.tail.clear(); this.box = this.tail; this.inside(); this.touched.join(this.tail);
             return was.join(this.tail);
         }
         this.march(this.S, this.nS, this.st, false);
-        const R = was.join(this.fresh); copyRect(this.S, this.T, w, R); if (this.thick) copyOne(this.hS, this.hT, w, R); if (this.hairs) copyOne(this.zS, this.zT, w, R); if (this.dry) copyOne(this.lS, this.lT, w, R); if (this.reads) copyRect(this.nS, this.nT, w, R);
+        const R = was.join(this.fresh); copyRect(this.S, this.T, w, R); if (this.thick) copyOne(this.hS, this.hT, w, R); if (this.hairs) copyOne(this.zS, this.zT, w, R); if (this.lims) copyOne(this.lS, this.lT, w, R); if (this.reads) copyRect(this.nS, this.nT, w, R);
         this.tail.clear(); this.box = this.tail;
         const st = { ...this.st, pend: [...this.st.pend], pick: this.st.pick && this.st.pick.slice() };
         this.march(this.T, this.nT, st, true); this.caps(this.T);
@@ -955,7 +1029,7 @@ class Stroke {
     get box() { const b = new Box(); let s = 0; for (const r of this.runs) { b.join(r.touched); s = Math.max(s, r.spread); } return b.grown(s, this.paper.w, this.paper.h); }
     // The canvas with the stroke on it. Opacity limits the stroke as a whole
     compose(b, out) {
-        const P = this.paper, w = b.x1 - b.x0, h = b.y1 - b.y0, D = P.data, runs = [], q = [0, 0, 0, 0];
+        const P = this.paper, w = b.x1 - b.x0, h = b.y1 - b.y0, D = P.data, tint = P.tint, runs = [], q = [0, 0, 0, 0];
         for (const r of this.runs) { const A = r.cover(b); if (r.p.join == 'cut' && runs.length) { const B = runs[runs.length - 1].A; for (let i = 0; i < B.length; i++) B[i] *= A[i]; } else runs.push({ r, A }); }
         const dst = out || new Float32Array(w * h * 4);
         const off = this.cloneFrom && this.first ? [Math.round(this.cloneFrom.x - this.first.x), Math.round(this.cloneFrom.y - this.first.y)] : [-Math.round(this.runs[0].size0 * 2), 0];
@@ -975,27 +1049,43 @@ class Stroke {
                 }
                 if (kind == 'blur') { r.blur.read(X, Y, a, q); for (let j = 0; j < 4; j++) dst[o + j] = mix(dst[o + j], q[j], op); continue; }
                 if (kind == 'clone') { const sx = X + off[0], sy = Y + off[1]; if (sx < 0 || sy < 0 || sx >= P.w || sy >= P.h) continue; const s = (sy * P.w + sx) * 4; for (let j = 0; j < 4; j++) dst[o + j] = mix(dst[o + j], D[s + j], a * op); continue; }
-                if (r.clear) { const m = 1 - a * op; for (let j = 0; j < 4; j++) dst[o + j] *= m; continue; }
-                const Ta = T[i + 3] || 1; let sa = a * op;
-                if (r.dry) {
-                    // How much of this color is already here, read from the canvas itself: what is as dark as this
-                    // pressure can make it stays as it is, whether it came from this stroke or an old one
-                    const lim = Math.max(a, r.lT[Y * P.w + X]) * op, e = sa / lim, un = 1 - dst[o + 3]; let far = 0, most = 0;
-                    for (let j = 0; j < 3; j++) { const pg = T[i + j] / Ta, v = dst[o + j] + un - pg; far += v * v; most += (1 - pg) ** 2; }
-                    if (far > 1e-6) sa = e * Math.min(lim, Math.max(0, 1 - (1 - lim) * Math.sqrt(most / far)));
-                    if (sa <= 0) continue;
-                } const cr = T[i] / Ta, cg = T[i + 1] / Ta, cb = T[i + 2] / Ta, ba = dst[o + 3];
-                // Over paint already there the stronger of the two counts, so overlapping strokes don't get darker
-                if (bl == 'even') { const M = Math.max(sa, ba), t = sa / M, k = ba > 0 ? (1 - t) * M / ba : 0, q = t * M; dst[o] = dst[o] * k + cr * q; dst[o + 1] = dst[o + 1] * k + cg * q; dst[o + 2] = dst[o + 2] * k + cb * q; dst[o + 3] = M; continue; }
-                if (bl == 'behind') sa *= 1 - ba;
-                if (bl == 'behind') { dst[o] += cr * sa; dst[o + 1] += cg * sa; dst[o + 2] += cb * sa; dst[o + 3] += sa; continue; }
-                if ((fn || bl == 'color') && ba > 0) {
-                    const c = [dst[o] / ba, dst[o + 1] / ba, dst[o + 2] / ba], s = [cr, cg, cb]; let m;
-                    if (fn) { const x = lightOf(c), y = lightOf(s); m = toPaint(fn(x[0], y[0]), fn(x[1], y[1]), fn(x[2], y[2])); }
-                    else { const y = toLab(screenOf(s)); y[0] = toLab(screenOf(c))[0]; m = paintOf(fromLab(y).map(v => clamp(v))); }
-                    for (let j = 0; j < 3; j++) dst[o + j] = dst[o + j] * (1 - sa) + sa * ((1 - ba) * s[j] + ba * m[j]);
-                } else { dst[o] = dst[o] * (1 - sa) + cr * sa; dst[o + 1] = dst[o + 1] * (1 - sa) + cg * sa; dst[o + 2] = dst[o + 2] * (1 - sa) + cb * sa; }
-                dst[o + 3] = ba + sa - ba * sa;
+                if (r.light && !r.clear) {
+                    // Light adds up without a limit. Exposing it as film does, each band closing in on full, lets
+                    // the brightest places burn out to white on their own
+                    const A0 = dst[o + 3], b0 = (1 - BLUE_IN_GREEN) * T[i + 1] + BLUE_IN_GREEN * T[i + 2], E = [T[i] * op, b0 * op, T[i + 2] * op], m0 = Math.max(E[0], E[1], E[2]); if (m0 < 4e-4) continue; const A1 = 1 - (1 - A0) * fadeT(m0);
+                    for (let j = 0; j < 3; j++) { const c = inT(dst[o + j] + (1 - A0) * tint[j]); dst[o + j] = densT(1 - (1 - c) * fadeT(E[j])) - (1 - A1) * tint[j]; }
+                    dst[o + 3] = A1; continue;
+                }
+                const most0 = r.lims && !r.dry && !r.p.crisp ? r.lT[Y * P.w + X] : 0, cov = most0 > 0 ? Math.min(1, T[i + 3] / most0) : 1, d0 = dst[o], d1 = dst[o + 1], d2 = dst[o + 2], d3 = dst[o + 3];
+                if (cov < .997) a /= cov;
+                done: {
+                    if (r.clear) { const m = r.light ? Math.exp(-a * op) : 1 - a * op; for (let j = 0; j < 4; j++) dst[o + j] *= m; break done; }
+                    const Ta = T[i + 3] || 1; let sa = a * op;
+                    if (r.dry) {
+                        // How much of this color is already here, read from the canvas itself: what is as dark as this
+                        // pressure can make it stays as it is, whether it came from this stroke or an old one
+                        const lim = Math.max(a, r.lT[Y * P.w + X]) * op, e = sa / lim, un = 1 - dst[o + 3]; let far = 0, most = 0;
+                        for (let j = 0; j < 3; j++) { const pg = T[i + j] / Ta, v = dst[o + j] + un * tint[j] - pg; far += v * v; most += (tint[j] - pg) ** 2; }
+                        if (far > 1e-6) sa = e * Math.min(lim, Math.max(0, 1 - (1 - lim) * Math.sqrt(most / far)));
+                        if (sa <= 0) break done;
+                    } const cr = T[i] / Ta, cg = T[i + 1] / Ta, cb = T[i + 2] / Ta, ba = dst[o + 3];
+                    // Over paint already there the stronger of the two counts, so overlapping strokes don't get darker
+                    if (bl == 'even') { const M = Math.max(sa, ba), t = sa / M, k = ba > 0 ? (1 - t) * M / ba : 0, q = t * M; dst[o] = dst[o] * k + cr * q; dst[o + 1] = dst[o + 1] * k + cg * q; dst[o + 2] = dst[o + 2] * k + cb * q; dst[o + 3] = M; break done; }
+                    if (bl == 'behind') sa *= 1 - ba;
+                    if (bl == 'behind') { dst[o] += cr * sa; dst[o + 1] += cg * sa; dst[o + 2] += cb * sa; dst[o + 3] += sa; break done; }
+                    if ((fn || bl == 'color') && ba > 0) {
+                        const c = [dst[o] / ba, dst[o + 1] / ba, dst[o + 2] / ba], s = [cr, cg, cb]; let m;
+                        if (fn) { const x = lightOf(c), y = lightOf(s); m = toPaint(fn(x[0], y[0]), fn(x[1], y[1]), fn(x[2], y[2])); }
+                        else { const y = toLab(screenOf(s)); y[0] = toLab(screenOf(c))[0]; m = paintOf(fromLab(y).map(v => clamp(v))); }
+                        for (let j = 0; j < 3; j++) dst[o + j] = dst[o + j] * (1 - sa) + sa * ((1 - ba) * s[j] + ba * m[j]);
+                    } else { dst[o] = dst[o] * (1 - sa) + cr * sa; dst[o + 1] = dst[o + 1] * (1 - sa) + cg * sa; dst[o + 2] = dst[o + 2] * (1 - sa) + cb * sa; }
+                    dst[o + 3] = ba + sa - ba * sa;
+                }
+                if (cov < .997) {
+                    const A1 = mix(d3, dst[o + 3], cov);
+                    for (let j = 0; j < 3; j++) { const t = tint[j], v0 = (j ? j == 1 ? d1 : d2 : d0) + (1 - d3) * t, v1 = dst[o + j] + (1 - dst[o + 3]) * t; dst[o + j] = density(mix(lightIn(v0), lightIn(v1), cov)) - (1 - A1) * t; }
+                    dst[o + 3] = A1;
+                }
             }
         }
         return dst;
@@ -1052,7 +1142,7 @@ const PARAMS = {
     copies: { n: 'Copies', g: 'Line', num: 1, min: 1, max: 40, def: 1, op: '×', f: v => '' + Math.round(v), when: p => p.draw == 'at' },
     scatter: { n: 'Scatter', g: 'Line', num: 1, min: 0, max: 12, def: 0, op: '×', f: sizes, when: p => p.draw != 'inside' },
     offset: { n: 'Beside the line', g: 'Line', num: 1, min: -4, max: 4, def: 0, op: '+', f: sizes, when: p => p.draw != 'inside' },
-    strands: { n: 'Hairs', g: 'Line', num: 1, once: 1, min: 0, max: 200, def: 0, op: '×', f: v => v ? '' + Math.round(v) : 'None', when: p => p.draw == 'at' && isShape(p) && p.paint != 'dry' },
+    strands: { n: 'Hairs', g: 'Line', num: 1, once: 1, min: 0, max: 200, def: 0, op: '×', f: v => v ? '' + Math.round(v) : 'None', when: p => p.draw == 'at' && isShape(p) && p.paint != 'dry' && p.paint != 'light' },
     strandw: { n: 'Hair thickness', g: 'Line', num: 1, once: 1, min: .1, max: 12, def: 1, op: '×', f: sizes, when: p => p.strands > 0 && p.draw == 'at' && isShape(p) },
     web: { n: 'Web', g: 'Line', num: 1, min: 0, max: 1, def: 0, op: '×', f: v => v ? pct(v) : 'None', when: p => p.draw == 'at' && isShape(p) },
     webr: { n: 'Web reach', g: 'Line', num: 1, min: .2, max: 20, def: 5, op: '×', f: sizes, when: p => p.web > 0 && p.draw == 'at' && isShape(p) },
@@ -1060,9 +1150,12 @@ const PARAMS = {
     endPic: { n: 'End picture', g: 'Line', pick: 'cap', def: 'none', when: p => p.draw != 'inside' },
     capSize: { n: 'End size', g: 'Line', num: 1, once: 1, min: .3, max: 8, def: 1.5, op: '×', f: sizes, when: p => p.startPic != 'none' || p.endPic != 'none' },
 
-    paint: { n: 'Paint', g: 'Paint', opts: { color: 'Paint', dry: 'Dry', blur: 'Blur', push: 'Push', clone: 'Clone' }, def: 'color' },
+    paint: { n: 'Paint', g: 'Paint', opts: { color: 'Paint', dry: 'Dry', light: 'Light', blur: 'Blur', push: 'Push', clone: 'Clone' }, def: 'color' },
     opacity: { n: 'Opacity', g: 'Paint', num: 1, once: 1, min: 0, max: 1, def: 1, op: '×', f: pct },
     strength: { n: 'Strength', g: 'Paint', num: 1, min: 0, max: 1, def: 1, op: '×', f: pct },
+    bright: { n: 'Brightness', g: 'Paint', num: 1, once: 1, min: .25, max: 64, def: 6, log: 1, op: '×', f: sizes, when: p => p.paint == 'light' },
+    glow: { n: 'Glow', g: 'Paint', num: 1, once: 1, min: 0, max: 1, def: .5, op: '×', f: pct, when: p => p.paint == 'light' },
+    reach: { n: 'Glow reaches', g: 'Paint', num: 1, once: 1, min: .2, max: 12, def: 3, log: 1, op: '×', f: sizes, when: p => p.paint == 'light' && p.glow > 0 },
     grade: { n: 'Grade', g: 'Paint', num: 1, min: 0, max: 1, def: .55, op: '×', f: v => GRADES[Math.round(clamp(v) * 15)], when: p => p.paint == 'dry' },
     build: { n: 'Builds up', g: 'Paint', bool: 1, def: false, when: p => p.paint != 'push' && p.paint != 'dry' && p.draw != 'inside' && !takes(p) },
     thick: { n: 'Thickness', g: 'Paint', num: 1, min: 0, max: 1, def: 0, op: '×', f: pct, when: p => p.paint == 'color' && (!takes(p) || p.strands > 0) },
@@ -1094,7 +1187,7 @@ const PARAMS = {
 function takes(p) { return p.paint == 'color' && p.draw == 'at' && (p.load < 1 || (p.drives.load || []).length > 0); }
 function isShape(p) { return p.tip == 'round' || p.tip == 'square'; }
 function many(p) { return !isShape(p) && p.draw != 'inside' && (p.tip == 'text' || (TIPS[p.tip]?.pics?.length > 1)); }
-function colored(p) { return p.paint == 'color' || p.paint == 'dry'; }
+function colored(p) { return p.paint == 'color' || p.paint == 'dry' || p.paint == 'light'; }
 
 // ───────────────────────── PICTURES ─────────────────────────
 // Middle gray takes the brush's color; darker and lighter shade it.
@@ -1177,20 +1270,13 @@ function textPics(t) {
 // ───────────────────────── GRAINS ─────────────────────────
 function lattice(per, seed) { return (x, y) => { const X = x / GN * per, Y = y / GN * per, i = Math.floor(X), j = Math.floor(Y), u = ease(X - i), v = ease(Y - j), n = (a, b) => hash(seed, ((a % per) + per) % per, ((b % per) + per) % per, 5); return mix(mix(n(i, j), n(i + 1, j), u), mix(n(i, j + 1), n(i + 1, j + 1), u), v); }; }
 const octaves = (per, n, seed) => { const L = [...Array(n)].map((_, i) => lattice(per << i, seed + i)); return (x, y) => L.reduce((s, f, i) => s + f(x, y) / 2 ** (i * .7), 0); };
-// Paper's tooth: bumps of one size, spread evenly. Noise blurred a little, less the same blurred a lot, so there are no
-// blotches. `long` stretches the bumps into fibers
-function tooth(small, large, seed, long = 1) {
-    const blur = (a, rx, ry) => { const o = new Float32Array(a.length), t = new Float32Array(a.length), go = (src, dst, r, sx) => { const R = Math.ceil(r * 2.6), w = []; let sum = 0; for (let i = -R; i <= R; i++) sum += w[i + R] = Math.exp(-i * i / (2 * r * r)); for (let y = 0; y < GN; y++) for (let x = 0; x < GN; x++) { let v = 0; for (let i = -R; i <= R; i++) v += w[i + R] * src[sx ? y * GN + ((x + i) & 511) : ((y + i) & 511) * GN + x]; dst[y * GN + x] = v / sum; } }; go(a, t, rx, true); go(t, o, ry, false); return o; };
-    const n = new Float32Array(GN * GN); for (let i = 0; i < n.length; i++) n[i] = hash(seed, i, 1, 1) - .5;
-    const a = blur(n, small * long, small), b = blur(n, large * long, large); let q = 0; for (let i = 0; i < n.length; i++) { a[i] -= b[i]; q += a[i] * a[i]; } q = Math.sqrt(q / n.length);
-    return (x, y) => a[y * GN + x] / q;
-}
 const wave = (x, per) => .5 + .5 * Math.cos(x / GN * per * TAU);
 const GRAINS = {
     none: { n: 'None' },
-    paper: { n: 'Paper', f: () => { const a = tooth(.95, 2.6, 11), b = tooth(.7, 3, 12, 3.5); return (x, y) => a(x, y) + .45 * b(x, y); } },
-    rough: { n: 'Rough paper', f: () => { const a = tooth(1.7, 5, 21), b = tooth(.8, 2.4, 22), c = octaves(24, 2, 23); return (x, y) => a(x, y) + .5 * b(x, y) + .8 * c(x, y); } },
-    canvas: { n: 'Canvas', f: () => { const n = tooth(1, 4, 31), T = 8; return (x, y) => { const over = (Math.floor(x / T) + Math.floor(y / T)) & 1, u = Math.sin((x % T + .5) / T * Math.PI), v = Math.sin((y % T + .5) / T * Math.PI); return (over ? 1.6 * v + .5 * u : 1.6 * u + .5 * v) + n(x, y) * .75; }; } },
+    paper: { n: 'Sketch paper', make: () => sheet(11, .8, 1) },
+    rough: { n: 'Rough paper', make: () => sheet(21, 2, 3) },
+    laid: { n: 'Laid paper', make: () => sheet(31, .7, 1, (x, y) => 1.5 * Math.cos(y / 8 * TAU) + (x % 128 < 3 ? -1.6 : 0)) },
+    canvas: { n: 'Canvas', make: () => sheet(41, .3, 1, weave) },
     fine: { n: 'Fine', f: () => (x, y) => hash(41, x, y, 1) },
     clouds: { n: 'Clouds', f: () => octaves(4, 6, 51) },
     streaks: { n: 'Streaks', f: () => { const a = lattice(128, 61), b = lattice(256, 62); return (x, y) => a(x * .02, y) + .6 * b(x * .04, y) + .15 * hash(63, x, y, 1); } },
@@ -1199,16 +1285,47 @@ const GRAINS = {
     cross: { n: 'Crosshatch', f: () => (x, y) => Math.max(wave(x + y, 64), wave(x - y, 64) * .8) },
     maze: { n: 'Cracks', f: () => { const a = octaves(12, 3, 71); return (x, y) => -Math.abs(a(x, y) - 1.15); } },
 };
+// A sheet as it is made: thousands of fibers laid at random, each over the ones before, pressed flat, then marked by
+// the felt or wire it dried on. It repeats without a seam
+const SHEET = 1024;
+function wrapBlur(a, n, r, times) {
+    const t = new Float32Array(n), inv = 1 / (2 * r + 1);
+    for (let k = 0; k < times; k++) for (const [step, line] of [[1, n], [n, 1]]) for (let q = 0; q < n; q++) {
+        const o = q * line; let sum = 0; for (let i = -r; i <= r; i++) sum += a[o + ((i + n) % n) * step];
+        for (let i = 0; i < n; i++) { t[i] = sum * inv; sum += a[o + ((i + r + 1) % n) * step] - a[o + ((i - r + n) % n) * step]; }
+        for (let i = 0; i < n; i++) a[o + i * step] = t[i];
+    }
+    return a;
+}
+const unit = a => { let m = 0, q = 0; for (const v of a) m += v; m /= a.length; for (const v of a) q += (v - m) ** 2; q = Math.sqrt(q / a.length) || 1; for (let i = 0; i < a.length; i++) a[i] = (a[i] - m) / q; return a; };
+const dice = seed => { let s = seed; return () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
+function sheet(seed, felt, bump, extra) {
+    const n = SHEET, M = n - 1, a = new Float32Array(n * n), rnd = dice(seed);
+    for (let f = 0; f < 26000; f++) {
+        let x = rnd() * n, y = rnd() * n, an = rnd() * TAU, bend = (rnd() - .5) * .06; const len = 25 + rnd() * 70, h = .5 + rnd();
+        for (let i = 0; i < len; i++) { const ix = Math.floor(x), iy = Math.floor(y), u = x - ix, v = y - iy, p = (iy & M) * n, q = (iy + 1 & M) * n, X = ix & M, Y = ix + 1 & M; a[p + X] += h * (1 - u) * (1 - v); a[p + Y] += h * u * (1 - v); a[q + X] += h * (1 - u) * v; a[q + Y] += h * u * v; x += Math.cos(an); y += Math.sin(an); an += bend; bend += (rnd() - .5) * .02; }
+    }
+    wrapBlur(a, n, 1, 1); const low = wrapBlur(a.slice(), n, 7, 2); for (let i = 0; i < a.length; i++) a[i] -= low[i]; unit(a);
+    if (felt) { const b = new Float32Array(n * n); for (let i = 0; i < b.length; i++) b[i] = rnd(); wrapBlur(b, n, bump, 3); const c = wrapBlur(b.slice(), n, bump * 2, 2); for (let i = 0; i < b.length; i++) b[i] -= c[i]; unit(b); for (let i = 0; i < a.length; i++) a[i] += felt * b[i]; }
+    if (extra) for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) a[y * n + x] += extra(x, y);
+    return a;
+}
+const threads = [...Array(256)].map((_, i) => .75 + .5 * hash(33, i, 1, 1));
+const weave = (x, y) => { const T = 8, i = x >> 3, j = y >> 3, u = Math.sin((x % T + .5) / T * Math.PI), v = Math.sin((y % T + .5) / T * Math.PI); return ((i + j) & 1 ? 1.7 * v * threads[j] + .5 * u : 1.7 * u * threads[128 + i] + .5 * v) * 1.5; };
 const grainCache = {};
 function grainMap(k) {
     if (grainCache[k]) return grainCache[k];
-    const f = (GRAINS[k] || GRAINS.paper).f(), g = new Float32Array(GN * GN); let lo = 1e9, hi = -1e9;
-    for (let y = 0; y < GN; y++) for (let x = 0; x < GN; x++) { const v = g[y * GN + x] = f(x, y); if (v < lo) lo = v; if (v > hi) hi = v; }
+    const G = GRAINS[k] || GRAINS.paper, g = G.make ? G.make() : new Float32Array(GN * GN); let lo = 1e9, hi = -1e9;
+    if (!G.make) { const f = G.f(); for (let y = 0; y < GN; y++) for (let x = 0; x < GN; x++) g[y * GN + x] = f(x, y); }
+    for (const v of g) { if (v < lo) lo = v; if (v > hi) hi = v; }
+    g.n = G.make ? SHEET : GN;
     // Spread the heights evenly, so "40% covered" is true for every grain
     const N = 4096, H = new Float64Array(N + 1), s = (N - 1) / (hi - lo || 1);
     for (let i = 0; i < g.length; i++) H[((g[i] - lo) * s | 0) + 1]++;
     for (let i = 1; i <= N; i++) H[i] += H[i - 1];
     for (let i = 0; i < g.length; i++) { const q = (g[i] - lo) * s, k = q | 0; g[i] = mix(H[k], H[Math.min(N, k + 1)], q - k) / g.length; }
+    // The sheet without its small bumps: what a fine point rides along instead of bridging
+    g.low = wrapBlur(g.slice(), g.n, 5, 2);
     return grainCache[k] = g;
 }
 
@@ -1216,7 +1333,7 @@ function grainMap(k) {
 const stairs = p => p.flatMap((q, i) => i ? [[q[0] - .002, p[i - 1][1]], q] : [q]).concat([[1, p[p.length - 1][1]]]);
 // Written from low input to high; a falling one becomes a falling curve
 const D = (src, lo, hi, o = {}) => lo > hi ? D(src, hi, lo, { ...o, pts: (o.pts || [[0, 0], [1, 1]]).map(p => [p[0], 1 - p[1]]) }) : ({ src, lo, hi, pts: [[0, 0], [1, 1]], span: INPUTS[src]?.span || 1, loop: INPUTS[src]?.loop || 'once', op: '', formula: 'pressure', ...o });
-const lightP = (lo = .1, hi = 1) => D('pressure', lo, hi, { pts: [[0, 0], [.4, .3], [1, 1]] });
+const lightP = (lo = .1, hi = 1) => D('pressure', lo, hi);
 const press = (lo = .1, hi = 1) => D('pressure', lo, hi, { pts: [[0, 0], [.5, .42], [1, 1]] });
 const early = (lo = 0, hi = 1) => D('pressure', lo, hi, { pts: [[0, 0], [.25, .7], [1, 1]] });
 const inward = (span, lo = 0) => D('start', lo, 1, { span }), outward = (span, lo = 0) => D('end', lo, 1, { span });
@@ -1230,7 +1347,7 @@ const ALT = (lo, hi) => D('index', lo, hi, {  });
 const B = (name, group, p, d, more = [], controls = [], color) => ({ name, group, parts: [part(p, d), ...more.map(m => part(m[0], m[1]))], controls, color: color || '#23262d' });
 const BRUSHES = [
     B('Ink pen', 'Lines', { size: 9, steady: 0.25 }, { size: [lightP(.08)] }),
-    B('G-pen', 'Lines', { size: 16, steady: 0.38 }, { size: [lightP(.02), inward(1.5), outward(3)] }),
+    B('G-pen', 'Lines', { size: 16, steady: 0.38 }, { size: [D('pressure', .03, 1, { pts: [[0, 0], [.5, .4], [1, 1]] })] }),
     B('Fineliner', 'Lines', { size: 4, steady: 0.25 }, {}),
     B('Slow curve', 'Lines', { size: 6, steady: 0.38, pull: 9 }, { size: [lightP(.3)] }),
     B('Calligraphy', 'Lines', { size: 34, tip: 'square', round: .12, angle: -40, steady: 0.31 }, { size: [D('pressure', .8, 1)] }),
@@ -1245,31 +1362,31 @@ const BRUSHES = [
     B('Soft pencil', 'Dry', { paint: 'dry', size: 7, soft: .6, grade: .93, lay: 7, grain: 'paper', gscale: .5, steady: 0.1 }, { strength: [press(.08)], size: [D('pressure', .55, 1)] }),
     B('Pencil side', 'Dry', { paint: 'dry', size: 44, soft: 1, round: .4, angle: -40, grade: .75, grain: 'paper', gscale: .5, steady: 0.06 }, { strength: [press(.05, .75)] }),
     B('Colored pencil', 'Dry', { paint: 'dry', size: 5, soft: .6, grade: .72, lay: 7, grain: 'paper', gscale: .5, steady: 0.1 }, { strength: [press(.1)], size: [D('pressure', .7, 1)], hue: [D('drift', -4, 4, { span: 8 })] }, [], [], '#2f6db5'),
-    B('Sketch and shade', 'Dry', { size: 5, gap: .9, copies: 9, scatter: 9, soft: .3, grain: 'paper', gscale: .6, gfill: 1, gsoft: .8, steady: 0.1 }, { size: [D('pressure', .5, 1, { pts: [[0, 0], [.6, .35], [1, 1]] })], copies: [D('pressure', .11, 1, { pts: [[0, 1], [.3, .85], [.7, 0], [1, 0]] })], scatter: [D('pressure', 0, 1, { pts: [[0, 1], [.3, .7], [.7, .03], [1, 0]] })], gap: [D('pressure', .12, 1, { pts: [[0, 1], [.3, .8], [.7, 0], [1, 0]] })], strength: [D('pressure', .35, 1)], gfill: [D('pressure', .75, 1)] }),
-    B('Charcoal', 'Dry', { paint: 'dry', size: 13, soft: .6, grade: 1, lay: 6, grain: 'rough', gscale: .5, steady: 0.06 }, { strength: [press(.08)], size: [D('pressure', .6, 1)] }),
-    B('Vine charcoal', 'Dry', { paint: 'dry', size: 58, soft: .9, round: .55, angle: -35, grade: .7, grain: 'rough', gscale: .55, steady: 0.06 }, { strength: [press(.1, .9)] }),
-    B('Chalk', 'Dry', { paint: 'dry', size: 28, tip: 'square', round: .55, angle: -15, soft: .25, grade: .95, grain: 'rough', gscale: .7, steady: 0.12 }, { strength: [press(.12)] }, [], [], '#4f86c6'),
-    B('Pastel', 'Dry', { paint: 'dry', size: 40, soft: .5, round: .8, grade: 1, grain: 'rough', gscale: .6, steady: 0.1 }, { strength: [press(.15)], light: [D('drift', -.03, .03, { span: 3 })] }, [], [], '#c9789a'),
-    B('Crayon', 'Dry', { paint: 'dry', size: 14, soft: .4, grade: .85, lay: 3, grain: 'paper', gscale: 1, steady: 0.1 }, { strength: [press(.15, .92)], size: [D('pressure', .75, 1)] }, [], [], '#d8433b'),
+    B('Sketch and shade', 'Dry', { paint: 'dry', size: 26, soft: 1, grade: .72, lay: 2, grain: 'paper', gscale: .5, steady: 0.1 }, { size: [D('pressure', .12, 1, { pts: [[0, 1], [.3, .72], [.6, .1], [1, 0]] })], strength: [D('pressure', .06, 1, { pts: [[0, 0], [.35, .2], [.7, .7], [1, 1]] })], soft: [D('pressure', .4, 1, { pts: [[0, 1], [.35, .9], [.7, .1], [1, 0]] })] }),
+    B('Charcoal', 'Dry', { paint: 'dry', size: 13, soft: .6, grade: 1, lay: 6, grain: 'rough', gscale: .32, steady: 0.06 }, { strength: [press(.08)], size: [D('pressure', .6, 1)] }),
+    B('Vine charcoal', 'Dry', { paint: 'dry', size: 58, soft: .9, round: .55, angle: -35, grade: .7, grain: 'rough', gscale: .34, steady: 0.06 }, { strength: [press(.1, .9)] }),
+    B('Chalk', 'Dry', { paint: 'dry', size: 28, tip: 'square', round: .55, angle: -15, soft: .25, grade: .95, grain: 'rough', gscale: .42, steady: 0.12 }, { strength: [press(.12)] }, [], [], '#4f86c6'),
+    B('Pastel', 'Dry', { paint: 'dry', size: 40, soft: .5, round: .8, grade: 1, grain: 'rough', gscale: .36, steady: 0.1 }, { strength: [press(.15)], light: [D('drift', -.03, .03, { span: 3 })] }, [], [], '#c9789a'),
+    B('Crayon', 'Dry', { paint: 'dry', size: 14, soft: .4, grade: .85, lay: 3, grain: 'paper', gscale: .7, steady: 0.1 }, { strength: [press(.15, .92)], size: [D('pressure', .75, 1)] }, [], [], '#d8433b'),
 
     B('Opaque', 'Paint', { size: 40, soft: .12, steady: 0.1 }, { size: [lightP(.25)] }, [], [], '#2f6f8f'),
     B('Oil', 'Paint', { size: 56, strands: 110, strandw: 7, load: 1, carry: 4, thick: .55, steady: 0.1 }, { size: [D('pressure', .5, 1)], load: [D('start', 1, .15, { span: 14 })], light: [D('copyRandom', -.05, .05), D('drift', -.03, .03, { span: 4 })], strength: [D('formula', 0, 1, { formula: '(pressure*2.2+.35-copyRandom)*5' })] }, [], [], '#d59a2c'),
     B('Flat oil', 'Paint', { size: 64, tip: 'square', round: .16, follow: 'stroke', strands: 90, strandw: 4.5, load: 1, carry: 5, thick: .6, steady: 0.12 }, { size: [D('pressure', .75, 1)], load: [D('start', 1, .2, { span: 10 })], light: [D('copyRandom', -.05, .05)], strength: [D('formula', 0, 1, { formula: '(pressure*2.2+.3-copyRandom)*5' })] }, [], [], '#b8533a'),
-    B('Gouache', 'Paint', { size: 48, strands: 90, strandw: 9, load: .9, carry: 1, grain: 'rough', gscale: 1, gsoft: .5, gfill: 1, steady: 0.1 }, { size: [D('pressure', .4, 1)], gfill: [D('start', 1, .62, { span: 18 }), D('pressure', .7, 1)], light: [D('copyRandom', -.025, .025)] }, [], [], '#c8573a'),
+    B('Gouache', 'Paint', { size: 48, strands: 90, strandw: 9, load: .9, carry: 1, grain: 'rough', gscale: .35, gsoft: .7, gfill: 1, steady: 0.1 }, { size: [D('pressure', .4, 1)], gfill: [D('start', 1, .75, { span: 22 }), D('pressure', .85, 1)], light: [D('copyRandom', -.025, .025)] }, [], [], '#c8573a'),
     B('Acrylic', 'Paint', { size: 52, strands: 120, strandw: 6, load: .95, carry: 1.5, thick: .3, steady: 0.1 }, { size: [D('pressure', .45, 1)], strength: [D('formula', 0, 1, { formula: '(1.5-start/18-copyRandom)*5' })], light: [D('copyRandom', -.05, .05)] }, [], [], '#2f7f8f'),
     B('Impasto', 'Paint', { size: 44, strands: 70, strandw: 8, load: .95, carry: 3, thick: 1, steady: 0.1 }, { size: [D('pressure', .6, 1)], light: [D('copyRandom', -.04, .04)], hue: [D('copyRandom', -5, 5)], thick: [D('pressure', .4, 1)] }, [], [], '#e0b23a'),
     B('Palette knife', 'Paint', { size: 76, tip: 'square', round: .05, follow: 'stroke', strands: 80, strandw: 4.5, load: .35, carry: 14, thick: .35, steady: 0.12 }, { size: [D('pressure', .8, 1)], load: [D('start', 1, .3, { span: 5 })], strength: [D('drift', 0, 1, { span: 8, pts: stairs([[0, 1], [.88, 0]]) })], light: [D('copyRandom', -.02, .03)] }, [], [], '#e6d9c2'),
-    B('Dry brush', 'Paint', { size: 60, strands: 80, strandw: 2.6, grain: 'rough', gscale: 1.2, gsoft: .4, gfill: .8, steady: 0.12 }, { size: [D('pressure', .7, 1)], gfill: [D('pressure', .4, 1), D('copyRandom', .6, 1.2)], light: [D('copyRandom', -.12, .12)] }, [], [], '#a4552f'),
+    B('Dry brush', 'Paint', { size: 60, strands: 130, strandw: 3, grain: 'rough', gscale: .36, gsoft: .8, gfill: .85, steady: 0.12 }, { size: [D('pressure', .7, 1)], strength: [D('formula', 0, 1, { formula: '(pressure*1.1+.25-start/60-copyRandom)*5' })], gfill: [D('pressure', .7, 1), D('copyRandom', .75, 1.2)], light: [D('copyRandom', -.08, .08)] }, [], [], '#a4552f'),
     B('Two-tone', 'Paint', { size: 46, strands: 90, strandw: 6, load: .92, carry: 2, thick: .35, steady: 0.19 }, { mix2: [D('copyRandom', 0, 1, { pts: [[0, 0], [.4, .1], [.6, .9], [1, 1]] })], size: [D('pressure', .6, 1)] }, [], [], '#e0503f'),
     B('Watercolor', 'Paint', { size: 54, opacity: .75, blend: 'multiply', edge: .5, edgew: .1, bleed: .5, grain: 'clouds', gfill: 1, gsoft: 1, gscale: 1.4, steady: 0.19 }, { size: [lightP(.2)], gfill: [D('pressure', .7, 1)], hue: [D('drift', -8, 8, { span: 3 })] }, [], [], '#3d7fc4'),
-    B('Wash', 'Paint', { size: 120, soft: .2, opacity: .5, blend: 'multiply', edge: .35, edgew: .06, bleed: .8, grain: 'paper', gscale: 1.2, gfill: 1, gsoft: 1, steady: 0.19 }, { size: [D('pressure', .5, 1)], mix2: [D('drift', 0, .4, { span: 2 })] }, [], [], '#4a6fb0'),
+    B('Wash', 'Paint', { size: 120, soft: .2, opacity: .5, blend: 'multiply', edge: .35, edgew: .06, bleed: .8, grain: 'paper', gscale: .5, gfill: 1, gsoft: 1, steady: 0.19 }, { size: [D('pressure', .5, 1)], mix2: [D('drift', 0, .4, { span: 2 })] }, [], [], '#4a6fb0'),
     B('Wet blend', 'Paint', { size: 80, soft: .8, load: .45, carry: 3, steady: 0.12 }, { strength: [lightP(.15)] }, [], [], '#4aa38a'),
     B('Airbrush', 'Paint', { size: 110, soft: 1, build: true, strength: .5, steady: 0.06, held: 1.5 }, { strength: [lightP(.02)] }, [], [], '#7a4fb5'),
     B('Broken color', 'Paint', { size: 34, tip: 'chalk', order: 'random', gap: .3, scatter: .25, steady: 0.06 }, { hue: [D('random', -28, 28)], light: [D('random', -.14, .14)], angle: [D('random', -180, 180)], size: [D('pressure', .5, 1)] }, [], [], '#5f9e4a'),
 
     B('Shade', 'Shade', { size: 90, soft: .9, blend: 'multiply', opacity: .5, steady: 0.06 }, { strength: [early(.1)] }, [], [], '#6d6a94'),
     B('Edge shade', 'Shade', { size: 70, tip: 'fade', draw: 'bent', blend: 'multiply', opacity: .6, steady: 0.3 }, { size: [D('pressure', .4, 1)] }, [], [], '#6d6a94'),
-    B('Light', 'Shade', { size: 80, soft: 1, blend: 'glow', opacity: .6, steady: 0.06 }, { strength: [early(.1)] }, [], [], '#ffb45e'),
+    B('Glow', 'Light', { paint: 'light', size: 26, bright: .5, glow: 1, reach: 3, steady: 0.06 }, { strength: [press(.02)] }, [], [], '#ffb45e'),
 
     B('Smudge', 'Change', { size: 44, soft: .5, load: 0, carry: 4, steady: 0.04 }, { strength: [early(.2)] }),
     B('Blur', 'Change', { size: 70, soft: .6, paint: 'blur', blurr: .3, build: true, strength: .6, steady: 0.04 }, { strength: [lightP(.1)] }),
@@ -1314,8 +1431,10 @@ const BRUSHES = [
     B('Splatter', 'Nature', { size: 70, tip: 'splat', order: 'random', gap: .5, scatter: .9, steady: 0 }, { angle: [D('random', -180, 180)], size: [D('random', .3, 1), D('speed', .5, 1.4)] }, [], [], '#8c2f39'),
 
     B('Web', 'Strange', { size: 2.2, web: .3, webr: 20, strength: .6, gap: 2, steady: 0.04 }, {}),
-    B('Lightning', 'Strange', { size: 14, soft: .95, draw: 'between', gap: 1.6, opacity: .7, steady: 0.12 }, { offset: [D('random', -1.4, 1.4)] }, [[{ size: 3, draw: 'between', gap: 7.47, }, { offset: [D('random', -6.53, 6.53)], light: [D('strokeRandom', .75, .75)] }]], [], '#6a5cff'),
-    B('Neon', 'Strange', { size: 60, soft: 1, blend: 'glow', opacity: .55, steady: 0.38 }, {}, [[{ size: 11, soft: .4 }, {}], [{ size: 5, soft: .3 }, { light: [D('strokeRandom', .85, .85)] }]], [], '#ff3d8b'),
+    B('Neon', 'Light', { paint: 'light', size: 8, bright: 16, glow: .7, reach: 4, steady: 0.38 }, {}, [], [], '#ff2f7d'),
+    B('Laser', 'Light', { paint: 'light', size: 3, bright: 14, glow: .5, reach: 6, steady: 0.25 }, { strength: [press(.05)] }, [], [], '#2fff6a'),
+    B('Lightning', 'Light', { paint: 'light', size: 3.5, bright: 12, glow: .8, reach: 9, draw: 'between', gap: 5, steady: 0.12 }, { offset: [D('random', -3.5, 3.5)], strength: [D('random', .4, 1)] }, [[{ paint: 'light', size: 1.6, bright: 5, glow: .3, reach: 8, draw: 'between', gap: 8 }, { offset: [D('random', -14, 14)], strength: [D('random', 0, 1)] }]], [], '#7a78ff'),
+    B('Sparks', 'Light', { paint: 'light', size: 5, bright: 9, glow: .6, reach: 1.6, gap: 1.6, scatter: 8, steady: 0 }, { size: [D('random', .15, 1, { pts: [[0, 0], [.75, .25], [1, 1]] })], strength: [D('random', .1, 1), D('pressure', .3, 1)], scatter: [D('pressure', .4, 1)], hue: [D('random', -14, 14)] }, [], [], '#ff9a3c'),
     B('Rainbow', 'Strange', { size: 26, soft: .1, steady: 0.19 }, { hue: [D('start', 0, 360, { span: 14, loop: 'repeat' })] }, [], [], '#f0503c'),
     B('Bubbles', 'Strange', { size: 40, tip: 'bubble', gap: .7, scatter: 1.4, steady: 0 }, { size: [D('random', .2, 1, { pts: [[0, 0], [.6, .3], [1, 1]] })], hue: [D('random', -50, 50)] }, [], [], '#4aa3d8'),
     B('Stars', 'Strange', { size: 30, tip: 'stars', order: 'random', gap: .8, scatter: 1.8, steady: 0 }, { angle: [D('random', -180, 180)], size: [D('random', .15, 1, { pts: [[0, 0], [.7, .3], [1, 1]] })] }, [], [], '#f2b632'),
@@ -1331,14 +1450,17 @@ const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) 
 const btn = (txt, cls, fn, title) => { const b = el('button', cls, txt); b.type = 'button'; if (title) b.title = title; b.onclick = fn; return b; };
 const clone = x => JSON.parse(JSON.stringify(x));
 const hex = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255);
-const SAVE = 'brush-lab-4';
+const SAVE = 'brush-lab-5';
 // Brushes used to be saved by their place in the list
 const OLD = 'Ink pen|G-pen|Fineliner|Slow curve|Calligraphy|Copperplate|Sumi|Marker|Highlighter|Pixel|Pencil|Shading pencil|Charcoal|Chalk|Crayon|Dry brush|Opaque|Airbrush|Gouache|Oil|Watercolor|Wet wash|Broken color|Two-tone|Eraser|Soft eraser|Smudge|Bristle smudge|Blur|Push|Clone|Shade|Light|Recolor|Lasso fill|Lasso erase|Lasso soft|Halftone|Hatching|Crosshatch|Chain|Rings|Far chain|Rope|Braid|Zipper|Barbed wire|Fence|Railway|Lace|Ribbon|Pearls|Stitches|Arrow|Dashed|Letters|Leaves|Vine|Foliage|Grass|Petals|Clouds|Fur|Feathers|Scales|Snow|Splatter|Web|Lightning|Neon|Rainbow|Bubbles|Stars|Footprints|Coil|Glitch|Smoke'.split('|');
 
 const fresh = () => clone(BRUSHES).map(b => ({ ...b, id: 'b' + b.name }));
 let brushes = fresh(), cur = 0, partI = 0, open = null, color = '#23262d', color2 = '#f0a33a', clear = false, redo = false, showPts = false, mouseP = true;
 try { let s = JSON.parse(localStorage.getItem(SAVE));
+    const kept = s; s ||= JSON.parse(localStorage.getItem('brush-lab-4'));
     if (!s) { s = JSON.parse(localStorage.getItem('brush-lab-3')); if (s) { for (const b of s.changed || []) if (/^b\d+$/.test(b.id)) b.id = 'b' + OLD[+b.id.slice(1)]; s.changed = (s.changed || []).filter(b => !/^b(Eraser|Soft eraser|Lasso erase)$/.test(b.id)); s.cur = ''; } }
+    // The page's own brushes were tuned again: earlier changes stay, as copies beside them
+    if (!kept && s) for (const b of s.changed || []) if (b.id[0] == 'b') { b.id = 'c' + b.id; b.name += ' (yours)'; }
     for (const b of s?.changed || []) { fill(b); const i = brushes.findIndex(x => x.id == b.id); if (i >= 0) brushes[i] = b; else { const j = brushes.findLastIndex(x => x.group == b.group); brushes.splice(j < 0 ? brushes.length : j + 1, 0, b); } }
     cur = Math.max(0, brushes.findIndex(b => b.id == s?.cur));
 } catch (e) { }
@@ -1361,28 +1483,28 @@ const brush = () => brushes[cur], P = () => brush().parts[partI] || brush().part
 function ink(v) { const e = $('#probe'); e.style.color = `var(${v})`; return getComputedStyle(e).color; }
 
 // ── Canvas
-const stage = $('#stage'), cv = $('#cv'), over = $('#over'), ctx = cv.getContext('2d'), octx = over.getContext('2d');
+const stage = $('#stage'), cv = $('#cv'), over = $('#over'), ctx = cv.getContext('2d', { desynchronized: true }), octx = over.getContext('2d');
 let paper, img, view = { x: 0, y: 0, k: 1 }, dpr = 1;
 const undo = [], redoL = [];
 function setup() {
-    const w = stage.clientWidth || 1200, h = stage.clientHeight || 800; dpr = Math.min(window.devicePixelRatio || 1, Math.sqrt(4.2e6 / (w * h)));
+    const w = stage.clientWidth || 1200, h = stage.clientHeight || 800; dpr = Math.min(window.devicePixelRatio || 1, Math.sqrt(9e6 / (w * h)));
     paper = new Paper(Math.round(w * dpr), Math.round(h * dpr)); cv.width = paper.w; cv.height = paper.h;
-    cv.style.width = w + 'px'; cv.style.height = h + 'px'; undo.length = redoL.length = 0; place(); show(all());
+    cv.style.width = paper.w / dpr + 'px'; cv.style.height = paper.h / dpr + 'px'; undo.length = redoL.length = 0; place(); show(all());
 }
 const whole = (w, h) => { const b = new Box(); b.add(0, 0, w, h); return b; };
 const all = () => { const b = new Box(); b.add(0, 0, paper.w, paper.h); return b; };
 function place() {
-    cv.style.transform = `translate(${view.x}px,${view.y}px) scale(${view.k})`;
+    cv.style.transform = `translate(${Math.round(view.x * dpr) / dpr}px,${Math.round(view.y * dpr) / dpr}px) scale(${view.k})`;
     over.width = stage.clientWidth * (window.devicePixelRatio || 1); over.height = stage.clientHeight * (window.devicePixelRatio || 1); drawOver();
 }
 const toCanvas = (x, y) => { const r = stage.getBoundingClientRect(); return { x: (x - r.left - view.x) / view.k * dpr, y: (y - r.top - view.y) / view.k * dpr }; };
 const toScreen = (x, y) => [x / dpr * view.k + view.x, y / dpr * view.k + view.y];
 // Paint on white paper, as screen colors. H: how thick the paint is, one pixel wider on every side. Light falls on it
 // from the upper left
-function pixels(src, w, h, im, H) {
+function pixels(src, w, h, im, H, tint = WHITE) {
     const d = im.data, k = 1 / (1 - BLUE_IN_GREEN), W = w + 2;
     for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i += 4) {
-        const a = 1 - src[i + 3]; let r = lightIn(src[i] + a), g = lightIn(src[i + 1] + a), b = lightIn(src[i + 2] + a); g = (g - BLUE_IN_GREEN * b) * k;
+        const a = 1 - src[i + 3]; let r = lightIn(src[i] + a * tint[0]), g = lightIn(src[i + 1] + a * tint[1]), b = lightIn(src[i + 2] + a * tint[2]); g = (g - BLUE_IN_GREEN * b) * k;
         if (H) {
             const q = (y + 1) * W + x + 1, dx = (H[q + 1] - H[q - 1]) * .5, dy = (H[q + W] - H[q - W]) * .5;
             if (dx || dy) { const n = 1 / Math.sqrt(1 + dx * dx + dy * dy), lit = clamp((1 + (dx + dy * 1.2) * .75) * n, .35, 1.7), s = clamp((.93 + (dx + dy * 1.2) * .24) * n - .93, 0, .1) * 2.2; r = r * lit + s; g = g * lit + s; b = b * lit + s; }
@@ -1397,7 +1519,7 @@ function heightsOf(p, b) { return p.high && Stroke.prototype.heights.call({ pape
 function show(b, stroke) {
     if (b.empty) return; b = b.grown(paper.high || stroke?.runs?.some(r => r.thick) ? 1 : 0, paper.w, paper.h); const w = b.x1 - b.x0, h = b.y1 - b.y0; if (w < 1 || h < 1) return;
     let a; if (stroke?.runs) a = stroke.compose(b); else { a = new Float32Array(w * h * 4); for (let y = 0; y < h; y++) { const o = ((y + b.y0) * paper.w + b.x0) * 4; a.set(paper.data.subarray(o, o + w * 4), y * w * 4); } }
-    ctx.putImageData(pixels(a, w, h, ctx.createImageData(w, h), stroke?.runs ? stroke.heights(b) : heightsOf(paper, b)), b.x0, b.y0);
+    ctx.putImageData(pixels(a, w, h, ctx.createImageData(w, h), stroke?.runs ? stroke.heights(b) : heightsOf(paper, b), paper.tint), b.x0, b.y0);
 }
 function swap(u) { const b = u.box, w = b.x1 - b.x0, h = b.y1 - b.y0, now = new Float32Array(w * h * 4); for (let y = 0; y < h; y++) { const o = ((y + b.y0) * paper.w + b.x0) * 4; now.set(paper.data.subarray(o, o + w * 4), y * w * 4); paper.data.set(u.data.subarray(y * w * 4, (y + 1) * w * 4), o); } let high = null; if (u.high) { high = new Float32Array(w * h); for (let y = 0; y < h; y++) { const o = (y + b.y0) * paper.w + b.x0; high.set(paper.high.subarray(o, o + w), y * w); paper.high.set(u.high.subarray(y * w, (y + 1) * w), o); } } show(b); return { box: b, data: now, high }; }
 function pushUndo(u) { if (!u) return; undo.push(u); redoL.length = 0; let m = 0; for (let i = undo.length - 1; i >= 0; i--) { m += undo[i].data.length * 4; if (m > 6e8 || undo.length - i > 60) { undo.splice(0, i); break; } } }
@@ -1417,6 +1539,12 @@ function sample(g, w, h) {
 
 // ── Pen
 let live = null, last = null, buf = [], pen = { p: 0, tl: 0, kind: '' }, sm = null, cloneSrc = null, space = false, pan = null, pos = null, lastMove = 0, lastFrame = 0;
+// A hand rarely uses all the force a pen can measure. The hardest it presses while drawing is full, and its usual
+// press is the middle
+const FEEL = { top: .9, bend: .75 }; let hand = { ...FEEL }; const felt = [];
+try { hand = { ...FEEL, ...JSON.parse(localStorage.getItem('brush-lab-pen')) }; } catch (e) { }
+const feel = p => clamp(p / hand.top) ** hand.bend;
+function fitHand() { const l = felt.map(q => q[0]).sort((a, b) => a - b); if (l.length < 150) return false; const top = clamp(l[l.length * .96 | 0], .15, 1), mid = clamp(l[l.length >> 1], .02, top * .95); hand = { top, bend: clamp(Math.log(.5) / Math.log(mid / top), .4, 1.6) }; return true; }
 function read(e, t0) {
     const q = toCanvas(e.clientX, e.clientY); let p = e.pressure, tl = 0, tx = 0, ty = 0;
     if (e.pointerType == 'pen') {
@@ -1424,6 +1552,8 @@ function read(e, t0) {
         else if (e.tiltX || e.tiltY) { const a = Math.tan(e.tiltX * Math.PI / 180), b = Math.tan(e.tiltY * Math.PI / 180), l = Math.hypot(a, b); tl = Math.atan(l) / (Math.PI / 2); tx = a / l * tl; ty = b / l * tl; }
         // Pens rarely lean past 60°
         const m = clamp(tl * 1.5); if (tl) { tx *= m / tl; ty *= m / tl; } tl = m;
+        if (p > 0) { felt.push([+p.toFixed(4), +tl.toFixed(3), Math.round(e.timeStamp), Math.round(q.x), Math.round(q.y)]); if (felt.length > 4000) felt.splice(0, 1000); }
+        p = feel(p);
     } else if (mouseP) {
         // A mouse has no pressure: slow presses hard, fast presses lightly
         if (!sm) sm = { x: e.clientX, y: e.clientY, t: e.timeStamp, p: .12 };
@@ -1485,7 +1615,21 @@ function cursor(e) {
     c.style.cssText = `width:${s}px;height:${flat ? Math.max(3, s * p.round) : s}px;transform:translate(${pos.x - r.left}px,${pos.y - r.top}px) translate(-50%,-50%) rotate(${flat ? a : 0}deg);border-radius:${p.tip == 'square' ? 0 : 50}%`;
 }
 function penInfo() { const k = pen.kind == 'pen' ? 'Pen' : pen.kind == 'touch' ? 'Touch' : 'Mouse'; $('#penk').textContent = rate ? `${k} ${rate} Hz` : k; $('#penp').style.width = clamp(pen.p) * 100 + '%'; $('#pent').style.transform = `rotate(${pen.tl * 60}deg)`; $('#pen').classList.toggle('sim', k == 'Mouse' && mouseP); }
-$('#pen').onclick = () => { mouseP = !mouseP; penInfo(); };
+// The pen's own panel: how often each force was used, and what it becomes
+$('#pen').onclick = () => {
+    const was = $('#penbox'); if (was) { was.remove(); return; }
+    const w = el('div', 'card'), c = el('canvas'), row = el('div', 'hrow'), keep = () => { try { localStorage.setItem('brush-lab-pen', JSON.stringify(hand)); } catch (e) { } draw(); }; w.id = 'penbox'; c.width = 480; c.height = 260;
+    const g = c.getContext('2d'), draw = () => {
+        g.clearRect(0, 0, 480, 260); const H = new Array(48).fill(0); for (const q of felt) H[Math.min(47, q[0] * 48 | 0)]++; const M = Math.max(1, ...H); g.fillStyle = ink('--line'); H.forEach((n, i) => g.fillRect(i * 10 + 1, 260 - n / M * 240, 8, n / M * 240));
+        g.strokeStyle = ink('--hot'); g.lineWidth = 5; g.beginPath(); for (let i = 0; i <= 96; i++) g.lineTo(i * 5, 254 - feel(i / 96) * 246); g.stroke();
+    };
+    let d = null; c.onpointerdown = e => { d = { x: e.clientX, y: e.clientY, h: { ...hand } }; c.setPointerCapture(e.pointerId); };
+    c.onpointermove = e => { if (!d) return; hand.top = clamp(d.h.top + (e.clientX - d.x) / c.clientWidth, .15, 1); hand.bend = clamp(d.h.bend * Math.exp((e.clientY - d.y) / 90), .3, 2.5); keep(); }; c.onpointerup = () => d = null; c.oncontextmenu = e => { e.preventDefault(); hand = { ...FEEL }; keep(); };
+    const fit = btn('Fit to my hand', '', () => { if (fitHand()) keep(); }, 'From the strokes you just drew'); fit.disabled = felt.length < 150;
+    const copy = btn('Copy pen data', '', () => navigator.clipboard.writeText(JSON.stringify({ hand, rate, pen: felt.slice(-2500) })).then(() => copy.textContent = 'Copied')); copy.disabled = !felt.length;
+    row.append(fit, copy); w.append(c, row, toggle('Mouse pressure', () => mouseP, v => { mouseP = v; penInfo(); })); document.body.append(w); w.redraw = draw; draw();
+};
+stage.addEventListener('pointerdown', () => $('#penbox')?.remove());
 
 // ── Points over the canvas
 function drawOver() {
@@ -1499,14 +1643,18 @@ function drawOver() {
     }
 }
 
+// Light shows only in the dark
+const NIGHT = paintOf(hex('#15131d')), glows = b => b.parts.some(p => p.paint == 'light'); let night = false;
+function setTint(c) { paper.tint = paintOf(hex(c)); $('#pc').value = c; $('#pc').parentNode.style.background = c; show(all()); }
+function forLight() { let empty = true; for (let i = 3; i < paper.data.length && empty; i += 4) empty = !paper.data[i]; if (!empty) return; if (glows(brush()) && $('#pc').value == '#ffffff') { night = true; setTint('#15131d'); } else if (night && !glows(brush())) { night = false; setTint('#ffffff'); } }
 // ── Previews: every picture of a brush is the brush itself, painting
 function preview(b, w, h, scale, under, ramp) {
-    const p = new Paper(w, h), c = el('canvas'); c.width = w; c.height = h; const main = b.parts[0], changes = under ?? (!colored(main) || ['color', 'multiply', 'glow', 'overlay', 'screen', 'lighten', 'difference'].includes(main.blend) && b.group == 'Change' || main.load == 0);
+    const p = new Paper(w, h), c = el('canvas'); c.width = w; c.height = h; if (glows(b)) p.tint = NIGHT; const main = b.parts[0], changes = under ?? (!colored(main) || ['color', 'multiply', 'glow', 'overlay', 'screen', 'lighten', 'difference'].includes(main.blend) && b.group == 'Change' || main.load == 0);
     if (changes) { const g = new OffscreenCanvas(w, h).getContext('2d'), cs = ['#1d3557', '#e63946', '#f4a261', '#2a9d8f', '#e9c46a']; for (let i = 0; i < w / 6; i++) { g.fillStyle = cs[i % 5]; g.fillRect(i * 6 * scale, h * .12, 6 * scale, h * .76); } const d = g.getImageData(0, 0, w, h).data; paintFrom(d, p.data); }
     const t = clone(b), big = Math.max(...t.parts.map(q => q.size)), want = Math.min(big, h / scale * (main.draw == 'inside' ? 1 : main.scatter > 1 ? .34 : .5)); for (const q of t.parts) q.size *= want / big * scale;
     const col = b.color || '#23262d', s = new Stroke(p, t, { seed: 5, color: hex(col), color2: hex(color2), scr: scale });
     const N = 60; for (let i = 0; i <= N; i++) { const u = i / N, q = main.draw == 'inside' ? { x: w * (.5 + .4 * Math.cos(u * TAU)), y: h * (.5 + .36 * Math.sin(u * TAU) * (1 + .35 * Math.sin(u * TAU * 3))) } : { x: w * (.09 + .82 * u), y: h * (.5 + .24 * Math.sin(u * TAU * 1.05 + .3)) }; s.add({ ...q, p: ramp ? u : Math.sin(Math.PI * clamp(u * .93 + .05)) ** .7 * .95, tl: .2, tx: .14, ty: .14, tw: 0, tm: i * 14 }); }
-    s.frame(true); s.commit(); const im = pixels(p.data, w, h, new ImageData(w, h), heightsOf(p, whole(w, h)));
+    s.frame(true); s.commit(); const im = pixels(p.data, w, h, new ImageData(w, h), heightsOf(p, whole(w, h)), p.tint);
     c.getContext('2d').putImageData(im, 0, 0); return c;
 }
 let queue = []; function later(fn) { queue.push(fn); if (queue.length == 1) requestAnimationFrame(work); }
@@ -1516,7 +1664,7 @@ function list() {
     const L = $('#list'); L.replaceChildren(); const groups = []; brushes.forEach((b, i) => { let g = groups.find(g => g.n == b.group); if (!g) groups.push(g = { n: b.group, l: [] }); g.l.push([b, i]); });
     for (const g of groups) { const s = el('section'); s.append(el('h2', '', g.n)); const r = el('div', 'tiles'); for (const [b, i] of g.l) { const t = btn('', 'tile' + (i == cur ? ' on' : ''), () => choose(i)); t.dataset.i = i; const box = el('span', 'pv'); t.append(box, el('span', 'nm', b.name)); r.append(t); later(() => box.replaceChildren(preview(b, 220, 84, 2))); } s.append(r); L.append(s); }
 }
-function choose(i) { touch = null; cur = i; partI = 0; open = null; shown.clear(); more.clear(); document.querySelectorAll('.tile').forEach(t => t.classList.toggle('on', +t.dataset.i == i)); if (brush().color) setColor(brush().color, true); trace = null; panel(); test(); drawOver(); save(); cursor(); }
+function choose(i) { touch = null; cur = i; partI = 0; open = null; shown.clear(); more.clear(); document.querySelectorAll('.tile').forEach(t => t.classList.toggle('on', +t.dataset.i == i)); if (brush().color) setColor(brush().color, true); trace = null; forLight(); panel(); test(); drawOver(); save(); cursor(); }
 
 // ── Changing a brush
 let dirty = false;
@@ -1582,7 +1730,7 @@ function toggle(name, get, set) { const b = btn(name, 'tog' + (get() ? ' on' : '
 const picCache = {};
 function thumb(kind, k) {
     const c = el('canvas'); c.width = c.height = 72; const g = c.getContext('2d');
-    if (kind == 'grain') { if (k != 'none') later(() => { const G = grainMap(k), im = new ImageData(72, 72); for (let i = 0; i < 5184; i++) { im.data[i * 4 + 3] = 235 * clamp((G[(i / 72 | 0) * GN + i % 72] - .42) * 5); im.data[i * 4] = im.data[i * 4 + 1] = im.data[i * 4 + 2] = 40; } g.putImageData(im, 0, 0); }); }
+    if (kind == 'grain') { if (k != 'none') later(() => { const G = grainMap(k), im = new ImageData(72, 72); for (let i = 0; i < 5184; i++) { im.data[i * 4 + 3] = 235 * clamp((G[(i / 72 | 0) * G.n + i % 72] - .42) * 5); im.data[i * 4] = im.data[i * 4 + 1] = im.data[i * 4 + 2] = 40; } g.putImageData(im, 0, 0); }); }
     else { const t = TIPS[k]; g.fillStyle = '#333'; if (k == 'round') { g.beginPath(); g.arc(36, 36, 24, 0, TAU); g.fill(); } else if (k == 'square') g.fillRect(14, 14, 44, 44); else if (t.pics) { const p = t.pics[0], s = 64 / Math.max(p.w, p.h); g.drawImage(p.src, 36 - p.w * s / 2, 36 - p.h * s / 2, p.w * s, p.h * s); } }
     return c;
 }
@@ -1609,7 +1757,7 @@ function strip(k, W, H) {
     const d = PARAMS[k], q = clone(P()), b = { parts: [q], controls: [] }, big = H * (STRIP_SIZE[k] || .62), sliced = d.once || q.draw == 'inside' || (k == 'load' || k == 'carry');
     for (const n in q.drives) q.drives[n] = q.drives[n].filter(x => ['random', 'copyRandom', 'drift', 'index', 'copy'].includes(x.src) && n != k);
     if (q.gscale) q.gscale *= clamp(big / q.size, .35, 1); q.size = big; q.startPic = q.endPic = 'none'; q.screenSize = false; q.pull = k == 'pull' ? q.pull : 0; if (k == 'gap') q.scatter = 0;
-    const paper = new Paper(W, H), ground = !colored(q) || q.blend != 'normal' || takes(q) || k == 'load';
+    const paper = new Paper(W, H); if (q.paint == 'light') paper.tint = NIGHT; const ground = !colored(q) || q.blend != 'normal' || takes(q) || k == 'load';
     if (ground) { const g = new OffscreenCanvas(W, H).getContext('2d'), cs = ['#1d3557', '#e63946', '#f4a261', '#2a9d8f', '#e9c46a']; for (let i = 0; i < W / 14; i++) { g.fillStyle = cs[i % 5]; g.fillRect(i * 14, 0, 14, H); } paintFrom(g.getImageData(0, 0, W, H).data, paper.data); }
     const run = (P0, br) => {
         const st = new Stroke(P0, br, { seed: 5, color: hex(color), color2: hex(color2), scr: 1 }), shaky = k == 'steady' || k == 'pull', n = Math.ceil(W / (shaky ? 3 : 8));
@@ -1620,14 +1768,14 @@ function strip(k, W, H) {
     else if (sliced) {
         const from = paper.data.slice();
         for (let i = 0; i < SLICED; i++) {
-            const one = new Paper(W, H); one.data.set(from); const c = clone(b); c.parts[0][k] = unfrac(d, i / (SLICED - 1)); c.parts[0].drives[k] = []; run(one, c);
+            const one = new Paper(W, H); one.tint = paper.tint; one.data.set(from); const c = clone(b); c.parts[0][k] = unfrac(d, i / (SLICED - 1)); c.parts[0].drives[k] = []; run(one, c);
             for (let y = 0; y < H; y++) { const o = (y * W + Math.round(i / SLICED * W)) * 4; paper.data.set(one.data.subarray(o, (y * W + Math.round((i + 1) / SLICED * W)) * 4), o); }
         }
     } else {
         const base = { gap: .001, copies: 2, web: .001 }[k] || 0, m = d.log ? 9 : 2, pts = []; for (let i = 0; i < m; i++) { const u = i / (m - 1); pts.push([u, (unfrac(d, u) - d.min) / (d.max - d.min)]); }
         q[k] = base; q.drives[k] = [D('through', d.min - base, d.max - base, { op: '+', pts })]; run(paper, b);
     }
-    return pixels(paper.data, W, H, new ImageData(W, H), heightsOf(paper, whole(W, H)));
+    return pixels(paper.data, W, H, new ImageData(W, H), heightsOf(paper, whole(W, H)), paper.tint);
 }
 function paintTracks() { for (const t of tracks) later(() => { if (!t.c.isConnected) return; try { t.c.getContext('2d').putImageData(strip(t.k, t.c.width, t.c.height), 0, 0); } catch (e) { console.error(e); } }); }
 function rangeRow(key, d, get, set, ds, reset, extra) {
@@ -1705,7 +1853,7 @@ function onPaper(q) { if (q.paint == 'dry' && q.grain == 'none') { q.grain = 'pa
 function pictures(k, d, get, set) {
     const w = el('div', 'pics' + (Object.keys(d.opts).length > 4 ? ' many' : ''));
     for (const o in d.opts) { const b = btn('', get() == o ? 'on' : '', () => set(o)), box = el('span', 'pv'); b.append(box, el('span', 'nm', d.opts[o])); w.append(b);
-        later(() => { if (!box.isConnected) return; const q = clone(P()); q[k] = o; q.join = 'over'; if (k == 'paint') onPaper(q); if (k == 'draw' && o == 'bent' && isShape(q)) q.tip = 'rope'; box.replaceChildren(preview({ ...brush(), parts: [q] }, 132, 72, 1.3, k == 'paint' && o != 'color' && o != 'dry' || k == 'blend')); }); }
+        later(() => { if (!box.isConnected) return; const q = clone(P()); q[k] = o; q.join = 'over'; if (k == 'paint') onPaper(q); if (k == 'draw' && o == 'bent' && isShape(q)) q.tip = 'rope'; box.replaceChildren(preview({ ...brush(), parts: [q] }, 132, 72, 1.3, k == 'paint' && o != 'color' && o != 'dry' && o != 'light' || k == 'blend')); }); }
     return w;
 }
 const shown = new Set(), more = new Set(), ALWAYS = new Set(['size', 'tip', 'text', 'draw', 'paint', 'strength', 'load']); let rows = {};
@@ -1755,6 +1903,7 @@ function marks() {
 function setClear(on) { clear = on; $('#clearc').classList.toggle('on', on); $('#clearc').setAttribute('aria-pressed', on); $('#c1').parentElement.classList.toggle('on', !on); cursor(); }
 $('#clearc').onclick = () => setClear(!clear); $('#c1').parentElement.onpointerdown = () => setClear(false);
 function setColor(c, quiet) { if (!quiet) setClear(false); color = c; $('#c1').value = c; $('#c1').parentElement.style.background = c; if (!quiet) { brush().color = c; save(); } }
+$('#pc').oninput = e => { night = false; setTint(e.target.value); };
 $('#c1').oninput = e => setColor(e.target.value); $('#c2').oninput = e => { color2 = e.target.value; e.target.parentElement.style.background = color2; test(); };
 $('#swap').onclick = () => { setClear(false); const a = color; setColor(color2); color2 = a; $('#c2').value = a; $('#c2').parentElement.style.background = a; };
 $('#undo').onclick = doUndo; $('#redo').onclick = doRedo; $('#clear').onclick = () => wipe(); $('#sample').onclick = () => wipe(sample);
@@ -1780,7 +1929,7 @@ addEventListener('keyup', e => { if (e.key == ' ') { space = false; stage.classL
 let rz; new ResizeObserver(() => { clearTimeout(rz); rz = setTimeout(() => {
     if (!paper || live) return; const w = Math.round(stage.clientWidth * dpr), h = Math.round(stage.clientHeight * dpr); if (w <= paper.w && h <= paper.h) return place();
     // A larger window adds paper; it never rescales or loses the drawing
-    const o = paper, n = new Paper(Math.max(w, o.w), Math.max(h, o.h)); for (let y = 0; y < o.h; y++) n.data.set(o.data.subarray(y * o.w * 4, (y + 1) * o.w * 4), y * n.w * 4);
+    const o = paper, n = new Paper(Math.max(w, o.w), Math.max(h, o.h)); n.tint = o.tint; for (let y = 0; y < o.h; y++) n.data.set(o.data.subarray(y * o.w * 4, (y + 1) * o.w * 4), y * n.w * 4);
     if (o.high) { n.high = new Float32Array(n.w * n.h); for (let y = 0; y < o.h; y++) n.high.set(o.high.subarray(y * o.w, (y + 1) * o.w), y * n.w); }
     paper = n; cv.width = n.w; cv.height = n.h; cv.style.width = n.w / dpr + 'px'; cv.style.height = n.h / dpr + 'px'; place(); show(all());
 }, 150); }).observe(stage);
