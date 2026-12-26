@@ -1,6 +1,6 @@
 # Brush engine design
 
-**Try it: [`brush-lab.html`](brush-lab.html)**, one page with the whole engine, 83 brushes and every parameter. Open it in a browser; a pen gives pressure and tilt. Nothing is in Skissa yet. Where this text and the page differ, section 0 says what building it changed.
+**Try it: [`brush-lab.html`](brush-lab.html)**, one page with the whole engine, 84 brushes and every parameter. Open it in a browser; a pen gives pressure and tilt. Nothing is in Skissa yet. Where this text and the page differ, section 0 says what building it changed.
 
 ## 0. What building it changed
 
@@ -48,6 +48,10 @@ The 0.01 is the light even black paint reflects from its surface. The green band
 **Wet edges follow the paper.** *Bleeds* soaks the stroke's edge outward until the paper's grain stops it; the pigment rim is then worked out from that edge.
 
 **Even out** is a blend: over paint already there, the stronger of the two counts, so separate see-through strokes don't get darker where they cross (Krita's *Greater*). Within one stroke that is already so unless *Builds up* is on.
+
+**A brush that changes character** is several values following pressure together: *Sketch and shade* scatters grains at a light touch and is one precise line at a full one (size, copies, scatter, gap and strength). It needed nothing new in the engine; setting five curves by hand is the part to improve.
+
+**Still missing, found by comparing with MyPaint:** an input that lags. MyPaint can smooth an input over time, so a value catches up slowly with pressure or speed. Its other inputs and per-setting curves are what the lab has.
 
 **One kind of curve.** Straight and stepped curves are the same curve with points placed so: two points close together make a step.
 
