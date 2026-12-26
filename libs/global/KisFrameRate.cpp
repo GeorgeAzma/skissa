@@ -25,6 +25,8 @@ public:
     {
     }
 
+    qint64 elapsed() const override { return qRound64(QAnimationDriver::elapsed() / m_slower); }
+
 protected:
     void start() override
     {
@@ -49,6 +51,8 @@ protected:
 
 private:
     QBasicTimer m_timer;
+    /// KRITA_DEV_SLOWMOTION=10: animations run ten times slower, to be looked at on their way
+    const qreal m_slower {qMax(1.0, qEnvironmentVariable("KRITA_DEV_SLOWMOTION").toDouble())};
 };
 
 /// The fastest screen's rate as last measured on the GUI thread: paint ops ask from the stroke threads,

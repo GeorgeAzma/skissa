@@ -104,6 +104,7 @@
 #include "kis_layer_properties_icons.h"
 #include <KisLayerColorNames.h>
 #include <QUuid>
+#include "KisStudioRowGlide.h"
 #include "widgets/KisStudioInlineEdit.h"
 #include "KisSelectionActionsAdapter.h"
 #include "KisIdleTasksManager.h"
@@ -764,6 +765,10 @@ LayerBox::LayerBox()
             &m_colorLabelCompressor, SLOT(start()));
 
     m_wdgLayerBox->listLayers->setModel(m_filteringModel);
+    KisStudioRowGlide::watch(m_wdgLayerBox->listLayers, [this](const QModelIndex &index) {
+        const KisNodeSP node = m_filteringModel->nodeFromIndex(index);
+        return node ? node->uuid().toString() : QString();
+    });
     // this connection should be done *after* the setModel() call to
     // happen later than the internal selection model
     connect(m_filteringModel.data(), &KisNodeFilterProxyModel::sigBeforeBeginRemoveRows,

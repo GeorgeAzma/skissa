@@ -5,6 +5,7 @@
  */
 #include "KisBrushListArranger.h"
 
+#include <QComboBox>
 #include <QContextMenuEvent>
 #include <QDragMoveEvent>
 #include <QDropEvent>
@@ -43,6 +44,7 @@
 #include "kis_config.h"
 #include "KisStudioBrushPicker.h"
 #include "KisStudioItemCard.h"
+#include "KisStudioRowGlide.h"
 #include "KisStudioTints.h"
 #include "KisResourceServerProvider.h"
 #include <KisResourceTagMenu.h>
@@ -196,6 +198,10 @@ KisBrushListArranger::KisBrushListArranger(KisResourceItemChooser *chooser, QObj
     viewport->setAcceptDrops(true);
     viewport->installEventFilter(this);
     chooser->itemView()->installEventFilter(this);
+    KisStudioRowGlide::watch(chooser->itemView(), [](const QModelIndex &index) {
+        return index.data(Qt::UserRole + KisAbstractResourceModel::Id).toString();
+    });
+    if (QComboBox *list = m_tags ? m_tags->findChild<QComboBox *>() : nullptr) KisStudioRowGlide::watch(list->view());
 
     // while adding: Import beside the +, which ends adding
     m_import = new QToolButton(m_tags ? static_cast<QWidget *>(m_tags) : chooser);
