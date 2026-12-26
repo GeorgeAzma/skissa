@@ -790,7 +790,7 @@ private:
         for (QObject *child : bar->children()) {
             auto *widget = qobject_cast<QWidget *>(child);
             if (!widget || !widget->isVisible() || widget->width() <= 0 || widget->testAttribute(Qt::WA_TransparentForMouseEvents)
-                || widget->inherits("QToolBarSeparator")) continue;
+                || widget->inherits("QToolBarSeparator") || widget->inherits("QToolBarExtension")) continue;
             if (widget->property(tiledProperty).toBool()) {
                 // its own widgets come, go and move without the bar around it hearing
                 widget->installEventFilter(this);
