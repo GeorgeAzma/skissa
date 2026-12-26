@@ -47,6 +47,7 @@
 #include <QVBoxLayout>
 #include <QVariantAnimation>
 #include <QWheelEvent>
+#include <QWindow>
 #include <QtConcurrentRun>
 
 #include <algorithm>
@@ -1642,6 +1643,10 @@ protected:
     void mouseMoveEvent(QMouseEvent *event) override
     {
         m_keyboard = false;
+        if (m_pressedEmpty) {
+            event->ignore();
+            return;
+        }
         if ((event->buttons() & Qt::LeftButton) && m_pressed >= 0
             && (event->pos() - m_pressAt).manhattanLength() >= QApplication::startDragDistance()) {
             const QString path = m_items[arrangement().placed[m_pressed].item].path;
@@ -1674,10 +1679,18 @@ protected:
         if (m_pressedClose) m_pressed = -1;
         m_pressAt = event->pos();
         setFocus(Qt::MouseFocusReason);
+        // beside the pictures: the page's, which moves the window
+        m_pressedEmpty = placedAt(event->pos()) < 0 && !(!m_filter.isEmpty() && m_clearRect.contains(event->pos()));
+        if (m_pressedEmpty) event->ignore();
     }
 
     void mouseReleaseEvent(QMouseEvent *event) override
     {
+        if (m_pressedEmpty) {
+            m_pressedEmpty = event->buttons() != Qt::NoButton;
+            event->ignore();
+            return;
+        }
         if (event->button() != Qt::LeftButton) return;
         if (!m_filter.isEmpty() && m_clearRect.contains(event->pos())) {
             setFilter(QString());
@@ -2043,6 +2056,7 @@ private:
     int m_hovered {-1};
     bool m_overClose {false};
     bool m_pressedClose {false};
+    bool m_pressedEmpty {false};
     int m_pressed {-1};
     QPoint m_pressAt;
 
@@ -2346,6 +2360,12 @@ void createImage(const QSize &pixels, qreal pixelsPerPoint)
 
 struct KisStudioStartPage::Private
 {
+    /// The button held on the page's empty part, where it was pressed, and the window's edges it pulls (-1, 0, 1)
+    Qt::MouseButton held {Qt::NoButton};
+    QPoint pressedAt;
+    bool resizing {false};
+    QRect pressedGeometry;
+    QPoint edges;
     QPointer<KisMainWindow> mainWindow;
     Gallery *gallery {nullptr};
     QPointer<QScrollArea> scroller;
@@ -2758,6 +2778,73 @@ void KisStudioStartPage::showEvent(QShowEvent *event)
         connect(scroller->verticalScrollBar(), &QScrollBar::valueChanged, this, [this]() { update(); });
     }
     d->gallery->setFocus(Qt::OtherFocusReason);
+}
+
+void KisStudioStartPage::mousePressEvent(QMouseEvent *event)
+{
+    endHold();
+    if (event->buttons() != event->button() || (event->button() != Qt::LeftButton && event->button() != Qt::RightButton)) return;
+    d->held = event->button();
+    d->pressedAt = event->globalPos();
+}
+
+void KisStudioStartPage::mouseMoveEvent(QMouseEvent *event)
+{
+    if (d->held == Qt::NoButton) return;
+    if (!(event->buttons() & d->held)) {
+        // let go where this didn't hear of it
+        endHold();
+        return;
+    }
+    QWidget *window = this->window();
+    const QPoint moved = event->globalPos() - d->pressedAt;
+    if (!d->resizing) {
+        if (moved.manhattanLength() <= KisModernStyle::dragDistance(event)) return;
+        if (d->held == Qt::LeftButton) {
+            d->held = Qt::NoButton;
+            if (window->windowHandle()) window->windowHandle()->startSystemMove();
+            return;
+        }
+        // a window that fills the screen has no edges to pull
+        if (window->isMaximized() || window->isFullScreen()) return;
+        d->resizing = true;
+        d->pressedGeometry = window->geometry();
+        // the edges nearest the press: a side's own in its middle third, else a corner's two
+        const QRect whole = d->pressedGeometry;
+        const QPoint at = d->pressedAt - whole.topLeft();
+        auto side = [](int at, int length) { return at * 3 < length ? -1 : at * 3 > length * 2 ? 1 : 0; };
+        d->edges = QPoint(side(at.x(), whole.width()), side(at.y(), whole.height()));
+        if (d->edges.isNull()) d->edges = QPoint(at.x() * 2 < whole.width() ? -1 : 1, at.y() * 2 < whole.height() ? -1 : 1);
+        QApplication::setOverrideCursor(d->edges.y() == 0             ? Qt::SizeHorCursor
+                                            : d->edges.x() == 0             ? Qt::SizeVerCursor
+                                            : d->edges.x() == d->edges.y() ? Qt::SizeFDiagCursor
+                                                                           : Qt::SizeBDiagCursor);
+    }
+    QRect pulled = d->pressedGeometry;
+    const QSize least = window->minimumSize().expandedTo(window->minimumSizeHint());
+    if (d->edges.x() < 0) pulled.setLeft(qMin(pulled.left() + moved.x(), pulled.right() + 1 - least.width()));
+    if (d->edges.x() > 0) pulled.setRight(qMax(pulled.right() + moved.x(), pulled.left() - 1 + least.width()));
+    if (d->edges.y() < 0) pulled.setTop(qMin(pulled.top() + moved.y(), pulled.bottom() + 1 - least.height()));
+    if (d->edges.y() > 0) pulled.setBottom(qMax(pulled.bottom() + moved.y(), pulled.top() - 1 + least.height()));
+    window->setGeometry(pulled);
+}
+
+void KisStudioStartPage::mouseReleaseEvent(QMouseEvent *event)
+{
+    if (event->button() == d->held) endHold();
+}
+
+void KisStudioStartPage::endHold()
+{
+    if (d->resizing) QApplication::restoreOverrideCursor();
+    d->resizing = false;
+    d->held = Qt::NoButton;
+}
+
+void KisStudioStartPage::contextMenuEvent(QContextMenuEvent *event)
+{
+    // the right button pulls the window's size here; the window's own menu would open as it is let go
+    event->accept();
 }
 
 void KisStudioStartPage::dragEnterEvent(QDragEnterEvent *event)
