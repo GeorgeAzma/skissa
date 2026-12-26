@@ -95,3 +95,4 @@ Append newest last. Skim before debugging something odd: most entries are traps 
 - The graphics driver holds only the front window's frames, so background input doesn't show a slow cursor: measure with real pointer moves, the window in front.
 - A tool window sent posted moves gets a leave at once when the real pointer is elsewhere.
 - Never install, remove or reorder event filters on a widget while an event of its is under way: Qt walks the list by index and passes over whoever moved. A press that gave the canvas focus did, and the stroke was lost.
+- A lambda that returns `a + b` of QStrings needs `-> QString`: with QStringBuilder it otherwise returns references to dead temporaries, which showed as heap corruption (0xC0000374) far from its cause.
