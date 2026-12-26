@@ -380,7 +380,8 @@ void KisStudioLayout::readArrangement()
     d->pinned = readSet(pinnedKey);
     // a panel the Studio no longer offers isn't kept beside the canvas either
     for (auto it = d->pinned.begin(); it != d->pinned.end();) {
-        if (KisStudioPanelPicker::isRetired(*it)) it = d->pinned.erase(it);
+        // and the timeline lies along the bottom, never in a column
+        if (KisStudioPanelPicker::isRetired(*it) || *it == QLatin1String("TimelineDocker")) it = d->pinned.erase(it);
         else ++it;
     }
     d->groups.clear();
@@ -413,6 +414,95 @@ void KisStudioLayout::readArrangement()
             d->heights.insert(entry.left(separator), entry.mid(separator + 1).toInt());
         }
     }
+}
+
+void KisStudioLayout::nameToggle(QDockWidget *dock)
+{
+    // named so a shortcut set on its card is saved, and added to the window so the shortcut works
+    QAction *toggle = dock->toggleViewAction();
+    if (!toggle->objectName().isEmpty()) return;
+    toggle->setObjectName(QStringLiteral("studio_panel_") + dock->objectName());
+    KisStudioShortcuts::restore(toggle);
+    d->mainWindow->addAction(toggle);
+}
+
+void KisStudioLayout::enterTimeline(QDockWidget *dock)
+{
+    KisMainWindow *mainWindow = d->mainWindow;
+    d->timeline = dock;
+    const std::function<void()> undoPage = KisStudioPanelPages::apply(dock);
+    // the Studio's timeline is glass over the canvas's bottom edge, the canvas going on under it
+    QWidget *canvasArea = mdiArea() ? mdiArea()->parentWidget() : nullptr;
+    if (canvasArea && dock->property("studioTimeline").toBool()) {
+        QPointer<KisStudioTimelineHolder> holder = new KisStudioTimelineHolder(canvasArea);
+        d->timelineHolder = holder;
+        holder->reachChanged = [this]() { updateCanvasInsets(); };
+        if (dock->isFloating()) dock->setFloating(false);
+        mainWindow->removeDockWidget(dock);
+        holder->hold(dock);
+        d->pageUndos << [holder, mainWindow]() {
+            if (!holder) return;
+            holder->release(mainWindow);
+            delete holder;
+        };
+    }
+    if (undoPage) d->pageUndos << undoPage;
+
+    nameToggle(dock);
+    d->connections << connect(dock->toggleViewAction(), &QAction::triggered, this, &KisStudioLayout::showTimeline);
+
+    auto followImage = [this]() {
+        QObject::disconnect(d->firstKey);
+        placeTimeline();
+        KisView *view = d->mainWindow->activeView();
+        KisImageSP image = view ? KisImageSP(view->image()) : KisImageSP();
+        if (!image || image->animationInterface()->hasAnimation()) return;
+        // a layer says it changed when it becomes animated; its first key comes too early for the keys' own signal
+        d->firstKey = connect(image.data(), &KisImage::sigNodeChanged, this, [this](KisNodeSP node) {
+            if (!node || !node->isAnimated()) return;
+            QObject::disconnect(d->firstKey);
+            showTimeline(true);
+        }, Qt::QueuedConnection);
+    };
+    d->connections << connect(mainWindow, &KisMainWindow::activeViewChanged, this, followImage);
+    QTimer::singleShot(0, dock, [this, followImage]() {
+        if (d->timeline) followImage();
+    });
+}
+
+void KisStudioLayout::placeTimeline()
+{
+    if (!d->timeline) return;
+    KisView *view = d->mainWindow->activeView();
+    KisImageSP image = view ? KisImageSP(view->image()) : KisImageSP();
+    bool shown = false;
+    if (image) {
+        QVariant wanted = image->property(timelineShownProperty);
+        if (!wanted.isValid() && image->animationInterface()->hasAnimation()) {
+            // it stays when its last key goes
+            wanted = true;
+            image->setProperty(timelineShownProperty, wanted);
+        }
+        shown = wanted.toBool() && !arePanelsHidden();
+    }
+    if (d->timeline->isHidden() == shown) d->timeline->setVisible(shown);
+    syncRail();
+}
+
+void KisStudioLayout::showTimeline(bool show)
+{
+    if (!d->timeline) return;
+    KisView *view = d->mainWindow->activeView();
+    if (KisImageSP image = view ? KisImageSP(view->image()) : KisImageSP()) image->setProperty(timelineShownProperty, show);
+    if (d->timeline->isHidden() == show) d->timeline->setVisible(show);
+    syncRail();
+}
+
+void KisStudioLayout::forgetTimeline()
+{
+    KisView *view = d->mainWindow->activeView();
+    if (KisImageSP image = view ? KisImageSP(view->image()) : KisImageSP()) image->setProperty(timelineShownProperty, QVariant());
+    placeTimeline();
 }
 
 void KisStudioLayout::enter()
@@ -457,49 +547,16 @@ void KisStudioLayout::enter()
                 continue;
             }
             if (dock->objectName() == QLatin1String("TimelineDocker")) {
-                // shown for an image that is animated, or once a still one gets its first key; a still one can open it too
-                QPointer<QDockWidget> timeline = dock;
-                auto firstKey = std::make_shared<QMetaObject::Connection>();
-                auto followImage = [mainWindow, timeline, firstKey]() {
-                    QObject::disconnect(*firstKey);
-                    KisView *view = mainWindow->activeView();
-                    if (!timeline || !view || !view->image()) return;
-                    const bool animated = view->image()->animationInterface()->hasAnimation();
-                    timeline->setVisible(animated);
-                    if (animated) return;
-                    // a layer says it changed when it becomes animated; its first key comes too early for the keys' own signal
-                    *firstKey = QObject::connect(view->image().data(), &KisImage::sigNodeChanged, timeline, [timeline, firstKey](KisNodeSP node) {
-                        if (!node || !node->isAnimated()) return;
-                        QObject::disconnect(*firstKey);
-                        timeline->setVisible(true);
-                    }, Qt::QueuedConnection);
-                };
-                d->connections << connect(mainWindow, &KisMainWindow::activeViewChanged, this, followImage);
-                QTimer::singleShot(0, dock, followImage);
+                enterTimeline(dock);
+                // held over the canvas, it is out of the window's dock areas and nothing moves it
+                if (d->timelineHolder) continue;
+            } else if (auto undo = KisStudioPanelPages::apply(dock)) {
+                d->pageUndos << undo;
             }
             // also after Krita puts back a saved window layout, or the panel is dragged elsewhere
             // once on the way in, as a saved layout may have them side by side
             auto placed = std::make_shared<bool>(false);
-            // the Studio's timeline is glass over the canvas's bottom edge, the canvas going on under it
-            QPointer<KisStudioTimelineHolder> holder;
-            QWidget *canvasArea = mdiArea() ? mdiArea()->parentWidget() : nullptr;
-            if (dock->objectName() == QLatin1String("TimelineDocker") && canvasArea) {
-                holder = new KisStudioTimelineHolder(canvasArea);
-                holder->reachChanged = [this]() { updateCanvasInsets(); };
-                d->pageUndos << [holder, mainWindow]() {
-                    if (!holder) return;
-                    holder->release(mainWindow);
-                    holder->deleteLater();
-                };
-            }
-            auto toBottom = [mainWindow, dock, placed, holder]() {
-                if (holder && dock->property("studioTimeline").toBool()) {
-                    if (holder->holds(dock) && dock->parentWidget() == holder) return;
-                    if (dock->isFloating()) dock->setFloating(false);
-                    mainWindow->removeDockWidget(dock);
-                    holder->hold(dock);
-                    return;
-                }
+            auto toBottom = [mainWindow, dock, placed]() {
                 if (dock->isHidden()) return;
                 if (*placed && !dock->isFloating() && mainWindow->dockWidgetArea(dock) == Qt::BottomDockWidgetArea) return;
                 *placed = true;
@@ -514,7 +571,6 @@ void KisStudioLayout::enter()
             d->connections << connect(dock, &QDockWidget::dockLocationChanged, this, [dock, toBottom]() { QTimer::singleShot(0, dock, toBottom); });
             d->connections << connect(dock, &QDockWidget::topLevelChanged, this, [dock, toBottom]() { QTimer::singleShot(0, dock, toBottom); });
             QTimer::singleShot(0, dock, toBottom);
-            if (auto undo = KisStudioPanelPages::apply(dock)) d->pageUndos << undo;
             continue;
         }
 
@@ -580,7 +636,6 @@ void KisStudioLayout::enter()
         dock->setFeatures(QDockWidget::DockWidgetClosable);
         d->panels.insert(dock);
 
-        // named so a shortcut set on its card is saved, and added to the window so the shortcut works
         QAction *toggle = dock->toggleViewAction();
         // a panel left out isn't offered as a command either
         if (KisStudioPanelPicker::isRetired(dock->objectName()) && toggle->isVisible()) {
@@ -590,11 +645,7 @@ void KisStudioLayout::enter()
                 if (shown) shown->setVisible(true);
             };
         }
-        if (toggle->objectName().isEmpty()) {
-            toggle->setObjectName(QStringLiteral("studio_panel_") + dock->objectName());
-            KisStudioShortcuts::restore(toggle);
-            mainWindow->addAction(toggle);
-        }
+        nameToggle(dock);
 
         d->connections << connect(toggle, &QAction::toggled, this, [this, dock](bool visible) {
             dockToggled(dock, visible);
@@ -1018,6 +1069,8 @@ void KisStudioLayout::leave()
         }
     }
     d->classicDocks.clear();
+    QObject::disconnect(d->firstKey);
+    d->timeline.clear();
     for (const auto &undo : d->pageUndos) undo();
     d->pageUndos.clear();
     d->panels.clear();
@@ -1109,6 +1162,7 @@ void KisStudioLayout::normalize()
             dock->show();
         }
     }
+    placeTimeline();
     // in the rail's order, whatever order a restored state had: a restored state puts panels back in the window's
     // dock areas, otherwise (a setting changed) they are where they were arranged
     bool restored = false;
@@ -1349,8 +1403,11 @@ bool KisStudioLayout::eventFilter(QObject *watched, QEvent *event)
             const bool onRail = d->rail && widget && (widget == d->rail || d->rail->isAncestorOf(widget));
             // the chip toggles the tool options itself, and they should follow a tool picked in a group
             const bool onChip = d->toolChip && widget == d->toolChip;
+            // what opened it closes it itself
+            const bool onAnchor = widget && d->flyoutAnchor && d->flyoutAnchor->isVisible()
+                                  && d->flyoutAnchor->rect().contains(d->flyoutAnchor->mapFromGlobal(widget->mapToGlobal(at)));
             const bool pickingTool = d->flyoutAnchor && d->flyoutAnchor == d->toolChip && KisStudioGroups::holds(widget);
-            if (widget && widget->window() == d->mainWindow && !inFlyout && !onRail && !onChip && !pickingTool) {
+            if (widget && widget->window() == d->mainWindow && !inFlyout && !onRail && !onChip && !onAnchor && !pickingTool) {
                 closeFlyout();
             }
         }

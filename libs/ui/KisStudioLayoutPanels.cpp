@@ -45,7 +45,7 @@ void KisStudioLayout::dockAway(QDockWidget *dock)
 
 void KisStudioLayout::showPanel(QDockWidget *dock)
 {
-    if (d->active && d->panels.contains(dock)) {
+    if (d->active && (dock == d->timeline || d->panels.contains(dock))) {
         togglePanel(dock, true);
     } else {
         dock->show();
@@ -55,6 +55,10 @@ void KisStudioLayout::showPanel(QDockWidget *dock)
 
 void KisStudioLayout::togglePanel(QDockWidget *dock, bool show)
 {
+    if (dock == d->timeline) {
+        showTimeline(show);
+        return;
+    }
     // a pinned panel put away stays away, also at the next start; one step of the undo history
     const bool wasHidden = d->hiddenPinned.contains(dock->objectName());
     const bool hides = !show && dock != d->flyout && d->pinned.contains(dock->objectName());
@@ -184,6 +188,7 @@ void KisStudioLayout::toggleToolOptions()
 
 void KisStudioLayout::setPinned(QDockWidget *dock, bool pinned)
 {
+    if (dock == d->timeline) return;
     commitArrangement();
     const QString id = dock->objectName();
     if (pinned) {

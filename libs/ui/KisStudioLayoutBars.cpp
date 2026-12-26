@@ -193,10 +193,18 @@ void KisStudioLayout::createRail()
                 setPinned(dock, false);
             }
             if (dock == d->flyout) closeFlyout();
-            dock->hide();
+            if (dock == d->timeline) {
+                d->timelineLeftOpen = !dock->isHidden();
+                forgetTimeline();
+            } else {
+                dock->hide();
+            }
         }
+        const bool timelineBack = replaying && d->timelineLeftOpen && d->timeline
+            && panels.contains(d->timeline->objectName()) && !d->railPanels.contains(d->timeline->objectName());
         d->railPanels = panels;
         rebuildRailButtons();
+        if (timelineBack) showTimeline(true);
         arrangePinned();
     });
     // hidden until normalize() shows it in the column
@@ -230,7 +238,7 @@ void KisStudioLayout::rebuildRailButtons()
         connect(action, &QAction::triggered, this, [this, id](bool checked) {
             if (QDockWidget *dock = d->mainWindow->dockWidget(id)) {
                 // while the panels are tucked away, a button brings them back with its own panel shown
-                togglePanel(dock, checked || d->panelsTucked);
+                togglePanel(dock, checked || (d->panelsTucked && dock != d->timeline));
                 syncRail();
             }
         });
@@ -316,7 +324,8 @@ void KisStudioLayout::takeOffRail(const QString &id)
     if (QDockWidget *dock = d->mainWindow->dockWidget(id)) {
         if (d->pinned.contains(id)) setPinned(dock, false);
         if (dock == d->flyout) closeFlyout();
-        dock->hide();
+        if (dock == d->timeline) forgetTimeline();
+        else dock->hide();
     }
     QStringList panels = d->railPanels;
     panels.removeAll(id);

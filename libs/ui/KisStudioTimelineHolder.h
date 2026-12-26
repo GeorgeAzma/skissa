@@ -30,9 +30,8 @@ public:
     /// Called when how far it covers the canvas area changes
     std::function<void()> reachChanged;
 
-    /// Takes \p dock, taken out of the window's dock areas
+    /// Takes \p dock, taken out of the window's dock areas; it is hidden until shown again
     void hold(QDockWidget *dock);
-    bool holds(QDockWidget *dock) const { return dock && m_dock == dock; }
     /// Gives the dock back to \p window's bottom dock area
     void release(QMainWindow *window);
 

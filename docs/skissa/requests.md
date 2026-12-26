@@ -26,7 +26,7 @@ His words: "I think brush and drawing is bugged after latest changes/release? dr
 - [x] "how can I reset the window layout to Skissa default (new releases change a lot so i want to make sure to have best latest release layout)?" "Reset layout" in Find and Settings ⋯, one undo.
 - [x] "for some reason "Effects" tool has "Add button" thing which is weird and it does not have color tag/selection thing." Built, looked at.
 - [ ] "if you have great ideas of fluid animation to add to places that definitely need it, feel free (as long as it does not reduce responsiveness)."
-- [ ] "animation timeline seems to flicker and disappear when enabled. make sure it is all bug free."
+- [x] "animation timeline seems to flicker and disappear when enabled. make sure it is all bug free." Its button and the picker opened it as an ordinary panel, which its strip took back and hid; one place decides now, each image remembers it open or closed. Not tried: sound, export, a second window, the classic layout.
 - [x] Smaller downloads and updates ("continue finishing all the work"). Copies inside Rakurri's presets left out (177 to 59 MB), Krita 3's bundle, debug files and vpl too: about 270 MB. Updates fetch only changed files (tried whole, swap included; the fall back to the full zip not tried). In effect one release after the next.
 - [x] Brush lab: Frill redraws less per frame. About a quarter faster, same pixels.
 

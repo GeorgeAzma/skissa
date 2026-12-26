@@ -376,9 +376,9 @@ void KisStudioTimeline::Private::fitHeight()
     QDockWidget *dock = qobject_cast<QDockWidget *>(parent);
     if (!dock || dock->isFloating()) return;
     fittedRows = shown;
-    const int height = rulerHeight + shown * rowHeight + KisModernStyle::space1 + dock->height() - q->height();
-    // held over the canvas, its holder takes the height
-    if (QMainWindow *window = qobject_cast<QMainWindow *>(dock->parentWidget())) window->resizeDocks({dock}, {height}, Qt::Vertical);
+    const int height = rulerHeight + shown * rowHeight + KisModernStyle::space1;
+    // held over the canvas, its holder takes the height; it has no title bar there
+    if (QMainWindow *window = qobject_cast<QMainWindow *>(dock->parentWidget())) window->resizeDocks({dock}, {height + dock->height() - q->height()}, Qt::Vertical);
     else dock->setProperty("studioFitHeight", height);
 }
 
@@ -527,7 +527,6 @@ void KisStudioTimeline::Private::showMore()
     }
 
     menu.addSeparator();
-    menu.addAction(i18nc("@action:inmenu the animation curves panel", "Curves"), q, [this]() { toggleDock(QStringLiteral("AnimationCurvesDocker")); });
     if (KisAction *render = action(QStringLiteral("render_animation"))) {
         menu.addAction(i18nc("@action:inmenu", "Export animation…"), render, &QAction::trigger);
     }
@@ -678,8 +677,13 @@ void KisStudioTimeline::setCanvas(KisCanvas2 *canvas)
 void KisStudioTimeline::showEvent(QShowEvent *event)
 {
     QWidget::showEvent(event);
+    // before it is first drawn, so it opens at its height; again once a dock area has laid it out
     d->fittedRows = 0;
-    QTimer::singleShot(0, this, [this]() { d->fitHeight(); });
+    d->fitHeight();
+    QTimer::singleShot(0, this, [this]() {
+        d->fittedRows = 0;
+        d->fitHeight();
+    });
 }
 
 QSize KisStudioTimeline::sizeHint() const

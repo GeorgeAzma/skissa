@@ -113,13 +113,10 @@ KisStudioTimelineHolder::~KisStudioTimelineHolder()
 void KisStudioTimelineHolder::hold(QDockWidget *dock)
 {
     if (!dock || m_dock == dock) return;
-    const bool shown = !dock->isHidden();
     m_dock = dock;
     dock->setParent(this);
     KisStudioGlass::setSeeThrough(dock, true);
     dock->installEventFilter(this);
-    dock->setVisible(shown);
-    setVisible(shown);
     place();
 }
 

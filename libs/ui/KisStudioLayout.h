@@ -103,6 +103,16 @@ private:
     bool handlePresetChip(QEvent *event, QWidget *chip);
 
     void togglePanel(QDockWidget *dock, bool show);
+    /// Names a panel's command, so it can have a shortcut
+    void nameToggle(QDockWidget *dock);
+    /// Lays the animation timeline along the canvas's bottom edge. Only placeTimeline() and showTimeline() show and hide it
+    void enterTimeline(QDockWidget *dock);
+    /// Shows or hides the timeline as the current image has it: open once animated, else as it was left there
+    void placeTimeline();
+    /// Opens or closes the timeline for the current image
+    void showTimeline(bool show);
+    /// Leaves it to the current image again: open if it is animated
+    void forgetTimeline();
     void showFlyout(QDockWidget *dock, QWidget *anchor = nullptr);
     void toggleToolOptions();
     QMdiArea *mdiArea() const;

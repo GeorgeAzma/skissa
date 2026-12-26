@@ -237,8 +237,9 @@ std::function<void()> studioTimeline(QDockWidget *dock)
     dock->setProperty("studioTimeline", true);
     // the onion skins' settings open under its onion button
     QPointer<QDockWidget> onion = dock->window() ? dock->window()->findChild<QDockWidget *>(QStringLiteral("OnionSkinsDocker")) : nullptr;
-    if (QWidget *button = dock->findChild<QWidget *>(QStringLiteral("btnOnionSkinsMenu")); button && onion) {
-        onion->setProperty("studioAnchor", QVariant::fromValue<QObject *>(button));
+    Q_FOREACH (QWidget *button, dock->findChildren<QWidget *>(QStringLiteral("btnOnionSkinsMenu"))) {
+        // Krita's own title bar, hidden meanwhile, has one of the same name
+        if (onion && button->parentWidget()->inherits("KisStudioTimeline")) onion->setProperty("studioAnchor", QVariant::fromValue<QObject *>(button));
     }
     QPointer<QDockWidget> timeline = dock;
     return [timeline, onion]() {

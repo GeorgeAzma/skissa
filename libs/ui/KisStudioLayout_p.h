@@ -27,6 +27,13 @@ struct KisStudioLayout::Private
     QPointer<QToolBar> rail;
     QPointer<QToolButton> addPanelButton;
     QPointer<KisStudioGroups> floatingGroups;
+    /// The animation timeline and the glass strip holding it, neither a pinned panel nor a flyout
+    QPointer<QDockWidget> timeline;
+    QPointer<QWidget> timelineHolder;
+    /// It was open when its button went, so an undo opens it again
+    bool timelineLeftOpen {false};
+    /// Waits for a still image's first key
+    QMetaObject::Connection firstKey;
     /// Knows the tools, for every group
     QPointer<KisStudioToolRail> toolRail;
     QPointer<QWidget> windowHandle;
@@ -192,7 +199,8 @@ struct KisStudioLayout::Private
     {
         PanelDrop drop;
         QWidget *canvasArea = mainWindow->centralWidget();
-        if (!canvasArea) return drop;
+        // the timeline has one place, along the bottom
+        if (!canvasArea || (timeline && timeline->objectName() == moving)) return drop;
         const QPoint pos = mainWindow->mapFromGlobal(globalPos);
         const QRect canvas = canvasArea->geometry();
     /// The width \p id has where it is pinned, or a new group's

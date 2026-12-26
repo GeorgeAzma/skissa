@@ -660,6 +660,8 @@ inline void paintCornerMark(QPainter &painter, const QRectF &box, qreal round, b
     painter.drawArc(circle, (below ? (right ? 270 : 180) : (right ? 0 : 90)) * 16, 90 * 16);
 }
 
+/// Whether the timeline is open for an image, on the image
+const char *const timelineShownProperty = "studioTimelineShown";
 /// Canvas area properties: how far the pinned panels and top pills cover its edges
 const char *const leftInsetProperty = "studioCanvasLeftInset";
 const char *const rightInsetProperty = "studioCanvasRightInset";
