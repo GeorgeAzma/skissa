@@ -9,10 +9,13 @@ His words: "I think brush and drawing is bugged after latest changes/release? dr
 - [x] A stroke begun within about 0.3 s of the pen reaching the canvas from a panel was lost whole, in 0.4.26 and 0.4.27: the press gives the canvas the keys, which moved the input manager within the list of event filters Qt was going through. Fixed (`CanvasSwitcher::takeEventsFirst`). Whether that is what he saw is asked.
 - [x] A drawing check that every release must pass: `devtools\drawcheck.ps1`, 12 s (`devtools.md`, `release.md`). Left: the eraser end, other zooms, big brushes, and a picture compared with the last release's.
 - [ ] A quick tap (under about 50 ms, 2 px) paints only the faint first touch, however hard it was pressed: Krita's way, the same in 0.4.26 and before Steady. A dot should be as strong as the press.
+- [ ] (this session) "in terms of smoothing, what happens during start and end of the stroke, does it work correctly, does it work correctly if there is only one or a few samples when you just quickly place down a dot?"
+- [ ] (this session) "does smooth pressure work similar to steady? ideally they should both feel optimal."
 
 ## Release when the Dec 26 lists are done (owner, Dec 26: "after you are done with all requested features release")
 
 - [ ] The session that gave out the work (not the ones doing it) releases once every open item of the Dec 26 sections below is done or its gap is written down, all sessions have committed, and the app was built from that commit and checked. Questions still with the owner don't hold it up. It is the first release with small updates (`docs/skissa/release.md`): try the full build, a changes update and the fall back to the full zip before publishing.
+- [ ] "okay now all the held messages has came through, so make sure that everything is done and no requests.md remains." Every open item in this file, older sections too, ends done or decided with the owner; then the file goes, with its mentions in `CLAUDE.md` and the docs.
 
 ## Owner's list, Dec 26 (work top to bottom; the owner's words kept)
 
@@ -70,6 +73,9 @@ In this order, each committed and working on its own (`groups-plan.md` is the de
 - [ ] (ui-finish) "we still have leftover ugly UI, there should be none", with a capture of the fill tool's card: Krita's own form (Reference, Fill extent, Adjustments, spin boxes, lines between, empty room above and below). Every Krita form still shown in the Studio is to be found and replaced, not only this one.
 - [ ] (history-look) "make sure nothing and no UI anywhere feels flat and they should all feel elegant and minimal", with a capture of Settings, Appearance (Night theme, glass). This settles the inset color question: depth is wanted everywhere, from one shared rule.
 - [ ] (history-look) Settings redesigned: "intuition of this settings page is bad, feels riddled with text in random places, not visually consistent enough and just annoying to look at, I want elegant fluid intuitive feel with minimal settings, especially minimal text, mostly visuals."
+- [ ] (history-look, with Settings) "for some settings, UI is stupid, like why is Autosave just option between different minutes? it should be most intuitive and fast way to set minutes, not just couple of rigid options, though it is not terrible." Every setting that is a number offered as a few fixed choices becomes the ordinary value row.
+- [ ] (history-look, with Settings) "I don't like "Changed X" text in settings, it should never be text, maybe it can just be a dot that is clickable."
+- [ ] (docs-sweep) The brush tooltip, with a capture (glass off or light theme): "also this UI is wrong color and stuff": near-white name, tags and stroke on a light grey card, unreadable. Ink must follow the surface it is on, in every theme, glass on and off; the resource file's path has no place there.
 - [ ] (history-look, with Settings) The Help page, a bare list of eight links with mixed icons: "like what is this, do you think this looks any good at all??" No page of its own: the logs and system information go into one Report a problem, All commands is Find, and what is left (handbook, gestures, about) fits at the end of System.
 - [x] (this session) "when scrolling through settings I accidentally modify sliders": on a page that scrolls the wheel only scrolls. Tried in Settings, both ways.
 - [ ] (docs-sweep, with the UI tour) "some things maybe missing quick tooltips": every control that shows only a picture has its name, and key if any, as a tooltip; ones with their name in sight have none.
