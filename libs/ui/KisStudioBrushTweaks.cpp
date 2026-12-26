@@ -86,15 +86,15 @@ private:
     /// \p tweaks on disk, written on the writer's thread
     void write(const QJsonObject &tweaks)
     {
-        const QByteArray bytes = tweaks.isEmpty() ? QByteArray() : QJsonDocument(tweaks).toJson(QJsonDocument::Compact);
-        (void)QtConcurrent::run(&m_writer, [bytes]() {
-            if (bytes.isEmpty()) {
+        // brushes with their tip or pattern inside make megabytes of it: put into text there too, or a stroke would hang
+        (void)QtConcurrent::run(&m_writer, [tweaks]() {
+            if (tweaks.isEmpty()) {
                 QFile::remove(path());
                 return;
             }
             QSaveFile file(path());
             if (!file.open(QIODevice::WriteOnly)) return;
-            file.write(bytes);
+            file.write(QJsonDocument(tweaks).toJson(QJsonDocument::Compact));
             file.commit();
         });
     }

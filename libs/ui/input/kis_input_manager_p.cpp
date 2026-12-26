@@ -210,6 +210,14 @@ bool isTextInput(QWidget *w)
     return combo && combo->isEditable();
 }
 
+void KisInputManager::Private::CanvasSwitcher::takeEventsFirst(QObject *canvasWidget)
+{
+    d->q->setupAsEventFilter(canvasWidget);
+
+    canvasWidget->removeEventFilter(this);
+    canvasWidget->installEventFilter(this);
+}
+
 bool KisInputManager::Private::CanvasSwitcher::eventFilter(QObject* object, QEvent* event )
 {
     if (canvasResolver.contains(object)) {
@@ -229,10 +237,15 @@ bool KisInputManager::Private::CanvasSwitcher::eventFilter(QObject* object, QEve
             d->canvas = canvas;
             d->toolProxy = qobject_cast<KisToolProxy*>(canvas->toolProxy());
 
-            d->q->setupAsEventFilter(object);
-
-            object->removeEventFilter(this);
-            object->installEventFilter(this);
+            if (pressUnderWay && d->eventsReceiver == object) {
+                // Qt goes through the filters by their place in the list: moved now, the input manager would be
+                // passed over and the stroke never start
+                QTimer::singleShot(0, this, [this, widget = QPointer<QObject>(object)]() {
+                    if (widget && d->eventsReceiver == widget) takeEventsFirst(widget);
+                });
+            } else {
+                takeEventsFirst(object);
+            }
 
             setupFocusThreshold(object);
             focusSwitchThreshold.setEnabled(false);
@@ -266,7 +279,9 @@ bool KisInputManager::Private::CanvasSwitcher::eventFilter(QObject* object, QEve
         case QEvent::MouseButtonRelease:
         case QEvent::TabletPress:
         case QEvent::TabletRelease:
+            pressUnderWay = true;
             focusSwitchThreshold.forceDone();
+            pressUnderWay = false;
 
             if (eatOneMouseStroke) {
                 eatOneMouseStroke--;
@@ -274,7 +289,9 @@ bool KisInputManager::Private::CanvasSwitcher::eventFilter(QObject* object, QEve
             }
             break;
         case QEvent::MouseButtonDblClick:
+            pressUnderWay = true;
             focusSwitchThreshold.forceDone();
+            pressUnderWay = false;
             if (eatOneMouseStroke) {
                 return true;
             }

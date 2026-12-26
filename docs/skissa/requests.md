@@ -6,8 +6,9 @@ Only what is still open, grouped by area; finished items live in git history and
 
 His words: "I think brush and drawing is bugged after latest changes/release? drawing should be one thing that is never regressed."
 
-- [ ] (this session, first) A stroke begun within about 0.3 s of the pen reaching the canvas from a panel was lost whole, in 0.4.26 and 0.4.27: the press gives the canvas the keys, which moved the input manager within the list of event filters Qt was going through. Fix in `kis_input_manager_p.cpp`, to be checked in the app. Ask him whether that is what he saw.
-- [ ] A drawing check that every release must pass (`devtools\drawcheck.ps1`), a minute at most: scripted pen strokes of every kind (fast, slow, taps, hatching, right after a panel, right after a brush or size change, while a brush change is saved, zoomed, with the eraser), counting that each one is painted and comparing with the last release's picture.
+- [x] A stroke begun within about 0.3 s of the pen reaching the canvas from a panel was lost whole, in 0.4.26 and 0.4.27: the press gives the canvas the keys, which moved the input manager within the list of event filters Qt was going through. Fixed (`CanvasSwitcher::takeEventsFirst`). Whether that is what he saw is asked.
+- [x] A drawing check that every release must pass: `devtools\drawcheck.ps1`, 12 s (`devtools.md`, `release.md`). Left: the eraser end, other zooms, big brushes, and a picture compared with the last release's.
+- [ ] A quick tap (under about 50 ms, 2 px) paints only the faint first touch, however hard it was pressed: Krita's way, the same in 0.4.26 and before Steady. A dot should be as strong as the press.
 
 ## Release when the Dec 26 lists are done (owner, Dec 26: "after you are done with all requested features release")
 

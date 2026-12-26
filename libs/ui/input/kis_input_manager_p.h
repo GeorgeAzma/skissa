@@ -96,6 +96,8 @@ public:
 
     private:
         void setupFocusThreshold(QObject *object);
+        /// The input manager and this first among the canvas's event filters
+        void takeEventsFirst(QObject *canvasWidget);
         /// The canvas takes the keys back from a tool window beside it, unless something there is typed in
         void takeKeysFromToolWindow();
 
@@ -103,6 +105,8 @@ public:
         KisInputManager::Private *d;
         QMap<QObject*, QPointer<KisCanvas2>> canvasResolver;
         int eatOneMouseStroke;
+        /// A press on the canvas is on its way through the canvas's event filters
+        bool pressUnderWay {false};
         KisTimedSignalThreshold focusSwitchThreshold;
         KisSignalAutoConnectionsStore thresholdConnections;
     };
