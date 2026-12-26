@@ -605,7 +605,7 @@ KisStudioTimeline::KisStudioTimeline(QWidget *parent)
     });
     connect(d->onion, &QToolButton::customContextMenuRequested, this, [this]() { d->toggleDock(QStringLiteral("OnionSkinsDocker")); });
 
-    d->more = button(QString());
+    d->more = button(i18nc("@info:tooltip", "More"));
     d->more->setIcon(KisIconUtils::loadIcon(QStringLiteral("studio_more")));
     connect(d->more, &QToolButton::clicked, this, [this]() { d->showMore(); });
 

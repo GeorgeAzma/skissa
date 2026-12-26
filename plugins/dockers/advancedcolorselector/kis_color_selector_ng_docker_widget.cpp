@@ -62,6 +62,7 @@ KisColorSelectorNgDockerWidget::KisColorSelectorNgDockerWidget(QWidget *parent) 
     //shade selector
 
     // fallback settings button when the color selector is disabled
+    m_fallbackSettingsButton->setToolTip(i18nc("@info:tooltip", "Settings"));
     m_fallbackSettingsButton->setIcon(KisIconUtils::loadIcon("configure"));
     m_fallbackSettingsButton->setIconSize(QSize(22,22));
     m_fallbackSettingsButton->setAutoRaise(true);

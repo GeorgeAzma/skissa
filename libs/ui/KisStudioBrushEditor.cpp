@@ -986,6 +986,7 @@ KisStudioBrushEditor::KisStudioBrushEditor(KisMainWindow *mainWindow)
     auto *more = new QToolButton(this);
     more->setAutoRaise(true);
     more->setIcon(KisIconUtils::loadIcon(QStringLiteral("studio_more")));
+    more->setToolTip(i18nc("@info:tooltip", "More"));
     more->setPopupMode(QToolButton::InstantPopup);
     auto *moreMenu = new QMenu(more);
     moreMenu->addAction(i18nc("@action save the brush over itself", "Save"), this, [this]() {

@@ -5,6 +5,8 @@
  */
 #include "KoAspectButton.h"
 
+#include <klocalizedstring.h>
+
 #include <QPixmap>
 #include <QPainter>
 #include <QMouseEvent>
@@ -28,6 +30,7 @@ KoAspectButton::KoAspectButton(QWidget *parent)
     setIconSize(QSize(9, 24));
     setFixedSize(19, 34);
     setAutoRaise(true);
+    setToolTip(i18nc("@info:tooltip", "Keep ratio"));
 
     connect(this, SIGNAL(released()), this, SLOT(buttonReleased()));
 

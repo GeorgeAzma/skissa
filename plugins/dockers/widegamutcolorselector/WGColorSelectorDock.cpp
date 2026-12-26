@@ -83,6 +83,7 @@ WGColorSelectorDock::WGColorSelectorDock()
     m_configButton = new QToolButton(this);
     m_configButton->setIcon(KisIconUtils::loadIcon("view-choose"));
     m_configButton->setAutoRaise(true);
+    m_configButton->setToolTip(i18nc("@info:tooltip", "Settings"));
     m_configButton->setPopupMode(QToolButton::InstantPopup);
     headerLayout->addWidget(m_configButton);
 

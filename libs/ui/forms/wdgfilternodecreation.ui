@@ -48,6 +48,9 @@
     <layout class="QHBoxLayout" name="horizontalLayout_3">
      <item>
       <widget class="QPushButton" name="filterGalleryToggle">
+       <property name="toolTip">
+        <string comment="@info:tooltip">Filters</string>
+       </property>
        <property name="text">
         <string/>
        </property>
