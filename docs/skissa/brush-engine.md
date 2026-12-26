@@ -1,6 +1,6 @@
 # Brush engine design
 
-**Try it: [`brush-lab.html`](brush-lab.html)**, one page with the whole engine, 77 brushes and every parameter. Open it in a browser; a pen gives pressure and tilt. Nothing is in Skissa yet. Where this text and the page differ, section 0 says what building it changed.
+**Try it: [`brush-lab.html`](brush-lab.html)**, one page with the whole engine, 83 brushes and every parameter. Open it in a browser; a pen gives pressure and tilt. Nothing is in Skissa yet. Where this text and the page differ, section 0 says what building it changed.
 
 ## 0. What building it changed
 
@@ -31,16 +31,25 @@
 
 **Smudging is having no paint of its own.** One value, *Own paint*: at 100% the brush lays only its color, at 0 only what it takes up from the canvas, and between them it is a wet brush. It replaces Smear and *Picks up color*.
 
-**Color is stored as paint.** Each buffer holds three numbers per color whose plain average is what mixing paint gives, so covering, smearing, blurring and soft edges mix like paint with no special cases:
+**Color is stored as density.** Each buffer holds how much light the paint takes away, on a log scale, because layers of pigment add up in density. A plain average is then what mixing paint gives, so covering, smearing, blurring and soft edges mix like paint with no special cases:
 
 ```
-light = linear RGB
-paint = cbrt(R), cbrt(0.85 G + 0.15 B), cbrt(B)
+light   = linear RGB
+band    = R, 0.8 G + 0.2 B, B
+density = log(0.01 + 0.99 band)
 ```
 
-The cube root is how light looks to the eye, so black to white fades evenly. The green band sees a little blue, as blue paint reflects some green: that alone makes blue and yellow green. No paint data is used, and it costs nothing while painting. Multiply, Screen and Glow work on light; Recolor keeps OKLab lightness.
+The 0.01 is the light even black paint reflects from its surface. The green band sees some blue, as blue paint reflects some green: that makes blue and yellow green. Scored in the pigments lab (`study.py`, `principles`), it passes all seven rules of what paint does whatever its pigments; the cube root it replaced passed four, OKLab three. No paint data and no Mixbox data are in it. What it can't do, since it knows three bands and not which pigment a color is made of: tell two paints apart that look the same but mix differently. Multiply, Screen and Glow work on light; Recolor keeps OKLab lightness.
 
-**Hairs hold their own paint.** Each hair takes up the color under it, carries it and runs dry by itself. That gives oil, gouache, acrylic and a palette knife from one mechanism.
+**Hairs are points of the tip.** They stand all over it and keep their place, so a stroke starts and ends in the tip's own shape, streaks run true through curves, and a flat brush is only a flat tip. Each hair takes up the color under it, carries it and runs dry by itself, and lies over or under its neighbors in a fixed order. Oil, gouache, acrylic, pastel, brush pen and palette knife are all this.
+
+**Paint has thickness.** One more number per pixel, kept only once a brush uses it. Hairs leave ridges, light falls on them from the upper left, new paint flattens what is under it, Push moves them, Smudge and transparent wear them down, and a dry brush catches on them as on paper.
+
+**Wet edges follow the paper.** *Bleeds* soaks the stroke's edge outward until the paper's grain stops it; the pigment rim is then worked out from that edge.
+
+**Even out** is a blend: over paint already there, the stronger of the two counts, so separate see-through strokes don't get darker where they cross (Krita's *Greater*). Within one stroke that is already so unless *Builds up* is on.
+
+**One kind of curve.** Straight and stepped curves are the same curve with points placed so: two points close together make a step.
 
 **Builds up is a yes or no.** Its amount was the same thing as Strength.
 
@@ -48,7 +57,7 @@ The cube root is how light looks to the eye, so black to white fades evenly. The
 
 **Not in the lab:** corner pictures, closed necklaces, kerning, wetness that moves after the stroke.
 
-**Checked there:** painting as you draw gives exactly the same pixels as painting the whole stroke at once, for every brush. At ordinary sizes a frame took 2 to 11 ms on average; smear, blur and push at 200 px and more take 30 to 45 ms, and blur can pause at the start. Checked with simulated pen events, not a real pen.
+**Checked there:** painting as you draw gives exactly the same pixels as painting the whole stroke at once, for every brush. At ordinary sizes a frame took 2 to 11 ms on average; smear, blur and push at 200 px and more take 30 to 45 ms, and blur can pause at the start. Oil, gouache and acrylic with 90 to 120 hairs take about 15 ms. Checked with simulated pen events, not a real pen.
 
 ## 1. The idea
 
@@ -514,10 +523,10 @@ Every number here can follow pressure, tilt, speed or any other input (section 5
 | **Stitches, dashes** | every other picture is empty | Works |
 | **Footprints** | across ← index mod 2, flip ← index mod 2 | Works |
 | **Leaves, stars, rain** | copy around · random angle, size, picture | Works |
-| **Bristles, hair** | strands · random strength per strand | Works; hairs don't clump or bend |
+| **Bristles, hair** | strands · random strength per strand | Works, each hair with its own paint; hairs don't clump or bend |
 | **Vine with leaves** | two parts | Works |
 | **Closed necklace** | joints + closed: spread the leftover over all links, even count | Works; the whole stroke stays live |
-| **Smudge, wet oil** | smear, pick up, carry | Works; no paint thickness |
+| **Smudge, wet oil** | smear, pick up, carry | Works, with thickness |
 | **Liquify** | push | Works |
 | **Lasso fill** | inside | Works |
 | **Sketchy web** | join | Works |
@@ -525,7 +534,8 @@ Every number here can follow pressure, tilt, speed or any other input (section 5
 | **Chain turning tighter than one link** | – | Links overlap; no clean answer in reality either |
 | **Branching lightning, trees** | copy lines from points, repeated 2–3 times | Works with a limit; the number of points explodes |
 | **Flowing watercolor** | – | **Outside.** Needs a canvas that keeps moving afterwards; a brush can add water to it |
-| **Bending 3D bristles, thick lit paint** | – | **Outside.** Needs a simulation and a height layer |
+| **Thick lit paint** | thickness | Works: one height per pixel |
+| **Bending 3D bristles** | – | **Outside.** Needs a simulation |
 | **Brush that understands the picture** | – | **Outside,** beyond reading the color under it |
 
 ## 11. Building it
