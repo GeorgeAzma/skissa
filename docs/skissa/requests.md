@@ -2,6 +2,10 @@
 
 Only what is still open, grouped by area; finished items live in git history and the area docs. Tick an item when it is done and say what changed in its area doc; ticked items are cleared out from time to time. The owner has Clip Studio Paint EX until about March 2027: look at its features and UI when useful.
 
+## Release when the Dec 26 lists are done (owner, Dec 26: "after you are done with all requested features release")
+
+- [ ] The session that gave out the work (not the ones doing it) releases once every open item of the Dec 26 sections below is done or its gap is written down, all sessions have committed, and the app was built from that commit and checked. Questions still with the owner don't hold it up. It is the first release with small updates (`docs/skissa/release.md`): try the full build, a changes update and the fall back to the full zip before publishing.
+
 ## Owner's list, Dec 26 (work top to bottom; the owner's words kept)
 
 - [x] "cursor moves at 60Hz, it should use full refresh rate, everything should." Fixed, measured 240 a second.
