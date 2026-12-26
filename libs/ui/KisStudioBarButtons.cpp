@@ -37,12 +37,14 @@
 #include <KSharedConfig>
 #include <brushengine/KisPaintOpPresetUpdateProxy.h>
 #include <brushengine/kis_paintop_preset.h>
+#include <utility>
 #include <kis_config.h>
 #include <kis_signal_auto_connection.h>
 #include <klocalizedstring.h>
 
 #include "KisMainWindow.h"
 #include "KisStudioFind.h"
+#include "KisStudioGlide.h"
 #include "KisStudioGroups.h"
 #include "KisStudioZoomButton.h"
 #include "KisStudioItemButton.h"
@@ -154,6 +156,8 @@ struct KisStudioBarButtons::Private {
     bool wasChanged {false};
     QList<QWidget *> widgets;
     QList<int> widgetItem;
+    /// Where each item was before others came, went or moved, until they have been laid out
+    QHash<QString, QPoint> from;
     /// The item in the hand; -1: none
     int lifted {-1};
     /// Paint in the hand stands where it is until it is held over the group
@@ -343,6 +347,7 @@ void KisStudioBarButtons::setItems(const QStringList &items)
     Q_FOREACH (const QString &item, items) {
         if (item.startsWith(KisStudioItems::gapPrefix()) || !unique.contains(item)) unique << item;
     }
+    notePlaces();
     d->items = unique;
     d->lifted = -1;
     if (store) store(d->items);
@@ -357,6 +362,7 @@ void KisStudioBarButtons::show(const QStringList &items, int columns, int side)
     if (items == d->items && columns == d->columns && side == d->side) return;
     d->side = side;
     const bool others = items != d->items;
+    if (others) notePlaces();
     d->items = items;
     d->columns = columns;
     // what others show of it (the rail, the panels) follows
@@ -407,6 +413,45 @@ int KisStudioBarButtons::fitWidth(int width)
 bool KisStudioBarButtons::paintsWithBrush(const QString &tool)
 {
     return brushTool(tool);
+}
+
+void KisStudioBarButtons::notePlaces()
+{
+    d->from.clear();
+    if (!isVisible()) return;
+    for (int w = 0; w < d->widgets.size(); w++) {
+        // what is let go of comes from the hand, not from where it was
+        if (d->widgetItem[w] != d->lifted) d->from.insert(d->items.value(d->widgetItem[w]), d->widgets[w]->pos());
+    }
+}
+
+bool KisStudioBarButtons::event(QEvent *event)
+{
+    const bool handled = QWidget::event(event);
+    if (event->type() != QEvent::LayoutRequest || d->from.isEmpty()) return handled;
+    const QHash<QString, QPoint> from = std::exchange(d->from, {});
+    // the layout shows new ones only after this, and leaves them out until then
+    for (QWidget *widget : qAsConst(d->widgets)) {
+        if (!widget->testAttribute(Qt::WA_WState_ExplicitShowHide)) widget->show();
+    }
+    d->layout->invalidate();
+    d->layout->activate();
+    for (int w = 0; w < d->widgets.size(); w++) {
+        QWidget *widget = d->widgets[w];
+        if (widget->isHidden()) continue;
+        const auto was = from.constFind(d->items.value(d->widgetItem[w]));
+        const QRect place = widget->geometry();
+        if (was == from.constEnd() || *was == place.topLeft()) continue;
+        KisStudioGlide *glide = KisStudioGlide::of(widget);
+        glide->stepped = [this, glide]() {
+            // its tile is the group's to paint; and laid out meanwhile, its place may be another
+            if (parentWidget()) parentWidget()->update();
+            if (!glide->isRunning()) d->layout->update();
+        };
+        widget->move(*was);
+        glide->goTo(place);
+    }
+    return handled;
 }
 
 void KisStudioBarButtons::changed()

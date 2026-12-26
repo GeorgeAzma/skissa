@@ -101,6 +101,7 @@ Q_SIGNALS:
     void remade();
 
 protected:
+    bool event(QEvent *event) override;
     bool eventFilter(QObject *watched, QEvent *event) override;
     void contextMenuEvent(QContextMenuEvent *event) override;
     void mouseMoveEvent(QMouseEvent *event) override;
@@ -128,6 +129,7 @@ private:
     int tintTargetAt(const QPoint &pos) const;
     /// Remakes the buttons and tells whoever shows what is on the bar
     void changed();
+    void notePlaces();
     /// Lights the tools, brushes and symmetry in use
     void showInUse();
 
