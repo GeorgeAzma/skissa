@@ -142,11 +142,14 @@ void paintSwatch(QPainter &painter, const QRectF &rect, qreal radius, const QCol
     painter.drawPath(KisModernStyle::squircle(rect, radius));
     painter.setBrush(Qt::NoBrush);
     if (current) {
-        // along the swatch's own edge, as large as it is, and a dark line inside for pale colors
-        painter.setPen(QPen(QColor(0, 0, 0, 170), 1));
-        painter.drawPath(KisModernStyle::squircle(rect.adjusted(2.5, 2.5, -2.5, -2.5), qMax(1.0, radius - 2.5)));
-        painter.setPen(QPen(Qt::white, 2));
-        painter.drawPath(KisModernStyle::squircle(rect.adjusted(1, 1, -1, -1), qMax(1.0, radius - 1)));
+        // along the swatch's own edge, as large as it is: dark outside for light panels, white inside for dark ones,
+        // thinner on a small swatch so its color still shows
+        const qreal white = rect.width() < 18 ? 1.25 : 2;
+        const qreal in = 1 + white / 2;
+        painter.setPen(QPen(QColor(0, 0, 0, 200), 1));
+        painter.drawPath(KisModernStyle::squircle(rect.adjusted(0.5, 0.5, -0.5, -0.5), qMax(1.0, radius - 0.5)));
+        painter.setPen(QPen(Qt::white, white));
+        painter.drawPath(KisModernStyle::squircle(rect.adjusted(in, in, -in, -in), qMax(1.0, radius - in)));
     } else {
         QColor outline = ink;
         outline.setAlphaF(hovered ? 0.6 : 0.12);
