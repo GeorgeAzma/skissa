@@ -41,6 +41,7 @@ Only what is still open, grouped by area; finished items live in git history and
 
 - [ ] (ui-finish) "some UI can be quite bad and bugged", with a capture of the shape tool's card: its shape pictures are near black on a dark panel, so only the hovered and picked ones can be made out.
 - [ ] (ui-finish) "we still have leftover ugly UI, there should be none", with a capture of the fill tool's card: Krita's own form (Reference, Fill extent, Adjustments, spin boxes, lines between, empty room above and below). Every Krita form still shown in the Studio is to be found and replaced, not only this one.
+- [ ] (history-look) "make sure nothing and no UI anywhere feels flat and they should all feel elegant and minimal", with a capture of Settings, Appearance (Night theme, glass). This settles the inset color question: depth is wanted everywhere, from one shared rule.
 - [ ] (docs-sweep) "for UI tours, should we have some kind of script which can do it quickly and fully and then save it in a way that other AIs can very easily search and access without wasting token usage or seeing billion images?"
 - [ ] (docs-sweep) "do we have any outdated scripts or any documentation that we should remove, update or rewrite? if you see any mostly useless scripts or docs delete them."
 - [ ] A question to the owner, asked Dec 26: the shape card's sliders replaced by handles on the shape itself, on the canvas and in a big preview ("basically not have sliders and just be visual live modification of a shape? not entirely sure"). Not to be built before he says so.
