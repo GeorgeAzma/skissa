@@ -1,6 +1,6 @@
 # Brush engine design
 
-**Try it: [`brush-lab.html`](brush-lab.html)**, one page with the whole engine, 84 brushes and every parameter. Open it in a browser; a pen gives pressure and tilt. Nothing is in Skissa yet. Where this text and the page differ, section 0 says what building it changed.
+**Try it: [`brush-lab.html`](brush-lab.html)**, one page with the whole engine, 86 brushes and every parameter. Open it in a browser; a pen gives pressure and tilt. Nothing is in Skissa yet. Where this text and the page differ, section 0 says what building it changed.
 
 ## 0. What building it changed
 
@@ -49,7 +49,20 @@ The 0.01 is the light even black paint reflects from its surface. The green band
 
 **Even out** is a blend: over paint already there, the stronger of the two counts, so separate see-through strokes don't get darker where they cross (Krita's *Greater*). Within one stroke that is already so unless *Builds up* is on.
 
-**A brush that changes character** is several values following pressure together: *Sketch and shade* scatters grains at a light touch and is one precise line at a full one (size, copies, scatter, gap and strength). It needed nothing new in the engine; setting five curves by hand is the part to improve.
+**Dry is an engine of its own: something rubbed over paper** (`Run.rub`). A mask with a texture never felt like a pencil, because a pencil isn't one. The model, for pencil, charcoal, chalk, pastel and crayon alike:
+
+- *Contact:* pressed lightly it only meets the paper's peaks, pressed harder it reaches into the valleys. A sharp point dips into them and a broad one bridges them, so paper is smoother to a point.
+- *Travel leaves some behind, up to a limit.* The limit is what that pressure can reach, so going over a place again darkens it toward that and stops, in the same stroke or a later one. The canvas itself says how much is there: color is stored as density, so the distance to the pigment's color is the amount. No extra layer data, and it works on an opaque layer too.
+- *Leaned over, it lies on its side:* longer, the same force spread thinner, its point still under the pen. Broad pale grainy shading comes from that, not from curves on size and grain.
+- *It crumbles:* roughness that travels with it leaves streaks, and each stroke meets the paper a little differently, so layers fill in.
+
+Its settings are Strength (how hard it presses), Grade (6H to 8B: hard ones stay pale and even, soft ones get dark and grainy), Lies down, and the paper. Paper covered, Grain softness, Builds up and Hairs don't apply to it.
+
+**The whole, as four questions that don't overlap:** what touches (Tip: a shape, picture, hairs), where it goes (Line: on it, linked, bent, inside), what it does there (Paint, Dry, Blur, Push, Clone; Own paint at 0 is Smudge), and what each value follows.
+
+**A brush is set by touch.** The big preview runs from a light touch to a full one. A marker dragged along it picks a touch: every slider shows its value there, and changing one writes that point of its pressure curve (`withTouch`, `setLook`). Tapping the marker puts it away, and sliders show the range again.
+
+**A brush that changes character** is several values following pressure together: *Sketch and shade* scatters grains at a light touch and is one precise line at a full one (size, copies, scatter, gap and strength). It needed nothing new in the engine; set by touch, it is two looks instead of five curves.
 
 **Still missing, found by comparing with MyPaint:** an input that lags. MyPaint can smooth an input over time, so a value catches up slowly with pressure or speed. Its other inputs and per-setting curves are what the lab has.
 
