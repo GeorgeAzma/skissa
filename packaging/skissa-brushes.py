@@ -112,6 +112,24 @@ def smear(xml):
     return set_param(xml, 'Texture/Pattern/Enabled', 'false')
 
 
+def blur(xml):
+    """Blur: Krita's filter engine, which blurs the picture as it was before the stroke (its Blender Blur is a smudge
+    and drags the color). Filter/byAmount is Skissa's: the pressure says how much, going over again adds nothing."""
+    brush = ('<Brush autoSpacingCoeff="1" BrushVersion="2" useAutoSpacing="0" density="1" spacing="0.08" angle="0" '
+             'randomness="0" type="auto_brush"> <MaskGenerator ratio="1" antialiasEdges="1" diameter="60" vfade="0" '
+             'id="soft" hfade="0" softness_curve="0,1;0.5,0.5;1,0;" spikes="2" type="circle"/> </Brush> ')
+    curve = '<!DOCTYPE params> <params id="pressure"> <curve>0,0;1,1;</curve> </params> '
+    params = {'paintop': 'filter', 'CompositeOp': 'copy', 'EraserMode': 'false', 'Filter/id': 'gaussian blur', 'Filter/smudgeMode': 'false',
+              'Filter/byAmount': 'true', 'OpacityValue': '1', 'OpacityVersion': '2', 'OpacityUseCurve': 'true',
+              'OpacityUseSameCurve': 'true', 'OpacitycurveMode': '0', 'OpacitySensor': curve, 'PressureSize': 'false',
+              'SizeValue': '1', 'PressureRotation': 'false', 'brush_definition': brush}
+    return ('<Preset paintopid="filter" name="Blur">\n'
+            + ''.join(' <param type="string" name="%s"><![CDATA[%s]]></param>\n' % (k, v) for k, v in params.items())
+            + ' <filterconfig version="1"> <param name="horizRadius"><![CDATA[12]]></param>'
+              ' <param name="lockAspect"><![CDATA[true]]></param> <param name="vertRadius"><![CDATA[12]]></param>'
+              ' </filterconfig>\n</Preset>\n')
+
+
 def renamed(data, name, change=None):
     out = data[:8]
     for kind, body in chunks(data):
@@ -134,7 +152,7 @@ def main():
     parser.add_argument('--rakurri', required=True)
     args = parser.parse_args()
     os.makedirs(OUT, exist_ok=True)
-    changes = {'Flow': flow, 'Smear': smear}
+    changes = {'Flow': flow, 'Smear': smear, 'Blur': blur}
     for bundle, chosen in ((args.krita_bundle, FROM_KRITA), (args.rakurri, FROM_RAKURRI)):
         with zipfile.ZipFile(bundle) as z:
             for source, name in chosen.items():

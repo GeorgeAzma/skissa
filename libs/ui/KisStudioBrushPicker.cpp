@@ -495,7 +495,7 @@ bool KisStudioBrushPicker::isReplaced(const QString &file)
     static const QSet<QString> originals{
         QStringLiteral("b)_Basic-1.kpp"), QStringLiteral("b)_Basic-2_Opacity.kpp"), QStringLiteral("b)_Basic-3_Flow.kpp"),
         QStringLiteral("b)_Basic-5_Size_default.kpp"), QStringLiteral("b)_Airbrush_Soft.kpp"), QStringLiteral("k)_Blender_Basic.kpp"),
-        QStringLiteral("k)_Blender_Blur.kpp"), QStringLiteral("t)_Shapes_Fill.kpp"), QStringLiteral("v)_Clone_Tool.kpp"),
+        QStringLiteral("t)_Shapes_Fill.kpp"), QStringLiteral("v)_Clone_Tool.kpp"),
         QStringLiteral("rbr) Charred.kpp"), QStringLiteral("c)_Pencil_1_Sketch_(mypaint).myb"),
     };
     return originals.contains(QFileInfo(file).fileName());

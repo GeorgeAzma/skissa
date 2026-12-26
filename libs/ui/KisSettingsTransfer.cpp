@@ -655,7 +655,7 @@ void useSkissaBrushes()
 {
     KConfigGroup group = KSharedConfig::openConfig()->group(QString());
     const int version = group.readEntry("StudioBrushSet", 0);
-    if (version >= 7) return;
+    if (version >= 8) return;
     // Skissa's set (krita/data/skissa_brushes), in the order they are listed at first
     const QStringList files = {QStringLiteral("Round.kpp"), QStringLiteral("Opacity.kpp"), QStringLiteral("Flow.kpp"), QStringLiteral("Size.kpp"),
                                QStringLiteral("Soft.kpp"), QStringLiteral("Pencil.myb"), QStringLiteral("Rough.kpp"), QStringLiteral("Blend.kpp"),
@@ -664,7 +664,8 @@ void useSkissaBrushes()
     const QString installed = KoResourcePaths::getApplicationRoot() + QStringLiteral("/share/krita/");
     if (version >= 5) {
         // the set's brushes changed since: the profile's copies are replaced
-        const QStringList changed = version < 7 ? QStringList{QStringLiteral("Smear.kpp")} : QStringList();
+        QStringList changed {QStringLiteral("Blur.kpp")};
+        if (version < 7) changed << QStringLiteral("Smear.kpp");
         KisResourceModel presets(ResourceType::PaintOpPresets);
         Q_FOREACH (const QString &file, changed) {
             if (QFile::exists(installed + QStringLiteral("paintoppresets/") + file)) {
@@ -672,8 +673,8 @@ void useSkissaBrushes()
             }
         }
     }
-    if (version == 6) {
-        group.writeEntry("StudioBrushSet", 7);
+    if (version >= 6) {
+        group.writeEntry("StudioBrushSet", 8);
         KisSettingsRegistry::instance()->scheduleSync();
         return;
     }
@@ -727,7 +728,7 @@ void useSkissaBrushes()
         // the bundles taken in brought their tags: the user starts from none
         putTagsAway();
     }
-    group.writeEntry("StudioBrushSet", 7);
+    group.writeEntry("StudioBrushSet", 8);
     KisSettingsRegistry::instance()->scheduleSync();
 }
 
