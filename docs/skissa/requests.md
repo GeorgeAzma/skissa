@@ -37,6 +37,12 @@ Only what is still open, grouped by area; finished items live in git history and
 - [ ] Bug (ui-finish): "when UI group does not have a background, it still has one when we are using glass backgrounds."
 - [ ] A question, with the panel edges (history-look): "do you think we need some kind of secondary color for UI? color where it is like darker for the inner UI so that stuff feels more elegant and a little inset and with a bit more depth and nice look, because just glass can look a bit flat, or just solid colors, at least it is simple and not overloaded though."
 
+## Broken-looking surfaces, the UI tour, old scripts (owner, Dec 26, evening)
+
+- [ ] (ui-finish) "some UI can be quite bad and bugged", with a capture of the shape tool's card: its shape pictures are near black on a dark panel, so only the hovered and picked ones can be made out.
+- [ ] (docs-sweep) "for UI tours, should we have some kind of script which can do it quickly and fully and then save it in a way that other AIs can very easily search and access without wasting token usage or seeing billion images?"
+- [ ] (docs-sweep) "do we have any outdated scripts or any documentation that we should remove, update or rewrite? if you see any mostly useless scripts or docs delete them."
+
 ## Systems from first principles (owner approved Dec 24: "do literally all of it, then release it"; work top to bottom)
 
 The owner reviewed the suggestions and answered each. His standing words: "design all systems I approve of in the best way you can, most principled/fundamental/minimal and nice"; "you can delete anything you want, especially if it does not regress anything or mess up Krita compatibility". Skissa's own timeline stays ("hell no" to deleting it). Commit each item as it is finished; update its area doc.
