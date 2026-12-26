@@ -75,7 +75,7 @@ Owner's words, in short: unify every tool that can be unified without losing fun
 
 ## Brushes
 - **Set a brush by touch, in Skissa's brush editor** (Dec 26; built in the brush lab and described in `brush-engine.md`): waits for the owner to try it there.
-- **A real blur brush** (Dec 26; the owner likes the lab's and asked whether Skissa should have it, waits for their go): blurs the picture as it was before the stroke, pressure sets how much, with its own blur size. Skissa's Blur preset is a smudge (`colorsmudge`) that drags color.
+- **A real blur brush** (Dec 26; the owner likes the lab's and asked whether Skissa should have it, and on Dec 26 asked for the leftover tasks to be done: next): blurs the picture as it was before the stroke, pressure sets how much, with its own blur size. Skissa's Blur preset is a smudge (`colorsmudge`) that drags color.
 - **Smooth shade and Form** (lean the pen for a firm edge) (Dec 26; in the brush lab, `brush-engine.md`): wait for the owner to try them.
 - Later (owner): chain and frill brushes, a paint op bending the tip image along the smoothed path, width by pressure, no gaps at curves; only if it works as CSP's does, with a minimal UI.
 - Owner's answers (Dec 13): masks and textures more intuitive (Krita-compatible) after the one tool system; one brush editor, settings as on-canvas widgets; smooth pressure and jumpy pen rotation are decision 3. Dropped: G-Pen comparison, opacity stacking (fine as is), textured MyPaint tips (if ever, rework the brush system on principle instead), replaying strokes with other brushes.
