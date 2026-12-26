@@ -51,6 +51,7 @@
 #include "kis_coordinates_converter.h"
 #include "kis_image.h"
 #include "kis_paint_device.h"
+#include "opengl/KisOpenGLGlass.h"
 #include <KisFrameRate.h>
 #include <KoConfig.h>
 
@@ -854,6 +855,15 @@ public:
         return m_panels.value(widget).covered;
     }
 
+    /// What \p canvas draws for the glass of \p panel (in its coordinates): the glass and the shadow at its edge
+    static QRect drawnRect(const QRectF &panel, const QWidget *canvas)
+    {
+        const QRect glass = panel.toAlignedRect();
+        if (!glass.intersects(canvas->rect())) return QRect();
+        const int room = KisOpenGLGlass::shadowReach + 1;
+        return glass.adjusted(-room, -room, room, room) & canvas->rect();
+    }
+
     /**
      * Redraws the canvases under \p widget and the other panels in its window: where their glass is now
      * and where it was drawn before, or \p everywhere.
@@ -872,12 +882,11 @@ public:
             QWidget *before = it->shownOn.data();
             QRect now; // as shownAt has it
             if (drawnByCanvas(canvas)) {
-                now = it->rect.translated(panel->mapToGlobal(QPoint()) - canvas->mapToGlobal(QPoint())).toAlignedRect() & canvas->rect();
-                if (!now.isEmpty()) now.adjust(-1, -1, 1, 1);
+                now = drawnRect(it->rect.translated(panel->mapToGlobal(QPoint()) - canvas->mapToGlobal(QPoint())), canvas);
             }
             // one drawn where it still is needs nothing: painting every bar at each step of a group's resize was most of its cost
             if (!everywhere && !panel->isWindow() && panel != widget && !widget->isAncestorOf(panel) && before == canvas && now == it->shownAt) continue;
-            if (!now.isEmpty()) canvases[canvas] += now.adjusted(-1, -1, 1, 1) & canvas->rect();
+            if (!now.isEmpty()) canvases[canvas] += now;
             else if (drawnByCanvas(canvas)) canvases[canvas];
             if (drawnByCanvas(before)) canvases[before] += it->shownAt;
         }
@@ -1047,10 +1056,10 @@ public:
             if (!on && panel.shownOn != canvasWidget) {
                 continue;
             }
-            const QRect area = on ? panel.rect.translated(widget->mapToGlobal(QPoint()) - canvasOrigin).toAlignedRect() & canvasWidget->rect() : QRect();
+            const QRect area = on ? drawnRect(panel.rect.translated(widget->mapToGlobal(QPoint()) - canvasOrigin), canvasWidget) : QRect();
             // Its glass is now where it was drawn, and still where it was before but not drawn over.
             const bool kept = panel.shownOn == canvasWidget && !painted.isEmpty() && !painted.contains(panel.shownAt);
-            panel.shownAt = (kept ? panel.shownAt : QRect()) | (area.isEmpty() ? QRect() : area.adjusted(-1, -1, 1, 1));
+            panel.shownAt = (kept ? panel.shownAt : QRect()) | area;
             panel.shownOn = panel.shownAt.isEmpty() ? nullptr : canvasWidget;
             if (!on || panel.drawn) {
                 continue;

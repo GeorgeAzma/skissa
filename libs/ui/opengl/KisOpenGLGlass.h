@@ -33,6 +33,9 @@ public:
         qreal opacity {1};
     };
 
+    /// How far the shadow at a panel's edge reaches, in widget pixels
+    static constexpr int shadowReach = 12;
+
     KisOpenGLGlass();
     ~KisOpenGLGlass();
 

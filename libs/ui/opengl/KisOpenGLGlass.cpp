@@ -258,6 +258,9 @@ uniform float dither;
 uniform float veil;
 // The refracting band's width, the size of a widget pixel in surface pixels, and how bright the rim's light is.
 uniform vec3 rim;
+// The shadow where the edge would be lost: how far it reaches (KisOpenGLGlass::shadowReach), and how dark it is at the edge.
+const float shadowReach = 12.0;
+const float shadowDepth = 0.22;
 // How far each color is bent, for green 1: blue further than red, as glass disperses light.
 uniform vec3 ior;
 uniform vec4 reach;
@@ -528,7 +531,13 @@ void main()
     float d = -outside(p, outward);
     float coverage = clamp(d + 0.5, 0.0, 1.0) * opacity;
     if (coverage <= 0.0) {
-        discard;
+        // a soft shadow, only where the canvas is about as light as the panel and its edge would be lost
+        float near = clamp(1.0 + d / (shadowReach * rim.y), 0.0, 1.0);
+        if (near <= 0.0) discard;
+        float beside = clearLab(clamp(p, vec2(0.5), viewport - 0.5)).x;
+        float alike = 1.0 - smoothstep(0.08, 0.3, abs(beside - tint.x));
+        fragColor = vec4(vec3(0.0), shadowDepth * alike * near * near * opacity);
+        return;
     }
     // How much comes from the canvas rather than the plain panel beyond its edges.
     float canvas = within(p.x, beyond.x) * within(viewport.x - p.x, beyond.y) * within(p.y, beyond.z) * within(viewport.y - p.y, beyond.w);
@@ -1162,9 +1171,10 @@ void KisOpenGLGlass::render(uint canvas, uint canvasFormat, const QSize &viewpor
         return;
     }
     const QRect whole(QPoint(), viewport);
+    const int shadowRoom = qCeil(shadowReach * pixelRatio);
     QRect drawn;
     for (const Surface &surface : surfaces) {
-        drawn |= surface.rect.toAlignedRect();
+        drawn |= surface.rect.toAlignedRect().adjusted(-shadowRoom, -shadowRoom, shadowRoom, shadowRoom);
     }
     drawn &= clip.isEmpty() ? whole : clip & whole;
     if (drawn.isEmpty()) {
@@ -1370,7 +1380,7 @@ void KisOpenGLGlass::render(uint canvas, uint canvasFormat, const QSize &viewpor
         f->glUniform2f(d->glass["shift"], regions[i].shift.x(), regions[i].shift.y());
         f->glUniform4i(d->glass["slot"], place.left(), place.top(), place.right(), place.bottom());
         const QRectF r = surface.rect;
-        const QRectF quad = r.adjusted(-1, -1, 1, 1);
+        const QRectF quad = r.adjusted(-shadowRoom, -shadowRoom, shadowRoom, shadowRoom);
         f->glUniform4f(d->glass["rect"], quad.left() / viewport.width() * 2 - 1, quad.top() / viewport.height() * 2 - 1,
                        quad.right() / viewport.width() * 2 - 1, quad.bottom() / viewport.height() * 2 - 1);
         f->glUniform4f(d->glass["shape"], r.center().x(), r.center().y(), r.width() / 2, r.height() / 2);

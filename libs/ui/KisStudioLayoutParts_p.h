@@ -9,6 +9,7 @@
 #include "KisStudioReach.h"
 #include "KisStudioLayout.h"
 #include "KisStudioGlide.h"
+#include "KisStudioGround.h"
 #include "KisStudioTools.h"
 #include "KisStudioTiles.h"
 
@@ -853,6 +854,7 @@ inline void paintGlass(QPainter &painter, QWidget *widget, qreal radius, qreal r
     QColor border = widget->palette().color(QPalette::WindowText);
     border.setAlphaF(rim);
     KisStudioGlass::paintBorder(painter, widget, shape, border);
+    KisStudioGround::paintDocks(painter, widget);
 }
 
 /// Six dots to drag a pill or rail by; mouse events go to the parent
