@@ -204,7 +204,9 @@ result = a
 
 - **Fit a curve, not an average.** Averaging shrinks circles.
 - **The window narrows to nothing at the ends**, so the line always reaches the pen: no lag. The last bit settles into place as the pen moves on.
-- **Keep corners:** where the direction turns more than about 60° within a small part of the window, split there and smooth each side alone.
+- **The window is as wide as the line allows.** Try a wide one first and narrow it until the curve stays within *steady* of the pen. Long strokes get wide windows; corners and small loops get narrow ones, with no corner detection.
+- **There is always a little:** 0.7 screen pixels even at 0. Tablets often report whole pixels, and a slow line through whole pixels is a staircase. A fixed short window follows the stairs.
+- **Neighboring windows differ by at most one sample,** or the line would jump where the width changes.
 - Apply the same fit to pressure and tilt, so the width doesn't wobble either.
 - Before measuring distances, drop samples closer than half a pixel; jitter otherwise counts as length.
 
@@ -412,7 +414,7 @@ Every number here can follow pressure, tilt, speed or any other input (section 5
 | 3 | **Paint** | Color, erase, smear, blur, clone, push | Color | Separate tools |
 | 4 | **Pressure** | What pressing does, as a curve | Size | Lifeless lines |
 | 5 | **Opacity** | How see-through the stroke is | 100% | Use layers |
-| 6 | **Steady** | Wobbles smaller than this disappear | 2 mm | Shaky lines |
+| 6 | **Steady** | How far the line may stray from the pen: wobbles smaller than this disappear | 0.2 mm | Shaky lines |
 | 7 | **Softness** | Hard to airbrush edge | 0 | A soft tip picture |
 | 8 | **Flow** | Off = even; else how much one pass leaves | Off | No soft shading |
 | 9 | **Gap** | Smooth, or space between pictures | Smooth | No pattern brushes |

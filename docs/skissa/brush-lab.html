@@ -157,12 +157,15 @@ class Line {
     constructor(steady, pull, scr) {
         this.scr = scr;                         // canvas pixels per screen pixel
         this.h = clamp(scr, .75, 2);            // distance between samples
-        this.k = Math.round(steady * scr / 2 / this.h);
-        this.arm = Math.max(3, Math.round(this.k * .35));
+        // How far the line may stray from the pen. The first part is the pen's own error: tablets report whole
+        // pixels, and a line through whole pixels is a staircase
+        this.stray = (.7 + steady) * scr;
+        this.k = Math.round(clamp(26 + steady * 14, 26, 130) * scr / this.h);
+        this.wins = []; for (let k = this.k; k >= 2; k = Math.floor(k * .78)) this.wins.push(k);
         this.pull = pull * scr; this.tip = null;
         this.raw = []; this.U = {}; this.S = {}; this.L = [];
         for (const c of CH) { this.U[c] = []; this.S[c] = []; }
-        this.at = [0]; this.seg = 0; this.keep = null; this.stable = 0; this.n = 0; this.corners = []; this.cornerAt = 0;
+        this.at = [0]; this.seg = 0; this.keep = null; this.stable = 0; this.n = 0; this.room = []; this.roomAt = 0;
     }
     add(s) {
         s = { ...s };
@@ -175,7 +178,7 @@ class Line {
         }
         const r = this.raw, l = r[r.length - 1];
         if (l && Math.hypot(s.x - l.x, s.y - l.y) < .5 * this.scr) {
-            if (r.length == 1) l.p = Math.max(l.p, s.p);
+            if (r.length == 1 && s.p > l.p) { l.p = s.p; this.keep = null; }
             return false;
         }
         r.push(s); return true;
@@ -210,24 +213,25 @@ class Line {
             if (j + 2 < m) { this.seg = j + 1; this.keep = { len: U.x.length, prev, acc }; }
         }
         if (acc > .02 && last) for (const q of CH) U[q].push(last[q]);
-        const n = this.n = U.x.length, k = this.k, arm = this.arm, firm = this.keep.len;
+        const n = this.n = U.x.length, k = this.k, firm = this.keep.len, room = this.room;
 
-        // Sharp corners are meant: the steadying stops at them instead of rounding them
-        const cs = this.corners;
-        while (cs.length && cs[cs.length - 1].i >= this.cornerAt) cs.pop();
-        if (k >= 4) for (let i = Math.max(arm, this.cornerAt); i < n - arm; i++) {
-            const ax = U.x[i] - U.x[i - arm], ay = U.y[i] - U.y[i - arm], bx = U.x[i + arm] - U.x[i], by = U.y[i + arm] - U.y[i];
-            const v = (ax * bx + ay * by) / (Math.hypot(ax, ay) * Math.hypot(bx, by) + 1e-6);
-            if (v < .2) { const l = cs[cs.length - 1]; if (l && i - l.i < arm) { if (v < l.v) { l.i = i; l.v = v; } } else cs.push({ i, v }); }
+        // For each sample, the widest window in which one smooth curve still follows the pen. Long strokes get
+        // wide ones, small loops and corners narrow ones, with nothing to detect
+        for (let i = this.roomAt; i < n; i++) {
+            const most = Math.min(i, n - 1 - i); let w = 0;
+            for (const q of this.wins) if (q <= most && this.fits(i, q)) { w = q; break; }
+            room[i] = w || Math.min(1, most);
         }
-        this.cornerAt = Math.max(0, firm - 3 * arm);
+        this.roomAt = Math.max(this.roomAt, firm - k - 1, 0);
+        // Neighbors may differ by one step only, or the line would jump where the window changes
+        const from = Math.max(0, this.stable), W = this.span = []; let run = 1e9;
+        for (let i = Math.max(0, from - k); i < n; i++) { run = Math.min(run + 1, room[i], i); if (i >= from) W[i - from] = run; }
+        run = 0; for (let i = n - 1; i >= from; i--) { run = Math.min(run + 1, W[i - from]); W[i - from] = run; }
 
         for (const c of CH) S[c].length = this.stable;
         L.length = this.stable;
-        let ci = 0;
         for (let i = this.stable; i < n; i++) {
-            let r = Math.min(k, i, n - 1 - i);
-            if (cs.length) { while (ci < cs.length - 1 && cs[ci + 1].i <= i) ci++; r = Math.min(r, Math.abs(i - cs[ci].i)); if (cs[ci + 1]) r = Math.min(r, cs[ci + 1].i - i); }
+            const r = W[i - from];
             const K = kernel(r);
             for (const c of CH) {
                 const a = U[c];
@@ -238,8 +242,16 @@ class Line {
             }
             L[i] = i ? L[i - 1] + Math.hypot(S.x[i] - S.x[i - 1], S.y[i] - S.y[i - 1]) : 0;
         }
-        this.stable = Math.max(this.stable, firm - k - 3 * arm - 1, 0);
+        this.stable = Math.max(this.stable, firm - 2 * k - 2, 0);
         this.len = L[n - 1];
+    }
+    fits(i, r) {
+        const X = this.U.x, Y = this.U.y, m = r + 1; let s0 = 0, s2 = 0, s4 = 0, x0 = 0, x1 = 0, x2 = 0, y0 = 0, y1 = 0, y2 = 0;
+        for (let j = -r; j <= r; j++) { const t = j / m, q = t * t, w = (1 - q) ** 2, x = X[i + j] - X[i], y = Y[i + j] - Y[i]; s0 += w; s2 += w * q; s4 += w * q * q; x0 += w * x; x1 += w * x * t; x2 += w * x * q; y0 += w * y; y1 += w * y * t; y2 += w * y * q; }
+        const D = s0 * s4 - s2 * s2, ax = (x0 * s4 - x2 * s2) / D, cx = (x2 * s0 - x0 * s2) / D, bx = x1 / s2, ay = (y0 * s4 - y2 * s2) / D, cy = (y2 * s0 - y0 * s2) / D, by = y1 / s2;
+        const lim = this.stray * this.stray; let sum = 0;
+        for (let j = -r; j <= r; j++) { const t = j / m, x = ax + bx * t + cx * t * t - X[i + j] + X[i], y = ay + by * t + cy * t * t - Y[i + j] + Y[i], e = x * x + y * y; if (e > 7 * lim) return false; sum += e; }
+        return sum <= lim * (2 * r + 1);
     }
     // Sample index at distance d along the line
     find(d, from = 0) {
@@ -894,7 +906,7 @@ const PARAMS = {
     upright: { n: 'Never upside down', g: 'Shape', bool: 1, def: false, when: p => !isShape(p) && p.draw != 'inside' && p.draw != 'bent' },
 
     draw: { n: 'Draw', g: 'Along the line', opts: { at: 'On it', between: 'Linked', bent: 'Bent', inside: 'Inside' }, def: 'at' },
-    steady: { n: 'Steady', g: 'Along the line', num: 1, once: 1, min: 0, max: 25, def: 1.5, op: '×', f: v => v ? v.toFixed(1) + ' mm' : 'Off' },
+    steady: { n: 'Steady', g: 'Along the line', num: 1, once: 1, min: 0, max: 4, def: .2, op: '×', f: v => v ? v.toFixed(2) + ' mm' : 'Off' },
     pull: { n: 'Pull', g: 'Along the line', num: 1, once: 1, min: 0, max: 30, def: 0, op: '×', f: v => v ? v.toFixed(1) + ' mm' : 'Off' },
     gap: { n: 'Gap', g: 'Along the line', num: 1, min: 0, max: 8, def: 0, op: '×', f: v => v ? sizes(v) : 'Smooth', when: p => p.draw == 'at' || (p.draw == 'between' && isShape(p)) },
     link: { n: 'Interlock', g: 'Along the line', bool: 1, def: false, when: p => p.draw == 'between' && !isShape(p) },
@@ -1062,90 +1074,90 @@ function part(p = {}, d = {}) {
 const ALT = (lo, hi) => D('index', lo, hi, { shape: 'straight' });
 const B = (name, group, p, d, more = [], controls = [], color) => ({ name, group, parts: [part(p, d), ...more.map(m => part(m[0], m[1]))], controls, color: color || '#23262d' });
 const BRUSHES = [
-    B('Ink pen', 'Lines', { size: 9, steady: 2 }, { size: [lightP(.08)] }),
-    B('G-pen', 'Lines', { size: 16, steady: 3 }, { size: [lightP(.02), inward(1.5), outward(3)] }),
-    B('Fineliner', 'Lines', { size: 4, steady: 2 }, {}),
-    B('Slow curve', 'Lines', { size: 6, steady: 3, pull: 9 }, { size: [lightP(.3)] }),
-    B('Calligraphy', 'Lines', { size: 34, tip: 'square', round: .12, angle: -40, steady: 2.5 }, { size: [D('pressure', .8, 1)] }),
-    B('Copperplate', 'Lines', { size: 20, steady: 4 }, { size: [D('direction', .06, 1, { pts: [[0, .05], [.12, .25], [.25, 1], [.4, .25], [.5, 0], [1, 0]] }), early(.4)] }),
-    B('Sumi', 'Lines', { size: 46, steady: 2, strands: 60, strandw: 2.6 }, { size: [lightP(.12)], strength: [D('drift', 0, 1, { span: 5, shape: 'steps', pts: [[0, 1], [.72, 0]] }), D('speed', 1, .75)], light: [D('copyRandom', 0, .16)] }),
-    B('Marker', 'Lines', { size: 26, tip: 'square', round: .45, angle: -30, opacity: .75, blend: 'multiply', steady: 1.5 }, {}, [], [], '#e8743b'),
-    B('Highlighter', 'Lines', { size: 34, tip: 'square', round: .3, angle: -70, opacity: .8, blend: 'multiply', steady: 4 }, {}, [], [], '#ffe23e'),
-    B('Pixel', 'Lines', { size: 3, tip: 'square', crisp: true, steady: .5 }, {}),
+    B('Ink pen', 'Lines', { size: 9, steady: 0.25 }, { size: [lightP(.08)] }),
+    B('G-pen', 'Lines', { size: 16, steady: 0.38 }, { size: [lightP(.02), inward(1.5), outward(3)] }),
+    B('Fineliner', 'Lines', { size: 4, steady: 0.25 }, {}),
+    B('Slow curve', 'Lines', { size: 6, steady: 0.38, pull: 9 }, { size: [lightP(.3)] }),
+    B('Calligraphy', 'Lines', { size: 34, tip: 'square', round: .12, angle: -40, steady: 0.31 }, { size: [D('pressure', .8, 1)] }),
+    B('Copperplate', 'Lines', { size: 20, steady: 0.5 }, { size: [D('direction', .06, 1, { pts: [[0, .05], [.12, .25], [.25, 1], [.4, .25], [.5, 0], [1, 0]] }), early(.4)] }),
+    B('Sumi', 'Lines', { size: 46, steady: 0.25, strands: 60, strandw: 2.6 }, { size: [lightP(.12)], strength: [D('drift', 0, 1, { span: 5, shape: 'steps', pts: [[0, 1], [.72, 0]] }), D('speed', 1, .75)], light: [D('copyRandom', 0, .16)] }),
+    B('Marker', 'Lines', { size: 26, tip: 'square', round: .45, angle: -30, opacity: .75, blend: 'multiply', steady: 0.19 }, {}, [], [], '#e8743b'),
+    B('Highlighter', 'Lines', { size: 34, tip: 'square', round: .3, angle: -70, opacity: .8, blend: 'multiply', steady: 0.5 }, {}, [], [], '#ffe23e'),
+    B('Pixel', 'Lines', { size: 3, tip: 'square', crisp: true, steady: 0.06 }, {}),
 
-    B('Pencil', 'Dry', { size: 5, grain: 'paper', gscale: .6, gfill: .9, gsoft: .7, soft: .3, steady: .8 }, { size: [D('tilt', 1, 7, { pts: [[0, 0], [.4, .05], [1, 1]] }), D('pressure', .6, 1)], gfill: [D('pressure', .5, 1), D('tilt', 1, .7)], strength: [early(.3)] }),
-    B('Shading pencil', 'Dry', { size: 38, grain: 'paper', gscale: .7, gfill: .8, gsoft: .7, soft: .8, strength: .8, steady: .5 }, { gfill: [D('pressure', .2, 1)], strength: [early(.35)] }),
-    B('Charcoal', 'Dry', { size: 34, tip: 'chalk', order: 'random', grain: 'rough', gfill: .85, gsoft: .35, steady: .5 }, { gfill: [D('pressure', .3, 1)], size: [D('pressure', .75, 1)], angle: [D('random', -180, 180)] }),
-    B('Chalk', 'Dry', { size: 28, tip: 'square', round: .6, angle: -15, grain: 'rough', gscale: .7, gfill: .8, gsoft: .15, steady: 1 }, { gfill: [D('pressure', .35, 1)] }, [], [], '#4f86c6'),
-    B('Crayon', 'Dry', { size: 15, grain: 'canvas', gscale: .5, gfill: .85, gsoft: .5, soft: .25, steady: .8 }, { gfill: [D('pressure', .45, 1)], light: [D('drift', -.12, .12, { span: 1 })] }, [], [], '#d8433b'),
-    B('Dry brush', 'Dry', { size: 60, strands: 70, strandw: 1.6, steady: 1 }, { size: [D('pressure', .7, 1)], strength: [D('drift', 0, 1, { span: 2.5, shape: 'steps', pts: [[0, 1], [.5, 0]] }), early(.4)], light: [D('copyRandom', -.15, .15)] }, [], [], '#a4552f'),
+    B('Pencil', 'Dry', { size: 5, grain: 'paper', gscale: .6, gfill: .9, gsoft: .7, soft: .3, steady: 0.1 }, { size: [D('tilt', 1, 7, { pts: [[0, 0], [.4, .05], [1, 1]] }), D('pressure', .6, 1)], gfill: [D('pressure', .5, 1), D('tilt', 1, .7)], strength: [early(.3)] }),
+    B('Shading pencil', 'Dry', { size: 38, grain: 'paper', gscale: .7, gfill: .8, gsoft: .7, soft: .8, strength: .8, steady: 0.06 }, { gfill: [D('pressure', .2, 1)], strength: [early(.35)] }),
+    B('Charcoal', 'Dry', { size: 34, tip: 'chalk', order: 'random', grain: 'rough', gfill: .85, gsoft: .35, steady: 0.06 }, { gfill: [D('pressure', .3, 1)], size: [D('pressure', .75, 1)], angle: [D('random', -180, 180)] }),
+    B('Chalk', 'Dry', { size: 28, tip: 'square', round: .6, angle: -15, grain: 'rough', gscale: .7, gfill: .8, gsoft: .15, steady: 0.12 }, { gfill: [D('pressure', .35, 1)] }, [], [], '#4f86c6'),
+    B('Crayon', 'Dry', { size: 15, grain: 'canvas', gscale: .5, gfill: .85, gsoft: .5, soft: .25, steady: 0.1 }, { gfill: [D('pressure', .45, 1)], light: [D('drift', -.12, .12, { span: 1 })] }, [], [], '#d8433b'),
+    B('Dry brush', 'Dry', { size: 60, strands: 70, strandw: 1.6, steady: 0.12 }, { size: [D('pressure', .7, 1)], strength: [D('drift', 0, 1, { span: 2.5, shape: 'steps', pts: [[0, 1], [.5, 0]] }), early(.4)], light: [D('copyRandom', -.15, .15)] }, [], [], '#a4552f'),
 
-    B('Opaque', 'Paint', { size: 40, soft: .12, steady: .8 }, { size: [lightP(.25)] }, [], [], '#2f6f8f'),
-    B('Airbrush', 'Paint', { size: 110, soft: 1, flow: .5, steady: .5, held: 1.5 }, { strength: [lightP(.02)] }, [], [], '#7a4fb5'),
-    B('Gouache', 'Paint', { size: 46, tip: 'bristle', follow: 'stroke', wet: .35, carry: 1.2, steady: .8 }, { size: [D('pressure', .5, 1)], wet: [D('pressure', 1.6, .5)] }, [], [], '#c8573a'),
-    B('Oil', 'Paint', { size: 54, tip: 'bristle', follow: 'stroke', wet: .8, carry: 4, steady: .8 }, { size: [D('pressure', .6, 1)], wet: [D('start', .1, 1, { span: 6 })] }, [], [], '#d59a2c'),
-    B('Watercolor', 'Paint', { size: 52, opacity: .85, blend: 'multiply', edge: .55, edgew: .12, grain: 'clouds', gfill: 1, gsoft: 1, gscale: 1.4, steady: 1.5 }, { size: [lightP(.2), D('drift', .85, 1.1, { span: .6 })], gfill: [D('pressure', .75, 1)] }, [], [], '#3d7fc4'),
-    B('Wet wash', 'Paint', { size: 90, soft: .8, wet: .6, carry: 3, strength: .6, steady: 1 }, { strength: [lightP(.15)] }, [], [], '#4aa38a'),
-    B('Broken color', 'Paint', { size: 34, tip: 'chalk', order: 'random', gap: .3, scatter: .25, steady: .5 }, { hue: [D('random', -28, 28)], light: [D('random', -.14, .14)], angle: [D('random', -180, 180)], size: [D('pressure', .5, 1)] }, [], [], '#5f9e4a'),
-    B('Two-tone', 'Paint', { size: 44, strands: 44, strandw: 2.4, steady: 1.5 }, { mix2: [D('copyRandom', 0, 1), D('drift', -.35, .35, { span: 2 })], size: [D('pressure', .6, 1)] }, [], [], '#e0503f'),
+    B('Opaque', 'Paint', { size: 40, soft: .12, steady: 0.1 }, { size: [lightP(.25)] }, [], [], '#2f6f8f'),
+    B('Airbrush', 'Paint', { size: 110, soft: 1, flow: .5, steady: 0.06, held: 1.5 }, { strength: [lightP(.02)] }, [], [], '#7a4fb5'),
+    B('Gouache', 'Paint', { size: 46, tip: 'bristle', follow: 'stroke', wet: .35, carry: 1.2, steady: 0.1 }, { size: [D('pressure', .5, 1)], wet: [D('pressure', 1.6, .5)] }, [], [], '#c8573a'),
+    B('Oil', 'Paint', { size: 54, tip: 'bristle', follow: 'stroke', wet: .8, carry: 4, steady: 0.1 }, { size: [D('pressure', .6, 1)], wet: [D('start', .1, 1, { span: 6 })] }, [], [], '#d59a2c'),
+    B('Watercolor', 'Paint', { size: 52, opacity: .85, blend: 'multiply', edge: .55, edgew: .12, grain: 'clouds', gfill: 1, gsoft: 1, gscale: 1.4, steady: 0.19 }, { size: [lightP(.2), D('drift', .85, 1.1, { span: .6 })], gfill: [D('pressure', .75, 1)] }, [], [], '#3d7fc4'),
+    B('Wet wash', 'Paint', { size: 90, soft: .8, wet: .6, carry: 3, strength: .6, steady: 0.12 }, { strength: [lightP(.15)] }, [], [], '#4aa38a'),
+    B('Broken color', 'Paint', { size: 34, tip: 'chalk', order: 'random', gap: .3, scatter: .25, steady: 0.06 }, { hue: [D('random', -28, 28)], light: [D('random', -.14, .14)], angle: [D('random', -180, 180)], size: [D('pressure', .5, 1)] }, [], [], '#5f9e4a'),
+    B('Two-tone', 'Paint', { size: 44, strands: 44, strandw: 2.4, steady: 0.19 }, { mix2: [D('copyRandom', 0, 1), D('drift', -.35, .35, { span: 2 })], size: [D('pressure', .6, 1)] }, [], [], '#e0503f'),
 
-    B('Eraser', 'Change', { size: 40, paint: 'erase', steady: .5 }, { size: [D('pressure', .5, 1)] }),
-    B('Soft eraser', 'Change', { size: 90, soft: 1, paint: 'erase', flow: .6, steady: .5 }, { strength: [lightP(.05)] }),
-    B('Smudge', 'Change', { size: 44, soft: .5, paint: 'smear', carry: 4, steady: .3 }, { strength: [early(.2)] }),
-    B('Bristle smudge', 'Change', { size: 60, tip: 'bristle', follow: 'stroke', paint: 'smear', carry: 8, steady: .3 }, { strength: [early(.3)] }),
-    B('Blur', 'Change', { size: 70, soft: .6, paint: 'blur', blurr: .3, flow: .6, steady: .3 }, { strength: [lightP(.1)] }),
-    B('Push', 'Change', { size: 100, soft: 1, paint: 'push', steady: .3 }, { strength: [early(.2)] }),
-    B('Clone', 'Change', { size: 60, soft: .4, paint: 'clone', steady: .3 }, {}),
-    B('Shade', 'Change', { size: 80, soft: .8, blend: 'multiply', opacity: .5, steady: .5 }, { strength: [early(.1)] }, [], [], '#6d6a94'),
-    B('Light', 'Change', { size: 80, soft: 1, blend: 'glow', opacity: .6, steady: .5 }, { strength: [early(.1)] }, [], [], '#ffb45e'),
-    B('Recolor', 'Change', { size: 70, soft: .4, blend: 'color', steady: .5 }, { strength: [early(.3)] }, [], [], '#d2438c'),
+    B('Eraser', 'Change', { size: 40, paint: 'erase', steady: 0.06 }, { size: [D('pressure', .5, 1)] }),
+    B('Soft eraser', 'Change', { size: 90, soft: 1, paint: 'erase', flow: .6, steady: 0.06 }, { strength: [lightP(.05)] }),
+    B('Smudge', 'Change', { size: 44, soft: .5, paint: 'smear', carry: 4, steady: 0.04 }, { strength: [early(.2)] }),
+    B('Bristle smudge', 'Change', { size: 60, tip: 'bristle', follow: 'stroke', paint: 'smear', carry: 8, steady: 0.04 }, { strength: [early(.3)] }),
+    B('Blur', 'Change', { size: 70, soft: .6, paint: 'blur', blurr: .3, flow: .6, steady: 0.04 }, { strength: [lightP(.1)] }),
+    B('Push', 'Change', { size: 100, soft: 1, paint: 'push', steady: 0.04 }, { strength: [early(.2)] }),
+    B('Clone', 'Change', { size: 60, soft: .4, paint: 'clone', steady: 0.04 }, {}),
+    B('Shade', 'Change', { size: 80, soft: .8, blend: 'multiply', opacity: .5, steady: 0.06 }, { strength: [early(.1)] }, [], [], '#6d6a94'),
+    B('Light', 'Change', { size: 80, soft: 1, blend: 'glow', opacity: .6, steady: 0.06 }, { strength: [early(.1)] }, [], [], '#ffb45e'),
+    B('Recolor', 'Change', { size: 70, soft: .4, blend: 'color', steady: 0.06 }, { strength: [early(.3)] }, [], [], '#d2438c'),
 
-    B('Lasso fill', 'Areas', { draw: 'inside', size: 20, steady: 1.5 }, {}, [], [], '#2f6f8f'),
-    B('Lasso erase', 'Areas', { draw: 'inside', size: 20, paint: 'erase', steady: 1.5 }, {}),
-    B('Lasso soft', 'Areas', { draw: 'inside', size: 60, soft: .5, opacity: .7, steady: 2 }, {}, [], [], '#e0774a'),
-    B('Halftone', 'Areas', { size: 90, soft: .8, grain: 'dots', gscale: .8, gsoft: .06, gfill: .8, steady: .5 }, { gfill: [D('pressure', .15, 1)] }),
-    B('Hatching', 'Areas', { size: 80, grain: 'lines', gscale: 1, gsoft: .12, gfill: .5, steady: .5 }, { gfill: [D('pressure', .2, 1)] }),
-    B('Crosshatch', 'Areas', { size: 80, grain: 'cross', gscale: 1, gsoft: .12, gfill: .6, steady: .5 }, { gfill: [D('pressure', .1, 1)] }),
+    B('Lasso fill', 'Areas', { draw: 'inside', size: 20, steady: 0.19 }, {}, [], [], '#2f6f8f'),
+    B('Lasso erase', 'Areas', { draw: 'inside', size: 20, paint: 'erase', steady: 0.19 }, {}),
+    B('Lasso soft', 'Areas', { draw: 'inside', size: 60, soft: .5, opacity: .7, steady: 0.25 }, {}, [], [], '#e0774a'),
+    B('Halftone', 'Areas', { size: 90, soft: .8, grain: 'dots', gscale: .8, gsoft: .06, gfill: .8, steady: 0.06 }, { gfill: [D('pressure', .15, 1)] }),
+    B('Hatching', 'Areas', { size: 80, grain: 'lines', gscale: 1, gsoft: .12, gfill: .5, steady: 0.06 }, { gfill: [D('pressure', .2, 1)] }),
+    B('Crosshatch', 'Areas', { size: 80, grain: 'cross', gscale: 1, gsoft: .12, gfill: .6, steady: 0.06 }, { gfill: [D('pressure', .1, 1)] }),
 
-    B('Chain', 'Linked', { size: 30, tip: 'chain', draw: 'between', steady: 3 }, {}, [], [], '#8d939c'),
-    B('Rings', 'Linked', { size: 34, tip: 'rings', draw: 'between', link: true, steady: 3 }, {}, [], [], '#c79a3a'),
-    B('Far chain', 'Linked', { size: 44, tip: 'rings', draw: 'between', link: true, steady: 4 }, { size: [D('c:0', 1, .2)], light: [D('c:0', 0, .7)] }, [], [{ n: 'Distance', v: 1, drives: [D('pressure', 1, 0, { op: '×' })] }], '#5f6670'),
-    B('Rope', 'Linked', { size: 22, tip: 'rope', draw: 'bent', steady: 3 }, {}, [], [], '#b98d56'),
-    B('Braid', 'Linked', { size: 34, tip: 'braid', draw: 'bent', steady: 3 }, { size: [outward(3, .3)] }, [], [], '#a8642f'),
-    B('Zipper', 'Linked', { size: 30, tip: 'zipper', draw: 'bent', endPic: 'slider', capSize: 1.9, steady: 4 }, {}, [], [], '#7d8590'),
-    B('Barbed wire', 'Linked', { size: 26, tip: 'barbed', draw: 'bent', steady: 2 }, {}, [], [], '#7b7f86'),
-    B('Fence', 'Linked', { size: 60, tip: 'fence', draw: 'bent', steady: 4 }, {}, [], [], '#a97a4b'),
-    B('Railway', 'Linked', { size: 38, tip: 'track', draw: 'bent', steady: 5 }, {}, [], [], '#7a6a5a'),
-    B('Lace', 'Linked', { size: 48, tip: 'lace', draw: 'bent', steady: 4 }, {}, [], [], '#5d5866'),
-    B('Ribbon', 'Linked', { size: 36, tip: 'ribbon', draw: 'bent', steady: 4 }, { size: [D('direction', .25, 1, { pts: [[0, 1], [.25, 0], [.5, 1], [.75, 0], [1, 1]] })] }, [], [], '#d8415c'),
-    B('Pearls', 'Linked', { size: 18, tip: 'pearl', gap: 1, steady: 3 }, { size: [D('index', .55, 1, { span: 5, loop: 'mirror' })] }, [], [], '#cdbfae'),
-    B('Stitches', 'Linked', { size: 26, tip: 'stitch', follow: 'stroke', gap: 1, steady: 3 }, {}, [], [], '#c2473d'),
-    B('Arrow', 'Linked', { size: 9, endPic: 'arrow', capSize: 3.6, steady: 5 }, {}, [], [], '#d8433b'),
-    B('Dashed', 'Linked', { size: 7, tip: 'dash', draw: 'bent', steady: 3 }, {}),
-    B('Letters', 'Linked', { size: 44, tip: 'text', text: 'skissa is swedish for sketch  ', follow: 'stroke', gap: 1, steady: 6 }, {}),
+    B('Chain', 'Linked', { size: 30, tip: 'chain', draw: 'between', steady: 0.38 }, {}, [], [], '#8d939c'),
+    B('Rings', 'Linked', { size: 34, tip: 'rings', draw: 'between', link: true, steady: 0.38 }, {}, [], [], '#c79a3a'),
+    B('Far chain', 'Linked', { size: 44, tip: 'rings', draw: 'between', link: true, steady: 0.5 }, { size: [D('c:0', 1, .2)], light: [D('c:0', 0, .7)] }, [], [{ n: 'Distance', v: 1, drives: [D('pressure', 1, 0, { op: '×' })] }], '#5f6670'),
+    B('Rope', 'Linked', { size: 22, tip: 'rope', draw: 'bent', steady: 0.38 }, {}, [], [], '#b98d56'),
+    B('Braid', 'Linked', { size: 34, tip: 'braid', draw: 'bent', steady: 0.38 }, { size: [outward(3, .3)] }, [], [], '#a8642f'),
+    B('Zipper', 'Linked', { size: 30, tip: 'zipper', draw: 'bent', endPic: 'slider', capSize: 1.9, steady: 0.5 }, {}, [], [], '#7d8590'),
+    B('Barbed wire', 'Linked', { size: 26, tip: 'barbed', draw: 'bent', steady: 0.25 }, {}, [], [], '#7b7f86'),
+    B('Fence', 'Linked', { size: 60, tip: 'fence', draw: 'bent', steady: 0.5 }, {}, [], [], '#a97a4b'),
+    B('Railway', 'Linked', { size: 38, tip: 'track', draw: 'bent', steady: 0.62 }, {}, [], [], '#7a6a5a'),
+    B('Lace', 'Linked', { size: 48, tip: 'lace', draw: 'bent', steady: 0.5 }, {}, [], [], '#5d5866'),
+    B('Ribbon', 'Linked', { size: 36, tip: 'ribbon', draw: 'bent', steady: 0.5 }, { size: [D('direction', .25, 1, { pts: [[0, 1], [.25, 0], [.5, 1], [.75, 0], [1, 1]] })] }, [], [], '#d8415c'),
+    B('Pearls', 'Linked', { size: 18, tip: 'pearl', gap: 1, steady: 0.38 }, { size: [D('index', .55, 1, { span: 5, loop: 'mirror' })] }, [], [], '#cdbfae'),
+    B('Stitches', 'Linked', { size: 26, tip: 'stitch', follow: 'stroke', gap: 1, steady: 0.38 }, {}, [], [], '#c2473d'),
+    B('Arrow', 'Linked', { size: 9, endPic: 'arrow', capSize: 3.6, steady: 0.62 }, {}, [], [], '#d8433b'),
+    B('Dashed', 'Linked', { size: 7, tip: 'dash', draw: 'bent', steady: 0.38 }, {}),
+    B('Letters', 'Linked', { size: 44, tip: 'text', text: 'skissa is swedish for sketch  ', follow: 'stroke', gap: 1, steady: 0.75 }, {}),
 
     B('Leaves', 'Nature', { size: 34, tip: 'leaves', order: 'random', gap: .25, scatter: .9, steady: 0 }, { angle: [D('random', -180, 180)], size: [D('random', .45, 1), D('pressure', .5, 1)], light: [D('random', -.22, .2)], hue: [D('random', -14, 18)] }, [], [], '#4f8f3a'),
-    B('Vine', 'Nature', { size: 6, steady: 4 }, { size: [outward(14, .2)] }, [[{ size: 28, tip: 'leaves', order: 'random', follow: 'stroke', gap: .75, offset: .1 }, { angle: [ALT(-52, 52), D('random', -14, 14)], offset: [ALT(-.5, .3)], size: [outward(5, .2), D('random', .7, 1)], light: [D('random', -.1, .15)] }]], [], '#4d8a3c'),
+    B('Vine', 'Nature', { size: 6, steady: 0.5 }, { size: [outward(14, .2)] }, [[{ size: 28, tip: 'leaves', order: 'random', follow: 'stroke', gap: .75, offset: .1 }, { angle: [ALT(-52, 52), D('random', -14, 14)], offset: [ALT(-.5, .3)], size: [outward(5, .2), D('random', .7, 1)], light: [D('random', -.1, .15)] }]], [], '#4d8a3c'),
     B('Foliage', 'Nature', { size: 80, tip: 'foliage', order: 'random', gap: .22, scatter: .35, steady: 0 }, { angle: [D('random', -180, 180)], light: [D('random', -.28, .2)], hue: [D('random', -16, 16)], size: [D('pressure', .4, 1)] }, [], [], '#3f7d3a'),
     B('Grass', 'Nature', { size: 90, tip: 'grass', order: 'random', gap: .3, copies: 2, scatter: .12, offset: 0, steady: 0 }, { angle: [D('random', -22, 22)], size: [D('random', .5, 1), D('pressure', .5, 1.1)], light: [D('random', -.2, .16)], hue: [D('random', -12, 14)] }, [], [], '#5b9a3e'),
     B('Petals', 'Nature', { size: 24, tip: 'petals', order: 'random', gap: .9, scatter: 2.4, steady: 0 }, { angle: [D('random', -180, 180)], round: [D('random', .3, 1)], size: [D('random', .4, 1)], light: [D('random', -.05, .3)], strength: [D('random', .6, 1)] }, [], [], '#f08db0'),
     B('Clouds', 'Nature', { size: 110, tip: 'cloud', order: 'random', gap: .16, scatter: .3, flow: .5, steady: 0 }, { angle: [D('random', -25, 25)], size: [D('random', .5, 1), D('pressure', .5, 1)], strength: [early(.2)] }, [], [], '#b9c9da'),
     B('Fur', 'Nature', { size: 34, tip: 'grass', order: 'random', follow: 'stroke', angle: 90, gap: .12, copies: 3, scatter: .55, round: .55, steady: 0 }, { angle: [D('random', -16, 16)], light: [D('random', -.3, .25)], size: [D('pressure', .4, 1), D('random', .6, 1)] }, [], [], '#9a6a3f'),
     B('Feathers', 'Nature', { size: 60, tip: 'feather', follow: 'stroke', gap: .4, scatter: .3, steady: 0 }, { angle: [D('random', -28, 28)], light: [D('random', -.2, .25)], size: [D('random', .6, 1)] }, [], [], '#5a7fa8'),
-    B('Scales', 'Nature', { size: 26, tip: 'scales', follow: 'stroke', gap: .5, copies: 5, steady: 2 }, { offset: [D('copy', -1, 1, { span: 5, shape: 'straight' }), ALT(-.12, .12)] }, [], [], '#3f8f86'),
+    B('Scales', 'Nature', { size: 26, tip: 'scales', follow: 'stroke', gap: .5, copies: 5, steady: 0.25 }, { offset: [D('copy', -1, 1, { span: 5, shape: 'straight' }), ALT(-.12, .12)] }, [], [], '#3f8f86'),
     B('Snow', 'Nature', { size: 26, tip: 'flakes', order: 'random', gap: .9, scatter: 2.2, steady: 0 }, { angle: [D('random', -180, 180)], size: [D('random', .25, 1)] }, [], [], '#7fb2dd'),
     B('Splatter', 'Nature', { size: 70, tip: 'splat', order: 'random', gap: .5, scatter: .9, steady: 0 }, { angle: [D('random', -180, 180)], size: [D('random', .3, 1), D('speed', .5, 1.4)] }, [], [], '#8c2f39'),
 
-    B('Web', 'Strange', { size: 2.2, web: .3, webr: 20, strength: .6, gap: 2, steady: .3 }, {}),
-    B('Lightning', 'Strange', { size: 14, soft: .95, draw: 'between', gap: 1.6, opacity: .7, steady: 1 }, { offset: [D('random', -1.4, 1.4)] }, [[{ size: 3, draw: 'between', gap: 7.47, }, { offset: [D('random', -6.53, 6.53)], light: [D('strokeRandom', .75, .75)] }]], [], '#6a5cff'),
-    B('Neon', 'Strange', { size: 60, soft: 1, blend: 'glow', opacity: .55, steady: 3 }, {}, [[{ size: 11, soft: .4 }, {}], [{ size: 5, soft: .3 }, { light: [D('strokeRandom', .85, .85)] }]], [], '#ff3d8b'),
-    B('Rainbow', 'Strange', { size: 26, soft: .1, steady: 1.5 }, { hue: [D('start', 0, 360, { span: 14, loop: 'repeat', shape: 'straight' })] }, [], [], '#f0503c'),
+    B('Web', 'Strange', { size: 2.2, web: .3, webr: 20, strength: .6, gap: 2, steady: 0.04 }, {}),
+    B('Lightning', 'Strange', { size: 14, soft: .95, draw: 'between', gap: 1.6, opacity: .7, steady: 0.12 }, { offset: [D('random', -1.4, 1.4)] }, [[{ size: 3, draw: 'between', gap: 7.47, }, { offset: [D('random', -6.53, 6.53)], light: [D('strokeRandom', .75, .75)] }]], [], '#6a5cff'),
+    B('Neon', 'Strange', { size: 60, soft: 1, blend: 'glow', opacity: .55, steady: 0.38 }, {}, [[{ size: 11, soft: .4 }, {}], [{ size: 5, soft: .3 }, { light: [D('strokeRandom', .85, .85)] }]], [], '#ff3d8b'),
+    B('Rainbow', 'Strange', { size: 26, soft: .1, steady: 0.19 }, { hue: [D('start', 0, 360, { span: 14, loop: 'repeat', shape: 'straight' })] }, [], [], '#f0503c'),
     B('Bubbles', 'Strange', { size: 40, tip: 'bubble', gap: .7, scatter: 1.4, steady: 0 }, { size: [D('random', .2, 1, { pts: [[0, 0], [.6, .3], [1, 1]] })], hue: [D('random', -50, 50)] }, [], [], '#4aa3d8'),
     B('Stars', 'Strange', { size: 30, tip: 'stars', order: 'random', gap: .8, scatter: 1.8, steady: 0 }, { angle: [D('random', -180, 180)], size: [D('random', .15, 1, { pts: [[0, 0], [.7, .3], [1, 1]] })] }, [], [], '#f2b632'),
-    B('Footprints', 'Strange', { size: 34, tip: 'foot', follow: 'stroke', gap: 1.1, steady: 5 }, { offset: [ALT(-.42, .42)], flip: [ALT(0, 1)] }, [], [], '#6b5b4d'),
-    B('Coil', 'Strange', { size: 3.5, steady: 4, screenSize: false }, { offset: [D('formula', -5, 5, { shape: 'straight', formula: '0.5+0.5*sin(start*0.8)' })] }),
-    B('Glitch', 'Strange', { size: 40, tip: 'square', round: .18, gap: .16, steady: .5 }, { offset: [D('random', -.8, .8)], size: [D('random', .3, 1.4)], hue: [D('random', -170, 170, { shape: 'steps', pts: [[0, 0], [.33, .5], [.66, 1]] })] }, [], [], '#17c3b2'),
-    B('Smoke', 'Strange', { size: 70, tip: 'cloud', order: 'random', gap: .14, scatter: .5, flow: .3, steady: 1 }, { size: [D('start', .25, 2, { span: 9 }), D('random', .7, 1)], strength: [D('start', 1, .25, { span: 9 })], scatter: [D('start', 0, 1, { span: 9 })], angle: [D('random', -180, 180)] }, [], [], '#6d7480'),
+    B('Footprints', 'Strange', { size: 34, tip: 'foot', follow: 'stroke', gap: 1.1, steady: 0.62 }, { offset: [ALT(-.42, .42)], flip: [ALT(0, 1)] }, [], [], '#6b5b4d'),
+    B('Coil', 'Strange', { size: 3.5, steady: 0.5, screenSize: false }, { offset: [D('formula', -5, 5, { shape: 'straight', formula: '0.5+0.5*sin(start*0.8)' })] }),
+    B('Glitch', 'Strange', { size: 40, tip: 'square', round: .18, gap: .16, steady: 0.06 }, { offset: [D('random', -.8, .8)], size: [D('random', .3, 1.4)], hue: [D('random', -170, 170, { shape: 'steps', pts: [[0, 0], [.33, .5], [.66, 1]] })] }, [], [], '#17c3b2'),
+    B('Smoke', 'Strange', { size: 70, tip: 'cloud', order: 'random', gap: .14, scatter: .5, flow: .3, steady: 0.12 }, { size: [D('start', .25, 2, { span: 9 }), D('random', .7, 1)], strength: [D('start', 1, .25, { span: 9 })], scatter: [D('start', 0, 1, { span: 9 })], angle: [D('random', -180, 180)] }, [], [], '#6d7480'),
 ];
 
 // ───────────────────────── PAGE ─────────────────────────
@@ -1154,11 +1166,14 @@ const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) 
 const btn = (txt, cls, fn, title) => { const b = el('button', cls, txt); b.type = 'button'; if (title) b.title = title; b.onclick = fn; return b; };
 const clone = x => JSON.parse(JSON.stringify(x));
 const hex = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255);
-const SAVE = 'brush-lab-2';
+const SAVE = 'brush-lab-3';
 
 const fresh = () => clone(BRUSHES).map((b, i) => ({ ...b, id: 'b' + i }));
 let brushes = fresh(), cur = 0, partI = 0, open = null, color = '#23262d', color2 = '#f0a33a', redo = false, showPts = false, mouseP = true;
-try { const s = JSON.parse(localStorage.getItem(SAVE)); for (const b of s?.changed || []) { fill(b); const i = brushes.findIndex(x => x.id == b.id); if (i >= 0) brushes[i] = b; else { const j = brushes.findLastIndex(x => x.group == b.group); brushes.splice(j < 0 ? brushes.length : j + 1, 0, b); } }
+try { let s = JSON.parse(localStorage.getItem(SAVE));
+    // Steady was once the length of a window, about 8 times how far it let the line stray
+    if (!s) { s = JSON.parse(localStorage.getItem('brush-lab-2')); for (const b of s?.changed || []) for (const p of b.parts) if (p.steady) p.steady = +(p.steady / 8).toFixed(2); }
+    for (const b of s?.changed || []) { fill(b); const i = brushes.findIndex(x => x.id == b.id); if (i >= 0) brushes[i] = b; else { const j = brushes.findLastIndex(x => x.group == b.group); brushes.splice(j < 0 ? brushes.length : j + 1, 0, b); } }
     cur = Math.max(0, brushes.findIndex(b => b.id == s?.cur));
 } catch (e) { }
 function fill(b) { b.controls ||= []; b.parts = b.parts.map(p => { const r = part(); return { ...r, ...p, drives: p.drives || {} }; }); return b; }
@@ -1243,9 +1258,10 @@ function tick() {
     if (moved || (held && now - lastMove > 40)) { const t = performance.now(); show(live.s.frame(false), live.s); cost = mix(cost, performance.now() - t, .2); drawOver(); marks(); }
     lastFrame = now; live.raf = requestAnimationFrame(tick);
 }
-let cost = 0;
+let cost = 0, rate = 0;     // positions a second in the last stroke
 function finish() {
-    if (!live) return; cancelAnimationFrame(live.raf); feed(); const s = live.s; s.frame(true); show(s.box, s);
+    if (!live) return; cancelAnimationFrame(live.raf); feed();
+    const A = live.all, ms = A.length > 20 ? A[A.length - 1].tm - A[0].tm : 0; if (ms > 0) rate = Math.round((A.length - 1) / ms * 1000); const s = live.s; s.frame(true); show(s.box, s);
     last = { all: live.all, holds: s.holds, o: { seed: s.seed, color: s.color, color2: s.color2, scr: s.scr, cloneFrom: s.cloneFrom, trace: showPts }, brush: live.brush };
     trace = s.trace; const u = s.commit(); if (u) { show(u.box); pushUndo(u); last.u = u; } live = null; drawOver(); marks();
 }
@@ -1273,7 +1289,7 @@ function cursor(e) {
     const flat = isShape(p) && p.round < 1, a = p.follow == 'canvas' ? p.angle : 0;
     c.style.cssText = `width:${s}px;height:${flat ? Math.max(3, s * p.round) : s}px;transform:translate(${pos.x - r.left}px,${pos.y - r.top}px) translate(-50%,-50%) rotate(${flat ? a : 0}deg);border-radius:${p.tip == 'square' ? 0 : 50}%`;
 }
-function penInfo() { const k = pen.kind == 'pen' ? 'Pen' : pen.kind == 'touch' ? 'Touch' : 'Mouse'; $('#penk').textContent = k; $('#penp').style.width = clamp(pen.p) * 100 + '%'; $('#pent').style.transform = `rotate(${pen.tl * 60}deg)`; $('#pen').classList.toggle('sim', k == 'Mouse' && mouseP); }
+function penInfo() { const k = pen.kind == 'pen' ? 'Pen' : pen.kind == 'touch' ? 'Touch' : 'Mouse'; $('#penk').textContent = rate ? `${k} ${rate} Hz` : k; $('#penp').style.width = clamp(pen.p) * 100 + '%'; $('#pent').style.transform = `rotate(${pen.tl * 60}deg)`; $('#pen').classList.toggle('sim', k == 'Mouse' && mouseP); }
 $('#pen').onclick = () => { mouseP = !mouseP; penInfo(); };
 
 // ── Points over the canvas
