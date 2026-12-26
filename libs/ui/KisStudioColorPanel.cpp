@@ -87,9 +87,6 @@
 
 namespace {
 
-/// The widest chroma the picker square shows; sRGB reaches about 0.3225 (magenta)
-constexpr qreal maxPlaneChroma = 0.33;
-
 struct Oklch {
     qreal l {0.0};
     qreal c {0.0};
@@ -187,11 +184,8 @@ void drawKnob(QPainter &painter, const QPointF &center, qreal radius, const QCol
     painter.drawEllipse(center, radius - 1.25, radius - 1.25);
 }
 
-/**
- * The color of a hue: its most vivid color, the cusp of the sRGB gamut. At one lightness and chroma for all,
- * yellows and cyans came out dull and alike.
- */
-QColor hueColor(qreal h)
+/// The cusp of the sRGB gamut at a hue: its most vivid color
+Oklch cuspOf(qreal h)
 {
     // Björn Ottosson's cusp of the sRGB gamut (from Okhsv): the most saturated chroma/lightness ratio of the hue
     // (a polynomial fit and one Halley step), then the lightness at which it touches the gamut
@@ -225,7 +219,16 @@ QColor hueColor(qreal h)
     qreal r, g, bl;
     KisColorMath::linearFromOklab({1, saturation * a, saturation * b}, r, g, bl);
     const qreal lightness = std::cbrt(1 / qMax(qMax(r, g), qMax(bl, 1e-6)));
-    return rgbFromOklch({lightness, lightness * saturation, h});
+    return {lightness, lightness * saturation, h};
+}
+
+/**
+ * The color of a hue: its most vivid color, the cusp of the sRGB gamut. At one lightness and chroma for all,
+ * yellows and cyans came out dull and alike.
+ */
+QColor hueColor(qreal h)
+{
+    return rgbFromOklch(cuspOf(h));
 }
 
 /// The OKLCH ring's angle at \p offset from its center, in degrees clockwise from the top
@@ -380,8 +383,7 @@ public:
     /// The hue as HSV has it, 0..1
     std::function<void(qreal hue)> huePicked;
     std::function<void(qreal s, qreal v)> svPicked;
-    /// \p x: chroma as a fraction of maxPlaneChroma; \p y: 0 is white, 1 is black
-    std::function<void(qreal x, qreal y)> planePicked;
+    std::function<void(qreal chroma, qreal lightness)> planePicked;
 
     explicit ColorPicker(QWidget *parent) : QWidget(parent)
     {
@@ -395,14 +397,14 @@ public:
     /// Asks for the height that makes its shape as tall as it is wide
     bool squared {false};
     /// How far the knobs reach past the edges
-    static constexpr int knobRoom = KisModernStyle::space2 + 1;
+    static constexpr int knobRoom = KisModernStyle::space1;
 
     QSize sizeHint() const override { return QSize(240, squared && width() >= minimumWidth() ? qMax(minimumHeight(), heightFor(width())) : 240); }
 
     /// The height that leaves no room around the shape at \p width
     int heightFor(int width) const
     {
-        if (m_layout == HueLayout::Strip) return qMax(0, int(std::ceil(width - stripWidth - KisModernStyle::space2)));
+        if (m_layout == HueLayout::Strip) return qMax(0, int(std::ceil(width - stripWidth - KisModernStyle::space1)));
         return width;
     }
 
@@ -441,7 +443,10 @@ public:
     /// The color as OKLCH, its hue where the pure color of that hue is
     void setOklch(const Oklch &color, const QColor &rgb)
     {
-        if (color.h != m_color.h) m_plane = QImage();
+        if (color.h != m_color.h || !m_widest) {
+            m_plane = QImage();
+            m_widest = cuspOf(color.h).c;
+        }
         m_color = color;
         m_hue = hsvHueOfOklch(color.h) / 360.0;
         m_rgb = rgb;
@@ -460,9 +465,10 @@ protected:
         paintShape(painter, dpr);
         if (!m_gray) {
             const QColor pure = QColor::fromHsvF(std::fmod(m_hue, 1.0), 1.0, 1.0);
-            drawKnob(painter, huePoint(), (m_layout == HueLayout::Ring ? ringWidth() : stripWidth) / 2 + 2, pure);
+            const qreal radius = (m_layout == HueLayout::Ring ? ringWidth() : stripWidth) / 2 + 2;
+            drawKnob(painter, whole(huePoint(), radius), radius, pure);
         }
-        drawKnob(painter, shapePoint(), 8, m_rgb);
+        drawKnob(painter, whole(shapePoint(), 8), 8, m_rgb);
     }
 
     void resizeEvent(QResizeEvent *event) override
@@ -497,6 +503,14 @@ private:
     static constexpr qreal stripWidth = 18;
 
     QPointF center() const { return QRectF(rect()).center(); }
+
+    /// \p at moved just enough that a knob there isn't cut off by the picker's edges
+    QPointF whole(const QPointF &at, qreal radius) const
+    {
+        const qreal room = radius + 1;
+        return QPointF(qBound(room, at.x(), qMax(room, width() - room)), qBound(room, at.y(), qMax(room, height() - room)));
+    }
+
     qreal outerRadius() const { return qMin(width(), height()) / 2.0 - 1; }
     qreal ringWidth() const { return qBound(10.0, outerRadius() * 0.11, 18.0); }
     qreal innerRadius() const { return outerRadius() - ringWidth(); }
@@ -508,7 +522,7 @@ private:
             // room around for the knobs, which reach past the edges
             const QRectF area = QRectF(rect()).adjusted(knobRoom, knobRoom, -knobRoom, -knobRoom);
             // all of it: the shape has two axes, neither needs the other's length
-            return QRectF(area.left(), area.top(), std::floor(qMax(1.0, area.width() - stripWidth - KisModernStyle::space2)), std::floor(qMax(1.0, area.height())));
+            return QRectF(area.left(), area.top(), std::floor(qMax(1.0, area.width() - stripWidth - KisModernStyle::space1)), std::floor(qMax(1.0, area.height())));
         }
         const qreal side = std::floor((innerRadius() - 6) * std::sqrt(2.0));
         const QPointF c = center();
@@ -518,7 +532,7 @@ private:
     QRectF stripRect() const
     {
         const QRectF plane = planeRect();
-        return QRectF(plane.right() + KisModernStyle::space2, plane.top(), stripWidth, plane.height());
+        return QRectF(plane.right() + KisModernStyle::space1, plane.top(), stripWidth, plane.height());
     }
 
     /// The triangle's corners, scaled by \p scale: black at the top, white at the bottom left, the pure hue at the
@@ -563,7 +577,7 @@ private:
         case PickerShape::Square:
             return QPointF(plane.left() + m_s * plane.width(), plane.top() + (1.0 - m_v) * plane.height());
         case PickerShape::Oklch:
-            return QPointF(plane.left() + qMin(1.0, m_color.c / maxPlaneChroma) * plane.width(), plane.top() + (1.0 - m_color.l) * plane.height());
+            return QPointF(plane.left() + qMin(1.0, m_color.c / m_widest) * plane.width(), plane.top() + (1.0 - m_color.l) * plane.height());
         }
         return plane.center();
     }
@@ -573,7 +587,7 @@ private:
         if (m_layout == HueLayout::Strip) {
             const QRectF strip = stripRect();
             if (pos.y() < strip.top() - 8 || pos.y() > strip.bottom() + 8) return None;
-            return pos.x() >= strip.left() - KisModernStyle::space1 ? Hues : Shape;
+            return pos.x() >= strip.left() - KisModernStyle::hairline ? Hues : Shape;
         }
         const QPointF offset = QPointF(pos) - center();
         const qreal distance = std::hypot(offset.x(), offset.y());
@@ -614,13 +628,13 @@ private:
             // past the gamut's edge, the nearest point on it as the eye measures on screen: dragged past the tip,
             // the most vivid color, not the one level with the pointer
             qreal px = x, py = y;
-            if (maxPlaneChroma * x > maxChroma(1.0 - y, m_color.h)) {
+            if (m_widest * x > maxChroma(1.0 - y, m_color.h)) {
                 const QPointF at(x * plane.width(), y * plane.height());
                 qreal nearest = std::numeric_limits<qreal>::max();
                 const int samples = 96;
                 for (int i = 0; i <= samples; i++) {
                     const qreal row = qreal(i) / samples;
-                    const qreal edge = qMin(1.0, maxChroma(1.0 - row, m_color.h) / maxPlaneChroma);
+                    const qreal edge = qMin(1.0, maxChroma(1.0 - row, m_color.h) / m_widest);
                     const QPointF on(edge * plane.width(), row * plane.height());
                     const qreal distance = QPointF::dotProduct(on - at, on - at);
                     if (distance < nearest) {
@@ -630,7 +644,7 @@ private:
                     }
                 }
             }
-            if (planePicked) planePicked(px, py);
+            if (planePicked) planePicked(m_widest * px, 1.0 - py);
             break;
         }
         }
@@ -793,10 +807,10 @@ private:
             const qreal widest = maxChroma(l, h);
             const QRgb past = veiled(rgbFromOklch({l, widest, h}));
             for (int x = 0; x < pixels.width(); x++) {
-                const qreal c = maxPlaneChroma * x / qMax(1, pixels.width() - 1);
+                const qreal c = m_widest * x / qMax(1, pixels.width() - 1);
                 line[x] = c <= widest ? rgbAt(l, c) : past;
             }
-            edge << QPointF(qMin(1.0, widest / maxPlaneChroma) * (pixels.width() - 1) + 0.5, y + 0.5);
+            edge << QPointF(qMin(1.0, widest / m_widest) * (pixels.width() - 1) + 0.5, y + 0.5);
         }
         QPainter painter(&image);
         painter.setRenderHint(QPainter::Antialiasing, true);
@@ -809,6 +823,8 @@ private:
 
     HueLayout m_layout {HueLayout::Ring};
     PickerShape m_shape {PickerShape::Oklch};
+    /// The most chroma its hue has, at the plane's right edge
+    qreal m_widest {0.0};
     qreal m_hue {0.0};
     qreal m_s {0.0};
     qreal m_v {0.0};
@@ -2137,10 +2153,10 @@ KisStudioColorPanel::KisStudioColorPanel()
         if (d->keepLightness) d->holdLightness();
         d->pickColor(QColor::fromHsvF(d->hsvHue, d->hsvS, d->hsvV));
     };
-    d->picker->planePicked = [this, pickChroma](qreal x, qreal y) {
-        d->color.l = 1.0 - y;
+    d->picker->planePicked = [this, pickChroma](qreal chroma, qreal lightness) {
+        d->color.l = lightness;
         // beyond the gamut edge means "as saturated as possible here"
-        pickChroma(maxPlaneChroma * x);
+        pickChroma(chroma);
     };
     d->picker->svPicked = [this](qreal s, qreal v) {
         d->hsvS = s;
@@ -2243,9 +2259,9 @@ KisStudioColorWheel::KisStudioColorWheel(QWidget *parent)
         if (d->keepLightness) keptLightness(d->hsvHue, d->heldLightness, d->heldSaturation, d->hsvS, d->hsvV);
         pick(QColor::fromHsvF(d->hsvHue, d->hsvS, d->hsvV));
     };
-    d->picker->planePicked = [this, pick](qreal x, qreal y) {
-        d->color.l = 1.0 - y;
-        d->color.c = qMin(maxPlaneChroma * x, maxChroma(d->color.l, d->color.h));
+    d->picker->planePicked = [this, pick](qreal chroma, qreal lightness) {
+        d->color.l = lightness;
+        d->color.c = qMin(chroma, maxChroma(d->color.l, d->color.h));
         d->heldChroma = d->color.c;
         pick(rgbFromOklch(d->color));
     };
