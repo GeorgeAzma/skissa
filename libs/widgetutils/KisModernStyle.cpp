@@ -17,6 +17,7 @@
 #include <QAbstractSlider>
 #include <QElapsedTimer>
 #include <QPointer>
+#include <QAbstractScrollArea>
 #include <QScrollBar>
 #include <QAction>
 #include <QCheckBox>
@@ -907,7 +908,8 @@ protected:
         if (!m_last.isValid() || m_last.elapsed() > 400 || !m_owner) m_owner = static_cast<QWidget *>(watched);
         m_last.restart();
         QWidget *widget = static_cast<QWidget *>(watched);
-        if (!isValue(widget) || widget == m_owner || widget->isAncestorOf(m_owner)) return false;
+        if (!isValue(widget)) return false;
+        if (!scrolls(widget) && (widget == m_owner || widget->isAncestorOf(m_owner))) return false;
         // passed on to what is under it (the page)
         event->ignore();
         return true;
@@ -946,6 +948,16 @@ private:
         if (qobject_cast<QAbstractSpinBox *>(widget) || qobject_cast<QComboBox *>(widget)) return true;
         if (qobject_cast<QAbstractSlider *>(widget)) return !qobject_cast<QScrollBar *>(widget);
         return widget->property(wheelValueProperty).toBool();
+    }
+
+    /// Whether \p widget lies on a page with more than fits: the wheel is for the page there, wherever the turn began
+    static bool scrolls(QWidget *widget)
+    {
+        for (QWidget *parent = widget->parentWidget(); parent && !parent->isWindow(); parent = parent->parentWidget()) {
+            const auto *area = qobject_cast<QAbstractScrollArea *>(parent);
+            if (area && area->verticalScrollBar()->maximum() > area->verticalScrollBar()->minimum()) return true;
+        }
+        return false;
     }
 
     QPointer<QWidget> m_owner;
