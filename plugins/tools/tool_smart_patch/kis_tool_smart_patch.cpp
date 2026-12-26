@@ -145,6 +145,7 @@ void KisToolSmartPatch::deactivatePrimaryAction()
 
 void KisToolSmartPatch::addPoint(KoPointerEvent *event)
 {
+    if (!m_d->pen || !currentImage()) return;
     QVector<SkissaHeal::Point> &points = m_d->stroke.points;
     const int time = int(m_d->time.elapsed());
     const KisPaintInformation info = points.isEmpty() ? m_d->pen->startStroke(event, time, canvas()->resourceManager()) : m_d->pen->continueStroke(event, time);
@@ -182,6 +183,7 @@ void KisToolSmartPatch::beginPrimaryAction(KoPointerEvent *event)
     m_d->stroke = {};
     addPoint(event);
     setMode(KisTool::PAINT_MODE);
+    requestUpdateOutline(event->point, event);
     KisToolPaint::beginPrimaryAction(event);
 }
 
@@ -189,6 +191,8 @@ void KisToolSmartPatch::continuePrimaryAction(KoPointerEvent *event)
 {
     CHECK_MODE_SANITY_OR_RETURN(KisTool::PAINT_MODE);
     addPoint(event);
+    // it follows the pen, as wide as the pen presses
+    requestUpdateOutline(event->point, event);
     KisToolPaint::continuePrimaryAction(event);
 }
 
@@ -198,6 +202,7 @@ void KisToolSmartPatch::endPrimaryAction(KoPointerEvent *event)
     addPoint(event);
     KisToolPaint::endPrimaryAction(event);
     setMode(KisTool::HOVER_MODE);
+    requestUpdateOutline(event->point, event);
 
     KisImageSP image = this->image();
     KisNodeSP node = currentNode();
@@ -239,6 +244,7 @@ QPainterPath KisToolSmartPatch::getBrushOutlinePath(const QPointF &documentPos,
                                           const KoPointerEvent *event)
 {
     Q_UNUSED(event);
+    if (!currentImage()) return QPainterPath();
 
     QPointF imagePos = currentImage()->documentToPixel(documentPos);
     QPainterPath path = brushOutline();
@@ -252,16 +258,16 @@ QPainterPath KisToolSmartPatch::getBrushOutlinePath(const QPointF &documentPos,
 
 void KisToolSmartPatch::requestUpdateOutline(const QPointF &outlineDocPoint, const KoPointerEvent *event)
 {
-    static QPointF lastDocPoint = QPointF(0,0);
-    if( event )
-        lastDocPoint=outlineDocPoint;
+    if (!currentImage()) return;
+    m_outlineDocPoint = outlineDocPoint;
 
     // as wide as the pen presses while it draws, else the brush's whole size
-    if (mode() != KisTool::PAINT_MODE && currentPaintOpPreset()) m_d->diameter = currentPaintOpPreset()->settings()->paintOpSize();
-    m_d->brushOutline = getBrushOutlinePath(lastDocPoint, event);
+    const KisPaintOpPresetSP brush = currentPaintOpPreset();
+    if (mode() != KisTool::PAINT_MODE && brush && brush->settings()) m_d->diameter = brush->settings()->paintOpSize();
+    m_d->brushOutline = isOutlineVisible() ? getBrushOutlinePath(m_outlineDocPoint, event) : QPainterPath();
 
     QRectF outlinePixelRect = m_d->brushOutline.boundingRect();
-    QRectF outlineDocRect = currentImage()->pixelToDocument(outlinePixelRect);
+    QRectF outlineDocRect = outlinePixelRect.isEmpty() ? QRectF() : currentImage()->pixelToDocument(outlinePixelRect);
 
     // This adjusted call is needed as we paint with a 3 pixel wide brush and the pen is outside the bounds of the path
     // Pen uses view coordinates so we have to zoom the document value to match 2 pixel in view coordinates
