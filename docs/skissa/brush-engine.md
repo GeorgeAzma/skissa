@@ -1,6 +1,6 @@
 # Brush engine design
 
-**Try it: [`brush-lab.html`](brush-lab.html)**, one page with the whole engine, 50 brushes and every parameter. Open it in a browser; a pen gives pressure and tilt. Nothing is in Skissa yet. Where this text and the page differ, section 0 says what building it changed.
+**Try it: [`brush-lab.html`](brush-lab.html)**, one page with the whole engine, 49 brushes and every parameter. Open it in a browser; a pen gives pressure and tilt. Nothing is in Skissa yet. Where this text and the page differ, section 0 says what building it changed.
 
 ## 0. What building it changed
 
@@ -73,11 +73,11 @@ Its settings: Size, Softness (how round the tip is), Grade, Lies down, Strength 
 
 **A soft spray is a sum.** One color sprayed softly only adds up, so each dab adds to one number per pixel (`mist`), and coverage, `1 - exp(-sum)`, is worked out once at the end. That made spraying about 15 times faster (17.6 to about 1.5 ms a frame at 120 px); leveling is now the larger cost.
 
-**Wide things bend by their width.** The pen's points go through a centripetal Catmull-Rom spline, which has no visible corners in direction but does in curvature, like a rounded rectangle's. The bell-shaped average after it (Steady) evens the curvature out. A bent picture also needs a radius over half its width, or its inner edge folds: so Bent lines may leave the pen by about a quarter of their width at corners, links by half of that. Straight and gently curved parts stay on the pen.
+**Wide things bend by their width.** The pen's points go through a centripetal Catmull-Rom spline, which has no visible corners in direction but does in curvature, like a rounded rectangle's. The bell-shaped average after it (Steady) evens the curvature out. A bent picture also needs a radius over half its width, or its inner edge folds: so Bent lines may leave the pen by about a quarter of their width at corners, links by half of that. Straight and gently curved parts stay on the pen. In a turn tighter than its width the outside keeps its reach and the inside is squeezed to what fits, easing in and out over most of a width (`reach`), and steps shorten until the outer edge's corners are under about a tenth of a pixel. Holding the inner edge still until the turn is over was tried: it jumps across the whole width when it lets go.
 
 **One brush per job** (owner, Dec 26). What differs only by a slider isn't a brush: hard and soft pencils are Grade, the side of a pencil is the pen's lean, impasto is Oil's thickness, a highlighter is Marker with Multiply, the airbrush is Smooth shade without Melts together. The pictures of the brushes taken out are still in the tip gallery.
 
-**Shading is three moves,** one brush each. *Smooth shade* builds tone that has no strokes in it. *Form* is a soft oval that turns with the stroke, rounder and mostly blending when light, thinner and laying paint when pressed, so tone is put down and turned into the form with one brush. *Edge shade* is firmer on the side of the line (its edge gives over about a tenth of the brush and wanders a little, since a perfect line is jarring when shading goes wrong) and fades to the other: a plane's edge, a cast shadow, a fold; light, it only pulls out what is there. Form and Edge shade mix with the canvas as they go. Flip puts its firm side on the other side of the line.
+**Shading is two moves,** one brush each. *Smooth shade* adds tone that has no strokes in it and never moves what is there. *Form* works what is there: a soft oval that turns with the stroke, mostly blending when light, laying paint when pressed. The pen's lean firms one side of it (`side`, driven by the input *Lean across*): upright it is soft all round; leaned over, the edge at the pen's point is firm, the side under the pen fades and the stroke widens, as with the side of a pencil. That is a plane's edge, a cast shadow or a fold without a brush or a switch of its own. Leaning along the stroke firms nothing, so a stroke that curves loses and finds its edge. Smooth shade stays apart because a light touch means something else there: a faint tone, not a blend.
 
 **The whole, as four questions that don't overlap:** what touches (Tip: a shape, picture, hairs), where it goes (Line: on it, linked, bent, inside), what it does there (Paint, Dry, Light, Blur, Push, Clone; Own paint at 0 is Smudge), and what each value follows.
 
@@ -107,7 +107,7 @@ Its settings: Size, Softness (how round the tip is), Grade, Lies down, Strength 
 
 **Not in the lab:** corner pictures, closed necklaces, kerning, wetness that moves after the stroke.
 
-**Checked there:** painting as you draw gives exactly the same pixels as painting the whole stroke at once, for every brush. At ordinary sizes most brushes take under 20 ms a frame: Oil 17, Pencil 6, Sketch and shade 4, Smooth shade 13, Edge shade 18, Form 19; Push 32. Each paper takes up to half a second to make, once. Checked with simulated pen events, not a real pen.
+**Checked there:** painting as you draw gives exactly the same pixels as painting the whole stroke at once, for every brush. At ordinary sizes most brushes take under 20 ms a frame: Oil 17, Pencil 6, Sketch and shade 4, Smooth shade 13, Form 12 to 19; Push 32. Each paper takes up to half a second to make, once. Checked with simulated pen events, not a real pen.
 
 ## 1. The idea
 
@@ -394,7 +394,7 @@ strength × (1 - fade × distance / (1 + distance))
 | **Bent** | A strip along the line: position along it picks the picture's column, position across it the row. Repeats every picture length |
 | **Inside** | The line closed into an area and filled |
 
-**Bent on tight corners:** where the line curves tighter than half the brush's width, the inner edge folds over itself. Limit the inner offset to the curve's radius.
+**Bent on tight corners:** where the line curves tighter than half the brush's width, the inner edge folds over itself. Limit the inner offset to the curve's radius, eased along the line (`reach` in the lab).
 
 **Tip:** a shape (round, square, with softness), a picture used as a shape, or a picture with its own colors. A tip can hold a **set** of pictures, plus optional ones for the **first**, **last** and **corner**.
 

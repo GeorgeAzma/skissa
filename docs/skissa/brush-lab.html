@@ -120,7 +120,7 @@ function fromLab([L, a, b]) {
 
 // ── Inputs: everything a number can follow. `span` means the input has a length the artist sets
 const INPUTS = {
-    pressure: { n: 'Pressure' }, tilt: { n: 'Tilt' }, tiltDir: { n: 'Lean' }, twist: { n: 'Twist' },
+    pressure: { n: 'Pressure' }, tilt: { n: 'Tilt' }, tiltDir: { n: 'Lean' }, across: { n: 'Lean across' }, twist: { n: 'Twist' },
     speed: { n: 'Speed' }, direction: { n: 'Direction' }, turn: { n: 'Turning' },
     start: { n: 'From start', span: 5, unit: 'sizes' }, end: { n: 'To end', span: 5, unit: 'sizes' }, through: { n: 'Whole stroke' },
     time: { n: 'Time', span: 1, unit: 's' }, index: { n: 'Count', span: 2, unit: 'steps', loop: 'repeat' }, copy: { n: 'Copy', span: 5, unit: 'copies' },
@@ -146,7 +146,7 @@ function curveLut(pts) {
     }
     return lut;
 }
-const FARGS = ['pressure', 'tilt', 'tiltDir', 'twist', 'speed', 'direction', 'turn', 'start', 'end', 'through', 'time', 'index', 'copy', 'random', 'copyRandom', 'strokeRandom', 'light', 'paint'];
+const FARGS = ['pressure', 'tilt', 'tiltDir', 'twist', 'speed', 'direction', 'turn', 'start', 'end', 'through', 'time', 'index', 'copy', 'random', 'copyRandom', 'strokeRandom', 'light', 'paint', 'across'];
 // By ratios, halving is as big a step anywhere, as it is to the eye
 const between = (d, t) => d.ratio && d.lo > 0 && d.hi > 0 ? d.lo * (d.hi / d.lo) ** t : d.lo + (d.hi - d.lo) * t;
 function compileDrive(d, ch) {
@@ -471,6 +471,8 @@ class Run {
             case 'pressure': return has ? clamp(L.get('p', u)) : 1;
             case 'tilt': return has ? clamp(L.get('tl', u)) : 0;
             case 'tiltDir': return has ? (Math.atan2(L.get('ty', u), L.get('tx', u)) / TAU + 1) % 1 : 0;
+            // Which side of the stroke the pen leans over, and how far. Half is neither
+            case 'across': { if (!has) return .5; const v = this.dirOf(e), x = L.get('tx', u), y = L.get('ty', u), l = Math.hypot(x, y); return l > .001 ? .5 + .5 * clamp(L.get('tl', u)) * (y * v.x - x * v.y) / l : .5; }
             case 'twist': return has ? L.get('tw', u) / 360 : 0;
             case 'speed': return has ? L.speed(u) : 0;
             case 'direction': { const v = this.dirOf(e); return (Math.atan2(v.y, v.x) / TAU + 1) % 1; }
@@ -533,6 +535,9 @@ class Run {
         if (sc) { const r = Math.sqrt(hash(this.s.seed, e.i, e.copy, 501)) * sc, a = hash(this.s.seed, e.i, e.copy, 502) * TAU; q.x += Math.cos(a) * r; q.y += Math.sin(a) * r; }
         q.str = clamp(this.val('strength', e));
         q.soft = clamp(this.val('soft', e)); q.round = clamp(this.val('round', e), .02, 1); q.fill = this.grain ? clamp(this.val('gfill', e)) : 1;
+        // The line runs along the firm edge, as it does along the point of a leaning pencil
+        q.side = this.reads && this.round && p.follow == 'stroke' ? this.val('side', e) : 0;
+        if (q.side) { const o = .45 * q.side * q.size * q.round; q.x -= v.y * o; q.y += v.x * o; }
         let a = this.val('angle', e) * Math.PI / 180;
         if (p.follow == 'stroke') a += Math.atan2(v.y, v.x);
         else if (p.follow == 'random') a += hash(this.s.seed, e.i, e.copy, 505) * TAU;
@@ -743,11 +748,21 @@ class Run {
             }
         }
     }
-    // A picture bent along the line: two triangles between neighboring points
+    // How far a bent picture reaches to each side of the line. The outside of a turn keeps its width. The inside would
+    // fold over itself in a turn tighter than that, so it is squeezed, as a rope's is, and eases out before and after
+    reach(q) {
+        if (q.half) return q.half;
+        const L = this.line, h = q.size / 2, w = Math.max(this.size0 * .5, 5 * this.s.scr), far = .7 * this.size0, o = [h, h];
+        for (let k = -6; k <= 6; k++) {
+            const t = k / 6 * far, d = q.d + t; if (d < 0 || d > L.len) continue;
+            const turn = L.dir(L.find(d, q.u), w).turn, room = .8 * w / 2 / Math.max(1e-4, Math.abs(turn)) + t * t / this.size0, n = turn > 0 ? 1 : 0; if (room < o[n]) o[n] = room;
+        }
+        return q.half = o;
+    }
     strip(D, a, b) {
-        const lim = (q, o) => ({ x: q.x - q.dy * o, y: q.y + q.dx * o });
-        const A = lim(a, -a.size / 2), B = lim(a, a.size / 2), C = lim(b, -b.size / 2), E = lim(b, b.size / 2);
-        this.tri(D, A, B, C, [a.ph, a.ph, b.ph], [0, 1, 0], a, b); this.tri(D, B, E, C, [a.ph, b.ph, b.ph], [1, 1, 0], a, b);
+        const side = (q, o) => ({ x: q.x - q.dy * o, y: q.y + q.dx * o }), [a0, a1] = this.reach(a), [b0, b1] = this.reach(b);
+        const half = (A, B, C, E, v, w) => { this.tri(D, A, B, C, [a.ph, a.ph, b.ph], [v, w, v], a, b); this.tri(D, B, E, C, [a.ph, b.ph, b.ph], [w, w, v], a, b); };
+        half(side(a, -a0), a, side(b, -b0), b, 0, .5); half(a, side(a, a1), b, side(b, b1), .5, 1);
     }
     tri(D, A, B, C, us, vs, a, b) {
         const det = (B.x - A.x) * (C.y - A.y) - (C.x - A.x) * (B.y - A.y); if (Math.abs(det) < 1e-4) return;
@@ -759,12 +774,14 @@ class Run {
             if (w0 < e || w1 < e || w2 < e) continue;
             const u = us[0] * w0 + us[1] * w1 + us[2] * w2, v = clamp(vs[0] * w0 + vs[1] * w1 + vs[2] * w2), pi = Math.floor(u), pic = this.pics[((pi % n) + n) % n];
             let l = 0; while (l < pic.mips.length - 1 && pic.mips[l].h > b.size * 1.7) l++;
-            const M = pic.mips[l]; let al = sampled(M, (u - pi) * M.w, v * M.h, ux * M.w, vx * M.h, uy * M.w, vy * M.h, true), r = TAP[0], g = TAP[1], bl = TAP[2];
+            // In the narrow slices of a tight turn a pixel spans much of the picture. It looks at a few texels only, or
+            // it would average in the emptiness around the picture
+            const M = pic.mips[l], kx = Math.min(1, 2.5 / Math.hypot(ux * M.w, vx * M.h)), ky = Math.min(1, 2.5 / Math.hypot(uy * M.w, vy * M.h)); let al = sampled(M, (u - pi) * M.w, v * M.h, ux * M.w * kx, vx * M.h * kx, uy * M.w * ky, vy * M.h * ky, true), r = TAP[0], g = TAP[1], bl = TAP[2];
             if (al < .003) continue;
             r /= al; g /= al; bl /= al;
             if (own) [cc[0], cc[1], cc[2]] = paintOf([r, g, bl]); else { const q = .3 * r + .59 * g + .11 * bl; for (let k = 0; k < 3; k++) cc[k] = q < .5 ? col[k] * 2 * q : col[k] + (1 - col[k]) * (2 * q - 1); }
             // The cut ends and long sides fade over a pixel like any other edge
-            if (edges) { const d = us[0] == us[2] ? a.d : a.d + (b.d - a.d) * clamp((u - a.ph) / ((b.ph - a.ph) || 1)); al *= soften(d - EDGE) * soften(len - d - EDGE) * soften((.5 - Math.abs(v - .5)) * b.size - EDGE + .3); }
+            if (edges) { const d = us[0] == us[2] ? a.d : a.d + (b.d - a.d) * clamp((u - a.ph) / ((b.ph - a.ph) || 1)); al *= soften(d - EDGE) * soften(len - d - EDGE) * soften((.5 - Math.abs(v - .5)) / Math.max(1e-6, Math.hypot(vx, vy)) - EDGE + .3); }
             if (this.grain) al = this.touch(al, b, px, py, 0, (v - .5) * b.size);
             this.put(D, (py * w + px) * 4, al * b.str, cc, false, this.thick ? b.high * (.3 * r + .59 * g + .11 * bl + .5) : 0, 0, this.grain ? al * b.str : b.str);
         }
@@ -791,7 +808,7 @@ class Run {
             let m;
             if (pic) { if (Math.abs(nx) >= 1 || Math.abs(ny) >= 1) continue; const v = q.flip ? -ny : ny; const fx = clamp((nx + 1) * .5 * M.w - .5, 0, M.w - 1.001), fy = clamp((v + 1) * .5 * M.h - .5, 0, M.h - 1.001), ix = fx | 0, iy = fy | 0, tx = fx - ix, ty = fy - iy, a = (iy * M.w + ix) * 4 + 3, E = M.d, dn = M.w * 4;
                 m = (E[a] * (1 - tx) + E[a + 4] * tx) * (1 - ty) + (E[a + dn] * (1 - tx) + E[a + dn + 4] * tx) * ty; }
-            else { const rr = Math.sqrt(nx * nx + ny * ny); if (rr >= 1) continue; m = q.soft > 0 ? fall(1 - (1 - rr) / q.soft) : clamp((1 - rr) * hy + .5); }
+            else { const rr = Math.sqrt(nx * nx + ny * ny); if (rr >= 1) continue; const f = q.side && rr > 1e-3 ? Math.max(0, -q.side * ny / rr) : 0, sf = q.soft * (1 - .85 * f * f); m = sf > 0 ? fall(1 - (1 - rr) / sf) : clamp((1 - rr) * hy + .5); }
             if (this.grain) m = this.touch(m, q, x, y, lx, ly);
             if (m <= 0) continue;
             const t = 1 - Math.exp(lg * m), cl = q.col;
@@ -815,7 +832,7 @@ class Run {
     }
 
     // ── Walking the line. Points far enough behind the pen can't change again: they are painted once
-    settled(u, d) { return u + Math.max(this.size0 * .25, 3 * this.s.scr, 8) / this.line.h + 8 < this.line.stable && this.line.len - d > this.endReach * this.size0 + 1; }
+    settled(u, d) { return u + Math.max(this.size0 * (this.p.draw == 'bent' ? 1.1 : .25), 3 * this.s.scr, 8) / this.line.h + 8 < this.line.stable && this.line.len - d > this.endReach * this.size0 + 1; }
     lay(D, N, st, e, q, ds) {
         const p = this.p, kind = this.kind;
         if (this.reads) return this.smear(D, N, st, q, ds);
@@ -898,7 +915,12 @@ class Run {
             for (; g > 1.5; g *= .7) { const v = L.dir(L.find(q.d + g, q.u), Math.max(this.size0 * .5, 5 * this.s.scr)); if (v.none || Math.acos(clamp(v.x * q.dx + v.y * q.dy, -1, 1)) < .07) break; }
             return Math.max(1, g);
         }
-        if (p.draw == 'bent') return clamp(q.size * .08, 1.5, 6);
+        if (p.draw == 'bent') {
+            // Shorter steps in a turn, until the outer edge's corners are too flat to see
+            const L = this.line, flat = Math.sqrt(.8 / r); let g = clamp(q.size * .08, 1.5, 6);
+            for (; g > .3; g *= .7) { const v = L.dir(L.find(q.d + g, q.u), Math.max(this.size0 * .5, 5 * this.s.scr)); if (v.none || Math.acos(clamp(v.x * q.dx + v.y * q.dy, -1, 1)) < flat) break; }
+            return g;
+        }
         if (!this.smooth) return Math.max(1, this.val('gap', this.env(q.u, q.d, q.i, 0)) * (q.pic && p.draw == 'at' ? q.size * this.roomFor(q) : q.size));
         if (this.hairs) {
             // Turning swings the ends of the tip further than its middle moves: shorter steps there
@@ -1222,6 +1244,7 @@ const PARAMS = {
     lay: { n: 'Lies down', g: 'Tip', num: 1, min: 0, max: 20, def: 0, op: '×', f: v => v ? sizes(v) : 'No', when: p => p.paint == 'dry' && p.draw == 'at' },
     angle: { n: 'Angle', g: 'Tip', num: 1, min: -180, max: 180, def: 0, op: '+', f: deg, when: p => p.draw == 'at' },
     follow: { n: 'Turns with', g: 'Tip', opts: { canvas: 'Nothing', stroke: 'Stroke', pen: 'Pen', random: 'Random' }, def: 'canvas', when: p => p.draw == 'at' },
+    side: { n: 'Firm side', g: 'Tip', num: 1, min: -1, max: 1, def: 0, op: '+', f: pct, when: p => p.tip == 'round' && takes(p) && p.follow == 'stroke' && !(p.strands > 0) },
     flip: { n: 'Flip', g: 'Tip', num: 1, min: 0, max: 1, def: 0, op: '+', f: v => v > .5 ? 'Yes' : 'No', when: p => !isShape(p) && p.draw != 'inside' },
     upright: { n: 'Never upside down', g: 'Tip', bool: 1, def: false, when: p => !isShape(p) && p.draw != 'inside' && p.draw != 'bent' },
 
@@ -1468,8 +1491,7 @@ const BRUSHES = [
     B('Broken color', 'Paint', { size: 34, follow: 'random', tip: 'chalk', order: 'random', gap: .3, scatter: .25, steady: 0.06 }, { hue: [D('random', -28, 28)], light: [D('random', -.14, .14)], size: [D('pressure', .5, 1)] }, [], [], '#5f9e4a'),
 
     B('Smooth shade', 'Shade', { size: 120, soft: 1, build: true, strength: .85, melt: .8, held: 1.2, steady: 0.08 }, { strength: [D('pressure', 0, 1, { pts: [[0, 0], [.25, .12], [.6, .5], [1, 1]] })] }, [], [], '#5f5a86'),
-    B('Form', 'Shade', { size: 104, soft: .95, round: .42, follow: 'stroke', load: .3, carry: .7, steady: 0.12 }, { round: [D('pressure', 1.8, 1, { pts: [[0, 0], [.6, .8], [1, 1]] })], load: [D('pressure', 0, 1, { pts: [[0, 0], [.25, .02], [.6, .35], [1, 1]] })], strength: [D('pressure', .35, 1, { pts: [[0, 0], [.4, .6], [1, 1]] })] }, [], [], '#5f5a86'),
-    B('Edge shade', 'Shade', { size: 90, tip: 'turn', follow: 'stroke', offset: .5, load: .6, carry: .7, steady: 0.25 }, { load: [D('pressure', 0, 1, { pts: [[0, 0], [.18, .05], [.5, .5], [1, 1]] })], strength: [D('pressure', .3, 1)], size: [D('pressure', .7, 1)], offset: [D('drift', -.045, .045, { span: .7 })] }, [], [], '#5f5a86'),
+    B('Form', 'Shade', { size: 104, soft: .95, round: .42, follow: 'stroke', load: .3, carry: .7, steady: 0.12 }, { side: [D('across', -1, 1, { pts: [[0, 0], [.12, .04], [.25, .32], [.5, .5], [.75, .68], [.88, .96], [1, 1]] })], round: [D('pressure', 1.8, 1, { pts: [[0, 0], [.6, .8], [1, 1]] }), D('tilt', 1, 1.9, { pts: [[0, 0], [.5, .1], [.8, .8], [1, 1]] })], load: [D('pressure', 0, 1, { pts: [[0, 0], [.25, .02], [.6, .35], [1, 1]] })], strength: [D('pressure', .35, 1, { pts: [[0, 0], [.4, .6], [1, 1]] })] }, [], [], '#5f5a86'),
 
     B('Smudge', 'Change', { size: 44, soft: .5, load: 0, carry: 4, steady: 0.04 }, { strength: [early(.2)] }),
     B('Blur', 'Change', { size: 70, soft: .6, paint: 'blur', blurr: .3, build: true, strength: .6, steady: 0.04 }, { strength: [lightP(.1)] }),
