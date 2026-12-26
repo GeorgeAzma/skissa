@@ -30,6 +30,7 @@ struct KisExperimentOpOptionData : boost::equality_comparable<KisExperimentOpOpt
 			&& qFuzzyCompare(lhs.smoothing, rhs.smoothing)
 			&& lhs.windingFill == rhs.windingFill
 			&& lhs.hardEdge == rhs.hardEdge
+			&& qFuzzyCompare(1 + lhs.softness, 1 + rhs.softness)
 			&& lhs.fillType == rhs.fillType;
     }
 
@@ -45,6 +46,8 @@ struct KisExperimentOpOptionData : boost::equality_comparable<KisExperimentOpOpt
     
     bool windingFill {true};
     bool hardEdge {false};
+    /// how wide the shape's edge fades, in pixels
+    qreal softness {0.0};
     ExperimentFillType fillType;
 
     bool read(const KisPropertiesConfiguration *setting);

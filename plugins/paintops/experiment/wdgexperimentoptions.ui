@@ -109,6 +109,20 @@
     </layout>
    </item>
    <item>
+    <layout class="QHBoxLayout" name="softnessLayout" stretch="0,1">
+     <item>
+      <widget class="QLabel" name="lblSoftness">
+       <property name="text">
+        <string>Softness</string>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="KisDoubleSliderSpinBox" name="softness" native="true"/>
+     </item>
+    </layout>
+   </item>
+   <item>
     <layout class="QHBoxLayout" name="fillLayout" stretch="0,1">
      <item>
       <widget class="QCheckBox" name="windingFillCHBox">

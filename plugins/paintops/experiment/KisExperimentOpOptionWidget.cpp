@@ -38,6 +38,11 @@ public:
         displaceStrength->setSuffix(QStringLiteral("%"));
         displaceStrength->setValue(42.0);
         displaceStrength->setSingleStep(1.0);
+
+        softness->setRange(0.0, 200.0, 0);
+        softness->setSuffix(i18n(" px"));
+        softness->setExponentRatio(2.0);
+        softness->setSingleStep(1.0);
     }
 };
 
@@ -77,6 +82,7 @@ KisExperimentOpOptionWidget::KisExperimentOpOptionWidget(lager::cursor<KisExperi
 
     connectControl(widget->windingFillCHBox, &m_d->model, "windingFill");
     connectControl(widget->hardEdgeCHBox, &m_d->model, "hardEdge");
+    connectControl(widget->softness, &m_d->model, "softness");
     
     QButtonGroup *group = new QButtonGroup(widget);
     group->addButton(widget->patternButton, static_cast<int>(ExperimentFillType::Pattern));

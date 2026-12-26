@@ -18,6 +18,7 @@ KisExperimentOpOptionModel::KisExperimentOpOptionModel(lager::cursor<KisExperime
     , LAGER_QT(smoothing) {_optionData[&KisExperimentOpOptionData::smoothing]}
     , LAGER_QT(windingFill) {_optionData[&KisExperimentOpOptionData::windingFill]}
     , LAGER_QT(hardEdge) {_optionData[&KisExperimentOpOptionData::hardEdge]}
+    , LAGER_QT(softness) {_optionData[&KisExperimentOpOptionData::softness]}
     , LAGER_QT(fillType) {_optionData[&KisExperimentOpOptionData::fillType].zoom(kislager::lenses::do_static_cast<ExperimentFillType, int>)}
     
 {

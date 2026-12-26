@@ -6,6 +6,7 @@
  */
 
 #include "kis_experiment_paintop.h"
+#include "kis_gaussian_kernel.h"
 #include "kis_experiment_paintop_settings.h"
 
 #include <cmath>
@@ -45,6 +46,7 @@ KisExperimentPaintOp::KisExperimentPaintOp(const KisPaintOpSettingsSP settings, 
     m_useMirroring = painter->hasMirroring();
     m_windingFill = m_experimentOption.windingFill;
     m_hardEdge = m_experimentOption.hardEdge;
+    m_softness = m_experimentOption.softness;
 
     //Sets the brush to pattern or foregroundColor
     if (m_experimentOption.fillType == ExperimentFillType::Pattern) {
@@ -79,6 +81,11 @@ void KisExperimentPaintOp::paintRegion(const KisRegion &changedRegion)
         m_path.setFillRule(Qt::WindingFill);
     }
 
+    if (m_softness > 0.5) {
+        paintSoftRegion(changedRegion);
+        return;
+    }
+
     if (m_useMirroring) {
         m_originalPainter->setAntiAliasPolygonFill(!m_hardEdge);
 
@@ -97,6 +104,40 @@ void KisExperimentPaintOp::paintRegion(const KisRegion &changedRegion)
 
         Q_FOREACH (const QRect & rect, changedRegion.rects()) {
             painter()->fillPainterPath(m_path, rect);
+        }
+    }
+}
+
+void KisExperimentPaintOp::paintSoftRegion(const KisRegion &changedRegion)
+{
+    // a change to the shape reaches as far as the blur does
+    const int reach = KisGaussianKernel::kernelSizeFromRadius(m_softness) / 2 + 1;
+    QVector<QRect> rects;
+    Q_FOREACH (const QRect &rect, changedRegion.rects()) {
+        rects << kisGrowRect(rect, reach);
+    }
+
+    // in larger pieces than the changes come in: each one is blurred with its surroundings
+    const KisRegion region = KisRegion::fromOverlappingRects(rects, qMax(256, 4 * reach));
+    Q_FOREACH (const QRect &rect, region.rects()) {
+        const QRect shape = kisGrowRect(rect, reach);
+        KisPaintDeviceSP soft = source()->createCompositionSourceDevice();
+        KisPainter gc(soft);
+        gc.setCompositeOpId(COMPOSITE_COPY);
+        gc.setPaintColor(painter()->paintColor());
+        gc.setPattern(painter()->pattern());
+        gc.setFillStyle(m_fillStyle);
+        gc.setAntiAliasPolygonFill(true);
+        gc.fillPainterPath(m_path, shape);
+        gc.end();
+        KisGaussianKernel::applyGaussian(soft, rect, m_softness, m_softness, QBitArray(), nullptr);
+
+        if (m_useMirroring) {
+            m_originalPainter->bitBlt(rect.topLeft(), soft, rect);
+            painter()->renderDabWithMirroringNonIncremental(rect, m_originalDevice);
+        } else {
+            painter()->setCompositeOpId(COMPOSITE_COPY);
+            painter()->bitBlt(rect.topLeft(), soft, rect);
         }
     }
 }

@@ -17,6 +17,7 @@ const QString EXPERIMENT_SPEED_ENABLED = "Experiment/speedEnabled";
 const QString EXPERIMENT_SPEED_VALUE = "Experiment/speed";
 const QString EXPERIMENT_WINDING_FILL = "Experiment/windingFill";
 const QString EXPERIMENT_HARD_EDGE = "Experiment/hardEdge";
+const QString EXPERIMENT_SOFTNESS = "Experiment/softness";
 const QString EXPERIMENT_FILL_TYPE = "Experiment/fillType";
 
 
@@ -31,6 +32,7 @@ bool KisExperimentOpOptionData::read(const KisPropertiesConfiguration *setting)
     smoothing = setting->getDouble(EXPERIMENT_SMOOTHING_VALUE, 20.0);
     windingFill = setting->getBool(EXPERIMENT_WINDING_FILL);
     hardEdge = setting->getBool(EXPERIMENT_HARD_EDGE);
+    softness = setting->getDouble(EXPERIMENT_SOFTNESS, 0.0);
     fillType = (ExperimentFillType)setting->getInt(EXPERIMENT_FILL_TYPE, 0); // default to solid color
 
     return true;
@@ -46,5 +48,6 @@ void KisExperimentOpOptionData::write(KisPropertiesConfiguration *setting) const
 	setting->setProperty(EXPERIMENT_SMOOTHING_VALUE, smoothing);
 	setting->setProperty(EXPERIMENT_WINDING_FILL, windingFill);
 	setting->setProperty(EXPERIMENT_HARD_EDGE, hardEdge);
+	setting->setProperty(EXPERIMENT_SOFTNESS, softness);
 	setting->setProperty(EXPERIMENT_FILL_TYPE, fillType);
 }

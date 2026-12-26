@@ -33,6 +33,7 @@ public:
     
     LAGER_QT_CURSOR(bool, windingFill);
     LAGER_QT_CURSOR(bool, hardEdge);
+    LAGER_QT_CURSOR(qreal, softness);
     
     LAGER_QT_CURSOR(int, fillType);
     

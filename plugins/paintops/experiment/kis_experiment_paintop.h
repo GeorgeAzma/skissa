@@ -39,6 +39,7 @@ protected:
 
 private:
     void paintRegion(const KisRegion &changedRegion);
+    void paintSoftRegion(const KisRegion &changedRegion);
     QPointF speedCorrectedPosition(const KisPaintInformation& pi1,
                                    const KisPaintInformation& pi2);
 
@@ -54,6 +55,7 @@ private:
 
     bool m_windingFill {false};
     bool m_hardEdge {false};
+    qreal m_softness {0.0};
 
     bool m_speedEnabled {false};
     int m_speedMultiplier {1};
