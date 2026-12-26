@@ -41,7 +41,7 @@ density = log(0.01 + 0.99 band)
 
 The 0.01 is the light even black paint reflects from its surface. The green band sees some blue, as blue paint reflects some green: that makes blue and yellow green. Scored in the pigments lab (`study.py`, `principles`), it passes all seven rules of what paint does whatever its pigments; the cube root it replaced passed four, OKLab three. No paint data and no Mixbox data are in it. What it can't do, since it knows three bands and not which pigment a color is made of: tell two paints apart that look the same but mix differently. Multiply, Screen and Glow work on light; Recolor keeps OKLab lightness.
 
-**Hairs are points of the tip.** They stand all over it and keep their place, so a stroke starts and ends in the tip's own shape, streaks run true through curves, and a flat brush is only a flat tip. Each hair takes up the color under it, carries it and runs dry by itself, and lies over or under its neighbors in a fixed order. Oil, gouache, acrylic, pastel, brush pen and palette knife are all this.
+**A brush is a bundle of bristles, seen across the way it moves** (`Run.bristles`). Each bristle keeps its place in the tip, takes up the color under it, carries it, runs dry by itself and stands a little higher or lower. Seen across the direction of travel the bundle is one profile of ridges, gaps and colors, and that profile is what it drags along. So the profile is worked out once per point and swept as one surface: smooth between bristles, and costing one tip however many there are. Only what the bristles are about to leave is painted; the rest would be covered by the next step. As the paint runs out it reaches less of the canvas weave and breaks up. Oil, gouache, acrylic, brush pen and palette knife are all this. Not in it, and what Rebelle has: paint that keeps flowing after the stroke, bristles that bend, and wetness.
 
 **Paint has thickness.** One more number per pixel, kept only once a brush uses it. Hairs leave ridges, light falls on them from the upper left, new paint flattens what is under it, Push moves them, Smudge and transparent wear them down, and a dry brush catches on them as on paper.
 
@@ -49,14 +49,17 @@ The 0.01 is the light even black paint reflects from its surface. The green band
 
 **Even out** is a blend: over paint already there, the stronger of the two counts, so separate see-through strokes don't get darker where they cross (Krita's *Greater*). Within one stroke that is already so unless *Builds up* is on.
 
-**Dry is an engine of its own: something rubbed over paper** (`Run.rub`). A mask with a texture never felt like a pencil, because a pencil isn't one. The model, for pencil, charcoal, chalk, pastel and crayon alike:
+**Dry is two surfaces pressed together** (`Run.rub`): the tip's and the paper's, both with real heights, in units of the paper's roughness.
 
-- *Contact:* pressed lightly it only meets the paper's peaks, pressed harder it reaches into the valleys. A sharp point follows the larger hollows and a broad one bridges them. A pixel holds many bumps finer than itself, so the share of it that touches grows smoothly (a softplus of how far the tip sinks in). A hard threshold there is what made pencils look like scattered dots.
-- *Travel leaves some behind, up to a limit.* The limit is what that pressure can reach, so going over a place again darkens it toward that and stops, in the same stroke or a later one. The canvas itself says how much is there: color is stored as density, so the distance to the pigment's color is the amount. No extra layer data, and it works on an opaque layer too.
-- *Leaned over, it lies on its side:* longer, the same force spread thinner, its point still under the pen. Broad pale grainy shading comes from that, not from curves on size and grain.
-- *It crumbles:* roughness that travels with it leaves streaks, and each stroke meets the paper a little differently, so layers fill in.
+- *Balance:* the tip sinks until what it touches carries the hand's force. A tip that touches more sinks less, so broad shading comes out pale by itself, and a light touch makes a thinner line with no size curve.
+- *Wear:* where it sinks below the paper it leaves pigment, more the harder it presses there and the further it slides (Archard's law), up to what the paper holds at that depth. So layers build toward a limit. The canvas itself says how much is there already.
+- *Tilt:* a lead is a cone. As the angle between its side and the paper closes, the touching patch grows along it (the cotangent of that angle). The range is remapped, since pens report at most about 60 degrees of lean: the side lies flat there. *Lies down* is the longest it gets.
+- *Variance:* drawing wears a flat onto the tip and the hand slowly turns it, so one edge of a line is crisper, and which one changes. The lead's rough face slides along and draws streaks. It bites on the side of bumps it runs into.
+- *Grade* is hardness, 6H to 8B: how dark it can get, how fast it wears off, how much it gives, and how rough its face is.
 
-Its settings are Strength (how hard it presses), Grade (6H to 8B: hard ones stay pale and even, soft ones get dark and grainy), Lies down, and the paper. Paper covered, Grain softness, Builds up and Hairs don't apply to it.
+Its settings: Size, Softness (how round the tip is), Grade, Lies down, Strength and the paper.
+
+**Size can change by ratios** (`ratio` on an input): halving is as big a step anywhere. Only Sketch and shade uses it so far; ink lines stay linear, since a line's width follows force.
 
 **The whole, as four questions that don't overlap:** what touches (Tip: a shape, picture, hairs), where it goes (Line: on it, linked, bent, inside), what it does there (Paint, Dry, Light, Blur, Push, Clone; Own paint at 0 is Smudge), and what each value follows.
 
@@ -64,15 +67,21 @@ Its settings are Strength (how hard it presses), Grade (6H to 8B: hard ones stay
 
 **A brush that changes character** is several values following pressure together: *Sketch and shade* is the Dry engine with a broad soft tip at a light touch and a small sharp one at a full touch (size, softness and strength).
 
-**Paper is made the way paper is:** 26,000 fibers laid at random on a 1024 px seamless sheet, pressed, then marked by the felt or wire it dried on (`sheet`). Sketch, rough, laid paper and canvas are the same maker with other marks. A tip also leaves more on the side of a bump it runs into, so crossing strokes fill what the first ones missed. Brushes that paint rather than rub still use the simpler cover-the-grain model (`touch`).
+**Paper is made the way paper is:** fibers laid in bundles on a 1024 px seamless sheet, marked by the felt or wire it dried on, then pressed, which flattens what stands highest and leaves the hollows deep (`sheet`). Dry tools read its true heights. Reading detail finer than a pixel only picks up noise, so there is a smaller copy per halving, and the roughness left out makes the contact more gradual instead. Brushes that paint read the same sheet as "how much is covered" (`touch`).
 
 **Pressure and tilt answer at once.** They are cleaned of sensor noise by looking back only (6 ms for pressure, 40 ms for tilt) and are never smoothed with the line. So ink that is down keeps its width. No pen here tapers from the *end* input: it thins the newest stretch, which then swells as the pen moves on, wrong for inking. Tapers come from the pressure. *End* stays for things whose end is part of them (braid, vine, arrow).
 
-**One pressure curve for the hand,** apart from the brushes' own: the hardest press is full, the usual press is the middle. The lab fits it from recent strokes (press the pen readout). Tilt lies a pencil down only past about 47°, further than a writing grip.
+**One pressure curve for the hand,** apart from the brushes' own. The hardest press is full, the usual press a little over the middle, and it leaves zero slowly, so faint touches have room. The lab fits it from recent strokes (press the pen readout).
 
 **Edges average light.** The eye blurs neighboring pixels as light, so an edge pixel is the linear-light mix of what is on its two sides, through a filter 1.8 px wide. Color density is for mixing paint, not for this: blended as density, thin lines at an angle came out 62% too heavy, as light 0.3%, with less visible stepping (measured with a simulated eye blur, black on white). So coverage and paint strength are separate: the engine keeps each pixel's strongest paint without its edge, and what is missing to it is coverage. Pictures are sampled four times per pixel.
 
 **Light is an engine of its own.** It adds up in linear light with no limit. A point is brightest at its middle, and air scatters a halo that fades by e over each *Glow reaches*. Each band is then exposed like film, `1 - (1 - paper) * exp(-light)`, so bright cores burn out to white by themselves and crossings get brighter. Neon, Laser, Lightning, Sparks and Glow are this. Light shows only on a dark ground, so an empty page turns dark for these brushes.
+
+**Linked pictures that change size are seen in depth:** a smaller link is farther, so where the chain meets itself the larger one covers it. Links next to each other keep their own over and under.
+
+**Turns with** has *Random*: every picture turned its own way, in one click.
+
+**Light may belong to an effect, not a brush.** Glow is what air and lenses do to light, a property of the picture, and Skissa's Light effect already does it in linear light and stays editable. The lab's light brushes show the look; the owner hasn't decided.
 
 **Still missing, found by comparing with MyPaint:** an input that lags. MyPaint can smooth an input over time, so a value catches up slowly with pressure or speed. Its other inputs and per-setting curves are what the lab has.
 
@@ -84,7 +93,7 @@ Its settings are Strength (how hard it presses), Grade (6H to 8B: hard ones stay
 
 **Not in the lab:** corner pictures, closed necklaces, kerning, wetness that moves after the stroke.
 
-**Checked there:** painting as you draw gives exactly the same pixels as painting the whole stroke at once, for every brush. At ordinary sizes most brushes take under 20 ms a frame; the heaviest are Oil 37, Wash 33, Acrylic 31, Push 30, Gouache 30 and Glow 28. Each paper takes up to half a second to make, once. Checked with simulated pen events, not a real pen.
+**Checked there:** painting as you draw gives exactly the same pixels as painting the whole stroke at once, for every brush. At ordinary sizes most brushes take under 20 ms a frame: Oil 10, Acrylic 9, Pencil 6, Wash 17, Push 18, Glow 21. Each paper takes up to half a second to make, once. Checked with simulated pen events, not a real pen.
 
 ## 1. The idea
 
