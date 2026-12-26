@@ -8,6 +8,7 @@
 
 #include "KisIconToolTip.h"
 
+#include <QApplication>
 #include <QTextDocument>
 #include <QUrl>
 #include <QModelIndex>
@@ -62,7 +63,8 @@ void KisIconToolTip::setPictureProvider(const PictureProvider &provider)
 QImage KisIconToolTip::card(const QModelIndex &index)
 {
     if (!pictureProvider()) return QImage();
-    const QColor ink = palette().color(QPalette::ToolTipText);
+    // from the palette the tooltip's ground is painted with: this widget's own may be an earlier theme's
+    const QColor ink = QApplication::palette().color(QPalette::WindowText);
     const QImage picture = pictureProvider()(index, ink);
     if (picture.isNull()) return QImage();
 
@@ -72,9 +74,8 @@ QImage KisIconToolTip::card(const QModelIndex &index)
     // the sorting prefix of Krita's own brushes ("b) ") is not part of the name
     name.remove(QRegularExpression(QStringLiteral("^[a-z]\\)\\s+")));
     const QStringList tags = index.data(Qt::UserRole + KisAbstractResourceModel::Tags).toStringList();
-    QString location = index.data(Qt::UserRole + KisAbstractResourceModel::Location).toString();
     const qint64 pictureKey = picture.cacheKey();
-    const QString key = QStringLiteral("%1|%2|%3|%4|%5|%6").arg(pictureKey).arg(name, tags.join(QLatin1Char(',')), location, ink.name(QColor::HexArgb)).arg(ratio);
+    const QString key = QStringLiteral("%1|%2|%3|%4|%5").arg(pictureKey).arg(name, tags.join(QLatin1Char(',')), ink.name(QColor::HexArgb)).arg(ratio);
     if (key == m_cardKey) return m_card;
 
     QFont titleFont = font();
@@ -110,11 +111,8 @@ QImage KisIconToolTip::card(const QModelIndex &index)
     }
     const qreal tagsHeight = pills.isEmpty() ? 0 : y + pillHeight;
     const QString title = titleMetrics.elidedText(name, Qt::ElideRight, textRoom);
-    const QString where = smallMetrics.elidedText(location, Qt::ElideMiddle, textRoom);
-    const qreal textWidth = beside ? qMin<qreal>(textRoom, qMax(widest, qMax<qreal>(titleMetrics.horizontalAdvance(title),
-                                                                                            smallMetrics.horizontalAdvance(where))))
-                                   : textRoom;
-    const qreal textHeight = titleMetrics.height() + (pills.isEmpty() ? 0 : 5 + tagsHeight) + (where.isEmpty() ? 0 : 3 + smallMetrics.height());
+    const qreal textWidth = beside ? qMin<qreal>(textRoom, qMax<qreal>(widest, titleMetrics.horizontalAdvance(title))) : textRoom;
+    const qreal textHeight = titleMetrics.height() + (pills.isEmpty() ? 0 : 5 + tagsHeight);
 
     const qreal width = beside ? pictureSize.width() + gap + textWidth : pictureSize.width();
     const qreal height = beside ? qMax(pictureSize.height(), textHeight) : pictureSize.height() + 6 + textHeight;
@@ -154,14 +152,6 @@ QImage KisIconToolTip::card(const QModelIndex &index)
             painter.setPen(ink);
             painter.drawText(pill, Qt::AlignCenter, smallMetrics.elidedText(tags[i], Qt::ElideRight, int(pill.width()) - 8));
         }
-        top += tagsHeight;
-    }
-    if (!where.isEmpty()) {
-        top += 3;
-        QColor quiet = ink;
-        quiet.setAlphaF(0.5);
-        painter.setPen(quiet);
-        painter.drawText(QRectF(left, top, textWidth, smallMetrics.height()), Qt::AlignLeft | Qt::AlignVCenter, where);
     }
     painter.end();
     m_cardKey = key;
@@ -246,14 +236,7 @@ QTextDocument *KisIconToolTip::createDocument(const QModelIndex &index)
                   .arg(i18n("Resource is broken!"), brokenReason)
         : QString();
 
-    QString location = index.data(Qt::UserRole + KisAbstractResourceModel::Location).toString();
-    if (location.isEmpty()) {
-        location = i18nc("a placeholder name for the default storage of resources", "resource folder");
-    }
-
-    const QString locationRow = QString("<tr><td>%1:</td><td style=\"text-align: right;\">%2</td></tr>").arg(i18n("Location"), location);
-
-    const QString footerTable = QString("<p><table>%1%2%3</table></p>").arg(brokenRow).arg(tagsRow).arg(locationRow);
+    const QString footerTable = QString("<p><table>%1%2</table></p>").arg(brokenRow, tagsRow);
 
     const QString image = QString("<center><img src=\"data:thumbnail\"></center>");
     QString body = QString("<h3 align=\"center\">%1</h3>%2%3").arg(name, image, footerTable);

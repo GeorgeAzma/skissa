@@ -1403,8 +1403,9 @@ void paintTooltip(QWidget *widget)
     QPainter painter(widget);
     painter.setRenderHint(QPainter::Antialiasing, true);
     const QPainterPath shape = KisModernStyle::squircle(QRectF(widget->rect()).adjusted(0.5, 0.5, -0.5, -0.5), KisModernStyle::cornerRadius + 2);
-    painter.fillPath(shape, widget->palette().color(QPalette::Window));
-    QColor border = widget->palette().color(QPalette::WindowText);
+    // the current theme's, as its ink is: a tooltip a list keeps has the palette it was made with
+    painter.fillPath(shape, QApplication::palette().color(QPalette::Window));
+    QColor border = QApplication::palette().color(QPalette::WindowText);
     border.setAlphaF(0.16);
     painter.setPen(QPen(border, 1));
     painter.drawPath(shape);
