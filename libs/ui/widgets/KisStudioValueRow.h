@@ -6,6 +6,7 @@
 #ifndef KISSTUDIOVALUEROW_H
 #define KISSTUDIOVALUEROW_H
 
+#include <QVariantAnimation>
 #include <QWidget>
 #include <functional>
 #include <QtNumeric>
@@ -125,6 +126,8 @@ private:
     Range m_range;
     qreal m_value {0.0};
     qreal m_default {qQNaN()};
+    /// How far its fill still is from the value, after a reset
+    QVariantAnimation m_return;
     QString m_valueText;
     QString m_penCurve;
     bool m_selected {false};

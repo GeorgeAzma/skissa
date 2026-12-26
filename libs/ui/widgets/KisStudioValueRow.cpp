@@ -69,6 +69,10 @@ KisStudioValueRow::KisStudioValueRow(const QString &name, QWidget *parent)
     KisModernStyle::setWheelValue(this);
     setAccessibleName(name);
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    m_return.setDuration(KisModernStyle::changeDuration);
+    m_return.setEasingCurve(KisModernStyle::motionCurve());
+    connect(&m_return, &QVariantAnimation::valueChanged, this, [this]() { update(); });
+    connect(&m_return, &QVariantAnimation::finished, this, [this]() { update(); });
 }
 
 void KisStudioValueRow::setName(const QString &name)
@@ -269,7 +273,9 @@ QSize KisStudioValueRow::minimumSizeHint() const
 
 qreal KisStudioValueRow::fraction() const
 {
-    return fractionOf(m_dragging && !qIsNaN(m_dragged) ? m_dragged : m_value);
+    if (m_dragging) return fractionOf(qIsNaN(m_dragged) ? m_value : m_dragged);
+    const qreal left = m_return.state() == QAbstractAnimation::Running ? m_return.currentValue().toReal() : 0.0;
+    return fractionOf(m_value) + left;
 }
 
 qreal KisStudioValueRow::fractionOf(qreal value) const
@@ -658,7 +664,13 @@ void KisStudioValueRow::contextMenuEvent(QContextMenuEvent *event)
         return;
     }
     if (!qIsNaN(m_default)) {
+        // the fill goes back there rather than jumping, so it is seen what it was
+        const qreal from = fraction();
         change(m_default);
+        m_return.stop();
+        m_return.setStartValue(from - fractionOf(m_value));
+        m_return.setEndValue(0.0);
+        m_return.start();
         event->accept();
         return;
     }
