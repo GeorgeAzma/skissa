@@ -1,6 +1,6 @@
 # Brush engine design
 
-**Try it: [`brush-lab.html`](brush-lab.html)**, one page with the whole engine, 49 brushes and every parameter. Open it in a browser; a pen gives pressure and tilt. Nothing is in Skissa yet. Where this text and the page differ, section 0 says what building it changed.
+**Try it: [`brush-lab.html`](brush-lab.html)**, one page with the whole engine, 50 brushes and every parameter. Open it in a browser; a pen gives pressure and tilt. Nothing is in Skissa yet. Where this text and the page differ, section 0 says what building it changed.
 
 ## 0. What building it changed
 
@@ -72,6 +72,10 @@ Its settings: Size, Softness (how round the tip is), Grade, Lies down, Strength 
 - *The screen:* 256 steps are too few for a slow fade, so rounding uses a fine fixed pattern.
 
 **A soft spray is a sum.** One color sprayed softly only adds up, so each dab adds to one number per pixel (`mist`), and coverage, `1 - exp(-sum)`, is worked out once at the end. That made spraying about 15 times faster (17.6 to about 1.5 ms a frame at 120 px); leveling is now the larger cost.
+
+**Three kinds of brush,** the first choice in the panel, each with a few ways: *Paint* (color, dry, fill), *Move* (smudge, blur, push, clone), *Place* (spaced, linked, bent). They are read from the parameters (`kindOf`, `wayOf`), not stored, and going to another kind and back restores the brush (`goTo`).
+
+**A picture with two cuts** (`cutTip`, `maker`) makes a chain brush. Between the cuts it repeats; what lies outside is the line's start and end, or, for stiff links, what overlaps the neighbors. It is drawn where it repeats, wrapping at the cuts, with the brush's own stroke live below. The last three repeats stretch a little so the end always joins a whole one (`reel`). CSP's "Simple frill" is one picture in ribbon mode, the same thing as Bent; ours is drawn by `frill()`, since theirs can't ship.
 
 **Wide things bend by their width.** The pen's points go through a centripetal Catmull-Rom spline, which has no visible corners in direction but does in curvature, like a rounded rectangle's. The bell-shaped average after it (Steady) evens the curvature out. A bent picture also needs a radius over half its width, or its inner edge folds: so Bent lines may leave the pen by about a quarter of their width at corners, links by half of that. Straight and gently curved parts stay on the pen. In a turn tighter than its width the outside keeps its reach and the inside is squeezed to what fits, easing in and out over most of a width (`reach`), and steps shorten until the outer edge's corners are under about a tenth of a pixel. Holding the inner edge still until the turn is over was tried: it jumps across the whole width when it lets go.
 

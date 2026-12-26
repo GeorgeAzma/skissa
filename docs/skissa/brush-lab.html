@@ -30,7 +30,7 @@ button,input,select,textarea{font:inherit;color:inherit}button{border:0;backgrou
 .track .dim{position:absolute;top:0;bottom:0;background:var(--card);opacity:.72}.dim:nth-of-type(1){left:0;border-radius:8px 0 0 8px}.dim:nth-of-type(2){right:0;border-radius:0 8px 8px 0}
 .track .h{position:absolute;top:-3px;bottom:-3px;width:7px;margin-left:-3.5px;border-radius:4px;background:var(--ink);box-shadow:0 0 0 2px var(--card)}.track .h.thin{width:3px;margin-left:-1.5px}.track .mark{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--hot);opacity:0}
 .chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:7px}.chip{display:flex;align-items:center;gap:5px;height:24px;padding:0 9px;border-radius:8px;background:var(--fill);font-size:12px;white-space:nowrap}.chip:hover{background:var(--fill2)}.chip.on{background:var(--ink);color:var(--card)}.chip.shared{font-weight:600}.menu{padding:8px;border-radius:10px;background:var(--fill)}.mini{width:20px;height:12px}
-.pics{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}.pics.many{grid-template-columns:repeat(6,1fr)}.pics button{border-radius:8px;padding:3px;min-width:0}.pics button:hover{background:var(--fill)}.pics .on{background:var(--ink)!important;color:var(--card)}.pics .pv{height:34px}.pics .nm{font-size:11.5px}
+.pics{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}.pics.three{grid-template-columns:repeat(3,1fr)}.pics.ways{margin-top:8px}.pics.many{grid-template-columns:repeat(6,1fr)}.pics button{border-radius:8px;padding:3px;min-width:0}.pics button:hover{background:var(--fill)}.pics .on{background:var(--ink)!important;color:var(--card)}.pics .pv{height:34px}.pics .nm{font-size:11.5px}
 .drives{margin:2px 0 8px;padding:8px;border-radius:10px;background:var(--fill)}.drive+.drive{border-top:1px solid var(--line);margin-top:10px;padding-top:10px}
 .dtop{display:flex;gap:6px;align-items:center;justify-content:space-between}.dtop select{flex:1;border:0;border-radius:8px;background:var(--fill2);padding:6px 8px}.dtop option{background:var(--card);color:var(--ink)}.x{width:28px;height:28px;border-radius:8px;color:var(--soft);font-size:16px}.x:hover{background:var(--fill2)}
 .curve{display:grid;grid-template-columns:48px 1fr;margin:8px 0 6px;column-gap:4px}.curve canvas{grid-column:2;grid-row:1/3;width:100%;height:104px;display:block;background:var(--card);border-radius:8px;cursor:crosshair;touch-action:none}
@@ -47,6 +47,8 @@ button,input,select,textarea{font:inherit;color:inherit}button{border:0;backgrou
 .sw{width:30px;height:30px;border-radius:50%;box-shadow:inset 0 0 0 1px #0003;overflow:hidden;background:#23262d;cursor:pointer}.sw.on{outline:2px solid var(--ink);outline-offset:2px}#bar #clearc{margin-left:4px;padding:0;border-radius:8px;background:repeating-conic-gradient(#c9c9c9 0 25%,#fff 0 50%) 0 0/12px 12px}.sw input{opacity:0;width:100%;height:100%;cursor:pointer}
 #pen{display:flex;align-items:center;gap:7px}#penb{width:54px;height:6px;border-radius:3px;background:var(--fill2);overflow:hidden}#penp{height:100%;width:0;background:var(--hot)}#pent{width:2px;height:15px;background:currentColor;transform-origin:50% 100%}#pen:not(.sim) #penk{font-weight:600}
 .bare #left,.bare #right{display:none}
+.pair{display:grid;grid-template-columns:1fr auto;gap:4px}.pair .gal{grid-column:1/3}.edit{padding:0 14px;border-radius:8px;background:var(--fill)}.edit:hover{background:var(--fill2)}
+dialog.maker{width:min(888px,96vw);display:grid;gap:10px}.mpic{width:100%;aspect-ratio:860/280;border-radius:8px;background:repeating-conic-gradient(#eee 0 25%,#fff 0 50%) 0 0/16px 16px;touch-action:none;display:block}.mout{background:#fff;border-radius:8px;overflow:hidden;aspect-ratio:860/190}.mout canvas{width:100%;display:block}.mrow{display:flex;gap:8px;align-items:center}.mrow>button{padding:7px 12px;border-radius:8px;background:var(--fill)}.mrow>button:hover{background:var(--fill2)}.mrow .go{background:var(--ink)!important;color:var(--card);font-weight:600}.mwide{width:170px;margin:0}.grow{flex:1}.inks{display:flex;gap:6px;padding:0 4px}.inks .sw{box-shadow:0 0 0 1px var(--fill2)}.inks .none{border-radius:8px;background:repeating-conic-gradient(#c9c9c9 0 25%,#fff 0 50%) 0 0/12px 12px}
 dialog{border:0;border-radius:14px;background:var(--card);color:var(--ink);width:min(620px,92vw);padding:14px}dialog::backdrop{background:#0005}#json{width:100%;height:56vh;border:0;border-radius:8px;background:var(--fill);padding:10px;font:12px/1.4 Consolas,monospace;resize:none;user-select:text}.drow{display:flex;gap:6px;justify-content:flex-end;margin-top:10px}.drow button{padding:7px 13px;border-radius:8px;background:var(--fill)}
 @media(max-width:900px){#left{width:134px}.tiles{grid-template-columns:1fr}#right{width:272px}#bar{left:12px;right:12px;transform:none;overflow-x:auto}}
 </style></head><body>
@@ -340,7 +342,7 @@ function sampled(M, u, v, ux, vx, uy, vy, wrap) {
     for (let n = 0; n < 4; n++) {
         const p = n & 1 ? .25 : -.25, q = n & 2 ? .25 : -.25, x = u + ux * p + uy * q - .5, y = v + vx * p + vy * q - .5, ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy;
         for (let k = 0; k < 4; k++) {
-            let xx = ix + (k & 1); const yy = iy + (k >> 1); if (yy < 0 || yy >= h) continue; if (wrap) xx = (xx % w + w) % w; else if (xx < 0 || xx >= w) continue;
+            let xx = ix + (k & 1); const yy = iy + (k >> 1); if (yy < 0 || yy >= h) continue; if (wrap == 2) xx = xx < 0 ? 0 : xx >= w ? w - 1 : xx; else if (wrap) xx = (xx % w + w) % w; else if (xx < 0 || xx >= w) continue;
             const W = (k & 1 ? fx : 1 - fx) * (k >> 1 ? fy : 1 - fy) * .25, o = (yy * w + xx) * 4; r += P[o] * W; g += P[o + 1] * W; b += P[o + 2] * W; a += P[o + 3] * W;
         }
     }
@@ -413,7 +415,7 @@ const STILL = new Set(['copyRandom', 'strokeRandom']);
 class Run {
     constructor(stroke, part, first) {
         this.tip = TIPS[part.tip] || TIPS.round;
-        this.pics = part.tip == 'text' ? textPics(part.text) : this.tip.pics;
+        this.pics = part.tip == 'text' ? textPics(part.text) : part.draw == 'bent' && this.tip.mid ? [this.tip.mid] : this.tip.pics;
         if (part.draw == 'bent' && !this.pics) part = { ...part, draw: 'at' };
         this.s = stroke; this.p = part; this.line = stroke.line; this.paper = stroke.paper;
         this.num = {}; this.endReach = 0;
@@ -425,6 +427,12 @@ class Run {
             this.num[k] = { v: part[k], dr }; seen(dr);
         }
         this.size0 = Math.max(.5, part.size * (part.screenSize ? stroke.scr : 1));
+        // What a bent picture has before and after its repeating middle, as lengths along the line. The last few repeats
+        // stretch a little, so the end always joins a whole one
+        if (part.draw == 'bent' && this.pics && (this.tip.start || this.tip.end)) {
+            const long = c => c ? c.w / c.h * this.size0 : 0, a = long(this.tip.start), b = long(this.tip.end), t = 3 * long(this.pics[0]);
+            this.ends = { a, b, t }; this.endReach = Math.max(this.endReach, (b + Math.max(a, t)) / this.size0 + 1);
+        }
         this.grain = part.grain != 'none' ? grainMap(part.grain) : null;
         this.S = this.paper.take(); this.T = this.paper.take();
         this.kind = part.paint;
@@ -531,7 +539,8 @@ class Run {
         const v = this.dirOf(e); q.dx = v.x; q.dy = v.y;
         q.size = Math.max(0, this.val('size', e)) * (p.screenSize ? this.s.scr : 1);
         const off = this.val('offset', e) * q.size, sc = this.val('scatter', e) * q.size;
-        q.x = L.get('x', u) - v.y * off; q.y = L.get('y', u) + v.x * off;
+        const on = p.draw == 'bent' ? 0 : off; q.off = off;
+        q.x = L.get('x', u) - v.y * on; q.y = L.get('y', u) + v.x * on;
         if (sc) { const r = Math.sqrt(hash(this.s.seed, e.i, e.copy, 501)) * sc, a = hash(this.s.seed, e.i, e.copy, 502) * TAU; q.x += Math.cos(a) * r; q.y += Math.sin(a) * r; }
         q.str = clamp(this.val('strength', e));
         q.soft = clamp(this.val('soft', e)); q.round = clamp(this.val('round', e), .02, 1); q.fill = this.grain ? clamp(this.val('gfill', e)) : 1;
@@ -748,35 +757,49 @@ class Run {
             }
         }
     }
+    // Where along the picture a point is. The start runs from -1 to 0, the repeats count up from 0, the end is the last 1.
+    // A point lands on each border, so a slice is never of two pictures
+    reel(st, q, ds, tile, len) {
+        const f = Math.min(1, len / Math.max(1, this.ends.a + this.ends.b)), a = this.ends.a * f, z = len - this.ends.b * f, c = Math.max(a, z - this.ends.t), d = q.d;
+        st.stops = [a, c, z]; q.cap = null;
+        if (d <= a + .005 && a > 0) { st.ph = d / a - 1; q.cap = this.tip.start; if (d >= a - .005) st.ph = 0; }
+        else if (d < c + .005) st.ph += ds / tile;
+        else if (d <= z + .005) st.ph = st.p0 + (d - c) * st.rate;
+        else { st.ph = st.last + (d - z) / Math.max(1e-3, len - z); q.cap = this.tip.end; }
+        if (d >= c - .005 && st.p0 == null) { st.p0 = st.ph; st.last = z - c > 1 ? Math.max(Math.floor(st.ph) + 1, Math.round(st.ph + (z - c) / tile)) : st.ph; st.rate = (st.last - st.p0) / Math.max(1e-3, z - c); }
+    }
     // How far a bent picture reaches to each side of the line. The outside of a turn keeps its width. The inside would
     // fold over itself in a turn tighter than that, so it is squeezed, as a rope's is, and eases out before and after
     reach(q) {
         if (q.half) return q.half;
-        const L = this.line, h = q.size / 2, w = Math.max(this.size0 * .5, 5 * this.s.scr), far = .7 * this.size0, o = [h, h];
+        const L = this.line, h = q.size / 2, w = Math.max(this.size0 * .5, 5 * this.s.scr), far = .7 * this.size0, o = [1e9, 1e9];
         for (let k = -6; k <= 6; k++) {
             const t = k / 6 * far, d = q.d + t; if (d < 0 || d > L.len) continue;
             const turn = L.dir(L.find(d, q.u), w).turn, room = .8 * w / 2 / Math.max(1e-4, Math.abs(turn)) + t * t / this.size0, n = turn > 0 ? 1 : 0; if (room < o[n]) o[n] = room;
         }
-        return q.half = o;
+        // Where its two edges lie, seen from the line, which may run beside it
+        const fit = x => x < 0 ? x * Math.min(1, o[0] / Math.max(1e-6, h - q.off)) : x * Math.min(1, o[1] / Math.max(1e-6, h + q.off));
+        return q.half = [fit(q.off - h), fit(q.off + h)];
     }
     strip(D, a, b) {
         const side = (q, o) => ({ x: q.x - q.dy * o, y: q.y + q.dx * o }), [a0, a1] = this.reach(a), [b0, b1] = this.reach(b);
         const half = (A, B, C, E, v, w) => { this.tri(D, A, B, C, [a.ph, a.ph, b.ph], [v, w, v], a, b); this.tri(D, B, E, C, [a.ph, b.ph, b.ph], [w, w, v], a, b); };
-        half(side(a, -a0), a, side(b, -b0), b, 0, .5); half(a, side(a, a1), b, side(b, b1), .5, 1);
+        if (a0 < 0 && a1 > 0 && b0 < 0 && b1 > 0) { const v = clamp(.5 - a.off / Math.max(1e-6, a.size)); half(side(a, a0), a, side(b, b0), b, 0, v); half(a, side(a, a1), b, side(b, b1), v, 1); }
+        else half(side(a, a0), side(a, a1), side(b, b0), side(b, b1), 0, 1);
     }
     tri(D, A, B, C, us, vs, a, b) {
         const det = (B.x - A.x) * (C.y - A.y) - (C.x - A.x) * (B.y - A.y); if (Math.abs(det) < 1e-4) return;
         const R = this.open(Math.min(A.x, B.x, C.x) - 1, Math.min(A.y, B.y, C.y) - 1, Math.max(A.x, B.x, C.x) + 1, Math.max(A.y, B.y, C.y) + 1); if (!R) return;
-        const w = this.paper.w, own = this.p.own, col = b.col, cc = [0, 0, 0], n = this.pics.length, e = -.02, len = this.line.len, edges = this.p.draw == 'bent';
+        const w = this.paper.w, own = this.p.own, col = b.col, cc = [0, 0, 0], n = this.pics.length, e = -.02, len = this.line.len, edges = this.p.draw == 'bent', cap = b.cap && a.ph < b.ph ? b.cap : null;
         const ax = (C.y - A.y) / det, ay = -(C.x - A.x) / det, bx = -(B.y - A.y) / det, by = (B.x - A.x) / det, slope = (f, p, q) => f[0] * (-p - q) + f[1] * p + f[2] * q, ux = slope(us, ax, bx), uy = slope(us, ay, by), vx = slope(vs, ax, bx), vy = slope(vs, ay, by);
         for (let py = R[1]; py < R[3]; py++) for (let px = R[0]; px < R[2]; px++) {
             const X = px + .5, Y = py + .5, w1 = ((X - A.x) * (C.y - A.y) - (C.x - A.x) * (Y - A.y)) / det, w2 = ((B.x - A.x) * (Y - A.y) - (X - A.x) * (B.y - A.y)) / det, w0 = 1 - w1 - w2;
             if (w0 < e || w1 < e || w2 < e) continue;
-            const u = us[0] * w0 + us[1] * w1 + us[2] * w2, v = clamp(vs[0] * w0 + vs[1] * w1 + vs[2] * w2), pi = Math.floor(u), pic = this.pics[((pi % n) + n) % n];
+            const u = us[0] * w0 + us[1] * w1 + us[2] * w2, v = clamp(vs[0] * w0 + vs[1] * w1 + vs[2] * w2), pi = cap ? Math.floor((a.ph + b.ph) / 2) : Math.floor(u), pic = cap || this.pics[((pi % n) + n) % n];
             let l = 0; while (l < pic.mips.length - 1 && pic.mips[l].h > b.size * 1.7) l++;
             // In the narrow slices of a tight turn a pixel spans much of the picture. It looks at a few texels only, or
             // it would average in the emptiness around the picture
-            const M = pic.mips[l], kx = Math.min(1, 2.5 / Math.hypot(ux * M.w, vx * M.h)), ky = Math.min(1, 2.5 / Math.hypot(uy * M.w, vy * M.h)); let al = sampled(M, (u - pi) * M.w, v * M.h, ux * M.w * kx, vx * M.h * kx, uy * M.w * ky, vy * M.h * ky, true), r = TAP[0], g = TAP[1], bl = TAP[2];
+            const M = pic.mips[l], kx = Math.min(1, 2.5 / Math.hypot(ux * M.w, vx * M.h)), ky = Math.min(1, 2.5 / Math.hypot(uy * M.w, vy * M.h)); let al = sampled(M, (u - pi) * M.w, v * M.h, ux * M.w * kx, vx * M.h * kx, uy * M.w * ky, vy * M.h * ky, cap ? 2 : 1), r = TAP[0], g = TAP[1], bl = TAP[2];
             if (al < .003) continue;
             r /= al; g /= al; bl /= al;
             if (own) [cc[0], cc[1], cc[2]] = paintOf([r, g, bl]); else { const q = .3 * r + .59 * g + .11 * bl; for (let k = 0; k < 3; k++) cc[k] = q < .5 ? col[k] * 2 * q : col[k] + (1 - col[k]) * (2 * q - 1); }
@@ -999,8 +1022,8 @@ class Run {
             const u = L.find(d, st.u);
             if (!live && !this.settled(u, d)) return;
             const e = this.env(u, d, st.i, 0), q = this.point(e), ds = st.prev ? d - st.prev.d : 0;
-            if (p.draw == 'bent' && this.pics) { const pic = this.pics[0]; st.ph += ds / Math.max(1, q.size * pic.w / pic.h); }
-            const step = this.gapOf(q);
+            if (p.draw == 'bent' && this.pics) { const pic = this.pics[0], tile = Math.max(1, q.size * pic.w / pic.h); if (this.ends) this.reel(st, q, ds, tile, end); else st.ph += ds / tile; }
+            let step = this.gapOf(q); if (this.ends) for (const x of st.stops) if (x > d + .01 && x < d + step) step = x - d;
             q.last = last; this.lay(D, N, st, e, q, st.prev ? ds : step); this.note(q);
             st.prev = q; st.i++; st.u = u; st.d = d + step;
             if (last) { st.done = true; break; }
@@ -1316,6 +1339,37 @@ function picFrom(c, w, h, o = {}) {
     }
     return { w, h, mips, hook: o.hook || 0, order: o.order || 0, src: c };
 }
+// A picture with two cuts. Between them it repeats; what lies outside is how the line starts and ends, or, for stiff links,
+// what overlaps the neighbors
+function cutTip(n, c, x0, x1) {
+    const w = c.width, h = c.height, crop = (a, b) => { if (b - a < 2) return null; const o = new OffscreenCanvas(b - a, h); o.getContext('2d', { willReadFrequently: true }).drawImage(c, -a, 0); return picFrom(o, b - a, h); };
+    x0 = Math.round(x0); x1 = Math.round(x1);
+    return { n, pics: [picFrom(c, w, h, { hook: Math.min(.45, (x0 + w - x1) / 2 / w) })], mid: crop(x0, x1), start: crop(0, x0), end: crop(x1, w), cut: { x0, x1 } };
+}
+// Gathered cloth seen from the front: its hem swings toward you and back. Where it swings back far enough, a fold hides
+// what is behind it
+function frill(h, flutes) {
+    const w = Math.round(flutes.reduce((s, f) => s + f[0], 0) * h), c = new OffscreenCanvas(w, h), g = c.getContext('2d', { willReadFrequently: true }), at = [0]; for (const f of flutes) at.push(at[at.length - 1] + f[0] * h);
+    g.lineCap = g.lineJoin = 'round'; const top = 5, low = h * .93, deep = 0, N = flutes.length;
+    const hem = (j, t) => { const [k, A] = flutes[j], W = k * h; return [at[j] + W * (t / TAU + A * Math.sin(t)), low - (1 - Math.cos(t)) / 2 * h * flutes[j][2]]; }, turn = j => Math.acos(-Math.min(.999, 1 / TAU / flutes[j][1]));
+    const ink = (pts, w0, w1) => { g.strokeStyle = '#808080'; for (let i = 1; i < pts.length; i++) { g.lineWidth = mix(w0, w1, i / pts.length); g.beginPath(); g.moveTo(...pts[i - 1]); g.lineTo(...pts[i]); g.stroke(); } };
+    const run = (j, a, b) => [...Array(25)].map((_, i) => hem(j, mix(a, b, i / 24)));
+    for (let j = 0; j < N; j++) { const a = turn(j), l = run(j, a, TAU - a), m = (at[j] + at[j + 1]) / 2; g.fillStyle = '#d2d2d2'; g.beginPath(); l.forEach(q => g.lineTo(...q)); g.lineTo(m, top); g.fill(); ink(l, 4, 4); }
+    const edge = (j, right) => { const a = turn(j), q = hem(j, right ? a : TAU - a), m = (at[j] + at[j + 1]) / 2; return [...Array(25)].map((_, i) => { const t = i / 24, e = 1 - (1 - t) ** 2; return [mix(q[0], m, e), mix(q[1], top, t)]; }); };
+    // Folds lie over each other in no order
+    const order = [...Array(N + 1).keys()].sort((a, b) => hash(7, a, 1, 2) - hash(7, b, 1, 2));
+    for (const j of order) {
+        const L = j > 0 ? run(j - 1, TAU - turn(j - 1), TAU) : [[0, low + deep]], Q = j < N ? run(j, 0, turn(j)) : [[w, low + deep]], l = j > 0 ? edge(j - 1, false) : [[0, low + deep], [0, top]], q = j < N ? edge(j, true) : [[w, low + deep], [w, top]];
+        g.fillStyle = '#fff'; g.beginPath(); for (const x of [...L, ...Q, ...q, ...[...l].reverse()]) g.lineTo(...x); g.fill();
+        ink([...L, ...Q], 5, 5);
+        const cut = (e, k) => { const n = Math.max(4, Math.round(e.length * (.35 + .5 * hash(3, j, k, 1)))); ink(e.slice(0, n), 5, .6); };
+        if (j > 0) cut(l, 1); else ink([[3, low + deep], [3, top]], 5, 4); if (j < N) cut(q, 2); else ink([[w - 3, low + deep], [w - 3, top]], 5, 4);
+        // Small pulls where it is sewn
+        for (let k = 0; k < 2; k++) { const x = at[j] + h * (.16 * k - .1 + .08 * hash(5, j, k, 1)); if (x > 8 && x < w - 8) ink([...Array(8)].map((_, i) => [x + h * .03 * (k ? 1 : -1) * (i / 7) ** 2, top + h * (.14 + .16 * hash(6, j, k, 1)) * i / 7]), 4, .5); }
+    }
+    return { c, at };
+}
+const FRILL = frill(160, [[.6, .2, .3], [.62, .3, .2], [.46, .18, .38], [.86, .24, .3], [.5, .33, .16], [.74, .2, .4], [.6, .2, .3]]);
 const R = (i, s = 1) => hash(s, i, 3, 9);
 const lin = (g, x0, y0, x1, y1, ...st) => { const l = g.createLinearGradient(x0, y0, x1, y1); st.forEach((c, i) => l.addColorStop(i / (st.length - 1), c)); return l; };
 const metal = (g, h) => lin(g, 0, h * .15, 0, h * .85, '#d8d8d8', '#808080', '#5a5a5a');
@@ -1352,6 +1406,7 @@ const TIPS = {
     rings: { n: 'Rings', pics: [pic(160, 128, g => { for (const [c, w] of [['#2e2e2e', 26], [metal(g, 128), 20]]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.roundRect(14, 15, 132, 98, 49); g.stroke(); } }, { hook: 26 / 160 })] },
     rope: { n: 'Rope', pics: [pic(64, 64, g => { g.fillStyle = '#444'; g.fillRect(0, 4, 64, 56); for (let k = -2; k < 4; k++) { const x = k * 32; path(g, `M${x} 60 C${x + 6} 40 ${x + 26} 24 ${x + 32} 4 L${x + 58} 4 C${x + 52} 24 ${x + 32} 40 ${x + 26} 60Z`, lin(g, x, 30, x + 58, 34, '#6c6c6c', '#a2a2a2', '#686868')); } })] },
     braid: { n: 'Braid', pics: [pic(96, 96, g => { g.lineWidth = 27; for (let k = -1; k < 5; k++) for (const s of [1, -1]) { const x = k * 48 + (s > 0 ? 0 : 24), y0 = 48 - s * 32, y1 = 48 + s * 10; for (const [c, w] of [['#3c3c3c', 28], [s > 0 ? '#8e8e8e' : '#787878', 23]]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(x - 20, y0); g.quadraticCurveTo(x + 6, y0, x + 26, y1); g.stroke(); } } })] },
+    frill: cutTip('Frill', FRILL.c, FRILL.at[1], FRILL.at[6]),
     lace: { n: 'Lace', pics: [pic(96, 96, g => { g.lineWidth = 4; g.strokeRect(-4, 6, 104, 9); for (let x = 6; x < 96; x += 12) { g.beginPath(); g.moveTo(x, 15); g.lineTo(x + 6, 34); g.lineTo(x + 12, 15); g.stroke(); } g.beginPath(); g.moveTo(0, 36); g.lineTo(96, 36); g.stroke(); g.beginPath(); g.arc(48, 38, 45, 0, Math.PI); g.stroke(); for (let i = 0; i < 5; i++) { const a = (i + .5) / 5 * Math.PI; g.beginPath(); g.arc(48 + Math.cos(a) * 31, 40 + Math.sin(a) * 31, 7, 0, TAU); g.stroke(); } g.beginPath(); g.arc(48, 47, 10, 0, TAU); g.stroke(); })] },
     zipper: { n: 'Zipper', pics: [pic(48, 96, g => { g.fillStyle = '#4c4c4c'; g.fillRect(0, 4, 48, 88); g.fillStyle = '#5e5e5e'; g.fillRect(0, 8, 48, 3); g.fillRect(0, 85, 48, 3); g.fillStyle = metal(g, 96); g.beginPath(); g.roundRect(2, 30, 19, 26, 4); g.roundRect(26, 40, 19, 26, 4); g.fill(); })] },
     fade: { n: 'One soft side', pics: [pic(128, 128, g => {
@@ -1493,17 +1548,18 @@ const BRUSHES = [
     B('Smooth shade', 'Shade', { size: 120, soft: 1, build: true, strength: .85, melt: .8, held: 1.2, steady: 0.08 }, { strength: [D('pressure', 0, 1, { pts: [[0, 0], [.25, .12], [.6, .5], [1, 1]] })] }, [], [], '#5f5a86'),
     B('Form', 'Shade', { size: 104, soft: .95, round: .42, follow: 'stroke', load: .3, carry: .7, steady: 0.12 }, { side: [D('across', -1, 1, { pts: [[0, 0], [.12, .04], [.25, .32], [.5, .5], [.75, .68], [.88, .96], [1, 1]] })], round: [D('pressure', 1.8, 1, { pts: [[0, 0], [.6, .8], [1, 1]] }), D('tilt', 1, 1.9, { pts: [[0, 0], [.5, .1], [.8, .8], [1, 1]] })], load: [D('pressure', 0, 1, { pts: [[0, 0], [.25, .02], [.6, .35], [1, 1]] })], strength: [D('pressure', .35, 1, { pts: [[0, 0], [.4, .6], [1, 1]] })] }, [], [], '#5f5a86'),
 
-    B('Smudge', 'Change', { size: 44, soft: .5, load: 0, carry: 4, steady: 0.04 }, { strength: [early(.2)] }),
-    B('Blur', 'Change', { size: 70, soft: .6, paint: 'blur', blurr: .3, build: true, strength: .6, steady: 0.04 }, { strength: [lightP(.1)] }),
-    B('Push', 'Change', { size: 100, soft: 1, paint: 'push', steady: 0.04 }, { strength: [early(.2)] }),
-    B('Clone', 'Change', { size: 60, soft: .4, paint: 'clone', steady: 0.04 }, {}),
-    B('Recolor', 'Change', { size: 70, soft: .4, blend: 'color', steady: 0.06 }, { strength: [early(.3)] }, [], [], '#d2438c'),
+    B('Smudge', 'Move', { size: 44, soft: .5, load: 0, carry: 4, steady: 0.04 }, { strength: [early(.2)] }),
+    B('Blur', 'Move', { size: 70, soft: .6, paint: 'blur', blurr: .3, build: true, strength: .6, steady: 0.04 }, { strength: [lightP(.1)] }),
+    B('Push', 'Move', { size: 100, soft: 1, paint: 'push', steady: 0.04 }, { strength: [early(.2)] }),
+    B('Clone', 'Move', { size: 60, soft: .4, paint: 'clone', steady: 0.04 }, {}),
+    B('Recolor', 'Move', { size: 70, soft: .4, blend: 'color', steady: 0.06 }, { strength: [early(.3)] }, [], [], '#d2438c'),
 
     B('Lasso fill', 'Areas', { draw: 'inside', size: 20, steady: 0.19 }, {}, [], [], '#2f6f8f'),
     B('Lasso soft', 'Areas', { draw: 'inside', size: 60, soft: .5, opacity: .7, steady: 0.25 }, {}, [], [], '#e0774a'),
     B('Halftone', 'Areas', { size: 90, soft: .8, grain: 'dots', gscale: .8, gsoft: .06, gfill: .8, steady: 0.06 }, { gfill: [D('pressure', .15, 1)] }),
     B('Hatching', 'Areas', { size: 80, grain: 'lines', gscale: 1, gsoft: .12, gfill: .5, steady: 0.06 }, { gfill: [D('pressure', .2, 1)] }),
 
+    B('Frill', 'Linked', { size: 90, tip: 'frill', draw: 'bent', offset: .47, steady: 0.5 }),
     B('Chain', 'Linked', { size: 30, tip: 'chain', draw: 'between', steady: 0.38 }, {}, [], [], '#8d939c'),
     B('Far chain', 'Linked', { size: 44, tip: 'rings', draw: 'between', link: true, steady: 0.5 }, { size: [D('c:0', 1, .2)], light: [D('c:0', 0, .7)] }, [], [{ n: 'Distance', v: 1, drives: [D('pressure', 1, 0, { op: '×' })] }], '#5f6670'),
     B('Rope', 'Linked', { size: 22, tip: 'rope', draw: 'bent', steady: 0.38 }, {}, [], [], '#b98d56'),
@@ -1552,7 +1608,7 @@ try { let s = JSON.parse(localStorage.getItem(SAVE));
     for (const b of s?.changed || []) { fill(b); const i = brushes.findIndex(x => x.id == b.id); if (i >= 0) brushes[i] = b; else { const j = brushes.findLastIndex(x => x.group == b.group); brushes.splice(j < 0 ? brushes.length : j + 1, 0, b); } }
     cur = Math.max(0, brushes.findIndex(b => b.id == s?.cur));
 } catch (e) { }
-function fill(b) { b.controls ||= []; b.parts = b.parts.map(p => { const r = part(); return { ...r, ...renew(p), drives: p.drives || {} }; }); return b; }
+function fill(b) { b.controls ||= []; if (b.group == 'Change') b.group = 'Move'; b.parts = b.parts.map(p => { const r = part(); return { ...r, ...renew(p), drives: p.drives || {} }; }); return b; }
 // Brushes from before erasing was a color and smudging was having no paint of its own
 function renew(p) {
     // Two points close together make a step, so one kind of curve is enough
@@ -1739,11 +1795,11 @@ function drawOver() {
 function setTint(c) { paper.tint = paintOf(hex(c)); $('#pc').value = c; $('#pc').parentNode.style.background = c; show(all()); }
 // ── Previews: every picture of a brush is the brush itself, painting
 function preview(b, w, h, scale, under, ramp) {
-    const p = new Paper(w, h), c = el('canvas'); c.width = w; c.height = h; const main = b.parts[0], changes = under ?? (!colored(main) || ['color', 'multiply', 'glow', 'overlay', 'screen', 'lighten', 'difference'].includes(main.blend) && b.group == 'Change' || main.load == 0);
+    const p = new Paper(w, h), c = el('canvas'); c.width = w; c.height = h; const main = b.parts[0], changes = under ?? (!colored(main) || ['color', 'multiply', 'glow', 'overlay', 'screen', 'lighten', 'difference'].includes(main.blend) && b.group == 'Move' || main.load == 0);
     if (changes) { const g = new OffscreenCanvas(w, h).getContext('2d'), cs = ['#1d3557', '#e63946', '#f4a261', '#2a9d8f', '#e9c46a']; for (let i = 0; i < w / 6; i++) { g.fillStyle = cs[i % 5]; g.fillRect(i * 6 * scale, h * .12, 6 * scale, h * .76); } const d = g.getImageData(0, 0, w, h).data; paintFrom(d, p.data); }
     const t = clone(b), big = Math.max(...t.parts.map(q => q.size)), want = Math.min(big, h / scale * (main.draw == 'inside' ? 1 : main.scatter > 1 ? .34 : .5)); for (const q of t.parts) q.size *= want / big * scale;
     const col = b.color || '#23262d', s = new Stroke(p, t, { seed: 5, color: hex(col), color2: hex(color2), scr: scale });
-    const N = 60; for (let i = 0; i <= N; i++) { const u = i / N, q = main.draw == 'inside' ? { x: w * (.5 + .4 * Math.cos(u * TAU)), y: h * (.5 + .36 * Math.sin(u * TAU) * (1 + .35 * Math.sin(u * TAU * 3))) } : { x: w * (.09 + .82 * u), y: h * (.5 + .24 * Math.sin(u * TAU * 1.05 + .3)) }; s.add({ ...q, p: ramp ? u : Math.sin(Math.PI * clamp(u * .93 + .05)) ** .7 * .95, tl: .2, tx: .14, ty: .14, tw: 0, tm: i * 14 }); }
+    const N = 60; for (let i = 0; i <= N; i++) { const u = i / N, q = main.draw == 'inside' ? { x: w * (.5 + .4 * Math.cos(u * TAU)), y: h * (.5 + .36 * Math.sin(u * TAU) * (1 + .35 * Math.sin(u * TAU * 3))) } : { x: w * (.09 + .82 * u), y: h * (.5 + .24 * Math.sin(u * TAU * 1.05 + .3)) - (main.draw == 'bent' ? t.parts[0].offset * t.parts[0].size * .8 : 0) }; s.add({ ...q, p: ramp ? u : Math.sin(Math.PI * clamp(u * .93 + .05)) ** .7 * .95, tl: .2, tx: .14, ty: .14, tw: 0, tm: i * 14 }); }
     s.frame(true); s.commit(); const im = pixels(p.data, w, h, new ImageData(w, h), heightsOf(p, whole(w, h)), p.tint);
     c.getContext('2d').putImageData(im, 0, 0); return c;
 }
@@ -1826,16 +1882,78 @@ function thumb(kind, k) {
 }
 function gallery(kind, get, set) {
     const w = el('div', 'gal'), src = kind == 'grain' ? GRAINS : TIPS;
-    for (const k in src) { if (kind == 'tip' && k == 'none' || kind == 'cap' && (k == 'round' || k == 'square' || k == 'text')) continue; const b = btn('', get() == k ? 'on' : '', () => set(k), src[k].n); b.setAttribute('aria-label', src[k].n); if (k == 'none') b.append(el('span', '', 'None')); else b.append(thumb(kind == 'grain' ? 'grain' : 'tip', k)); w.append(b); }
-    if (kind == 'tip') { const i = el('input'); i.type = 'file'; i.accept = 'image/*'; i.hidden = true; i.onchange = () => i.files[0] && addTip(i.files[0]); const b = btn('+', '', () => i.click(), 'Your own picture'); w.append(b, i); }
+    for (const k in src) { if (kind == 'tip' && k != get() && (k == 'round' || k == 'square') != (kindOf(P()) != 'place') || kind == 'tip' && k == 'none' || kind == 'cap' && (k == 'round' || k == 'square' || k == 'text')) continue; const b = btn('', get() == k ? 'on' : '', () => set(k), src[k].n); b.setAttribute('aria-label', src[k].n); if (k == 'none') b.append(el('span', '', 'None')); else b.append(thumb(kind == 'grain' ? 'grain' : 'tip', k)); w.append(b); }
+    if (kind == 'tip') { const i = el('input'); i.type = 'file'; i.accept = 'image/*'; i.hidden = true; i.onchange = () => i.files[0] && addTip(i.files[0]); const b = btn('+', '', () => i.click(), 'Your own picture'); w.append(b, i); if (kindOf(P()) == 'place') w.prepend(btn('Draw', '', () => maker(true), 'Draw a new picture')); }
     return w;
 }
 async function addTip(file) {
-    const m = await createImageBitmap(file), s = Math.min(1, 256 / Math.max(m.width, m.height)), w = Math.max(8, Math.round(m.width * s)), h = Math.max(8, Math.round(m.height * s)), c = new OffscreenCanvas(w, h), g = c.getContext('2d'); g.drawImage(m, 0, 0, w, h);
+    const m = await createImageBitmap(file), s = Math.min(1, 1024 / m.width, 256 / m.height), w = Math.max(8, Math.round(m.width * s)), h = Math.max(8, Math.round(m.height * s)), c = new OffscreenCanvas(w, h), g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(m, 0, 0, w, h);
     // A scan on white has no transparency: its darkness becomes the shape
     const im = g.getImageData(0, 0, w, h), d = im.data; let clear = false; for (let i = 3; i < d.length; i += 4) if (d[i] < 250) { clear = true; break; }
     if (!clear) { for (let i = 0; i < d.length; i += 4) { d[i + 3] = 255 - (.3 * d[i] + .59 * d[i + 1] + .11 * d[i + 2]); d[i] = d[i + 1] = d[i + 2] = 128; } g.putImageData(im, 0, 0); }
-    const k = 'own' + Date.now(); TIPS[k] = { n: file.name.replace(/\.\w+$/, ''), pics: [picFrom(c, w, h)] }; P().tip = k; P().own = clear; changed(true);
+    const k = 'own' + Date.now(); TIPS[k] = cutTip(file.name.replace(/\.\w+$/, ''), c, 0, w); keepTips(); if (kindOf(P()) != 'place') goTo(P(), 'place'); P().tip = k; P().own = clear; changed(true);
+}
+const TIPSAVE = 'brush-lab-tips';
+async function keepTips() {
+    const out = []; for (const k in TIPS) if (k.startsWith('own') && TIPS[k].cut) { const t = TIPS[k], c = el('canvas'); c.width = t.pics[0].w; c.height = t.pics[0].h; c.getContext('2d').drawImage(t.pics[0].src, 0, 0); out.push({ k, n: t.n, ...t.cut, url: c.toDataURL() }); }
+    try { localStorage.setItem(TIPSAVE, JSON.stringify(out)); } catch (e) { console.error(e); }
+}
+async function loadTips() {
+    let l = []; try { l = JSON.parse(localStorage.getItem(TIPSAVE)) || []; } catch (e) { }
+    for (const t of l) { const m = new Image(); m.src = t.url; try { await m.decode(); } catch (e) { continue; } const c = new OffscreenCanvas(m.width, m.height); c.getContext('2d').drawImage(m, 0, 0); TIPS[t.k] = cutTip(t.n, c, t.x0, t.x1); }
+    if (l.length) { list(); changed(true); }
+}
+
+// ── Making a picture for a line. It is drawn right where it repeats: what leaves on one side comes in on the other. The
+// two cuts say which part repeats, and the line below is the brush itself
+function maker(fresh) {
+    const p = P(), old = TIPS[p.tip], own = p.tip.startsWith('own') && !fresh, H = 256, from = fresh ? null : old?.pics?.[0];
+    const W = from ? clamp(Math.round(from.w / from.h * H), 64, 1536) : 512, c = new OffscreenCanvas(W, H), g = c.getContext('2d', { willReadFrequently: true }); g.lineCap = g.lineJoin = 'round'; if (from) { g.imageSmoothingQuality = 'high'; g.drawImage(from.src, 0, 0, W, H); }
+    let x0 = 0, x1 = W; if (from) { const f = W / from.w; if (old.cut) { x0 = Math.round(old.cut.x0 * f); x1 = Math.round(old.cut.x1 * f); } else { x0 = Math.round(from.hook * W); x1 = W - x0; } }
+    const key = own ? p.tip : 'own' + Date.now(), name = fresh ? 'Drawn' : old?.n || 'Drawn', first = { tip: p.tip, t: TIPS[p.tip] }; let inkAt = '#808080', width = 14, dirtyTip = false, touched = false;
+    const box = el('dialog', 'maker'), top = el('div', 'mrow'), pc = el('canvas', 'mpic'), out = el('div', 'mout'); document.body.append(box);
+    const PW = 860, PH = 280, k = Math.min(PH / (H * 1.12), PW / (W * 1.36)), ox = (PW - W * k) / 2, oy = (PH - H * k) / 2, dp = Math.min(2, devicePixelRatio || 1); pc.width = PW * dp; pc.height = PH * dp; const v = pc.getContext('2d');
+    const stiff = () => p.draw == 'between', spaced = () => p.draw == 'at', X = x => ox + x * k;
+    const draw = () => {
+        v.setTransform(dp, 0, 0, dp, 0, 0); v.clearRect(0, 0, PW, PH); v.imageSmoothingQuality = 'high';
+        // Its neighbors on the line, faint, so the joins can be seen while drawing
+        const step = x1 - x0; v.globalAlpha = .28;
+        if (stiff()) for (const n of [-1, 1]) v.drawImage(c, X(n * step), oy, W * k, H * k);
+        else if (!spaced()) { for (let n = 1; n < 40 && x0 == 0 && X(-n * step) > -step * k; n++) v.drawImage(c, x0, 0, step, H, X(-n * step), oy, step * k, H * k); for (let n = 0; n < 40 && x1 == W && X(W + n * step) < PW; n++) v.drawImage(c, x0, 0, step, H, X(W + n * step), oy, step * k, H * k); }
+        v.globalAlpha = 1; v.drawImage(c, X(0), oy, W * k, H * k);
+        if (!spaced()) for (const x of [x0, x1]) { v.strokeStyle = '#e0702c'; v.fillStyle = '#e0702c'; v.lineWidth = 1.5; v.beginPath(); v.moveTo(X(x), 6); v.lineTo(X(x), PH - 6); v.stroke(); v.beginPath(); v.roundRect(X(x) - 5, PH - 30, 10, 24, 5); v.fill(); }
+    };
+    const show2 = () => { TIPS[key] = cutTip(name, c, x0, x1); p.tip = key; const b = clone(brush()), q = b.parts[partI]; b.parts = [q]; q.join = 'over'; const w = PW, h = 190, P0 = new Paper(w, h), st = new Stroke(P0, b, { seed: 5, color: hex(color), color2: hex(color2), scr: 1 }); q.size = 72; st.brush.parts[0].size = q.size;
+        for (let i = 0; i <= 90; i++) { const u = i / 90; st.add({ x: 50 + (w - 100) * u, y: h / 2 + 34 * Math.sin(u * 8.5) - q.offset * q.size * .5, p: .8, tl: .2, tx: .14, ty: .14, tw: 0, tm: i * 14 }); }
+        st.frame(true); st.commit(); const e = el('canvas'); e.width = w; e.height = h; e.getContext('2d').putImageData(pixels(P0.data, w, h, new ImageData(w, h), heightsOf(P0, whole(w, h)), P0.tint), 0, 0); out.replaceChildren(e); };
+    const refresh = () => { draw(); if (dirtyTip) return; dirtyTip = true; requestAnimationFrame(() => { dirtyTip = false; try { show2(); } catch (e) { console.error(e); } }); };
+    // ── Drawing on it
+    const past = []; const back = () => { const u = past.pop(); if (!u) return; g.putImageData(u.im, 0, 0); x0 = u.x0; x1 = u.x1; refresh(); }, remember = () => { past.push({ im: g.getImageData(0, 0, W, H), x0, x1 }); if (past.length > 40) past.shift(); touched = true; };
+    const seg = (a, m, b, w) => {
+        const one = dx => { g.lineWidth = w; g.beginPath(); g.moveTo(a.x + dx, a.y); g.quadraticCurveTo(m.x + dx, m.y, b.x + dx, b.y); g.stroke(); };
+        g.globalCompositeOperation = inkAt ? 'source-over' : 'destination-out'; g.strokeStyle = inkAt || '#000'; one(0);
+        if (p.draw == 'bent' && s0.mid) for (const n of [-1, 1]) { g.save(); g.beginPath(); g.rect(x0, 0, x1 - x0, H); g.clip(); one(n * (x1 - x0)); g.restore(); }
+        g.globalCompositeOperation = 'source-over';
+    };
+    let s0 = null, grab = 0; const pt = e => { const b = pc.getBoundingClientRect(), f = PW / b.width; return { x: ((e.clientX - b.left) * f - ox) / k, y: ((e.clientY - b.top) * f - oy) / k, p: e.pointerType == 'pen' ? feel(e.pressure) : .7 }; };
+    const cutAt = q => spaced() ? 0 : Math.abs(q.x - x1) * k < 9 ? 2 : Math.abs(q.x - x0) * k < 9 ? 1 : 0;
+    // The cuts are held by their grips, and anywhere outside the picture's height, so a line can be drawn across them
+    const grip = (e, q) => { const b = pc.getBoundingClientRect(); return (e.clientY - b.top) / b.height > .87 ? cutAt(q) : 0; };
+    pc.onpointerdown = e => { if (e.button && e.button != 5) return; const q = pt(e); pc.setPointerCapture(e.pointerId); remember(); grab = grip(e, q); if (grab) return; s0 = { a: q, m: q, mid: x0 == 0 && q.x < x0 || x1 == W && q.x > x1 || q.x >= x0 && q.x <= x1, w: width * q.p }; seg(q, q, { x: q.x + .01, y: q.y }, s0.w); refresh(); };
+    pc.onpointermove = e => { const q = pt(e); if (!grab && !s0) { pc.style.cursor = grip(e, q) ? 'ew-resize' : 'crosshair'; return; }
+        if (grab) { const least = 12; if (stiff()) { const d = clamp(grab == 1 ? q.x : W - q.x, 0, W * .45); x0 = Math.round(d); x1 = W - x0; } else if (grab == 1) x0 = Math.round(clamp(q.x, 0, x1 - least)); else x1 = Math.round(clamp(q.x, x0 + least, W)); if (Math.abs(x0) * k < 3) x0 = 0; if (Math.abs(W - x1) * k < 3) x1 = W; return refresh(); }
+        for (const f of e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]) { const n = pt(f); if (Math.hypot(n.x - s0.m.x, n.y - s0.m.y) < 1.5) continue; const b = { x: (s0.m.x + n.x) / 2, y: (s0.m.y + n.y) / 2 }; s0.w = mix(s0.w, width * n.p, .4); seg(s0.a, s0.m, b, s0.w); s0.a = b; s0.m = n; } refresh(); };
+    pc.onpointerup = pc.onpointercancel = () => { if (s0) { seg(s0.a, s0.m, s0.m, s0.w); refresh(); } s0 = null; grab = 0; };
+    // ── Its row: what to draw with, how the pictures go on the line
+    const inks = el('div', 'inks'), pens = [['#808080', 'The brush color'], ['#ffffff', 'Light'], ['#303030', 'Dark'], [null, 'Erase']]; for (const [x, n] of pens) { const b = btn('', 'sw' + (inkAt === x ? ' on' : '') + (x ? '' : ' none'), () => { inkAt = x; inks.querySelectorAll('.sw').forEach(o => o.classList.toggle('on', o == b)); }, n); b.setAttribute('aria-label', n); if (x) b.style.background = x == '#808080' ? color : x; inks.append(b); }
+    const ways = el('div', 'seg s'); for (const w in KINDS.place.ways) ways.append(btn(KINDS.place.ways[w][0], wayOf(p) == w ? 'on' : '', e => { const t = p.tip; goTo(p, 'place', w); p.tip = t; if (w == 'linked') { x0 = Math.min(x0, W - x1, W * .3 | 0); x1 = W - x0; } ways.querySelectorAll('button').forEach(o => o.classList.toggle('on', o == e.currentTarget)); refresh(); }));
+    const size = valueRow('Width', { min: 2, max: 90, log: true, f: x => Math.round(x) + ' px' }, () => width, x => width = x, 14); size.classList.add('mwide');
+    top.append(inks, size, btn('Undo', '', back), btn('Clear', '', () => { remember(); g.clearRect(0, 0, W, H); refresh(); }), ways, el('span', 'grow'), btn('Done', 'go', () => box.close()));
+    box.append(pc, top, out); box.addEventListener('keydown', e => { e.stopPropagation(); if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() == 'z') { e.preventDefault(); back(); } });
+    // Opening it and changing nothing makes no new picture
+    box.onclose = () => { box.remove(); if (touched) { show2(); keepTips(); } else { if (!own) { delete TIPS[key]; } p.tip = first.tip; TIPS[first.tip] = first.t; } open = null; changed(true); };
+    if (stiff()) { x0 = Math.min(x0, W - x1); x1 = W - x0; }
+    box.showModal(); draw(); if (!fresh || touched) refresh();
 }
 addEventListener('dragover', e => e.preventDefault()); addEventListener('drop', e => { e.preventDefault(); const f = [...e.dataTransfer.files].find(f => f.type.startsWith('image/')); if (f) addTip(f); });
 
@@ -1943,18 +2061,48 @@ function onPaper(q) { if (q.paint == 'dry' && q.grain == 'none') { q.grain = 'pa
 function pictures(k, d, get, set) {
     const w = el('div', 'pics' + (Object.keys(d.opts).length > 4 ? ' many' : ''));
     for (const o in d.opts) { const b = btn('', get() == o ? 'on' : '', () => set(o)), box = el('span', 'pv'); b.append(box, el('span', 'nm', d.opts[o])); w.append(b);
-        later(() => { if (!box.isConnected) return; const q = clone(P()); q[k] = o; q.join = 'over'; if (k == 'paint') onPaper(q); if (k == 'draw' && o == 'bent' && isShape(q)) q.tip = 'rope'; box.replaceChildren(preview({ ...brush(), parts: [q] }, 132, 72, 1.3, k == 'paint' && o != 'color' && o != 'dry' || k == 'blend')); }); }
+        later(() => { if (!box.isConnected) return; const q = clone(P()); q[k] = o; q.join = 'over'; box.replaceChildren(preview({ ...brush(), parts: [q] }, 132, 72, 1.3, k == 'blend')); }); }
     return w;
 }
-const shown = new Set(), more = new Set(), ALWAYS = new Set(['size', 'tip', 'text', 'draw', 'paint', 'strength', 'load']); let rows = {};
+// ── The three things a brush can do. Each has a few ways, shown as this brush doing them
+const KINDS = {
+    paint: { n: 'Paint', ways: { color: ['Color', { paint: 'color', draw: 'at' }], dry: ['Dry', { paint: 'dry', draw: 'at' }], fill: ['Fill', { paint: 'color', draw: 'inside' }] } },
+    move: { n: 'Move', ways: { smudge: ['Smudge', { paint: 'color', draw: 'at', load: 0 }], blur: ['Blur', { paint: 'blur', draw: 'at' }], push: ['Push', { paint: 'push', draw: 'at' }], clone: ['Clone', { paint: 'clone', draw: 'at' }] } },
+    place: { n: 'Place', ways: { spaced: ['Spaced', { paint: 'color', draw: 'at' }], linked: ['Linked', { paint: 'color', draw: 'between' }], bent: ['Bent', { paint: 'color', draw: 'bent' }] } },
+};
+const smudges = p => p.paint == 'color' && p.draw == 'at' && !p.load && !(p.drives.load || []).length;
+const kindOf = p => ['blur', 'push', 'clone'].includes(p.paint) || smudges(p) ? 'move' : isShape(p) || p.draw == 'inside' ? 'paint' : 'place';
+const wayOf = p => { const k = kindOf(p); return k == 'move' ? (p.paint == 'color' ? 'smudge' : p.paint) : k == 'place' ? { at: 'spaced', between: 'linked', bent: 'bent' }[p.draw] : p.draw == 'inside' ? 'fill' : p.paint == 'dry' ? 'dry' : 'color'; };
+// A brush going to another kind and back is as it was left
+const LEFT = new WeakMap(), KEPT = ['tip', 'draw', 'paint', 'load', 'gap', 'grain', 'gscale', 'follow', 'build', 'carry', 'soft'];
+function goTo(p, kind, way) {
+    const from = kindOf(p), was = wayOf(p); if (kind == from && way == was) return p;
+    let left = LEFT.get(p); if (!left) LEFT.set(p, left = {}); const kept = () => ({ ...Object.fromEntries(KEPT.map(k => [k, p[k]])), load_: clone(p.drives.load || []) }); left[from] = left[from + was] = kept();
+    const b = left[way ? kind + way : kind]; if (b) { for (const k of KEPT) p[k] = b[k]; p.drives.load = clone(b.load_); return p; }
+    way ||= Object.keys(KINDS[kind].ways)[0]; Object.assign(p, KINDS[kind].ways[way][1]);
+    if (kind != 'place' && !isShape(p)) p.tip = 'round';
+    if (kind == 'paint') { if (!p.load) p.load = 1; if (from == 'place') p.gap = 0; if (way != 'dry' && was == 'dry') p.grain = 'none'; }
+    if (kind == 'move') { p.gap = 0; if (from != 'move') p.grain = 'none'; if (way == 'smudge') { p.drives.load = []; if (from != 'move') p.carry = 4; } else if (!p.load) p.load = 1; }
+    if (kind == 'place') { p.load = 1; p.drives.load = []; p.grain = 'none'; if (isShape(p)) p.tip = way == 'linked' ? 'chain' : way == 'bent' ? 'frill' : 'leaves'; if (way == 'spaced') { p.gap ||= 1; p.follow = 'stroke'; } else p.build = false; }
+    onPaper(p); return p;
+}
+function kinds() {
+    const s = el('section'), p = P(), at = kindOf(p), way = wayOf(p), top = el('div', 'pics three'), row = el('div', 'pics three');
+    const card = (o, name, on, k, w) => { const b = btn('', on ? 'on' : '', () => { goTo(P(), k, w); open = null; changed(true); }), box = el('span', 'pv'); b.setAttribute('aria-pressed', on); b.append(box, el('span', 'nm', name)); o.append(b);
+        later(() => { if (!box.isConnected) return; const q = clone(p); const l = LEFT.get(p); if (l) LEFT.set(q, clone(l)); goTo(q, k, w); q.join = 'over'; box.replaceChildren(preview({ ...brush(), parts: [q] }, 176, 72, 1.3, k == 'move')); }); };
+    for (const k in KINDS) card(top, KINDS[k].n, at == k, k); if (Object.keys(KINDS[at].ways).length > 3) row.className = 'pics';
+    for (const w in KINDS[at].ways) card(row, KINDS[at].ways[w][0], way == w, at, w);
+    row.classList.add('ways'); s.append(top, row); return s;
+}
+const shown = new Set(), more = new Set(), ALWAYS = new Set(['size', 'tip', 'text', 'strength', 'load']); let rows = {};
 // The panel holds what this brush uses. Everything else is one + away in its group
 function panel() {
     const b = brush(), p = P(), B0 = $('#params'), top = B0.scrollTop; dots = []; rows = {}; tracks = []; $('#name').value = b.name; const out = [];
     const ps = $('#parts'); ps.replaceChildren(...(b.parts.length > 1 ? b.parts.map((q, i) => { const t = btn('', 'pt' + (i == partI ? ' on' : ''), () => { partI = i; open = null; panel(); }, 'Part ' + (i + 1)); t.setAttribute('aria-label', 'Part ' + (i + 1)); later(() => t.replaceChildren(preview({ ...b, parts: [{ ...q, join: 'over' }] }, 120, 60, 1.2))); return t; }) : []), btn('+', '', () => { b.parts.push(clone(P())); partI = b.parts.length - 1; changed(true); }, 'Another brush on the same line'));
     if (b.parts.length > 1) ps.append(btn('×', 'x', () => { b.parts.splice(partI, 1); partI = Math.max(0, partI - 1); changed(true); }, 'Remove this one'));
-    const groups = {}, o0 = original(b)?.parts[partI];
+    const groups = {}, o0 = original(b)?.parts[partI]; out.push(kinds());
     for (const k in PARAMS) {
-        const d = PARAMS[k]; if (d.when && !d.when(p, partI)) continue;
+        const d = PARAMS[k]; if (k == 'draw' || k == 'paint' || k == 'load' && smudges(p) || d.when && !d.when(p, partI)) continue;
         const G = groups[d.g] ||= { on: [], off: [] }, ds = p.drives[k] ||= []; (ALWAYS.has(k) || shown.has(k) || p[k] !== d.def || ds.length ? G.on : G.off).push(k);
     }
     for (const name in groups) {
@@ -1962,12 +2110,12 @@ function panel() {
         if (G.off.length) { const on = more.has(name), a = btn('+', 'plus' + (on ? ' on' : ''), () => { on ? more.delete(name) : more.add(name); panel(); }); a.setAttribute('aria-label', 'More for ' + name); h.append(a); }
         if (more.has(name) && G.off.length) { const l = el('div', 'chips menu'); for (const k of G.off) l.append(btn(PARAMS[k].n, 'chip', () => { shown.add(k); more.delete(name); if (PARAMS[k].bool) { p[k] = true; changed(true); } else { if (PARAMS[k].pick) open = 'pick:' + k; panel(); } })); s.append(l); }
         for (const k of G.on) {
-            const d = PARAMS[k], ds = p.drives[k], get = () => p[k], set = v => { p[k] = v; shown.add(k); changed(); }, setR = v => { p[k] = v; if (k == 'paint') onPaper(p); shown.add(k); changed(true); };
+            const d = PARAMS[k], ds = p.drives[k], get = () => p[k], set = v => { p[k] = k == 'load' ? Math.max(.01, v) : v; shown.add(k); changed(); }, setR = v => { p[k] = v; shown.add(k); changed(true); };
             const reset = () => { p[k] = o0 ? o0[k] : d.def; p.drives[k] = clone(o0?.drives[k] || []); shown.add(k); open = null; changed(true); };
             if (d.num) { const w = rangeRow(k, d, get, set, ds, reset); rows[k] = w; s.append(w); }
             else if (d.bool) { const t = toggle(d.n, get, setR); s.append(t); }
-            else if (d.opts) { const w = el('div', 'opt'); if (k != 'draw' && k != 'paint') w.append(el('span', 'n', d.n)); w.append(pictures(k, d, get, setR)); w.oncontextmenu = e => { e.preventDefault(); reset(); }; s.append(w); }
-            else if (d.pick) { const w = el('div', 'opt'), o = open == 'pick:' + k, src = d.pick == 'grain' ? GRAINS : TIPS, q = btn('', 'pickh', () => { open = o ? null : 'pick:' + k; panel(); }); if (p[k] != 'none' && src[p[k]]) q.append(thumb(d.pick == 'grain' ? 'grain' : 'tip', p[k])); q.append(el('span', 'n', d.pick == 'cap' ? d.n : src[p[k]]?.n || 'Round')); q.setAttribute('aria-label', d.n); w.append(q); if (o) w.append(gallery(d.pick, get, setR)); s.append(w); }
+            else if (d.opts) { const w = el('div', 'opt'); w.append(el('span', 'n', d.n), pictures(k, d, get, setR)); w.oncontextmenu = e => { e.preventDefault(); reset(); }; s.append(w); }
+            else if (d.pick) { const w = el('div', 'opt'), o = open == 'pick:' + k, src = d.pick == 'grain' ? GRAINS : TIPS, q = btn('', 'pickh', () => { open = o ? null : 'pick:' + k; panel(); }); if (p[k] != 'none' && src[p[k]]) q.append(thumb(d.pick == 'grain' ? 'grain' : 'tip', p[k])); q.append(el('span', 'n', d.pick == 'cap' ? d.n : src[p[k]]?.n || 'Round')); q.setAttribute('aria-label', d.n); w.append(q); if (k == 'tip' && kindOf(p) == 'place' && p.tip != 'text') { w.classList.add('pair'); q.after(btn('Edit', 'edit', () => maker(false), 'Draw on it, choose what repeats')); } if (o) w.append(gallery(d.pick, get, setR)); s.append(w); }
             else if (d.text) { const i = el('input', 'letters'); i.value = p[k]; i.setAttribute('aria-label', d.n); i.oninput = () => { p[k] = i.value; changed(); }; s.append(i); }
         }
     }
@@ -2023,9 +2171,9 @@ let rz; new ResizeObserver(() => { clearTimeout(rz); rz = setTimeout(() => {
     if (o.high) { n.high = new Float32Array(n.w * n.h); for (let y = 0; y < o.h; y++) n.high.set(o.high.subarray(y * o.w, (y + 1) * o.w), y * n.w); }
     paper = n; cv.width = n.w; cv.height = n.h; cv.style.width = n.w / dpr + 'px'; cv.style.height = n.h / dpr + 'px'; place(); show(all());
 }, 150); }).observe(stage);
-setClear(false); setup(); $('#c2').parentElement.style.background = color2; list(); choose(cur); test(); penInfo();
+setClear(false); setup(); $('#c2').parentElement.style.background = color2; list(); choose(cur); test(); penInfo(); loadTips();
 // For the console: lab.brushes, lab.paper, lab.stroke(brush, samples)
-window.lab = { get brushes() { return brushes; }, get paper() { return paper; }, get cost() { return cost; }, choose, wipe, sample, Paper, Stroke, preview, show, all };
+window.lab = { TIPS, goTo, kindOf, wayOf, maker, get brushes() { return brushes; }, get paper() { return paper; }, get cost() { return cost; }, choose, wipe, sample, Paper, Stroke, preview, show, all };
 
 }
 </script></body></html>
