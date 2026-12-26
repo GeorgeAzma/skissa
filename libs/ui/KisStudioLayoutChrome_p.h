@@ -39,10 +39,12 @@ public:
     std::function<void(QDockWidget *dock, int height, bool done)> resizedByUser;
     /// How tall the stack would like to be has changed
     std::function<void()> wantsHeight;
-    /// How much taller the stack can get with the group's other edge staying where it is, clear of what is beside it
+    /// How much taller the group can get with its other edge staying where it is, clear of what is beside it
     std::function<int()> room;
     /// The tallest the stack can be where it is, for a panel that takes the room left (takesRoom())
     std::function<int()> tallest;
+    /// One of its lines was taken in the hand, or let go
+    std::function<void(bool held)> holding;
     /// One of its panels was shown or hidden
     std::function<void()> shownChanged;
     /// The items the artist put at the foot of \p dock, or null
@@ -105,12 +107,83 @@ public:
     /// A line between its panels, or its edge, is in the hand
     bool isDragging() const { return m_dragging; }
 
-    /// The group's corner dragged: as its bottom edge would be. \p dy from the press; \p done once let go
-    void dragLast(int dy, bool started, bool done)
+    /// Its panels as a drag of a line finds them
+    void startDrag()
     {
-        if (m_fromBottom || m_filling) return;
-        if (started) startDrag();
-        else dragLine(m_start.size() - 1, dy, done);
+        m_start.clear();
+        m_shares.clear();
+        int total = 0;
+        for (QDockWidget *dock : panels()) {
+            if (dock->isHidden()) continue;
+            const Measure m = measure(dock);
+            const bool folded = isFolded(dock);
+            LineShare share;
+            share.size = dock->height();
+            share.minimum = folded ? share.size : qMin(m.minimum, share.size);
+            share.maximum = folded ? share.size : qMax(share.size, dock->maximumHeight());
+            m_shares << share;
+            m_start << Start{dock, share.size < m.want, false};
+            total += share.size + itemsHeight(dock) + gap();
+        }
+        // a lane shorter than the others grows beside them first
+        m_slack = qMax(0, height() - total);
+        m_dragging = true;
+        if (holding) holding(true);
+    }
+
+    /// The line under its last panel, or with \p top the edge above its first, moved \p dy from startDrag(); \p done once let go
+    void dragEdge(bool top, int dy, bool done)
+    {
+        dragLine(top ? -1 : m_shares.size() - 1, dy, done);
+    }
+
+    /// While its width is dragged its panels keep the heights they have, those with none set too: only what is held moves.
+    /// \p keep false: back as it began; done: kept from now on
+    void keepHeights(bool keep)
+    {
+        if (!resizedByUser || keep == !m_kept.isEmpty()) return;
+        if (!keep) {
+            for (const QPointer<QDockWidget> &dock : qAsConst(m_kept)) {
+                if (dock) resizedByUser(dock, 0, false);
+            }
+            m_kept.clear();
+            return;
+        }
+        for (QDockWidget *dock : panels()) {
+            if (dock->isHidden() || isFolded(dock) || takesRoom(dock) || (userHeight && userHeight(dock) > 0)) continue;
+            m_kept << dock;
+            resizedByUser(dock, qMax(1, dock->height()), false);
+        }
+    }
+    void keptHeights()
+    {
+        for (const QPointer<QDockWidget> &dock : qAsConst(m_kept)) {
+            if (dock) resizedByUser(dock, qMax(1, dock->height()), true);
+        }
+        m_kept.clear();
+    }
+
+    /// Whether any of its panels can be made taller, and by how much they all can be made shorter, from startDrag()
+    bool canStretch() const
+    {
+        return std::any_of(m_shares.cbegin(), m_shares.cend(), [](const LineShare &share) { return share.maximum > share.minimum; });
+    }
+    int spare() const
+    {
+        int spare = 0;
+        for (const LineShare &share : m_shares) spare += share.size - share.minimum;
+        return spare;
+    }
+
+    /// Fits its first or last open panel to its contents, as a right click on its line does
+    void fitEdge(bool top)
+    {
+        QDockWidget *edge = nullptr;
+        for (QDockWidget *dock : panels()) {
+            if (dock->isHidden() || isFolded(dock) || (top && edge)) continue;
+            edge = dock;
+        }
+        fit(edge);
     }
 
     /// The height all its shown panels want, with their handles
@@ -354,7 +427,8 @@ private:
         }
 
         while (m_handles.size() < shown.size()) {
-            auto *handle = new PanelHandle(this);
+            auto *handle = new SizeHandle(this, Qt::BottomEdge);
+            handle->setToolTip(i18nc("@info:tooltip the line under a panel", "Drag: resize\nRight-click: fit"));
             m_handles << handle;
         }
         int y = 0;
@@ -372,35 +446,17 @@ private:
                     y += feet[i];
                 }
             }
-            PanelHandle *handle = m_handles[i];
+            SizeHandle *handle = m_handles[i];
             handle->setGeometry(0, y, width(), gap());
             handle->raise();
             QPointer<QDockWidget> target = dock;
             handle->pressed = [this]() { startDrag(); };
-            handle->dragged = [this, i](int dy, bool done) { dragLine(i, dy, done); };
-            handle->fit = [this, target]() {
-                if (target && resizedByUser) resizedByUser(target, 0, true);
-                relayout(true);
-            };
+            handle->dragged = [this, i](const QPoint &by, bool done) { dragLine(i, by.y(), done); };
+            handle->reset = [this, target]() { fit(target); };
             handle->setVisible((!m_fromBottom && !m_filling) || i < shown.size() - 1);
             y += gap();
         }
         for (int i = shown.size(); i < m_handles.size(); i++) m_handles[i]->hide();
-        if (m_fromBottom && !shown.isEmpty()) {
-            if (!m_topHandle) {
-                m_topHandle = new PanelHandle(this);
-                m_topHandle->pressed = [this]() { startDrag(); };
-                m_topHandle->dragged = [this](int dy, bool done) { dragLine(-1, dy, done); };
-            }
-            QPointer<QDockWidget> first = shown.first();
-            m_topHandle->fit = [this, first]() {
-                if (first && resizedByUser) resizedByUser(first, 0, true);
-                relayout(true);
-            };
-            m_topHandle->setGeometry(0, 0, width(), gap());
-            m_topHandle->raise();
-        }
-        if (m_topHandle) m_topHandle->setVisible(m_fromBottom && !shown.isEmpty());
         if (itemsOf) {
             for (QDockWidget *dock : panels()) {
                 KisStudioBarButtons *items = dock->isHidden() ? itemsOf(dock) : nullptr;
@@ -413,80 +469,36 @@ private:
         }
     }
 
-    /// The panels as a drag of a line finds them
-    void startDrag()
+    void fit(QDockWidget *dock)
     {
-        m_start.clear();
-        for (QDockWidget *dock : panels()) {
-            if (dock->isHidden()) continue;
-            const Measure m = measure(dock);
-            Start start;
-            start.dock = dock;
-            start.height = dock->height();
-            const bool folded = isFolded(dock);
-            start.minimum = folded ? start.height : qMin(m.minimum, start.height);
-            start.maximum = folded ? start.height : qMax(start.height, dock->maximumHeight());
-            start.squeezed = start.height < m.want;
-            m_start << start;
-        }
-        m_room = room && !m_filling ? room() : 0;
-        m_dragging = true;
+        if (dock && resizedByUser) resizedByUser(dock, 0, true);
+        relayout(true);
     }
 
-    /**
-     * The line under panel \p line (-1: the group's top edge) moved \p dy from where it was pressed. The line follows
-     * the pointer and nothing else moves: what one side gains the other gives, the nearest panel first, and only the
-     * group's own edge, or a line with no more to take, makes the group larger or smaller.
-     */
+    /// The line under panel \p line (-1: the edge above the first) moved \p dy from where it was pressed (see movedLine())
     void dragLine(int line, int dy, bool done)
     {
         const int count = m_start.size();
-        if (!m_dragging || line >= count || !resizedByUser) return;
-        QVector<int> heights;
-        for (const Start &start : qAsConst(m_start)) heights << start.height;
-        auto take = [&](int from, int step, int amount) {
-            int taken = 0;
-            for (int i = from; i >= 0 && i < count && taken < amount; i += step) {
-                const int part = qMin(amount - taken, heights[i] - m_start[i].minimum);
-                heights[i] -= part;
-                taken += part;
+        if (!m_dragging) return;
+        if (line < count && resizedByUser) {
+            const int most = m_filling ? 0 : m_slack + (room ? room() : 0);
+            const QVector<int> heights = movedLine(m_shares, line, dy, most, m_fromBottom);
+            QDockWidget *last = nullptr;
+            for (int i = 0; i < count; i++) {
+                if (!m_start[i].dock) continue;
+                if (heights[i] == m_shares[i].size && !(m_start[i].squeezed && dy) && !m_start[i].changed) continue;
+                m_start[i].changed = true;
+                last = m_start[i].dock;
+                resizedByUser(last, qMax(1, heights[i]), false);
             }
-            return taken;
-        };
-        auto give = [&](int from, int step, int amount) {
-            for (int i = from; i >= 0 && i < count && amount > 0; i += step) {
-                const int part = qMin(amount, m_start[i].maximum - heights[i]);
-                heights[i] += part;
-                amount -= part;
-            }
-        };
-        auto grown = [this](int extra) { return qBound(0, extra, m_room); };
-        if (line < 0) {
-            if (dy < 0) give(0, 1, grown(-dy));
-            else take(0, 1, dy);
-        } else if (line == count - 1) {
-            if (dy > 0) give(line, -1, grown(dy));
-            else take(line, -1, -dy);
-        } else if (dy > 0) {
-            const int taken = take(line + 1, 1, dy);
-            give(line, -1, taken + (m_fromBottom ? 0 : grown(dy - taken)));
-        } else {
-            const int taken = take(line, -1, -dy);
-            give(line + 1, 1, taken + (m_fromBottom ? grown(-dy - taken) : 0));
+            relayout(true);
+            if (done && last) resizedByUser(last, qMax(1, last->height()), true);
         }
-        QDockWidget *last = nullptr;
-        for (int i = 0; i < count; i++) {
-            if (!m_start[i].dock) continue;
-            if (heights[i] == m_start[i].height && !(m_start[i].squeezed && dy) && !m_start[i].changed) continue;
-            m_start[i].changed = true;
-            last = m_start[i].dock;
-            resizedByUser(last, qMax(1, heights[i]), false);
-        }
-        relayout(true);
         if (!done) return;
-        if (last) resizedByUser(last, qMax(1, last->height()), true);
         m_dragging = false;
         m_start.clear();
+        m_shares.clear();
+        if (holding) holding(false);
         // whatever waited for the hand
         if (wantsHeight) wantsHeight();
     }
@@ -553,26 +565,25 @@ private:
         QPointer<QAbstractScrollArea> area;
     };
     QHash<const QDockWidget *, FoundArea> m_scrollAreas;
-    QList<PanelHandle *> m_handles;
+    QList<SizeHandle *> m_handles;
     DropMark *m_dropMark {nullptr};
     QList<QPointer<QAbstractItemModel>> m_models;
     Watcher *m_watcher {nullptr};
     struct Start {
         QPointer<QDockWidget> dock;
-        int height {0};
-        int minimum {0};
-        int maximum {0};
         /// Shorter than it would be, for want of room
         bool squeezed {false};
         bool changed {false};
     };
     QVector<Start> m_start;
+    QVector<LineShare> m_shares;
+    /// Those given the height they had, as the width is dragged
+    QVector<QPointer<QDockWidget>> m_kept;
     bool m_dragging {false};
-    /// How much taller the stack could get as the drag began
-    int m_room {0};
+    /// How much shorter than its group it was as the drag began
+    int m_slack {0};
     bool m_fromBottom {false};
     bool m_filling {false};
-    PanelHandle *m_topHandle {nullptr};
     QTimer m_timer;
     int m_wanted {0};
     bool m_remeasure {false};
@@ -946,6 +957,8 @@ public:
     std::function<void(int dx)> dragged;
     std::function<void()> released;
     std::function<void()> clicked;
+    /// A right click
+    std::function<void()> reset;
 
     explicit LaneDivider(QWidget *parent)
         : QWidget(parent)
@@ -954,7 +967,7 @@ public:
         setAttribute(Qt::WA_Hover);
         setCursor(Qt::SizeHorCursor);
         setFixedWidth(thickness);
-        setToolTip(i18nc("@info:tooltip the line between groups of panels joined side by side", "Joined\nDrag: resize\nClick: separate"));
+        setToolTip(i18nc("@info:tooltip the line between groups of panels joined side by side", "Joined\nDrag: resize\nClick: separate\nRight-click: even out"));
     }
 
 protected:
@@ -993,7 +1006,7 @@ protected:
             // let go in another window, whose release never comes here: done where it is
             m_pressed = false;
             update();
-            if (m_dragging && released) released();
+            if (released) released();
             m_dragging = false;
             return;
         }
@@ -1013,6 +1026,12 @@ protected:
         } else if (clicked) {
             clicked();
         }
+    }
+
+    void contextMenuEvent(QContextMenuEvent *event) override
+    {
+        event->accept();
+        if (reset && !m_pressed) reset();
     }
 
 private:

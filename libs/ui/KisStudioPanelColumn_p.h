@@ -10,6 +10,7 @@
 
 #include <QElapsedTimer>
 #include <cmath>
+#include <numeric>
 
 // A group of pinned panels over the canvas, and a panel opened as a flyout; private to KisStudioLayout*.cpp
 
@@ -19,17 +20,19 @@
  * buttons (or a grip), in lanes side by side, each a stack of panels. Dragging
  * the strip moves it: against an edge it is docked there and the canvas makes
  * room for it, anywhere else it floats; dropped against another group, it
- * joins it (see joining). Dragging the inner edge sets the width; the line
- * between two lanes sets theirs, and a click on it takes them apart.
+ * joins it (see joining). Any edge or corner that isn't against the canvas's
+ * can be dragged: that edge follows the pointer, the others stay. A click on the
+ * line between two lanes takes them apart.
  */
 class KisStudioPanelColumn : public QWidget
 {
 public:
     /// Distance from the canvas area's edges
     static constexpr int margin = 6;
-    /// Width of the draggable inner edge
+    /// Width of the edges that can be dragged
     static constexpr int edge = 5;
     static constexpr int minimumColumnWidth = 220;
+    static constexpr int defaultColumnWidth = 270;
 
     /// Called when the geometry changes; \p done is true once a width drag ends
     std::function<void(bool done)> resized;
@@ -57,7 +60,7 @@ public:
         : QWidget(canvasArea)
         , m_settled(++settledCount())
         , m_left(left)
-        , m_widths(widths.isEmpty() ? QVector<int>{270} : widths)
+        , m_widths(widths.isEmpty() ? QVector<int>{defaultColumnWidth} : widths)
     {
         setObjectName(QStringLiteral("studioPanels"));
         m_layout = new QVBoxLayout(this);
@@ -67,15 +70,19 @@ public:
         m_lanes = new QHBoxLayout();
         m_lanes->setSpacing(0);
         m_layout->addLayout(m_lanes);
-        updateMargins();
-        setMouseTracking(true);
-        // a separate widget, since a cursor set on the column would also apply to the panels
-        m_grip = new QWidget(this);
-        m_grip->setObjectName(QStringLiteral("studioPanelsEdge"));
-        m_grip->setCursor(Qt::SizeHorCursor);
-        m_grip->setAttribute(Qt::WA_NoSystemBackground);
-        m_grip->setMouseTracking(true);
-        m_grip->installEventFilter(this);
+        m_layout->setContentsMargins(edge, 1, edge, 1);
+        // the bottom edge is the line under each lane's last panel
+        for (Qt::Edges edges : {Qt::Edges(Qt::LeftEdge), Qt::Edges(Qt::RightEdge), Qt::Edges(Qt::TopEdge), Qt::TopEdge | Qt::LeftEdge,
+                                Qt::TopEdge | Qt::RightEdge, Qt::BottomEdge | Qt::LeftEdge, Qt::BottomEdge | Qt::RightEdge}) {
+            auto *handle = new SizeHandle(this, edges);
+            handle->setObjectName(QStringLiteral("studioPanelsEdge"));
+            handle->pressed = [this, edges]() { startSizing(edges); };
+            handle->dragged = [this, edges](const QPoint &by, bool done) { moveEdges(edges, by, done); };
+            handle->reset = [this, edges]() { resetSize(edges); };
+            // its top edge lies over the grip
+            if (edges == Qt::TopEdge) handle->tapped = [this]() { if (tapped) tapped(); };
+            m_edges << handle;
+        }
         canvasArea->installEventFilter(this);
         m_glide.setDuration(KisModernStyle::changeDuration);
         m_glide.setEasingCurve(KisModernStyle::motionCurve());
@@ -88,7 +95,7 @@ public:
     /// Its lanes' stacks, left to right
     QVector<PanelStack *> stacks() const { return m_stacks; }
     /// The width of its first lane (a new group's, until set)
-    int columnWidth() const { return m_widths.value(0, 270); }
+    int columnWidth() const { return m_widths.value(0, defaultColumnWidth); }
     /// Each lane's width, left to right, with what is outside its stack
     QVector<int> laneWidths() const { return m_widths; }
     bool isLeft() const { return m_left; }
@@ -104,6 +111,8 @@ public:
     {
         m_spot = spot;
         m_refHeight = refHeight;
+        // read back, not chosen now: what is in its way while an undo puts everything back is no reason to keep another
+        m_chosen.invalidate();
         place();
     }
     /// Its height when its place was taken (see place()), 0 if not known, or fillsSide
@@ -117,15 +126,37 @@ public:
             dock(left);
             return;
         }
+        placeKeeping(box, left ? Qt::TopEdge | Qt::LeftEdge : Qt::TopEdge | Qt::RightEdge);
+    }
+
+    /// Its panels were added or taken away: placed so that those \p edges of \p box stay where they are, at the size it now has
+    void placeKeeping(const QRect &box, Qt::Edges edges)
+    {
+        const QWidget *area = parentWidget();
+        const QPair<int, int> span = spanY();
         m_refHeight = 0;
-        setSide(left);
         const QSize size = placedSize(sizeNow());
-        m_spot = spotOf(QRect(QPoint(left ? box.left() : box.right() + 1 - size.width(), box.top()), size), left, false);
+        const int x = edges & Qt::RightEdge ? box.right() + 1 - size.width() : box.left();
+        const int y = edges & Qt::BottomEdge ? box.bottom() + 1 - size.height() : box.top();
+        const QRect at(QPoint(qMax(margin, qMin(x, area->width() - margin - size.width())), qMax(span.first, qMin(y, span.second - size.height()))), size);
+        setSide(at.center().x() < area->width() / 2);
+        m_spot = spotOf(at, m_left, false);
         m_refHeight = size.height();
         m_settled = ++settledCount();
         m_chosen.start();
         place();
         if (moved) moved(m_left, m_spot);
+    }
+
+    /**
+     * The edges that stay as something comes or goes at \p at: the canvas's edges it is against, else those away from
+     * there, so what was in it already stays where it is.
+     */
+    Qt::Edges staying(Qt::Edges at) const
+    {
+        const bool right = isDocked() ? !m_left : bool(at & Qt::LeftEdge) || (!(at & Qt::RightEdge) && !m_left);
+        const bool bottom = m_spot.y() >= 1 || (m_spot.y() > 0 && (at & Qt::TopEdge));
+        return (right ? Qt::RightEdge : Qt::LeftEdge) | (bottom ? Qt::BottomEdge : Qt::TopEdge);
     }
 
     /// Fills the window's left or right side
@@ -177,11 +208,12 @@ public:
     void setPanelsShown(bool shown)
     {
         m_shownPanels = shown;
+        if (!shown && !m_sizing) letGo();
         for (PanelStack *stack : qAsConst(m_stacks)) stack->setVisible(shown);
         for (LaneDivider *divider : qAsConst(m_dividers)) divider->setVisible(shown);
         m_layout->invalidate();
         place();
-        placeGrip();
+        placeEdges();
     }
     bool panelsShown() const { return m_shownPanels; }
 
@@ -195,12 +227,17 @@ public:
     /// Takes \p lanes of panels, left to right, each top to bottom keeping its visibility, \p widths wide
     void setLanes(const QList<QList<QDockWidget *>> &lanes, const QVector<int> &widths)
     {
+        if (!m_sizing) letGo();
         // always a lane, perhaps empty: the column with the panel buttons has one without panels
         const int count = qMax(1, int(lanes.size()));
         while (m_stacks.size() < count) {
             auto *stack = new PanelStack(this);
             stack->wantsHeight = [this]() { place(); };
-            stack->room = [this, stack]() { return roomToGrow(stack); };
+            stack->room = [this]() { return growth(); };
+            stack->holding = [this](bool held) {
+                if (held) hold(m_spot.y() >= 1 ? Qt::TopEdge : Qt::BottomEdge);
+                else if (!m_sizing) letGo();
+            };
             stack->tallest = [this]() { return tallestStack(); };
             if (stackMade) stackMade(stack);
             stack->setVisible(m_shownPanels);
@@ -247,6 +284,14 @@ public:
         if (!m_moving || m_movingSize.isEmpty()) m_movingSize = sizeNow();
         const QSize size = m_movingSize;
         const QSize placed = placedSize(size);
+        if (m_heldEdges) {
+            // an edge in the hand: the others stay where they were, whatever its place says
+            m_held = m_placed = heldPlace(placed);
+            const bool changed = m_placed != m_target;
+            glideTo(m_placed, QPoint(), false, true);
+            if (changed && resized) resized(false);
+            return;
+        }
         const QSize grown = roomGrowth(area);
         const int across = offsetOf(m_spot.x(), area->width() - 2 * margin - placed.width(), grown.width());
         // the height its place was taken at: as it grows or folds it keeps its top, or against the bottom its bottom
@@ -262,18 +307,15 @@ public:
         // while dragged it stays in the hand, over the others; once dropped it makes way for them all
         m_held = wanted;
         m_placed = clearOfOthers(wanted, span, m_moving ? std::numeric_limits<quint64>::max() : m_settled, this);
-        // while one of its lines is in the hand too: it was let grow only as far as it is clear
-        const bool resizing = std::any_of(m_stacks.cbegin(), m_stacks.cend(), [](PanelStack *stack) { return stack->isDragging(); });
         for (PanelStack *stack : qAsConst(m_stacks)) {
-            if (resizing) continue;
             stack->setFilling(isFilling());
             stack->setFromBottom(m_spot.y() >= 1);
         }
-        const QRect at = m_moving || resizing ? wanted : m_placed;
+        const QRect at = m_moving ? wanted : m_placed;
         // the group placed last made way by choice: where it went is its place, so the next start agrees; made
         // to make way later (the window smaller), it goes back once there is room
         bool madeWay = false;
-        if (!m_moving && !resizing && !isFilling() && at != wanted && m_settled == settledCount() && isVisible() && m_shown.isValid() && m_shown.elapsed() >= 500
+        if (!m_moving && !isFilling() && at != wanted && m_settled == settledCount() && isVisible() && m_shown.isValid() && m_shown.elapsed() >= 500
             && m_chosen.isValid() && m_chosen.elapsed() < 1500) {
             m_spot = spotOf(at, m_left, false);
             m_refHeight = at.height();
@@ -282,8 +324,9 @@ public:
         // a column on the right keeps its right edge when only its strip shows
         const QRect geometry(m_left ? at.x() : at.right() + 1 - size.width(), at.y(), size.width(), size.height());
         const bool changed = geometry != m_target;
-        glideTo(geometry, at.topLeft() - wanted.topLeft(), m_moving, resizing);
+        glideTo(geometry, at.topLeft() - wanted.topLeft(), m_moving);
         KisStudioLayout::keepAbove(this);
+        placeEdges();
         if (changed && resized) resized(false);
         // told once it is on its way there: what it sets off (the insets) places the groups again, this one too
         if ((madeWay || learnt) && moved) moved(m_left, m_spot);
@@ -295,69 +338,6 @@ protected:
         if (watched == parentWidget() && event->type() == QEvent::Resize && isVisible()) {
             place();
         }
-        if (watched == m_grip) {
-            switch (event->type()) {
-            case QEvent::MouseButtonPress:
-                if (static_cast<QMouseEvent *>(event)->button() == Qt::LeftButton) {
-                    m_resizing = true;
-                    // from the corner, the height too: the last panel of the lane at that edge
-                    m_cornerLane = atCorner(static_cast<QMouseEvent *>(event)->pos()) ? (m_left ? m_stacks.size() - 1 : 0) : -1;
-                    m_cornerPressY = globalMousePos(static_cast<QMouseEvent *>(event)).y();
-                    if (m_cornerLane >= 0 && m_cornerLane < m_stacks.size()) m_stacks[m_cornerLane]->dragLast(0, true, false);
-                    // the outer edge stays where it is
-                    m_outer = m_left ? x() : geometry().right() + 1;
-                    update();
-                    return true;
-                }
-                break;
-            case QEvent::MouseMove:
-                if (!m_resizing) {
-                    const bool corner = atCorner(static_cast<QMouseEvent *>(event)->pos());
-                    m_grip->setCursor(!corner ? Qt::SizeHorCursor : m_left ? Qt::SizeFDiagCursor : Qt::SizeBDiagCursor);
-                }
-                if (m_resizing && !(static_cast<QMouseEvent *>(event)->buttons() & Qt::LeftButton)) {
-                    // let go in another window, whose release never comes here: done at the width it has
-                    m_resizing = false;
-                    if (resized) resized(true);
-                    if (!isDocked() && moved) moved(m_left, m_spot);
-                    update();
-                    return true;
-                }
-                if (m_resizing) {
-                    const QWidget *area = parentWidget();
-                    const int x = area->mapFromGlobal(globalMousePos(static_cast<QMouseEvent *>(event))).x();
-                    if (m_cornerLane >= 0 && m_cornerLane < m_stacks.size()) {
-                        m_stacks[m_cornerLane]->dragLast(globalMousePos(static_cast<QMouseEvent *>(event)).y() - m_cornerPressY, false, false);
-                    }
-                    // the lane at the edge takes the change
-                    const int lane = m_left ? m_widths.size() - 1 : 0;
-                    const int others = totalWidth() - laneWidth(lane);
-                    m_widths[lane] = qBound(minimumColumnWidth, (m_left ? x - m_outer : m_outer - x) - others, qMax(minimumColumnWidth, area->width() / 2));
-                    if (!isDocked()) {
-                        const int from = m_left ? m_outer - margin : area->width() - margin - m_outer;
-                        m_spot.setX(shareAt(from, area->width() - 2 * margin - totalWidth(), roomGrowth(area).width()));
-                    }
-                    place();
-                    return true;
-                }
-                break;
-            case QEvent::MouseButtonRelease:
-                if (m_resizing && static_cast<QMouseEvent *>(event)->button() == Qt::LeftButton) {
-                    m_resizing = false;
-                    if (m_cornerLane >= 0 && m_cornerLane < m_stacks.size()) {
-                        m_stacks[m_cornerLane]->dragLast(globalMousePos(static_cast<QMouseEvent *>(event)).y() - m_cornerPressY, false, true);
-                    }
-                    m_cornerLane = -1;
-                    if (resized) resized(true);
-                    if (!isDocked() && moved) moved(m_left, m_spot);
-                    update();
-                    return true;
-                }
-                break;
-            default:
-                break;
-            }
-        }
         return QWidget::eventFilter(watched, event);
     }
 
@@ -366,7 +346,7 @@ protected:
         QWidget::showEvent(event);
         m_shown.start();
         place();
-        placeGrip();
+        placeEdges();
         // settled in: the height its place is kept with (see place())
         if (m_refHeight == 0) QTimer::singleShot(600, this, [this]() { place(); });
     }
@@ -374,13 +354,13 @@ protected:
     void resizeEvent(QResizeEvent *event) override
     {
         QWidget::resizeEvent(event);
-        placeGrip();
+        placeEdges();
     }
 
     void paintEvent(QPaintEvent *) override
     {
         QPainter painter(this);
-        paintGlass(painter, this, 12, m_resizing || m_moving ? 0.3 : 0.12);
+        paintGlass(painter, this, 12, m_sizing || m_moving ? 0.3 : 0.12);
     }
 
     void mousePressEvent(QMouseEvent *event) override
@@ -487,37 +467,187 @@ protected:
     }
 
 private:
-    int laneWidth(int lane) const
+    /// The least a lane can be: narrower than its panels can be, they would run past its edge, cut off
+    int leastWidth(int lane) const
     {
-        // never narrower than its panels can be: a narrower one runs them past its edge, cut off
         int least = minimumColumnWidth;
         if (lane < m_stacks.size()) {
-            const QMargins margins = m_layout->contentsMargins();
             for (QDockWidget *dock : m_stacks[lane]->panels()) {
-                if (!dock->isHidden()) least = qMax(least, dock->minimumSizeHint().width() + margins.left() + margins.right());
+                if (!dock->isHidden()) least = qMax(least, dock->minimumSizeHint().width() + 2 * edge);
             }
         }
-        return qBound(least, m_widths.value(lane, columnWidth()), qMax(least, parentWidget()->width() / 2));
+        return least;
+    }
+
+    int mostWidth(int lane) const { return qMax(leastWidth(lane), parentWidget()->width() / 2); }
+
+    /// The lanes' widths as shown: those set, less what the canvas area has no room for
+    QVector<int> lanesNow() const
+    {
+        QVector<int> widths;
+        int total = (m_widths.size() - 1) * LaneDivider::thickness;
+        int spare = 0;
+        for (int i = 0; i < m_widths.size(); i++) {
+            const int least = leastWidth(i);
+            widths << qBound(least, m_widths[i], qMax(least, parentWidget()->width() / 2));
+            total += widths.last();
+            spare += widths.last() - least;
+        }
+        const int excess = qMin(spare, total - (parentWidget()->width() - 2 * margin));
+        for (int i = 0, left = excess; i < widths.size() && left > 0; i++) {
+            const int own = widths[i] - leastWidth(i);
+            const int part = qMin(left, spare > 0 ? (excess * own + spare - 1) / spare : 0);
+            widths[i] -= part;
+            left -= part;
+        }
+        return widths;
     }
 
     /// All its lanes' widths and the lines between them
     int totalWidth() const
     {
-        int total = (m_widths.size() - 1) * LaneDivider::thickness;
-        for (int i = 0; i < m_widths.size(); i++) total += laneWidth(i);
-        return qMin(total, qMax(minimumColumnWidth, parentWidget()->width() - 2 * margin));
+        const QVector<int> widths = lanesNow();
+        return std::accumulate(widths.cbegin(), widths.cend(), int(widths.size() - 1) * LaneDivider::thickness);
     }
 
     /// Each stack as wide as its lane, less what is outside the stacks at the column's edges
     void applyWidths()
     {
-        const QMargins margins = m_layout->contentsMargins();
+        const QVector<int> widths = lanesNow();
         for (int i = 0; i < m_stacks.size(); i++) {
-            int width = laneWidth(i);
-            if (i == 0) width -= margins.left();
-            if (i == m_stacks.size() - 1) width -= margins.right();
+            int width = widths.value(i);
+            if (i == 0) width -= edge;
+            if (i == m_stacks.size() - 1) width -= edge;
             if (m_stacks[i]->width() != width || m_stacks[i]->minimumWidth() != width) m_stacks[i]->setFixedWidth(qMax(0, width));
         }
+    }
+
+    /// Whether \p at can be dragged: not one against the canvas's edge, nor one of what fills its side
+    bool isFree(Qt::Edge at) const
+    {
+        switch (at) {
+        case Qt::LeftEdge: return !(m_left && isDocked());
+        case Qt::RightEdge: return m_left || !isDocked();
+        case Qt::TopEdge: return !isFilling() && m_placed.top() > spanY().first;
+        default: return !isFilling() && m_spot.y() < 1;
+        }
+    }
+
+    /// Takes \p edges in the hand: until letGo() the others stay where they are
+    void hold(Qt::Edges edges)
+    {
+        if (m_heldEdges) return;
+        m_heldEdges = edges;
+        m_heldFrom = m_placed;
+    }
+
+    /// Its place while an edge is held, \p size large
+    QRect heldPlace(const QSize &size) const
+    {
+        QRect box(m_heldFrom.topLeft(), size);
+        if (m_heldEdges & Qt::LeftEdge) box.moveRight(m_heldFrom.right());
+        if (m_heldEdges & Qt::TopEdge) box.moveBottom(m_heldFrom.bottom());
+        return box;
+    }
+
+    /// The edge let go: where it is now is its place
+    void letGo()
+    {
+        if (!m_heldEdges) return;
+        for (PanelStack *stack : qAsConst(m_stacks)) stack->keptHeights();
+        m_heldEdges = Qt::Edges();
+        const bool changed = m_placed != m_heldFrom;
+        if (changed && !isFilling()) {
+            m_spot = spotOf(m_placed, m_left, false);
+            m_refHeight = m_placed.height();
+        }
+        place();
+        if (changed && moved) moved(m_left, m_spot);
+    }
+
+    /// An edge or a corner pressed
+    void startSizing(Qt::Edges edges)
+    {
+        m_sizing = true;
+        hold(edges);
+        startLanes();
+        if (edges & Qt::TopEdge) {
+            for (PanelStack *stack : qAsConst(m_stacks)) stack->startDrag();
+        } else if (edges & Qt::BottomEdge) {
+            if (PanelStack *stack = stackAt(edges)) stack->startDrag();
+        }
+        update();
+    }
+
+    /// The edge or corner moved \p by since it was pressed
+    void moveEdges(Qt::Edges edges, const QPoint &by, bool done)
+    {
+        if (!m_sizing) return;
+        if (edges & Qt::LeftEdge) moveLine(-1, by.x());
+        if (edges & Qt::RightEdge) moveLine(m_widths.size() - 1, by.x());
+        if (edges & Qt::TopEdge) {
+            // every lane's top is the group's: they move together, as far as each can
+            int dy = qMax(by.y(), -growth());
+            for (PanelStack *stack : qAsConst(m_stacks)) {
+                if (stack->canStretch()) dy = qMin(dy, stack->spare());
+            }
+            for (PanelStack *stack : qAsConst(m_stacks)) stack->dragEdge(true, dy, done);
+        } else if (edges & Qt::BottomEdge) {
+            if (PanelStack *stack = stackAt(edges)) stack->dragEdge(false, by.y(), done);
+        }
+        if (!done) return;
+        m_sizing = false;
+        letGo();
+        if (resized) resized(true);
+        update();
+    }
+
+    /// A right click on an edge: back to the width it comes with, or the height of what is in it
+    void resetSize(Qt::Edges edges)
+    {
+        hold(edges);
+        if (edges & (Qt::LeftEdge | Qt::RightEdge)) {
+            startLanes();
+            const int lane = edges & Qt::LeftEdge ? 0 : m_widths.size() - 1;
+            const int by = defaultColumnWidth - m_laneStart[lane].size;
+            moveLine(edges & Qt::LeftEdge ? -1 : lane, edges & Qt::LeftEdge ? -by : by);
+        }
+        if (edges & Qt::TopEdge) {
+            for (PanelStack *stack : qAsConst(m_stacks)) stack->fitEdge(true);
+        } else if (edges & Qt::BottomEdge) {
+            if (PanelStack *stack = stackAt(edges)) stack->fitEdge(false);
+        }
+        letGo();
+        if (resized) resized(true);
+    }
+
+    PanelStack *stackAt(Qt::Edges edges) const { return m_stacks.value(edges & Qt::LeftEdge ? 0 : m_stacks.size() - 1); }
+
+    static QVector<int> widthsOf(const QVector<LineShare> &lanes)
+    {
+        QVector<int> widths;
+        for (const LineShare &lane : lanes) widths << lane.size;
+        return widths;
+    }
+
+    void startLanes()
+    {
+        m_laneStart.clear();
+        m_widthsStart = m_widths;
+        const QVector<int> widths = lanesNow();
+        for (int i = 0; i < widths.size(); i++) m_laneStart << LineShare{widths[i], leastWidth(i), qMax(widths[i], mostWidth(i))};
+    }
+
+    /// The line after \p lane (-1: the left edge) moved \p dx since startLanes()
+    void moveLine(int lane, int dx)
+    {
+        if (m_laneStart.size() != m_widths.size()) return;
+        const QVector<int> widths = movedLine(m_laneStart, lane, dx, clearance(m_heldEdges & Qt::LeftEdge ? Qt::LeftEdge : Qt::RightEdge),
+                                              m_heldEdges & Qt::LeftEdge);
+        for (PanelStack *stack : qAsConst(m_stacks)) stack->keepHeights(dx != 0);
+        // back where it began, those the window had no room for keep the width set for them
+        m_widths = widths == widthsOf(m_laneStart) ? m_widthsStart : widths;
+        place();
     }
 
     /// The stacks side by side with a line between each two
@@ -532,20 +662,26 @@ private:
         for (int i = 0; i < m_stacks.size(); i++) {
             if (i > 0) {
                 auto *divider = new LaneDivider(this);
-                // the lane on its free side takes the change, so the line stays under the pointer
-                const int lane = m_left ? i - 1 : i;
-                divider->pressed = [this, lane]() { m_dividerStart = m_widths.value(lane); };
-                divider->dragged = [this, lane](int dx) {
-                    if (lane >= m_widths.size()) return;
-                    m_widths[lane] = qBound(minimumColumnWidth, m_dividerStart + (m_left ? dx : -dx), qMax(minimumColumnWidth, parentWidget()->width() / 2));
-                    place();
+                divider->pressed = [this]() {
+                    hold(m_left ? Qt::RightEdge : Qt::LeftEdge);
+                    startLanes();
                 };
+                divider->dragged = [this, i](int dx) { moveLine(i - 1, dx); };
                 divider->released = [this]() {
+                    letGo();
+                    if (resized) resized(true);
+                };
+                divider->reset = [this, i]() {
+                    hold(m_left ? Qt::RightEdge : Qt::LeftEdge);
+                    startLanes();
+                    moveLine(i - 1, (m_laneStart[i].size - m_laneStart[i - 1].size) / 2);
+                    letGo();
                     if (resized) resized(true);
                 };
                 // after the click is done with: taking the lanes apart remakes the lines
                 divider->clicked = [this, i]() {
                     QTimer::singleShot(0, this, [this, i]() {
+                        letGo();
                         if (separated) separated(i);
                     });
                 };
@@ -555,7 +691,7 @@ private:
             }
             m_lanes->addWidget(m_stacks[i]);
         }
-        placeGrip();
+        placeEdges();
     }
 
     /// How far it still is from where it is going
@@ -565,7 +701,7 @@ private:
      * Goes to \p target: at once where the pointer takes it, gliding the rest, so a group making way is seen going
      * there. While \p dragged, \p extra is the part of its place the pointer didn't make.
      */
-    void glideTo(const QRect &target, const QPoint &extra, bool dragged, bool atOnce)
+    void glideTo(const QRect &target, const QPoint &extra, bool dragged, bool atOnce = false)
     {
         const QWidget *area = parentWidget();
         // nothing to glide from: an edge in the hand, just shown (and settling in), or the window changed size
@@ -621,44 +757,50 @@ private:
 
     QSize placedSize(const QSize &size) const { return panelsShown() || m_openSize.isEmpty() ? size : m_openSize; }
 
-    /// The top and bottom it can reach: the whole height, the bars along the edges kept off as obstacles (clearOfOthers),
-    /// so a group can sit beside the top bar
-    /// How much taller the group can get with the group's far edge staying: to the canvas's edge, or what is in between
-    int growth() const
+    /// The tallest it can be: between the bars along the top and bottom, so that it fits beside or under them
+    int mostHeight() const { return qMax(0, sideBox(m_left, 0).height()); }
+
+    /// How far \p at can go out with the others staying: to the canvas's edge, or what is in between, a gap from it
+    int clearance(Qt::Edge at) const
     {
+        const QWidget *area = parentWidget();
         const QPair<int, int> span = spanY();
-        const bool upward = m_spot.y() >= 1;
-        const QRect now = m_placed;
-        const int most = qMax(0, upward ? now.top() - span.first : span.second - now.bottom() - 1);
-        const QVector<QRect> bars = barRects();
-        const auto beside = columnsBeside();
-        auto isClear = [&](int extra) {
-            const QRect grown = upward ? now.adjusted(0, -extra, 0, 0) : now.adjusted(0, 0, 0, extra);
-            for (const QRect &bar : bars) {
-                if (bar.intersects(grown)) return false;
+        const QRect from = m_heldEdges ? m_heldFrom : m_placed;
+        const bool sideways = at == Qt::LeftEdge || at == Qt::RightEdge;
+        // from where the edge was, along what the group covers now
+        const QRect now(sideways ? from.left() : m_placed.left(), sideways ? m_placed.top() : from.top(),
+                        sideways ? from.width() : m_placed.width(), sideways ? m_placed.height() : from.height());
+        auto distanceTo = [&](const QRect &them) {
+            switch (at) {
+            case Qt::LeftEdge: return now.left() - them.right() - 1;
+            case Qt::RightEdge: return them.left() - now.right() - 1;
+            case Qt::TopEdge: return now.top() - them.bottom() - 1;
+            default: return them.top() - now.bottom() - 1;
             }
-            for (KisStudioPanelColumn *other : beside) {
-                if (other != this && !other->isHidden() && other->targetGeometry().intersects(grown)) return false;
-            }
-            return true;
         };
-        int fits = most;
-        // over another already, it is not held back by it
-        if (isClear(0) && !isClear(most)) {
-            int blocked = most;
-            fits = 0;
-            while (blocked - fits > 1) {
-                const int middle = (fits + blocked) / 2;
-                (isClear(middle) ? fits : blocked) = middle;
-            }
+        int free = at == Qt::LeftEdge ? now.left() - margin
+            : at == Qt::RightEdge     ? area->width() - margin - now.right() - 1
+            : at == Qt::TopEdge       ? now.top() - span.first
+                                      : span.second - now.bottom() - 1;
+        if (!sideways) free = qMin(free, mostHeight() - from.height());
+        QVector<QRect> others = barRects();
+        for (KisStudioPanelColumn *other : columnsBeside()) {
+            if (other != this && !other->isHidden()) others << other->targetGeometry();
         }
-        return fits;
+        for (const QRect &them : qAsConst(others)) {
+            const bool facing = sideways ? them.top() <= now.bottom() && them.bottom() >= now.top()
+                                         : them.left() <= now.right() && them.right() >= now.left();
+            // over it already, or behind the edge: not held back by it
+            const int distance = distanceTo(them);
+            if (facing && distance >= 0) free = qMin(free, distance - margin);
+        }
+        return qMax(0, free);
     }
 
-    int roomToGrow(PanelStack *stack) const
+    /// How much taller it can get as its lines are dragged
+    int growth() const
     {
-        // a lane shorter than the others grows beside them first
-        return growth() + qMax(0, stack->height() - stack->sizeHint().height());
+        return clearance(m_heldEdges ? (m_heldEdges & Qt::TopEdge ? Qt::TopEdge : Qt::BottomEdge) : m_spot.y() >= 1 ? Qt::TopEdge : Qt::BottomEdge);
     }
 
     /// The height a stack can have where the group is, whatever it has now
@@ -669,9 +811,10 @@ private:
         return m_placed.height() - margins.top() - margins.bottom() - strip + growth();
     }
 
+    /// The top and bottom it can reach: the whole height, the bars along the edges kept off as obstacles (clearOfOthers),
+    /// so a group can sit beside the top bar; the timeline along the bottom is the canvas's edge for them
     QPair<int, int> spanY() const
     {
-        // the timeline along the bottom is the canvas's edge for them
         return {margin, parentWidget()->height() - margin - parentWidget()->property("studioTimelineReach").toInt()};
     }
 
@@ -719,8 +862,7 @@ private:
     {
         if (left == m_left) return;
         m_left = left;
-        updateMargins();
-        rebuildLanes();
+        placeEdges();
     }
 
     /// One more each time a group is made or moved: the one moved last makes way for the others
@@ -783,23 +925,40 @@ private:
         return wanted;
     }
 
-    /// Whether \p pos on the grip is at the group's bottom corner, where a drag sizes both ways
-    bool atCorner(const QPoint &pos) const
+    /// The edges and corners that can be dragged, over the panels and only while they are shown
+    void placeEdges()
     {
-        return pos.y() >= m_grip->height() - 24;
-    }
-
-    /// The resize grip covers the inner edge, only while the panels are shown
-    void placeGrip()
-    {
-        m_grip->setGeometry(m_left ? width() - edge : 0, 0, edge, height());
-        m_grip->setVisible(panelsShown());
-        m_grip->raise();
-    }
-
-    void updateMargins()
-    {
-        m_layout->setContentsMargins(m_left ? 1 : edge, 1, m_left ? edge : 1, 1);
+        const int under = PanelStack::gap() + 1;
+        const int reach = SizeHandle::cornerReach;
+        for (SizeHandle *handle : qAsConst(m_edges)) {
+            const Qt::Edges edges = handle->edges();
+            // one in the hand stays, wherever it is dragged to
+            bool shown = panelsShown();
+            for (Qt::Edge at : {Qt::LeftEdge, Qt::RightEdge, Qt::TopEdge, Qt::BottomEdge}) shown = shown && (!(edges & at) || isFree(at));
+            if (!shown && !handle->isPressed()) {
+                handle->hide();
+                continue;
+            }
+            const bool right = edges & Qt::RightEdge;
+            const bool below = edges & Qt::BottomEdge;
+            QRect at;
+            if (edges == Qt::LeftEdge || edges == Qt::RightEdge) {
+                at = QRect(right ? width() - edge : 0, 0, edge, height());
+            } else if (edges == Qt::TopEdge) {
+                at = QRect(0, 0, width(), edge);
+            } else {
+                at = QRect(right ? width() - reach : 0, below ? height() - reach : 0, reach, reach);
+                // along both edges only: what is inside them is the panel's
+                const int thick = below ? under : edge;
+                const QRegion along = QRegion(right ? reach - edge : 0, 0, edge, reach) | QRegion(0, below ? reach - thick : 0, reach, thick);
+                if (handle->mask() != along) handle->setMask(along);
+            }
+            if (handle->geometry() != at) handle->setGeometry(at);
+            if (handle->isHidden()) {
+                handle->show();
+                handle->raise();
+            }
+        }
     }
 
     QVBoxLayout *m_layout {nullptr};
@@ -807,7 +966,7 @@ private:
     QVector<PanelStack *> m_stacks;
     QVector<LaneDivider *> m_dividers;
     QPointer<QWidget> m_strip;
-    QWidget *m_grip {nullptr};
+    QVector<SizeHandle *> m_edges; ///< the corners after the edges, over them
     /// When it was made or last moved (see settledCount())
     quint64 m_settled {0};
     bool m_left {false};
@@ -832,9 +991,14 @@ private:
     /// Since it was dropped or placed
     QElapsedTimer m_chosen;
     QVector<int> m_widths;
-    int m_dividerStart {0};
-    bool m_resizing {false};
-    int m_outer {0};
+    /// The lanes as a line between them, or an edge, was pressed
+    QVector<LineShare> m_laneStart;
+    QVector<int> m_widthsStart;
+    /// An edge or a corner is in the hand
+    bool m_sizing {false};
+    /// The edges held (a line inside it holds the one it moves), and the group's place as they were taken
+    Qt::Edges m_heldEdges;
+    QRect m_heldFrom;
     bool m_pressed {false};
     bool m_moving {false};
     /// Dragged while docked, not pulled off yet
@@ -845,8 +1009,6 @@ private:
     QPoint m_grab;
     QPoint m_pressPos;
     DragPace m_pace;
-    int m_cornerLane {-1}; ///< the lane whose last panel a corner drag sizes, or -1
-    int m_cornerPressY {0};
 };
 
 /**

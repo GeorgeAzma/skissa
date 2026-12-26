@@ -195,6 +195,14 @@ struct KisStudioLayout::Private
         if (!canvasArea) return drop;
         const QPoint pos = mainWindow->mapFromGlobal(globalPos);
         const QRect canvas = canvasArea->geometry();
+    /// The width \p id has where it is pinned, or a new group's
+    int widthOf(const QString &id) const
+    {
+        const KisStudioPanelColumn *own = !pinned.contains(id) ? nullptr : groupOf(id) == 0 ? panelColumn.data() : groupColumns.value(groupOf(id)).data();
+        const int fallback = panelColumn ? panelColumn->columnWidth() : KisStudioPanelColumn::defaultColumnWidth;
+        return own ? own->laneWidths().value(laneOf(id), fallback) : fallback;
+    }
+
         // onto a panel with tabs of its own (the references): among them, as a tab
         Q_FOREACH (QDockWidget *dock, mainWindow->findChildren<QDockWidget *>()) {
             if (dock->objectName() == moving || !dock->isVisible()) continue;
@@ -285,7 +293,7 @@ struct KisStudioLayout::Private
             // its top middle under the pointer, as tall as it is now
             const QWidget *over = panelColumn ? panelColumn->parentWidget() : canvasArea;
             const QDockWidget *dock = mainWindow->dockWidget(moving);
-            const int width = panelColumn ? panelColumn->columnWidth() : 270;
+            const int width = widthOf(moving);
             const int height = qBound(120, dock && dock->isVisible() ? dock->height() : 320, qMax(120, canvas.height() / 2));
             const QRect box(over->mapFrom(mainWindow, pos) - QPoint(width / 2, 12), QSize(width, height));
             const KisStudioPanelColumn *leaving = nullptr;

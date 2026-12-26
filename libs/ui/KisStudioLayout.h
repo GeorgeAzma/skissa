@@ -124,7 +124,7 @@ private:
     /// group there, shown while dragged and done once dropped
     bool joinAt(KisStudioPanelColumn *column, bool dropped);
     /// Puts \p from's panels beside \p to (\p edge: which of its sides), or into \p lane at its top or bottom
-    void joinGroups(KisStudioPanelColumn *from, KisStudioPanelColumn *to, Qt::Edge edge, int lane, const QRect &placed);
+    void joinGroups(KisStudioPanelColumn *from, KisStudioPanelColumn *to, Qt::Edge edge, int lane);
     /// The lanes of \p column from \p lane on, as a group of their own
     void separateLanes(KisStudioPanelColumn *column, int lane);
     /// Each lane's panels' ids, top to bottom

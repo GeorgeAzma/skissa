@@ -955,22 +955,85 @@ private:
     bool m_dragging {false};
 };
 
-/// The handle between two stacked panels: drag to resize the one above, right-click to fit it to its contents
-class PanelHandle : public QWidget
+/// One of the things side by side (or stacked) that a line between them resizes
+struct LineShare {
+    int size {0};
+    int minimum {0};
+    int maximum {0};
+};
+
+/**
+ * The sizes once line \p line (the one after that share; -1 the near edge, the last share's the far edge) is moved
+ * \p by from where \p start had it. The line follows the pointer and nothing else moves: what one side gains the
+ * other gives, the nearest first, and only an edge, or a line with no more to take, makes the whole larger or
+ * smaller, by \p room at most. \p farStays: it is the far edge that stays then, not the near one.
+ */
+inline QVector<int> movedLine(const QVector<LineShare> &start, int line, int by, int room, bool farStays)
+{
+    const int count = start.size();
+    QVector<int> sizes;
+    for (const LineShare &share : start) sizes << share.size;
+    auto take = [&](int from, int step, int amount) {
+        int taken = 0;
+        for (int i = from; i >= 0 && i < count && taken < amount; i += step) {
+            const int part = qBound(0, sizes[i] - start[i].minimum, amount - taken);
+            sizes[i] -= part;
+            taken += part;
+        }
+        return taken;
+    };
+    auto give = [&](int from, int step, int amount) {
+        for (int i = from; i >= 0 && i < count && amount > 0; i += step) {
+            const int part = qBound(0, start[i].maximum - sizes[i], amount);
+            sizes[i] += part;
+            amount -= part;
+        }
+    };
+    auto grown = [room](int extra) { return qBound(0, extra, qMax(0, room)); };
+    if (line < 0) {
+        if (by < 0) give(0, 1, grown(-by));
+        else take(0, 1, by);
+    } else if (line >= count - 1) {
+        if (by > 0) give(count - 1, -1, grown(by));
+        else take(count - 1, -1, -by);
+    } else if (by > 0) {
+        const int taken = take(line + 1, 1, by);
+        give(line, -1, taken + (farStays ? 0 : grown(by - taken)));
+    } else {
+        const int taken = take(line, -1, -by);
+        give(line + 1, 1, taken + (farStays ? grown(-by - taken) : 0));
+    }
+    return sizes;
+}
+
+/// Drags the edges of something in \c edges: a line under a panel, or an edge or a corner of a group
+class SizeHandle : public QWidget
 {
 public:
-    std::function<void()> pressed;
-    /// Moved \p dy pixels since the press; \p done on release
-    std::function<void(int dy, bool done)> dragged;
-    std::function<void()> fit;
+    /// How far a corner reaches along its two edges
+    static constexpr int cornerReach = 24;
 
-    explicit PanelHandle(QWidget *parent)
+    std::function<void()> pressed;
+    /// Moved \p by since the press; \p done on release
+    std::function<void(const QPoint &by, bool done)> dragged;
+    std::function<void()> tapped;
+    /// A right click
+    std::function<void()> reset;
+
+    SizeHandle(QWidget *parent, Qt::Edges edges)
         : QWidget(parent)
+        , m_edges(edges)
     {
         setAttribute(Qt::WA_Hover);
-        setCursor(Qt::SizeVerCursor);
-        setToolTip(i18nc("@info:tooltip the line under a panel", "Drag: resize\nRight-click: fit"));
+        setAttribute(Qt::WA_NoSystemBackground);
+        const bool across = edges & (Qt::LeftEdge | Qt::RightEdge);
+        const bool down = edges & (Qt::TopEdge | Qt::BottomEdge);
+        const bool falling = edges == (Qt::LeftEdge | Qt::TopEdge) || edges == (Qt::RightEdge | Qt::BottomEdge);
+        setCursor(!down ? Qt::SizeHorCursor : !across ? Qt::SizeVerCursor : falling ? Qt::SizeFDiagCursor : Qt::SizeBDiagCursor);
     }
+
+    Qt::Edges edges() const { return m_edges; }
+    bool isPressed() const { return m_pressed; }
 
 protected:
     void paintEvent(QPaintEvent *) override
@@ -980,10 +1043,16 @@ protected:
         QPainter painter(this);
         painter.setRenderHint(QPainter::Antialiasing, true);
         QColor ink = palette().color(QPalette::WindowText);
+        const bool across = m_edges & (Qt::LeftEdge | Qt::RightEdge);
+        const bool down = m_edges & (Qt::TopEdge | Qt::BottomEdge);
+        if (across && down) {
+            paintCornerMark(painter, QRectF(rect()).adjusted(2, 2, -2, -2), KisModernStyle::cardRadius, m_edges & Qt::RightEdge, m_edges & Qt::BottomEdge, ink);
+            return;
+        }
         ink.setAlphaF(m_pressed ? 0.5 : 0.25);
         painter.setPen(Qt::NoPen);
         painter.setBrush(ink);
-        const QRectF line(12, height() / 2.0 - 1, width() - 24, 2);
+        const QRectF line = across ? QRectF(width() / 2.0 - 1, 12, 2, height() - 24) : QRectF(12, height() / 2.0 - 1, width() - 24, 2);
         painter.drawPath(KisModernStyle::squircle(line, 1));
     }
 
@@ -995,7 +1064,8 @@ protected:
         if (event->button() != Qt::LeftButton) return;
         m_pressed = true;
         m_moved = false;
-        m_pressY = globalMousePos(event).y();
+        m_by = QPoint();
+        m_pressPos = globalMousePos(event);
         update();
         if (pressed) pressed();
     }
@@ -1003,38 +1073,55 @@ protected:
     void mouseMoveEvent(QMouseEvent *event) override
     {
         if (!m_pressed) return;
-        const int dy = globalMousePos(event).y() - m_pressY;
+        const QPoint by = globalMousePos(event) - m_pressPos;
         if (!(event->buttons() & Qt::LeftButton)) {
             // let go in another window, whose release never comes here: done where it is
-            m_pressed = false;
-            update();
-            if (dragged) dragged(m_moved ? dy : 0, true);
+            finish();
             return;
         }
         // a tap (or a pen's wobble) isn't a resize
-        if (!m_moved && qAbs(dy) < KisModernStyle::dragDistance(event)) return;
+        if (!m_moved && by.manhattanLength() < KisModernStyle::dragDistance(event)) return;
         m_moved = true;
-        if (dragged) dragged(dy, false);
+        if (by == m_by) return;
+        m_by = by;
+        if (dragged) dragged(by, false);
     }
 
     void mouseReleaseEvent(QMouseEvent *event) override
     {
         if (!m_pressed || event->button() != Qt::LeftButton) return;
-        m_pressed = false;
-        update();
-        if (dragged) dragged(m_moved ? globalMousePos(event).y() - m_pressY : 0, true);
+        if (m_moved) m_by = globalMousePos(event) - m_pressPos;
+        finish();
+    }
+
+    void hideEvent(QHideEvent *event) override
+    {
+        // gone from under the pointer (its panel closed by a key): its release never comes
+        if (m_pressed) finish();
+        QWidget::hideEvent(event);
     }
 
     void contextMenuEvent(QContextMenuEvent *event) override
     {
         event->accept();
-        if (fit) fit();
+        if (reset && !m_pressed) reset();
     }
 
 private:
+    void finish()
+    {
+        const bool moved = m_moved;
+        m_pressed = false;
+        update();
+        if (dragged) dragged(moved ? m_by : QPoint(), true);
+        if (!moved && tapped) tapped();
+    }
+
+    Qt::Edges m_edges;
     bool m_pressed {false};
     bool m_moved {false};
-    int m_pressY {0};
+    QPoint m_pressPos;
+    QPoint m_by;
 };
 
 /**

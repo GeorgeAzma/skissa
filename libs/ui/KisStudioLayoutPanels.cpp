@@ -419,7 +419,7 @@ bool KisStudioLayout::joinAt(KisStudioPanelColumn *column, bool dropped)
     }
     d->hidePanelDrop();
     if (!to) return false;
-    joinGroups(column, to, edge, lane, landing);
+    joinGroups(column, to, edge, lane);
     return true;
 }
 
@@ -434,7 +434,7 @@ QList<QStringList> KisStudioLayout::lanesOf(const KisStudioPanelColumn *column) 
     return lanes;
 }
 
-void KisStudioLayout::joinGroups(KisStudioPanelColumn *from, KisStudioPanelColumn *to, Qt::Edge edge, int lane, const QRect &placed)
+void KisStudioLayout::joinGroups(KisStudioPanelColumn *from, KisStudioPanelColumn *to, Qt::Edge edge, int lane)
 {
     commitArrangement();
     const QList<QStringList> moving = lanesOf(from);
@@ -484,8 +484,9 @@ void KisStudioLayout::joinGroups(KisStudioPanelColumn *from, KisStudioPanelColum
     Q_FOREACH (const QString &id, joined) at = qMin(at, int(panels.indexOf(id)));
     Q_FOREACH (const QString &id, joined) panels.removeAll(id);
     for (int i = 0; i < joined.size(); i++) panels.insert(qMin(at + i, int(panels.size())), joined[i]);
-    // the joined pill where the two were
-    const QRect box = placed | to->targetGeometry();
+    // the group joined stays where it is
+    const QRect box = to->targetGeometry();
+    const Qt::Edges keeping = to->staying(edge);
     QPointer<KisStudioPanelColumn> stays = kept;
     // joined to a docked group, it stays docked
     const bool docked = to->isFilling();
@@ -494,7 +495,7 @@ void KisStudioLayout::joinGroups(KisStudioPanelColumn *from, KisStudioPanelColum
     setRailPanels(panels, true);
     if (!stays) return;
     if (docked) stays->dock(dockedLeft);
-    else stays->placeAt(box);
+    else stays->placeKeeping(box, keeping);
 }
 
 void KisStudioLayout::separateLanes(KisStudioPanelColumn *column, int lane)
@@ -519,12 +520,13 @@ void KisStudioLayout::separateLanes(KisStudioPanelColumn *column, int lane)
     saveWidths(group);
     saveWidths(column->group);
     // the lanes taken off are a group of their own where they were, a little apart
-    writeGroupPlace(group, go.translated(go.center().x() > stay.center().x() ? KisModernStyle::space3 : -KisModernStyle::space3, 0), area);
+    writeGroupPlace(group, go.translated(KisModernStyle::space3, 0), area);
     savePinned();
     d->arrangement.clear();
     arrangePinned();
-    // the lanes left keep their place
-    column->placeAt(stay);
+    // both keep the place they had
+    column->placeKeeping(stay, Qt::TopEdge | Qt::LeftEdge);
+    if (KisStudioPanelColumn *off = groupColumn(group)) off->placeKeeping(go.translated(KisModernStyle::space3, 0), Qt::TopEdge | Qt::LeftEdge);
 }
 
 void KisStudioLayout::writeGroupPlace(int group, const QRect &rect, QWidget *area)
@@ -868,8 +870,9 @@ void KisStudioLayout::updateCanvasInsets(bool views)
         area->setProperty(rightPillProperty, pillRight);
         QCoreApplication::postEvent(area, new QEvent(QEvent::LayoutRequest));
         if (d->flyout) positionFlyout();
-    } else if (bars != d->barsPlacedFor) {
-        // a bar grew (another tool's options) or moved: the groups beside it make way, and come back once it shrinks
+    } else if (views || bars != d->barsPlacedFor) {
+        // a bar grew (another tool's options) or moved, or a group did or went: those beside it make way, and come
+        // back once there is room
         Q_FOREACH (KisStudioPanelColumn *column, d->columns()) {
             column->place();
         }
@@ -1061,14 +1064,51 @@ bool KisStudioLayout::dropPanel(const QString &id, const QPoint &globalPos, bool
     const int group = drop.fresh ? newPanelGroup(drop.place, drop.fills) : drop.group;
     if (group > 0) d->groups.insert(id, group);
     else d->groups.remove(id);
+    const int width = d->widthOf(id);
+    // what is in the group it leaves, and in the one it comes to, stays where it is
+    struct Kept {
+        QPointer<KisStudioPanelColumn> column;
+        QRect box;
+        Qt::Edges edges;
+    };
+    QVector<Kept> kept;
+    auto keep = [&](KisStudioPanelColumn *column, int lane, bool wholeLane, bool first) {
+        if (!column || column->isFilling() || column->isHidden() || !column->panelsShown()) return;
+        const int lanes = column->stacks().size();
+        Qt::Edges at;
+        if (wholeLane && lane == 0) at = Qt::LeftEdge;
+        else if (wholeLane) at = Qt::RightEdge;
+        else if (first && lanes == 1) at = Qt::TopEdge;
+        kept << Kept{column, column->targetGeometry(), column->staying(at)};
+    };
+    const int source = d->pinned.contains(id) && !dock->isHidden() ? d->groupOf(id) : -1;
+    const bool sameGroup = !drop.fresh && drop.group == source;
+    if (source >= 0 && !sameGroup && !d->column(id, source).isEmpty()) {
+        KisStudioPanelColumn *from = groupColumn(source);
+        const int lane = d->laneOf(id);
+        const PanelStack *stack = from ? from->stacks().value(lane) : nullptr;
+        bool first = false;
+        for (const QDockWidget *other : stack ? stack->panels() : QList<QDockWidget *>()) {
+            if (other->isHidden()) continue;
+            first = other == dock;
+            break;
+        }
+        keep(from, lane, d->column(id, source, lane).isEmpty(), first);
+    }
+    if (!drop.fresh && !sameGroup) {
+        const QList<QDockWidget *> there = d->column(id, drop.group, drop.lane);
+        if (!d->column(id, drop.group).isEmpty()) {
+            keep(groupColumn(drop.group), drop.lane, drop.newLane, !there.isEmpty() && there.first()->objectName() == drop.before);
+        }
+    }
     const int lane = drop.fresh ? 0 : drop.lane;
     if (drop.newLane && !drop.fresh) {
-        // a new lane: those from there on move one along, and it is as wide as a new group
+        // a new lane: those from there on move one along, and it is as wide as it was
         Q_FOREACH (const QString &other, d->pinned) {
             if (other != id && d->groupOf(other) == group && d->laneOf(other) >= lane) d->lanes.insert(other, d->laneOf(other) + 1);
         }
         QVector<int> widths = d->laneWidths.value(group);
-        widths.insert(qBound(0, lane, int(widths.size())), d->panelColumn ? d->panelColumn->columnWidth() : 270);
+        widths.insert(qBound(0, lane, int(widths.size())), width);
         d->laneWidths.insert(group, widths);
         saveWidths(group);
     }
@@ -1098,6 +1138,9 @@ bool KisStudioLayout::dropPanel(const QString &id, const QPoint &globalPos, bool
 
 void KisStudioLayout::savePinned()
 {
+    for (const Kept &group : qAsConst(kept)) {
+        if (group.column) group.column->placeKeeping(group.box, group.edges);
+    }
     QStringList pinned = d->pinned.values();
     pinned.sort();
     KisSettingsRegistry::writeLater(pinnedKey, pinned);
