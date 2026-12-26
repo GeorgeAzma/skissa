@@ -54,6 +54,9 @@ constexpr int retryAfter = 5 * 60 * 1000;
 /// Written by the release script: "Skissa <version>", then every file of the release
 const QString fileList = QStringLiteral("skissa-files.txt");
 
+/// In a download of only what changed: "<sha256> <path>" for each file the version it is made for already has
+const QString keptList = QStringLiteral("skissa-kept.txt");
+
 QString installFolder()
 {
     return QFileInfo(QCoreApplication::applicationDirPath() + QStringLiteral("/..")).canonicalFilePath();
@@ -88,6 +91,45 @@ void removeReplacedInstall()
         if (relative != QLatin1String("skissa-files.txt") && !listed.contains(relative)) return;
     }
     QDir(old).removeRecursively();
+}
+
+QByteArray sha256Of(const QString &path)
+{
+    QFile file(path);
+    QCryptographicHash hash(QCryptographicHash::Sha256);
+    if (!file.open(QIODevice::ReadOnly) || !hash.addData(&file)) return QByteArray();
+    return hash.result().toHex();
+}
+
+/**
+ * Completes \p folder, unpacked from a download of only what changed, with the files this install already has. A second
+ * name for the same file where the disk can, so it costs no room and Windows doesn't scan it again. False when a file
+ * here isn't the release's any more.
+ */
+bool takeKept(const QString &folder)
+{
+    QFile list(folder + QLatin1Char('/') + keptList);
+    if (!list.exists()) return true;
+    if (!list.open(QIODevice::ReadOnly)) return false;
+    while (!list.atEnd()) {
+        const QByteArray line = list.readLine().trimmed();
+        const int space = line.indexOf(' ');
+        if (space < 0) continue;
+        const QString path = QString::fromUtf8(line.mid(space + 1));
+        const QString here = installFolder() + QLatin1Char('/') + path;
+        const QString there = folder + QLatin1Char('/') + path;
+        if (path.contains(QLatin1String("..")) || sha256Of(here) != line.left(space)) return false;
+        if (!QDir().mkpath(QFileInfo(there).path())) return false;
+#ifdef Q_OS_WIN
+        if (CreateHardLinkW(reinterpret_cast<const wchar_t *>(QDir::toNativeSeparators(there).utf16()),
+                            reinterpret_cast<const wchar_t *>(QDir::toNativeSeparators(here).utf16()), nullptr)) {
+            continue;
+        }
+#endif
+        if (!QFile::copy(here, there)) return false;
+    }
+    list.close();
+    return list.remove();
 }
 
 /// Set as the app quits, which waits for readProgramFiles()
@@ -293,6 +335,8 @@ public:
     bool askedWhileLooking {false};
     /// The version whose download couldn't be unpacked
     QString unpackFailed;
+    /// The version whose download of only what changed didn't fit this install: all of it is fetched
+    QString changesFailed;
 
     void start()
     {
@@ -373,12 +417,17 @@ public:
             // a version that couldn't be unpacked here (no room, a folder that can't be written) isn't fetched
             // again at every look this session; asked for, it is tried again
             if (!asked && latest == unpackFailed) return;
-            Q_FOREACH (const QJsonValue &value, release.value(QStringLiteral("assets")).toArray()) {
+            const QJsonArray assets = release.value(QStringLiteral("assets")).toArray();
+            const QString changes = QStringLiteral("Skissa-%1-changes-from-%2.zip").arg(latest, KisSkissaUpdater::version());
+            const bool some = latest != changesFailed && std::any_of(assets.begin(), assets.end(), [&changes](const QJsonValue &value) {
+                return value.toObject().value(QStringLiteral("name")).toString() == changes;
+            });
+            Q_FOREACH (const QJsonValue &value, assets) {
                 const QJsonObject asset = value.toObject();
                 const QString name = asset.value(QStringLiteral("name")).toString();
                 const QString digest = asset.value(QStringLiteral("digest")).toString();
                 // only a download with GitHub's checksum to check it against
-                if (!name.endsWith(QLatin1String("-windows-x64.zip")) || !digest.startsWith(QLatin1String("sha256:"))) continue;
+                if (!(some ? name == changes : name.endsWith(QLatin1String("-windows-x64.zip"))) || !digest.startsWith(QLatin1String("sha256:"))) continue;
                 fetch(latest, name, QUrl(asset.value(QStringLiteral("browser_download_url")).toString()),
                       asset.value(QStringLiteral("size")).toVariant().toLongLong(), digest, asked);
                 return;
@@ -566,12 +615,7 @@ private:
             }
             unpack();
         });
-        done->setFuture(QtConcurrent::run([path]() {
-            QFile file(path);
-            QCryptographicHash hash(QCryptographicHash::Sha256);
-            if (file.open(QIODevice::ReadOnly)) hash.addData(&file);
-            return hash.result().toHex();
-        }));
+        done->setFuture(QtConcurrent::run([path]() { return sha256Of(path); }));
     }
 
     /// Unpacked with Windows' own tar, beside the program's folder, so the swap is only renames
@@ -597,6 +641,15 @@ private:
             connect(done, &QFutureWatcher<bool>::finished, this, [this, done]() {
                 done->deleteLater();
                 if (!done->result()) {
+                    if (download.fileName().contains(QLatin1String("-changes-from-"))) {
+                        // the whole release instead, at once
+                        const bool asked = telling;
+                        changesFailed = found;
+                        telling = false;
+                        failed();
+                        look(asked);
+                        return;
+                    }
                     unpackFailed = found;
                     failed();
                     return;
@@ -613,7 +666,7 @@ private:
                 const QStringList inside = QDir(unpackFolder()).entryList(QDir::Dirs | QDir::NoDotAndDotDot);
                 const QString unpacked = inside.size() == 1 ? unpackFolder() + QLatin1Char('/') + inside.first() : QString();
                 QDir(readyFolder()).removeRecursively();
-                const bool ready = unpackedWell && !unpacked.isEmpty() && versionIn(unpacked) == version && isComplete(unpacked)
+                const bool ready = unpackedWell && !unpacked.isEmpty() && versionIn(unpacked) == version && takeKept(unpacked) && isComplete(unpacked)
                     && QDir().rename(unpacked, readyFolder());
                 QDir(unpackFolder()).removeRecursively();
                 return ready;

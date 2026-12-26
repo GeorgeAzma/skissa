@@ -22,10 +22,16 @@ import json
 import os
 import subprocess
 import sys
+import zipfile
+from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SOURCE = os.path.normpath(os.path.join(HERE, '..'))
 VERSION_FILE = os.path.join(HERE, 'skissa-version.txt')
+# the files a release and the one before it share, as "<sha256> <path>": KisSkissaUpdater takes them from the install
+KEPT = 'skissa-kept.txt'
+# how many releases back get a download of only what changed since
+CHANGES_FROM = 3
 REMOTE = 'skissa'
 BRANCH = 'main'
 REPO = 'GeorgeAzma/skissa'
@@ -58,21 +64,54 @@ def default_notes(since):
     return ''.join('- %s\n' % s for s in reversed(subjects)) or 'Fixes.\n'
 
 
-def write_manifest(archive, tag, out):
-    """The release as GitHub's API describes it, only the parts the updater reads"""
+def sha256(path):
     digest = hashlib.sha256()
-    with open(archive, 'rb') as data:
+    with open(path, 'rb') as data:
         for block in iter(lambda: data.read(1 << 20), b''):
             digest.update(block)
-    name = os.path.basename(archive)
+    return digest.hexdigest()
+
+
+def hashes(folder):
+    """Every file in a release's folder, by its path there, with its sha256"""
+    paths = [os.path.join(root, name) for root, _, names in os.walk(folder) for name in names]
+    with ThreadPoolExecutor() as pool:
+        return dict(zip((os.path.relpath(path, folder).replace(os.sep, '/') for path in paths), pool.map(sha256, paths)))
+
+
+def write_changes(version, out):
+    """For each of the last releases still in out, a zip of what this one changes"""
+    name = 'Skissa-%s-windows-x64' % version
+    folder = os.path.join(out, name)
+    now = hashes(folder)
+    made = []
+    tags = [t for t in git('tag', '--list', 'v0.*', '--sort=-version:refname').splitlines() if t != 'v' + version]
+    for since in [t[1:] for t in tags[:CHANGES_FROM]]:
+        old = os.path.join(out, 'Skissa-%s-windows-x64' % since)
+        if not os.path.isdir(old):
+            continue
+        before = hashes(old)
+        kept = [path for path, digest in now.items() if before.get(path) == digest]
+        archive = os.path.join(out, 'Skissa-%s-changes-from-%s.zip' % (version, since))
+        with zipfile.ZipFile(archive, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+            for path in sorted(set(now) - set(kept)):
+                z.write(os.path.join(folder, path), name + '/' + path)
+            z.writestr(name + '/' + KEPT, ''.join('%s %s\n' % (now[path], path) for path in sorted(kept)))
+        print(archive, '%.1f MB' % (os.path.getsize(archive) / 1e6), flush=True)
+        made.append(archive)
+    return made
+
+
+def write_manifest(archives, tag, out):
+    """The release as GitHub's API describes it, only the parts the updater reads"""
     manifest = os.path.join(out, MANIFEST)
     with open(manifest, 'w', encoding='utf-8', newline='\n') as text:
         json.dump({'tag_name': tag, 'assets': [{
-            'name': name,
-            'browser_download_url': 'https://github.com/%s/releases/download/%s/%s' % (REPO, tag, name),
+            'name': os.path.basename(archive),
+            'browser_download_url': 'https://github.com/%s/releases/download/%s/%s' % (REPO, tag, os.path.basename(archive)),
             'size': os.path.getsize(archive),
-            'digest': 'sha256:' + digest.hexdigest(),
-        }]}, text, indent=1)
+            'digest': 'sha256:' + sha256(archive),
+        } for archive in archives]}, text, indent=1)
     return manifest
 
 
@@ -122,6 +161,7 @@ def main():
             with open(VERSION_FILE, 'w', newline='\n') as text:
                 text.write(last + '\n')
     archive = os.path.join(args.out, 'Skissa-%s-windows-x64.zip' % version)
+    archives = [archive] + write_changes(version, args.out)
     if args.no_publish:
         print('made', archive)
         return 0
@@ -135,8 +175,8 @@ def main():
     git('tag', '-a', tag, '-m', 'Skissa %s' % version)
     run(['git', 'push', REMOTE, BRANCH], 'push')
     run(['git', 'push', REMOTE, tag], 'push tag')
-    manifest = write_manifest(archive, tag, args.out)
-    run(['gh', 'release', 'create', tag, archive, manifest, '--repo', REPO, '--title', 'Skissa %s' % version, '--notes-file', notes], 'release')
+    manifest = write_manifest(archives, tag, args.out)
+    run(['gh', 'release', 'create', tag, *archives, manifest, '--repo', REPO, '--title', 'Skissa %s' % version, '--notes-file', notes], 'release')
     print('released', tag)
     return 0
 

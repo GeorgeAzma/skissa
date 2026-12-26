@@ -25,6 +25,8 @@ import subprocess
 import sys
 import zipfile
 
+from slim_bundle import slim_bundle
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 SOURCE = os.path.normpath(os.path.join(HERE, '..', '..'))
 HOMEPAGE = 'https://github.com/GeorgeAzma/skissa'
@@ -36,7 +38,9 @@ LOADED = ['WebView2Loader.dll', 'libEGL.dll', 'libGLESv2.dll', 'exchndl.dll', 'm
 LIST = 'skissa-files.txt'
 # folders that only matter for building
 SHARE_SKIP = {'aclocal', 'cmake', 'doc', 'man', 'pkgconfig', 'eigen3', 'ECM', 'gettext', 'metainfo', 'applications',
-              'kservices5', 'unofficial-angle', 'dlfcn-win32'}
+              'kservices5', 'unofficial-angle', 'dlfcn-win32', 'vpl'}
+# Krita 3's presets, which Krita itself keeps switched off
+BUNDLES_SKIP = {'Krita_3_Default_Resources.bundle'}
 # Windows' own libraries, there on every machine
 SYSTEM = re.compile(r'^(api-ms-|ext-ms-)|^(kernel32|user32|gdi32|gdiplus|advapi32|shell32|ole32|oleaut32|comdlg32|comctl32|'
                     r'ws2_32|winmm|imm32|version|uxtheme|dwmapi|setupapi|shlwapi|crypt32|bcrypt|secur32|ntdll|msvcrt|ucrtbase|'
@@ -65,7 +69,7 @@ def copy_tree(source, target, skip=()):
         dirs[:] = [d for d in dirs if d not in skip]
         relative = os.path.relpath(root, source)
         for name in files:
-            if name.endswith(('.a', '.la', '.prl', '.pdb', '.cmake', '.pc')):
+            if name.endswith(('.a', '.la', '.prl', '.pdb', '.cmake', '.pc', '.debug')) or name in BUNDLES_SKIP:
                 continue
             os.makedirs(os.path.join(target, relative), exist_ok=True)
             shutil.copy2(os.path.join(root, name), os.path.join(target, relative, name))
@@ -99,6 +103,14 @@ def main():
             copy_tree(os.path.join(install, folder), os.path.join(release, folder),
                       skip={'cmake', 'pkgconfig', 'gettext', 'metatypes', 'pyqtbuild', 'sipbuild', '__pycache__'})
     copy_tree(os.path.join(install, 'share'), os.path.join(release, 'share'), skip=SHARE_SKIP)
+    bundles = os.path.join(release, 'share', 'krita', 'bundles')
+    for bundle in os.listdir(bundles):
+        if bundle.endswith('.bundle'):
+            path = os.path.join(bundles, bundle)
+            if slim_bundle(path, path + '.slim'):
+                os.replace(path + '.slim', path)
+            else:
+                os.remove(path + '.slim')
     # Qt looks for its plugins (platforms, image formats…) beside the program
     copy_tree(os.path.join(install, 'plugins'), os.path.join(release, 'bin'), skip={'designer'})
     shutil.copy2(os.path.join(HERE, 'qt.conf'), os.path.join(release, 'bin', 'qt.conf'))
