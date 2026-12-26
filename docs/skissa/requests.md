@@ -42,6 +42,18 @@ Only what is still open, grouped by area; finished items live in git history and
 - [ ] Bug (ui-finish): "when UI group does not have a background, it still has one when we are using glass backgrounds."
 - [ ] A question, with the panel edges (history-look): "do you think we need some kind of secondary color for UI? color where it is like darker for the inner UI so that stuff feels more elegant and a little inset and with a bit more depth and nice look, because just glass can look a bit flat, or just solid colors, at least it is simple and not overloaded though."
 
+## The top bar, and everything as widget groups (owner, Dec 26, evening)
+
+His words: "audit/review the top bar to be most intuitive and minimal possible for all tools." "top bar will be basically like an UI/widget group thing that spawns in for each tool?" "I should be able to drag any slider any parameter any color any setting from anywhere onto any widget group, and have it nicely, also I would want different styles for sliders, like 1x1 style etc. but at the same time I don't want it to overload UI with customization options". "should settings be just a giant set of widget groups? with sections widget group that can switch widget group sets/sections [...] just a fundamental system where everything is just a one thing *widget groups* I think that could make sense but we might need widgets that control other widgets? I don't know I just don't want you to introduce bugs since this system is complex."
+
+In this order, each committed and working on its own (`groups-plan.md` is the design; this is its step 6):
+
+- [ ] Top bar review: every tool's bar (brush, eraser, Push, select, move, fill, shape, line, effects, Patch, text, crop and the rest) as a table of what is on it, what an artist changes while working, and what goes: to the item's card, to Settings, or away. The same thing in the same place for every tool. Then do it.
+- [ ] The top bar is an ordinary group whose items come from the tool in hand (the group's card already has "show only with a tool"); its own code goes. A tool's bar changed by the owner stays changed for that tool; right-click resets.
+- [ ] Anything with a value can be dragged from where it is (a tool card, the brush editor, a panel, Settings) onto any group, by its name or icon, never by its value, with the same ghost. It is a second handle on the same value, not a copy.
+- [ ] No style option: an item's look comes from its size. A value is a square tile at 1x1 (name over value, dragged up and down, as `setUpright` does on a rail), a slider when wider, upright when taller. Pulling the item's edge resizes it by whole tiles; right-click puts it back.
+- [ ] Settings stays a page, not groups: it is found and read, not arranged. It is made of the same items, so any row can be dragged out of it. No widgets that control other widgets: a group that needs one is two groups or a panel.
+
 ## Broken-looking surfaces, the UI tour, old scripts (owner, Dec 26, evening)
 
 - [ ] (ui-finish) "some UI can be quite bad and bugged", with a capture of the shape tool's card: its shape pictures are near black on a dark panel, so only the hovered and picked ones can be made out.
