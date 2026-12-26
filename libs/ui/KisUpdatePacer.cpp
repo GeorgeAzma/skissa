@@ -487,8 +487,20 @@ private:
         }
         const QHash<QWidget *, QPointer<QWidget>> waiting = m_waiting;
         m_waiting.clear();
-        const QHash<QWidget *, QPointer<QWidget>> canvases = m_canvases;
+        QHash<QWidget *, QPointer<QWidget>> canvases = m_canvases;
         m_canvases.clear();
+        if (m_dragged == KisUpdatePacer::Dragged::Resized) {
+            // a new size paints every widget anyway: the canvas goes along in the same frame
+            for (auto it = canvases.begin(); it != canvases.end();) {
+                QWidget *canvas = it.value().data();
+                if (canvas && waiting.contains(canvas->window())) {
+                    canvas->update();
+                    it = canvases.erase(it);
+                } else {
+                    ++it;
+                }
+            }
+        }
         for (const QPointer<QWidget> &window : waiting) {
             // Hidden windows too: Qt waits for this repaint before requesting another.
             if (window) show(window, nullptr);

@@ -49,6 +49,7 @@ public: // QOpenGLWidget
     void resizeGL(int width, int height) override;
     void initializeGL() override;
     void paintGL() override;
+    void resizeEvent(QResizeEvent *e) override;
     void paintEvent(QPaintEvent *e) override;
 
     QVariant inputMethodQuery(Qt::InputMethodQuery query) const override;

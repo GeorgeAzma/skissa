@@ -79,6 +79,8 @@ public:
 #if KRITA_QT_HAS_UPDATE_COMPRESSION_PATCH
     bool shouldSkipRenderingPass = false;
 #endif
+    /// Qt is giving it a new size
+    bool resizing {false};
     QRect canvasImageDirtyRect;
     /// Whether the panels over it were last told the canvas draws their glass
     bool drawsGlass {false};
@@ -328,8 +330,20 @@ void KisOpenGLCanvas2::paintGL()
     }
 }
 
+void KisOpenGLCanvas2::resizeEvent(QResizeEvent *e)
+{
+    d->resizing = true;
+    QOpenGLWidget::resizeEvent(e);
+    d->resizing = false;
+    // the window's next frame paints it, once everything has its new place
+    update();
+}
+
 void KisOpenGLCanvas2::paintEvent(QPaintEvent *e)
 {
+    // Qt paints a resized GL widget at once, and again with the window
+    if (d->resizing && KisUpdatePacer::paces()) return;
+
     KIS_SAFE_ASSERT_RECOVER_RETURN(!d->updateRect);
 
     if (qFuzzyCompare(devicePixelRatioF(), qRound(devicePixelRatioF()))) {
