@@ -12,6 +12,7 @@
 
 #include "kritaui_export.h"
 
+class QScrollArea;
 class KisMainWindow;
 
 /**
@@ -30,6 +31,9 @@ public:
     /// The new image tiles: a size makes the image at once, Custom opens its sheet under them; \p picked runs
     /// first. \p after is a tile of the caller's, placed after Custom.
     static QWidget *createNewTiles(KisMainWindow *mainWindow, QWidget *parent, std::function<void()> picked = {}, QWidget *after = nullptr);
+
+    /// Lays \p area's scroll bars over its page, there only while the page is larger than the view
+    static void floatScrollBars(QScrollArea *area);
 
 protected:
     void paintEvent(QPaintEvent *event) override;

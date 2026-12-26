@@ -175,6 +175,7 @@
 #include "KisStudioKeySets.h"
 #include "KisStudioRings.h"
 #include "KisStudioUndoPlace.h"
+#include "KisStudioStartPage.h"
 #include "KisSettingsRegistry.h"
 #include "KisSettingsUndo.h"
 #include <config-qmdiarea-always-show-subwindow-title.h>
@@ -226,8 +227,7 @@ public:
         if (id.isNull()) this->id = QUuid::createUuid();
 
         welcomeScroller = new QScrollArea();
-        welcomeScroller->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
-        welcomeScroller->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
+        KisStudioStartPage::floatScrollBars(welcomeScroller);
         welcomeScroller->setWidget(welcomePage);
         welcomeScroller->setWidgetResizable(true);
 

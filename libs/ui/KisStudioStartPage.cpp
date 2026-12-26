@@ -387,6 +387,28 @@ private:
     std::function<void()> m_shown;
 };
 
+/// Tells when a widget was resized
+class ResizeWatch : public QObject
+{
+public:
+    ResizeWatch(QWidget *widget, std::function<void()> resized, QObject *parent)
+        : QObject(parent)
+        , m_resized(resized)
+    {
+        widget->installEventFilter(this);
+    }
+
+protected:
+    bool eventFilter(QObject *, QEvent *event) override
+    {
+        if (event->type() == QEvent::Resize) m_resized();
+        return false;
+    }
+
+private:
+    std::function<void()> m_resized;
+};
+
 class NewTile : public QAbstractButton
 {
 public:
@@ -2643,6 +2665,32 @@ QWidget *KisStudioStartPage::createNewTiles(KisMainWindow *mainWindow, QWidget *
         createImage(image.size, image.dpi / 72.0);
     };
     return row;
+}
+
+void KisStudioStartPage::floatScrollBars(QScrollArea *area)
+{
+    area->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    area->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    for (QScrollBar *own : {area->verticalScrollBar(), area->horizontalScrollBar()}) {
+        auto *shown = new QScrollBar(own->orientation(), area);
+        shown->setAttribute(Qt::WA_OpaquePaintEvent, false);
+        shown->hide();
+        auto place = [area, own, shown]() {
+            const int thick = own->orientation() == Qt::Vertical ? shown->sizeHint().width() : shown->sizeHint().height();
+            shown->setGeometry(own->orientation() == Qt::Vertical ? QRect(area->width() - thick, 0, thick, area->height())
+                                                                  : QRect(0, area->height() - thick, area->width(), thick));
+            shown->setPageStep(own->pageStep());
+            shown->setSingleStep(own->singleStep());
+            shown->setRange(own->minimum(), own->maximum());
+            shown->setValue(own->value());
+            shown->setVisible(own->maximum() > own->minimum());
+            shown->raise();
+        };
+        connect(own, &QScrollBar::rangeChanged, shown, place);
+        connect(own, &QScrollBar::valueChanged, shown, &QScrollBar::setValue);
+        connect(shown, &QScrollBar::valueChanged, own, &QScrollBar::setValue);
+        new ResizeWatch(area->viewport(), place, shown);
+    }
 }
 
 KisStudioStartPage::~KisStudioStartPage()

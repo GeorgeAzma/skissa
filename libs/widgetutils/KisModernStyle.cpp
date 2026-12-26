@@ -2086,13 +2086,16 @@ void KisModernStyle::drawComplexControl(ComplexControl control, const QStyleOpti
 
     case CC_ScrollBar:
         if (const auto *bar = qstyleoption_cast<const QStyleOptionSlider *>(option)) {
-            const QColor bg = bar->palette.color(QPalette::Window);
-            const QColor fg = bar->palette.color(QPalette::WindowText);
+            // a shade darker than what it lies on; on a near black theme, lighter
+            QColor shade = bar->palette.color(QPalette::Window).lightness() < 28 ? Qt::white : Qt::black;
             const bool horizontal = bar->orientation == Qt::Horizontal;
             const bool enabled = bar->state.testFlag(State_Enabled);
             const bool hovered = enabled && bar->state.testFlag(State_MouseOver);
             const bool dragging = enabled && bar->state.testFlag(State_Sunken)
                 && bar->activeSubControls.testFlag(SC_ScrollBarSlider);
+
+            // nothing to scroll: nothing to see
+            if (bar->maximum <= bar->minimum) return;
 
             // A thin bar that widens while hovered.
             const qreal margin = 2;
@@ -2117,14 +2120,14 @@ void KisModernStyle::drawComplexControl(ComplexControl control, const QStyleOpti
                 return r;
             };
 
-            if (hovered || dragging) {
-                const QRect groove = proxy()->subControlRect(CC_ScrollBar, bar, SC_ScrollBarGroove, widget);
-                drawRounded(painter, thin(groove), thickness / 2, KisModernStyle::mix(bg, fg, 0.06));
-            }
-
             const QRect slider = proxy()->subControlRect(CC_ScrollBar, bar, SC_ScrollBarSlider, widget);
-            drawRounded(painter, thin(slider), thickness / 2,
-                        KisModernStyle::mix(bg, fg, dragging ? 0.55 : hovered ? 0.45 : 0.3));
+            shade.setAlphaF(dragging ? 0.45 : hovered ? 0.34 : 0.2);
+            painter->save();
+            painter->setRenderHint(QPainter::Antialiasing);
+            painter->setPen(Qt::NoPen);
+            painter->setBrush(shade);
+            painter->drawPath(KisModernStyle::squircle(thin(slider), thickness / 2));
+            painter->restore();
             return;
         }
         break;
