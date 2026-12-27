@@ -241,8 +241,6 @@ class KisApplication::Private
 {
 public:
     Private() {}
-    /// Over the main window's place from the start on until that is ready
-    QPointer<KisStartWindow> startWindow;
     /// Only over a start that takes long, as the first one does (it reads all resources)
     QPointer<KisSplashScreen> splashScreen;
     QElapsedTimer starting;
@@ -272,7 +270,8 @@ public:
     {
         m_app->hideSplashScreen();
         delete m_app->d->splashScreen;
-        if (m_app->d->startWindow) m_app->d->startWindow->finish();
+        // once it has painted itself
+        QTimer::singleShot(120, m_app, &KisStartWindow::reveal);
     }
 
 private:
@@ -305,7 +304,7 @@ bool opensLastImage()
     return KSharedConfig::openConfig()->group(QString()).readEntry("sessionOnStartup", 3) == 3;
 }
 
-/// What the main window will show first, while it is being made; without \p args, at the next start
+/// A picture of what the main window will show first; without \p args, at the next start
 KisStartWindow *makeStartWindow(const KisApplicationArguments *args)
 {
     const KConfigGroup general = KSharedConfig::openConfig()->group(QString());
@@ -671,15 +670,13 @@ bool KisApplication::start(const KisApplicationArguments &args)
 #ifndef Q_OS_ANDROID
     if (!d->batchRun && !args.noSplash() && qEnvironmentVariableIsEmpty("NOSPLASH")) {
         d->starting.start();
-        d->startWindow = makeStartWindow(&args);
-        d->startWindow->open();
-        // the next start's first frame, once the window is gone
+        if (!KisStartWindow::isShown()) QScopedPointer<KisStartWindow>(makeStartWindow(&args))->open();
+        // the next start's picture, once the window is gone
         connect(this, &QGuiApplication::lastWindowClosed, this, []() {
             static bool kept = false;
             if (kept) return;
             kept = true;
-            QScopedPointer<KisStartWindow> next(makeStartWindow(nullptr));
-            next->keepFrame();
+            QScopedPointer<KisStartWindow>(makeStartWindow(nullptr))->keep();
         });
     }
 #endif
@@ -1031,17 +1028,8 @@ KisApplication::~KisApplication()
 
 void KisApplication::setSplashScreenLoadingText(const QString &textToLoad)
 {
-    if (d->startWindow && d->startWindow->isTelling()) {
-        if (d->starting.isValid() && d->starting.elapsed() > 2000 && !textToLoad.isEmpty()) {
-            d->startWindow->setNote(i18nc("@info a start that takes long, as the first one does", "Getting ready…"));
-        }
-        // the page is used while the first start reads its resources, a file at a time
-        static QElapsedTimer looked;
-        if (!looked.isValid() || looked.elapsed() > 30) {
-            looked.start();
-            processEvents();
-        }
-    } else if (d->startWindow && !d->splashScreen && d->starting.isValid() && d->starting.elapsed() > 4000) {
+    // only a start that takes long, as the first one does
+    if (!d->splashScreen && d->starting.isValid() && d->starting.elapsed() > 4000) {
         d->splashScreen = new KisSplashScreen(480);
         d->splashScreen->show();
     }

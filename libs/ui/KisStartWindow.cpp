@@ -7,25 +7,21 @@
 #include "KisStartWindow.h"
 
 #include <QApplication>
-#include <QCloseEvent>
+#include <QDataStream>
 #include <QElapsedTimer>
 #include <QEventLoop>
 #include <QFile>
 #include <QPainter>
-#include <QPropertyAnimation>
 #include <QScreen>
 #include <QScrollArea>
-#include <QScrollBar>
 #include <QThread>
 #include <QTimer>
 #include <QVBoxLayout>
-#include <QWindow>
 
 #include <kconfiggroup.h>
 #include <ksharedconfig.h>
 
 #include <KisMimeDatabase.h>
-#include <KisModernStyle.h>
 #include <KisProfile.h>
 
 #include "KisMainWindow.h"
@@ -34,28 +30,65 @@
 #include "kis_config.h"
 
 #ifdef Q_OS_WIN
-#include <windows.h>
-
-#include <string>
+#include "KisStartFrame.h"
 #endif
 
 namespace
 {
 
-/// How long the first frame waits for the pictures: kept ones take a few milliseconds each
+/// How long the frame waits for its pictures: kept ones take a few milliseconds each
 constexpr int openWait = 160;
-
-/// How long the finished window gets to paint itself, before this one fades off it
-constexpr int settleTime = 80;
 
 const char *const roomKey = "StudioImageRoom";
 
-QPointer<KisStartWindow> s_window;
+/// The main window out of sight
+QPointer<KisMainWindow> s_held;
+/// How long this start took, for the next one's frame
+int s_took = 0;
 
 KConfigGroup windowGroup()
 {
     return KSharedConfig::openConfig()->group("MainWindow");
 }
+
+#ifdef Q_OS_WIN
+/// Out of sight, but shown as far as it and Qt know, so it paints itself. What it owns goes with it.
+bool cloak(HWND window, bool on)
+{
+    using SetAttribute = HRESULT(WINAPI *)(HWND, DWORD, LPCVOID, DWORD);
+    static HMODULE dwm = LoadLibraryW(L"dwmapi.dll");
+    static auto setAttribute = dwm ? reinterpret_cast<SetAttribute>(reinterpret_cast<void *>(GetProcAddress(dwm, "DwmSetWindowAttribute"))) : nullptr;
+    constexpr DWORD cloakAttribute = 13; // DWMWA_CLOAK
+    const BOOL value = on;
+    return setAttribute && SUCCEEDED(setAttribute(window, cloakAttribute, &value, sizeof(value)));
+}
+
+int sinceProcessStart()
+{
+    FILETIME created, exited, kernel, user, now;
+    if (!GetProcessTimes(GetCurrentProcess(), &created, &exited, &kernel, &user)) return 0;
+    GetSystemTimeAsFileTime(&now);
+    auto value = [](const FILETIME &time) { return qint64(quint64(time.dwHighDateTime) << 32 | time.dwLowDateTime); };
+    return int((value(now) - value(created)) / 10000);
+}
+#endif
+
+/// A dialog while the main window is out of sight would be too: whatever asks something ends the start
+class Asked : public QObject
+{
+public:
+    using QObject::QObject;
+
+    bool eventFilter(QObject *watched, QEvent *event) override
+    {
+        if (event->type() == QEvent::Show && watched->isWidgetType()) {
+            auto *widget = static_cast<QWidget *>(watched);
+            if (widget->isWindow() && (widget->windowType() == Qt::Dialog || widget->windowType() == Qt::Sheet)) KisStartWindow::reveal();
+        }
+        return false;
+    }
+};
+QPointer<Asked> s_asked;
 
 } // namespace
 
@@ -64,13 +97,10 @@ KisStartWindow::KisStartWindow(What what, const QString &path)
     , m_what(what)
     , m_path(path)
 {
-    s_window = this;
-    setWindowTitle(KisProfile::name());
-    setAttribute(Qt::WA_ShowWithoutActivating);
-    if (what != Page) setCursor(Qt::BusyCursor);
+    setAttribute(Qt::WA_DontShowOnScreen);
 
     // the main window's place
-    if (!restoreGeometry(QByteArray::fromBase64(windowGroup().readEntry("ko_geometry", QByteArray())))) {
+    if (!restorePlace(this, QByteArray::fromBase64(windowGroup().readEntry("ko_geometry", QByteArray())))) {
         // as KisMainWindow::initializeGeometry()
         const QRect desk = QApplication::primaryScreen()->availableGeometry();
         QRect r = desk;
@@ -89,18 +119,15 @@ KisStartWindow::KisStartWindow(What what, const QString &path)
     // the list of file types is made here, before the threads that read the pictures ask for it
     KisMimeDatabase::mimeTypeForSuffix(QStringLiteral("png"));
     if (what == Page) {
-        QScreen *screen = QGuiApplication::screenAt(geometry().center());
-        m_page = new KisStudioStartPage(nullptr, screen);
+        m_page = new KisStudioStartPage(nullptr, QGuiApplication::screenAt(geometry().center()));
         auto *layout = new QVBoxLayout(this);
         layout->setContentsMargins(0, 0, 0, 0);
-        m_scroller = new QScrollArea(this);
-        m_scroller->setFrameShape(QFrame::NoFrame);
-        KisStudioStartPage::floatScrollBars(m_scroller);
-        m_scroller->setWidgetResizable(true);
-        m_scroller->setWidget(m_page);
-        layout->addWidget(m_scroller);
-    } else if (what == Picture) {
-        KisStudioStartPage::pictureOf(m_path, this, [this]() { update(); });
+        auto *scroller = new QScrollArea(this);
+        scroller->setFrameShape(QFrame::NoFrame);
+        KisStudioStartPage::floatScrollBars(scroller);
+        scroller->setWidgetResizable(true);
+        scroller->setWidget(m_page);
+        layout->addWidget(scroller);
     }
 }
 
@@ -109,7 +136,7 @@ KisStartWindow::~KisStartWindow()
     KisStudioStartPage::setStarting(false);
 }
 
-void KisStartWindow::waitForPictures(int most)
+QImage KisStartWindow::picture(int wait)
 {
     auto ready = [this]() {
         if (m_what == Picture) return !KisStudioStartPage::pictureOf(m_path, nullptr, {}).isNull();
@@ -117,154 +144,147 @@ void KisStartWindow::waitForPictures(int most)
     };
     QElapsedTimer waited;
     waited.start();
-    while (!ready() && waited.elapsed() < most) {
+    while (!ready() && waited.elapsed() < wait) {
         QCoreApplication::processEvents(QEventLoop::ExcludeUserInputEvents);
         QThread::msleep(1);
     }
+    show();
+    // what was hidden meanwhile leaves no gap
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::LayoutRequest);
+    return grab().toImage();
+}
+
+QPoint KisStartWindow::corner() const
+{
+    // Qt counts a screen's points from its corner, which stays in the screen's own pixels
+    const QScreen *screen = QGuiApplication::screenAt(geometry().center());
+    if (!screen) screen = QApplication::primaryScreen();
+    const QPoint from = screen->geometry().topLeft();
+    return from + (QPointF(geometry().topLeft() - from) * devicePixelRatioF()).toPoint();
+}
+
+bool KisStartWindow::isShown()
+{
+#ifdef Q_OS_WIN
+    return KisStartFrame::current();
+#else
+    return false;
+#endif
 }
 
 void KisStartWindow::open()
 {
-    waitForPictures(openWait);
-    show();
-    repaint();
 #ifdef Q_OS_WIN
-    // the frame skissa.exe has shown until now
-    if (HWND frame = FindWindowExW(nullptr, nullptr, L"SkissaStartFrame", QString::number(GetCurrentProcessId()).toStdWString().c_str())) {
-        PostMessageW(frame, WM_CLOSE, 0, 0);
+    const QImage shown = picture(openWait).convertToFormat(QImage::Format_RGB32);
+    KisStartFrame::Look look;
+    look.x = corner().x();
+    look.y = corner().y();
+    look.width = shown.width();
+    look.height = shown.height();
+    look.pixels.reserve(size_t(look.width) * look.height);
+    for (int y = 0; y < look.height; y++) {
+        const QRgb *line = reinterpret_cast<const QRgb *>(shown.constScanLine(y));
+        look.pixels.insert(look.pixels.end(), line, line + look.width);
     }
+    KisStartFrame::show(std::move(look));
 #endif
 }
 
-void KisStartWindow::keepFrame()
+void KisStartWindow::keep()
 {
 #ifdef Q_OS_WIN
     const QString file = KisProfile::configFolder() + QStringLiteral("/start-frame.bmp");
-    if (m_what == Nothing) {
-        QFile::remove(file);
-        QFile::remove(file + QStringLiteral(".txt"));
-        return;
-    }
-    waitForPictures(1000);
-    setAttribute(Qt::WA_DontShowOnScreen);
-    show();
-    // in the screen's own pixels, which Qt counts from the screen's corner; never shown, the native window isn't there
-    const QScreen *screen = QGuiApplication::screenAt(geometry().center());
-    if (!screen) screen = QApplication::primaryScreen();
-    const QPoint corner = screen->geometry().topLeft();
-    const QPoint at = corner + (QPointF(geometry().topLeft() - corner) * devicePixelRatioF()).toPoint();
-    const QImage frame = grab().toImage().convertToFormat(QImage::Format_RGB888);
     // its place last: a picture without one isn't shown
     QFile::remove(file + QStringLiteral(".txt"));
-    if (!frame.save(file, "BMP")) return;
-    QFile place(file + QStringLiteral(".txt"));
-    if (place.open(QIODevice::WriteOnly)) place.write(QStringLiteral("%1 %2 %3 %4").arg(at.x()).arg(at.y()).arg(frame.width()).arg(frame.height()).toLatin1());
-#endif
-}
-
-void KisStartWindow::setNote(const QString &note)
-{
-    if (note == m_note) return;
-    m_note = note;
-    // over the page's own children too
-    auto *shown = findChild<QWidget *>(QStringLiteral("startNote"));
-    if (shown) delete shown;
-    if (note.isEmpty()) return;
-
-    class Note : public QWidget
-    {
-    public:
-        Note(const QString &text, QWidget *parent)
-            : QWidget(parent)
-            , m_text(text)
-        {
-            setObjectName(QStringLiteral("startNote"));
-            setAttribute(Qt::WA_TransparentForMouseEvents);
-            resize(fontMetrics().horizontalAdvance(text) + 2 * KisModernStyle::space4, fontMetrics().height() + 2 * KisModernStyle::space2);
-            move((parent->width() - width()) / 2, parent->height() - height() - 2 * KisModernStyle::space4);
-        }
-
-    protected:
-        void paintEvent(QPaintEvent *) override
-        {
-            QPainter painter(this);
-            painter.setRenderHint(QPainter::Antialiasing, true);
-            const QRectF all = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
-            painter.fillPath(KisModernStyle::squircle(all, all.height() / 2), palette().color(QPalette::Window));
-            painter.setPen(palette().color(QPalette::WindowText));
-            painter.drawText(rect(), Qt::AlignCenter, m_text);
-        }
-
-    private:
-        QString m_text;
-    };
-    auto *made = new Note(note, this);
-    made->show();
-    made->repaint();
-}
-
-KisStudioStartPage *KisStartWindow::pageFor(KisMainWindow *mainWindow)
-{
-    // asked for before or after stayOver(), and once: another main window has a page of its own
-    if (!s_window || !s_window->m_page || s_window->m_given || (s_window->m_mainWindow && s_window->m_mainWindow != mainWindow)) return nullptr;
-    s_window->m_given = true;
-    s_window->m_mainWindow = mainWindow;
-    s_window->m_page->setMainWindow(mainWindow);
-    return s_window->m_page;
-}
-
-void KisStartWindow::stayOver(KisMainWindow *mainWindow)
-{
-    if (!s_window || (s_window->m_mainWindow && s_window->m_mainWindow != mainWindow)) return;
-    s_window->m_mainWindow = mainWindow;
-    // with no place kept, the main window lands a title bar lower than asked: what is on screen already stays put
-    if (!mainWindow->isMaximized() && !mainWindow->isFullScreen() && s_window->geometry() != mainWindow->geometry()) {
-        mainWindow->setGeometry(s_window->geometry());
-        if (s_window->geometry() != mainWindow->geometry()) s_window->setGeometry(mainWindow->geometry());
-    }
-#ifdef Q_OS_WIN
-    // owned by it, so it is over it whatever is shown or activated
-    SetWindowLongPtrW(reinterpret_cast<HWND>(s_window->winId()), GWLP_HWNDPARENT, LONG_PTR(mainWindow->winId()));
-#endif
-}
-
-void KisStartWindow::finish()
-{
-    if (m_page && m_given && m_mainWindow) {
-        auto *scroller = m_mainWindow->findChild<QScrollArea *>(QStringLiteral("studioStartScroller"));
-        if (scroller) {
-            const int at = m_scroller->verticalScrollBar()->value();
-            // what is on screen stays until this window is gone
-            setUpdatesEnabled(false);
-            m_scroller->takeWidget();
-            scroller->setWidget(m_page);
-            m_page->show();
-            QScrollBar *bar = scroller->verticalScrollBar();
-            if (at) QTimer::singleShot(0, bar, [bar, at]() { bar->setValue(at); });
-        }
-    }
-    if (!m_mainWindow) {
-        // closed meanwhile
-        hide();
-        deleteLater();
+    if (m_what == Nothing) {
+        QFile::remove(file);
         return;
     }
-    QTimer::singleShot(settleTime, this, [this]() { fade(); });
-    // once the event loop runs: it can open a dialog
-    QTimer::singleShot(0, qApp, []() { KisStudioStartPage::setStarting(false); });
+    const QImage frame = picture(1000).convertToFormat(QImage::Format_RGB888);
+    if (!frame.save(file, "BMP")) return;
+    QFile place(file + QStringLiteral(".txt"));
+    if (!place.open(QIODevice::WriteOnly)) return;
+    // a first start, or one with a question in it, says nothing about the next
+    const int expected = s_took > 0 && s_took < 8000 ? s_took : 2500;
+    place.write(QStringLiteral("%1 %2 %3 %4 %5").arg(corner().x()).arg(corner().y()).arg(frame.width()).arg(frame.height()).arg(expected).toLatin1());
+#endif
 }
 
-void KisStartWindow::fade()
+void KisStartWindow::hold(KisMainWindow *mainWindow)
 {
-    // what is under it is there to be used
-    if (windowHandle()) windowHandle()->setFlag(Qt::WindowTransparentForInput, true);
-    auto *fading = new QPropertyAnimation(this, "windowOpacity", this);
-    fading->setDuration(KisModernStyle::exitDuration);
-    fading->setEasingCurve(KisModernStyle::motionCurve());
-    fading->setStartValue(1.0);
-    fading->setEndValue(0.0);
-    connect(fading, &QPropertyAnimation::finished, this, &QObject::deleteLater);
-    fading->start();
+#ifdef Q_OS_WIN
+    if (s_held || !isShown() || !cloak(reinterpret_cast<HWND>(mainWindow->winId()), true)) return;
+    s_held = mainWindow;
+    // the frame stays the window in use until then
+    mainWindow->setAttribute(Qt::WA_ShowWithoutActivating, true);
+    s_asked = new Asked(qApp);
+    qApp->installEventFilter(s_asked);
+#else
+    Q_UNUSED(mainWindow);
+#endif
+}
+
+void KisStartWindow::reveal()
+{
+#ifdef Q_OS_WIN
+    delete s_asked;
+    if (!s_took) s_took = sinceProcessStart();
+    HWND frame = KisStartFrame::current();
+    KisMainWindow *mainWindow = s_held;
+    s_held = nullptr;
+    if (mainWindow) {
+        mainWindow->setAttribute(Qt::WA_ShowWithoutActivating, false);
+        HWND window = reinterpret_cast<HWND>(mainWindow->winId());
+        const int done = frame ? KisStartFrame::inquire(frame) : 0;
+        RECT place;
+        if ((done & KisStartFrame::Moved) && GetWindowRect(frame, &place)) {
+            SetWindowPos(window, nullptr, place.left, place.top, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+        }
+        if (done & KisStartFrame::Closed) {
+            KisStartFrame::finish(frame);
+            // still out of sight: closed before it was there
+            QTimer::singleShot(0, mainWindow, [mainWindow, window]() {
+                if (!mainWindow->close()) cloak(window, false);
+            });
+            return;
+        }
+        // right under the frame, and in use if that was: not over a window turned to meanwhile
+        const bool inUse = !frame || GetForegroundWindow() == frame;
+        if (frame) SetWindowPos(window, frame, 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE);
+        cloak(window, false);
+        if (inUse) {
+            SetForegroundWindow(window);
+            if (frame) SetWindowPos(frame, HWND_TOP, 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE);
+        }
+    }
+    if (frame) KisStartFrame::finish(frame);
+#endif
+}
+
+bool KisStartWindow::restorePlace(QWidget *window, const QByteArray &kept)
+{
+    // as QWidget::saveGeometry() writes it since Qt 5.4
+    QDataStream from(kept);
+    from.setVersion(QDataStream::Qt_4_0);
+    quint32 magic = 0;
+    quint16 major = 0, minor = 0;
+    QRect frame, normal;
+    qint32 number = 0, screenWidth = 0;
+    quint8 maximized = 0, fullScreen = 0;
+    from >> magic >> major >> minor >> frame >> normal >> number >> maximized >> fullScreen >> screenWidth;
+    const QScreen *screen = QGuiApplication::screens().value(number, QGuiApplication::primaryScreen());
+    if (from.status() != QDataStream::Ok || magic != 0x1D9D0CB || major != 3 || screenWidth <= 0 || !normal.isValid() || !screen
+        || screen->geometry().width() == screenWidth) {
+        return window->restoreGeometry(kept);
+    }
+    // a screen's corner stays where it is, whatever its scale
+    const qreal scale = qreal(screen->geometry().width()) / screenWidth;
+    const QPointF corner = screen->geometry().topLeft();
+    const QRect place = QRectF(corner + (normal.topLeft() - corner) * scale, QSizeF(normal.size()) * scale).toRect();
+    if (!screen->geometry().intersects(place)) return false;
+    window->setGeometry(place);
+    if (maximized || fullScreen) window->setWindowState(window->windowState() | (fullScreen ? Qt::WindowFullScreen : Qt::WindowMaximized));
+    return true;
 }
 
 void KisStartWindow::rememberRoom(QWidget *canvasArea)
@@ -295,10 +315,4 @@ void KisStartWindow::paintEvent(QPaintEvent *)
     at.moveCenter(room.center());
     painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
     painter.drawImage(at, picture);
-}
-
-void KisStartWindow::closeEvent(QCloseEvent *event)
-{
-    // Alt+F4 on it would leave a start with nothing on screen
-    event->ignore();
 }

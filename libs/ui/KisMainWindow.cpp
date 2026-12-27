@@ -175,6 +175,7 @@
 #include "KisStudioKeySets.h"
 #include "KisStudioRings.h"
 #include "KisStudioUndoPlace.h"
+#include "KisStartWindow.h"
 #include "KisStudioStartPage.h"
 #include "KisSettingsRegistry.h"
 #include "KisSettingsUndo.h"
@@ -227,7 +228,6 @@ public:
         if (id.isNull()) this->id = QUuid::createUuid();
 
         welcomeScroller = new QScrollArea();
-        welcomeScroller->setObjectName(QStringLiteral("studioStartScroller"));
         KisStudioStartPage::floatScrollBars(welcomeScroller);
         welcomeScroller->setWidget(welcomePage);
         welcomeScroller->setWidgetResizable(true);
@@ -3412,7 +3412,7 @@ void KisMainWindow::initializeGeometry()
     // we first figure out some good default size and restore the x,y position. See bug 285804Z.
     KConfigGroup cfg = d->windowStateConfig;
     QByteArray geom = QByteArray::fromBase64(cfg.readEntry("ko_geometry", QByteArray()));
-    if (!restoreGeometry(geom)) {
+    if (!KisStartWindow::restorePlace(this, geom)) {
         QRect desk = this->screen()->availableGeometry();
 
         quint32 x = desk.x();
@@ -3436,8 +3436,8 @@ void KisMainWindow::initializeGeometry()
         x += (desk.width() - w) / 2;
         y += (desk.height() - h) / 2;
 
-        move(x,y);
-        setGeometry(geometry().x(), geometry().y(), w, h);
+        // not move(), which counts a title bar the window goes without
+        setGeometry(x, y, w, h);
     }
 #ifdef Q_OS_ANDROID
     // We handle full-screening differently on Android, see viewFullScreen.

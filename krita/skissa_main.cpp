@@ -5,11 +5,12 @@
  */
 
 // skissa.exe. Loading krita.dll and all it needs takes from half a second to several (after an update Windows checks
-// each file), with nothing on screen, since no window can be made before that. So this shows the frame kept as Skissa
-// was last left (KisStartWindow::keepFrame()) first, on a thread of its own, and only then loads it. KisStartWindow
-// takes over from it with the same picture, alive.
+// each file), with nothing on screen, since no window can be made before that. So this first shows the picture kept as
+// Skissa was last left (KisStartWindow::keep()), and only then loads it.
 
 #include <windows.h>
+
+#include "KisStartFrame.h"
 
 #include <cstdio>
 #include <cwchar>
@@ -18,84 +19,6 @@
 
 namespace
 {
-
-struct Frame {
-    HBITMAP picture {nullptr};
-    int x {0};
-    int y {0};
-    int width {0};
-    int height {0};
-    HANDLE shown {nullptr};
-};
-
-LRESULT CALLBACK frameProc(HWND window, UINT message, WPARAM w, LPARAM l)
-{
-    switch (message) {
-    case WM_ERASEBKGND:
-        return 1;
-    case WM_PAINT: {
-        PAINTSTRUCT paint;
-        HDC to = BeginPaint(window, &paint);
-        if (HBITMAP picture = reinterpret_cast<HBITMAP>(GetWindowLongPtrW(window, GWLP_USERDATA))) {
-            HDC from = CreateCompatibleDC(to);
-            HGDIOBJ before = SelectObject(from, picture);
-            RECT all;
-            GetClientRect(window, &all);
-            BitBlt(to, 0, 0, all.right, all.bottom, from, 0, 0, SRCCOPY);
-            SelectObject(from, before);
-            DeleteDC(from);
-        }
-        EndPaint(window, &paint);
-        return 0;
-    }
-    case WM_MOUSEACTIVATE:
-        return MA_NOACTIVATE;
-    case WM_TIMER: // Skissa never took over
-        DestroyWindow(window);
-        return 0;
-    case WM_DESTROY:
-        PostQuitMessage(0);
-        return 0;
-    default:
-        return DefWindowProcW(window, message, w, l);
-    }
-}
-
-DWORD WINAPI showFrame(void *data)
-{
-    Frame *frame = static_cast<Frame *>(data);
-    // where it is was kept in the screen's own pixels
-    using SetAwareness = HANDLE(WINAPI *)(HANDLE);
-    if (auto set = reinterpret_cast<SetAwareness>(
-            reinterpret_cast<void *>(GetProcAddress(GetModuleHandleW(L"user32.dll"), "SetThreadDpiAwarenessContext")))) {
-        set(reinterpret_cast<HANDLE>(-4)); // per monitor, version 2
-    }
-    const RECT place {frame->x, frame->y, frame->x + frame->width, frame->y + frame->height};
-    HWND window = nullptr;
-    // not where a screen was that is gone
-    if (MonitorFromRect(&place, MONITOR_DEFAULTTONULL)) {
-        WNDCLASSW kind {};
-        kind.lpfnWndProc = frameProc;
-        kind.hInstance = GetModuleHandleW(nullptr);
-        kind.hCursor = LoadCursorW(nullptr, reinterpret_cast<LPCWSTR>(IDC_APPSTARTING));
-        kind.lpszClassName = L"SkissaStartFrame";
-        RegisterClassW(&kind);
-        // found by its process' id
-        window = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, kind.lpszClassName, std::to_wstring(GetCurrentProcessId()).c_str(), WS_POPUP,
-                                 frame->x, frame->y, frame->width, frame->height, nullptr, nullptr, kind.hInstance, nullptr);
-    }
-    if (window) {
-        SetWindowLongPtrW(window, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(frame->picture));
-        ShowWindow(window, SW_SHOWNOACTIVATE);
-        UpdateWindow(window);
-        SetTimer(window, 1, 60000, nullptr);
-    }
-    SetEvent(frame->shown);
-    if (!window) return 0;
-    MSG message;
-    while (GetMessageW(&message, nullptr, 0, 0) > 0) DispatchMessageW(&message);
-    return 0;
-}
 
 std::wstring variable(const wchar_t *name)
 {
@@ -129,21 +52,31 @@ void showStartFrame()
     // files to open, exports and the like show something else
     if (__argc > 1) return;
 
-    static Frame frame;
     const std::wstring file = folder + L"\\start-frame.bmp";
+    KisStartFrame::Look look;
     FILE *place = _wfopen((file + L".txt").c_str(), L"r");
     if (!place) return;
-    const int read = std::fscanf(place, "%d %d %d %d", &frame.x, &frame.y, &frame.width, &frame.height);
+    const int read = std::fscanf(place, "%d %d %d %d %d", &look.x, &look.y, &look.width, &look.height, &look.expected);
     std::fclose(place);
-    if (read != 4 || frame.width < 1 || frame.height < 1) return;
-    frame.picture = static_cast<HBITMAP>(LoadImageW(nullptr, file.c_str(), IMAGE_BITMAP, 0, 0, LR_LOADFROMFILE | LR_CREATEDIBSECTION));
-    if (!frame.picture) return;
-    frame.shown = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-    HANDLE thread = CreateThread(nullptr, 0, showFrame, &frame, 0, nullptr);
-    if (!thread) return;
-    // on screen before the loading begins, which holds back threads that start
-    WaitForSingleObject(frame.shown, 500);
-    CloseHandle(thread);
+    if (read < 4 || look.width < 1 || look.height < 1 || look.width > 16384 || look.height > 16384) return;
+    HBITMAP picture = static_cast<HBITMAP>(LoadImageW(nullptr, file.c_str(), IMAGE_BITMAP, 0, 0, LR_LOADFROMFILE | LR_CREATEDIBSECTION));
+    if (!picture) return;
+    BITMAP kept {};
+    GetObjectW(picture, sizeof(kept), &kept);
+    if (kept.bmWidth == look.width && kept.bmHeight == look.height) {
+        look.pixels.resize(size_t(look.width) * look.height);
+        BITMAPINFO info {};
+        info.bmiHeader.biSize = sizeof(info.bmiHeader);
+        info.bmiHeader.biWidth = look.width;
+        info.bmiHeader.biHeight = -look.height;
+        info.bmiHeader.biPlanes = 1;
+        info.bmiHeader.biBitCount = 32;
+        HDC screen = GetDC(nullptr);
+        GetDIBits(screen, picture, 0, UINT(look.height), look.pixels.data(), &info, DIB_RGB_COLORS);
+        ReleaseDC(nullptr, screen);
+        KisStartFrame::show(std::move(look));
+    }
+    DeleteObject(picture);
 }
 
 } // namespace

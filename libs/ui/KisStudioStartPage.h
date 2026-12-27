@@ -26,14 +26,11 @@ class KRITAUI_EXPORT KisStudioStartPage : public QWidget
 {
     Q_OBJECT
 public:
-    /// Without a \p mainWindow yet (while starting), \p screen is the one it is on
+    /// Without a \p mainWindow yet (for the start's picture), \p screen is the one it is on
     explicit KisStudioStartPage(KisMainWindow *mainWindow, QScreen *screen = nullptr);
     ~KisStudioStartPage() override;
 
-    void setMainWindow(KisMainWindow *mainWindow);
-
-    /// While Skissa starts, the page is there and what it needs to act isn't: the last click waits, shown pressed,
-    /// and runs as this is set false
+    /// While a page only sits for the start's picture (KisStartWindow)
     static void setStarting(bool starting);
 
     /// The recent images are known and their pictures read
@@ -63,6 +60,7 @@ protected:
     void dropEvent(QDropEvent *event) override;
 
 private:
+    void addUpdateBar();
     void endHold();
 
     /// Tiles of the images open in this window, to go back to

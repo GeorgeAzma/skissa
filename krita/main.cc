@@ -441,12 +441,14 @@ extern "C" MAIN_EXPORT int MAIN_FN(int argc, char **argv)
         }
 #endif
         // Skissa's interface size: everything around the canvas scaled as a whole (the canvas keeps showing the
-        // image's own pixels); a QT_SCALE_FACTOR set by hand wins
+        // image's own pixels). QT_SCALE_FACTOR carries it to Qt, and a Skissa started by another (after an update, or
+        // to apply a new size) has that one's: only the setting counts
+        qunsetenv("QT_SCALE_FACTOR");
         int interfaceSize = kritarc.value("StudioInterfaceSize", 100).toInt();
 #ifdef Q_OS_WIN
         if (interfaceSize < 100 && !KisQtSmallScale::allow()) interfaceSize = 100;
 #endif
-        if (interfaceSize != 100 && interfaceSize >= 50 && interfaceSize <= 300 && !qEnvironmentVariableIsSet("QT_SCALE_FACTOR")) {
+        if (interfaceSize != 100 && interfaceSize >= 50 && interfaceSize <= 300) {
             qputenv("QT_SCALE_FACTOR", QByteArray::number(interfaceSize / 100.0));
 #if defined(Q_OS_WIN) && defined(HAVE_HIGH_DPI_SCALE_FACTOR_ROUNDING_POLICY)
             QGuiApplication::setHighDpiScaleFactorRoundingPolicy(Qt::HighDpiScaleFactorRoundingPolicy::PassThrough);
@@ -704,6 +706,9 @@ if (!qEnvironmentVariableIsEmpty("KRITA_OPENGL_DEBUG")) {
 
     // first create the application so we can create a pixmap
     KisApplication app(key, argc, argv);
+    // read by now: what this process starts must not inherit it
+    app.setProperty("interfaceScale", qEnvironmentVariableIsSet("QT_SCALE_FACTOR") ? qEnvironmentVariable("QT_SCALE_FACTOR").toDouble() : 1.0);
+    qunsetenv("QT_SCALE_FACTOR");
     // animations at the refresh rate of the screen, not at the 60 Hz of Qt's timer
     KisFrameRate::installAnimationDriver();
 

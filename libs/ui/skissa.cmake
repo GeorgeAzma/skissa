@@ -83,6 +83,7 @@ set(skissa_ui_SRCS
     KisStudioSmoothing.cpp
     KisStudioStartPage.cpp
     KisStartWindow.cpp
+    $<$<PLATFORM_ID:Windows>:KisStartFrame.cpp>
     KisStudioTimelineHolder.cpp
     KisStudioTips.cpp
     KisStudioSymmetry.cpp

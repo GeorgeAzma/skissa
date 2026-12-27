@@ -1561,7 +1561,7 @@ protected:
         painter.setClipPath(KisModernStyle::squircle(all, KisModernStyle::tileRadius));
         painter.fillRect(all, ink(this, 0.05));
         // everything here is already as large as the size in use makes it
-        const qreal inUse = qEnvironmentVariableIsSet("QT_SCALE_FACTOR") ? qMax(0.1, qEnvironmentVariable("QT_SCALE_FACTOR").toDouble()) : 1.0;
+        const qreal inUse = qApp->property("interfaceScale").isValid() ? qMax(0.1, qApp->property("interfaceScale").toDouble()) : 1.0;
         const qreal scale = (m_value ? m_value->value() : 100) / 100 / inUse;
         painter.translate(KisModernStyle::space3, KisModernStyle::space3);
         painter.scale(scale, scale);

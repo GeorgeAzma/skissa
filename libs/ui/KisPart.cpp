@@ -673,7 +673,7 @@ void KisPart::startBlankSession()
 {
     KisMainWindow *window = createMainWindow();
     window->initializeGeometry();
-    KisStartWindow::stayOver(window);
+    KisStartWindow::hold(window);
     window->show();
 
 }
