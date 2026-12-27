@@ -30,5 +30,7 @@ inline void paintTile(QPainter &painter, const QRect &rect, const QPalette &pale
 constexpr const char *tiledProperty = "studioTiled";
 /// Between two of them: the room each tile has around its widget, and the gap between the tiles
 constexpr int tiledSpacing = 3 * KisModernStyle::space1;
+/// The least side of a bar's button, which makes its tile as wide as it is tall, the size of the tools'
+constexpr int tiledSide = 32;
 
 #endif

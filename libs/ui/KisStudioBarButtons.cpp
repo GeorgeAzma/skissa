@@ -551,6 +551,7 @@ void KisStudioBarButtons::rebuild()
         auto *button = zoom ? new KisStudioZoomButton(d->mainWindow, this) : new KisStudioItemButton(this);
         button->setIconSize(QSize(d->iconSide(), d->iconSide()));
         if (d->grid) button->setFixedSize(d->side, d->side);
+        else button->setMinimumSize(tiledSide, tiledSide);
         // the small buttons have no room for a key
         if (!d->grid || d->side < KisStudioToolRail::side) button->showsKey = false;
         if (zoom && d->grid) {

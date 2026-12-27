@@ -955,6 +955,8 @@ void KisPaintopBox::setWidgetState(int flags)
 {
     if (flags & (ENABLE_COMPOSITEOP | DISABLE_COMPOSITEOP)) {
         m_cmbCompositeOp->setEnabled(flags & ENABLE_COMPOSITEOP);
+        // a brush that has no blend modes shows none
+        m_cmbCompositeOp->setVisible(flags & ENABLE_COMPOSITEOP);
     }
 }
 

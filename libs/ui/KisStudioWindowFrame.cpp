@@ -41,7 +41,7 @@ public:
     WindowButton(WindowButtonKind kind, QWidget *parent)
         : QAbstractButton(parent), m_kind(kind)
     {
-        setFixedSize(34, 32);
+        setFixedSize(tiledSide, tiledSide);
         setFocusPolicy(Qt::NoFocus);
         setAttribute(Qt::WA_Hover);
         // no tooltip, as their glyphs are what every window has; named for screen readers and scripts

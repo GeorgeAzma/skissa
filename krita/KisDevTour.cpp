@@ -1260,6 +1260,7 @@ private:
             if (step == Step::Skip) return true;
             const QString name = fileName(f->toolTip().isEmpty() ? f->id() : f->toolTip());
             note(QStringLiteral(" tool %1").arg(name));
+            save(QStringLiteral("07 top bar"), name, composite(QRect(m_win->mapToGlobal(QPoint()), QSize(m_win->width(), 60))));
             if (options) {
                 if (m_studio) m_studio->showPanel(options);
                 else options->show();

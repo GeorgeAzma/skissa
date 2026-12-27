@@ -687,6 +687,7 @@ void KisStudioToolStrip::addGap()
 QToolButton *KisStudioToolStrip::addButton(const QIcon &icon, const QString &toolTip)
 {
     auto *button = new QToolButton(this);
+    button->setMinimumSize(tiledSide, tiledSide);
     button->setAutoRaise(true);
     button->setCheckable(true);
     button->setFocusPolicy(Qt::NoFocus);

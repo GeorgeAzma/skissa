@@ -807,7 +807,7 @@ class TopPill : public QWidget
 public:
     /// From the canvas's edges; its tiles stand a tileMargin further in
     static constexpr int margin = KisModernStyle::hairline;
-    static constexpr int tileHeight = 40;
+    static constexpr int tileHeight = tiledSide + 2 * KisModernStyle::space1;
 
     TopPill(QWidget *canvasArea, bool right)
         : QWidget(canvasArea)
@@ -986,7 +986,8 @@ private:
         QLayout *layout = bar->layout();
         if (!layout) return;
         layout->setSpacing(tiledSpacing);
-        layout->setContentsMargins(KisModernStyle::space1, 0, 2 * KisModernStyle::space1, 0);
+        // a tool bar puts its left margin above what it holds: any here and it all hangs low in its tiles
+        layout->setContentsMargins(0, 0, tiledSpacing, 0);
     }
 
     /// A tile under each widget of \p bar, or of one in it that holds several
@@ -1128,7 +1129,7 @@ public:
         setCursor(Qt::PointingHandCursor);
         setFocusPolicy(Qt::NoFocus);
         setAttribute(Qt::WA_Hover);
-        setFixedSize(34, 30);
+        setFixedSize(tiledSide, tiledSide);
         setToolTip(toolTip);
     }
 
