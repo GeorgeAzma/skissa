@@ -1616,7 +1616,9 @@ void KisModernStyle::drawPrimitive(PrimitiveElement element, const QStyleOption 
         box.moveCenter(QRectF(option->rect).center());
         box.adjust(0.5, 0.5, -0.5, -0.5);
 
-        QColor border = marked ? accent : KisModernStyle::mix(bg, fg, s.hovered ? 0.5 : 0.35);
+        QColor border = marked ? accent : fg;
+        // see-through ink shows on glass of any color
+        if (!marked) border.setAlphaF(s.hovered ? 0.7 : 0.45);
         if (s.keyboardFocus) {
             border = marked ? fg : accent;
         }
@@ -1651,7 +1653,9 @@ void KisModernStyle::drawPrimitive(PrimitiveElement element, const QStyleOption 
         circle.moveCenter(QRectF(option->rect).center());
         circle.adjust(0.5, 0.5, -0.5, -0.5);
 
-        QColor border = s.checked ? accent : KisModernStyle::mix(bg, fg, s.hovered ? 0.5 : 0.35);
+        QColor border = s.checked ? accent : fg;
+        // see-through ink shows on glass of any color
+        if (!s.checked) border.setAlphaF(s.hovered ? 0.7 : 0.45);
         if (s.keyboardFocus) {
             border = s.checked ? fg : accent;
         }
