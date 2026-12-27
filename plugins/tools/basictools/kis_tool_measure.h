@@ -41,6 +41,10 @@ public Q_SLOTS:
     void slotUnitChanged(int index);
     void slotResolutionChanged(double xRes, double yRes);
 
+Q_SIGNALS:
+    /// The values written in the labels are others
+    void sigValuesChanged();
+
 private:
     void updateDistance();
 

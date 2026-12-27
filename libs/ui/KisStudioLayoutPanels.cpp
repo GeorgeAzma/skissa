@@ -154,9 +154,28 @@ void KisStudioLayout::positionFlyout()
     }
     if (d->flyoutAnchor) {
         // below what opened it, as tall as its contents
-        int left = qMax(area.left() + margin, d->flyoutAnchor->mapToGlobal(QPoint(0, 0)).x());
-        left = qBound(area.left() + margin, left, area.right() + 1 - margin - width);
-        global = QRect(left, area.top() + margin, width, qBound(80, contentsHeight, area.height() - 2 * margin));
+        const QRect whole(canvasArea->mapToGlobal(QPoint(0, 0)), canvasArea->size());
+        const int under = d->flyoutAnchor->mapToGlobal(QPoint(0, 0)).x();
+        const int most = whole.right() + 1 - margin - width;
+        global = QRect(qBound(whole.left() + margin, under, most), area.top() + margin, width, qBound(40, contentsHeight, area.height() - 2 * margin));
+        // past what stands in its way, a group or a panel, where there is room beside it
+        QList<QWidget *> inWay;
+        if (d->floatingGroups) inWay = d->floatingGroups->widgets();
+        Q_FOREACH (KisStudioPanelColumn *column, d->columns()) inWay << column;
+        QRect clear = global;
+        for (int tries = 0; tries <= inWay.size(); tries++) {
+            int next = clear.left();
+            for (const QWidget *widget : qAsConst(inWay)) {
+                const QRect place(widget->mapToGlobal(QPoint()), widget->size());
+                if (widget->isVisible() && place.intersects(clear)) next = qMax(next, place.right() + 1 + margin);
+            }
+            if (next == clear.left()) {
+                global = clear;
+                break;
+            }
+            if (next > most) break;
+            clear.moveLeft(next);
+        }
         // above a button low in the window (the timeline's), so it opens beside what opened it
         const QRect at(d->flyoutAnchor->mapToGlobal(QPoint()), d->flyoutAnchor->size());
         if (at.center().y() > area.center().y()) {

@@ -88,6 +88,7 @@ set(skissa_ui_SRCS
     KisStudioTheme.cpp
     KisStudioTools.cpp
     KisStudioToolRail.cpp
+    KisStudioOptionRows.cpp
     KisStudioToolStrip.cpp
     KisStudioWindowDrag.cpp
     KisStudioWindowFrame.cpp

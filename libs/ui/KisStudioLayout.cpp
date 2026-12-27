@@ -832,6 +832,11 @@ void KisStudioLayout::enter()
                                       if (d->toolStripAction) {
                                           d->toolStripAction->setVisible(d->toolStrip->hasOptions() && (!isRailHidden() || d->peeking.contains(QPointer<QWidget>(d->topPill.data()))));
                                       }
+                                      // a card left open goes when the tool taken up has nothing for it, known once the bar has taken its share
+                                      QTimer::singleShot(0, this, [this]() {
+                                          const bool open = d->flyout && d->flyout->objectName() == QLatin1String("sharedtooldocker");
+                                          if (open && d->toolStrip && !d->toolStrip->optionsLeft()) closeFlyout();
+                                      });
                                   });
     }
     if (QMdiArea *area = mdiArea()) {

@@ -5,6 +5,7 @@
  */
 #include "KisStudioToolStrip.h"
 
+#include "KisStudioOptionRows.h"
 #include "KisStudioTiles.h"
 #include "KisSelectionGestures.h"
 
@@ -24,6 +25,7 @@
 #include <QBoxLayout>
 #include <QFormLayout>
 #include <QGridLayout>
+#include <QGroupBox>
 #include <QLabel>
 #include "KisStudioBarButtons.h"
 #include <QButtonGroup>
@@ -34,6 +36,8 @@
 #include <KisOptionCollectionWidget.h>
 
 
+#include <KisAngleSelector.h>
+#include <kis_color_button.h>
 #include <KisModernStyle.h>
 #include <KisOptionButtonStrip.h>
 #include <KoGroupButton.h>
@@ -524,9 +528,65 @@ bool isInput(const QWidget *widget)
 bool holdsInputs(const QWidget *root)
 {
     Q_FOREACH (QWidget *widget, root->findChildren<QWidget *>()) {
-        if (isInput(widget) && widget->isVisibleTo(root)) return true;
+        if (isInput(widget) && widget->isVisibleTo(root) && widget->isEnabledTo(root)) return true;
     }
     return false;
+}
+
+/// Tucks \p field, a number few need, while it is \p usual: set to something else it stays, so nothing set is hidden
+template <typename Spin>
+void leaveOut(Spin *field, double usual)
+{
+    if (field && qAbs(field->value() - usual) < 1e-6) tuckOption(field);
+}
+
+/// What \p field's row on the card is called, and the value a right click puts back
+void nameRow(QWidget *field, const QString &name, const QVariant &usual = QVariant())
+{
+    if (!field) return;
+    if (!name.isEmpty()) field->setProperty(KisStudioOptionRows::nameProperty, name);
+    if (usual.isValid()) field->setProperty(KisStudioOptionRows::defaultProperty, usual);
+}
+
+/// The options left of a fill, on the Fill tool and on Enclose and fill
+void tidyFill(QWidget *options)
+{
+    if (KisOptionButtonStrip *reference = stripInSection(options, QStringLiteral("sectionReference"))) {
+        reference->setProperty(KisStudioOptionRows::switchProperty, i18nc("fill: areas found on every layer, not this one alone", "All layers"));
+        // by color labels, the third, is chosen nowhere in the Studio
+        if (reference->buttons().size() > 2 && reference->button(2)->isChecked()) reference->button(1)->click();
+    }
+    Q_FOREACH (QComboBox *areas, options->findChildren<QComboBox *>()) {
+        if (sectionId(areas) == QLatin1String("sectionWhatToFill")) nameRow(areas, i18nc("enclose and fill: which of the areas inside are filled", "Areas"));
+    }
+    // a drag draws a line or a loop, and a fill stops where the color changes
+    tuckSection(stripInSection(options, QStringLiteral("sectionDragFill")));
+    KisOptionButtonStrip *stops = stripInSection(options, QStringLiteral("sectionRegionExtent"));
+    if (stops && stops->button(0)->isChecked()) tuckSection(stops);
+    leaveOut(withId<QSpinBox>(options, QStringLiteral("sliderSpread")), 100);
+    leaveOut(withId<QSpinBox>(options, QStringLiteral("sliderSpecks")), 4);
+    nameRow(withId<QSpinBox>(options, QStringLiteral("sliderCloseGap")), i18nc("fill: openings in the lines this wide still hold it", "Gap"), 0);
+    for (const char *id : {"sliderGrow", "sliderExpand"}) nameRow(withId<QSpinBox>(options, QLatin1String(id)), i18nc("fill: grown past its edge", "Grow"), 0);
+    nameRow(withId<QSpinBox>(options, QStringLiteral("sliderFeather")), i18nc("fill: how far its edge fades", "Soft edge"), 0);
+    QAbstractButton *darkest = withId<QAbstractButton>(options, QStringLiteral("buttonStopGrowingAtDarkestPixel"));
+    if (darkest && !darkest->isChecked()) tuckOption(darkest);
+    nameRow(withId<QComboBox>(options, QStringLiteral("comboBoxCustomCompositeOp")), i18nc("a fill's blend mode", "Blend"));
+    nameRow(withId<QSpinBox>(options, QStringLiteral("sliderCustomOpacity")), QString(), 100);
+}
+
+/// Whether rows can stand for every control \p form offers, so none is lost with it
+bool rowsCover(const QWidget *form)
+{
+    Q_FOREACH (QWidget *widget, form->findChildren<QWidget *>()) {
+        if (!isInput(widget) || !widget->isVisibleTo(form)) continue;
+        bool covered = false;
+        for (const QWidget *w = widget; w && w != form && !covered; w = w->parentWidget()) {
+            covered = qobject_cast<const QAbstractSpinBox *>(w) || qobject_cast<const QCheckBox *>(w) || qobject_cast<const QComboBox *>(w)
+                      || qobject_cast<const KisOptionButtonStrip *>(w) || qobject_cast<const KisAngleSelector *>(w) || qobject_cast<const KisColorButton *>(w);
+        }
+        if (!covered) return false;
+    }
+    return true;
 }
 
 /// On a tool's card, titles only tell several sections apart, and lines lie only between two that hold something
@@ -589,6 +649,10 @@ void KisStudioToolStrip::clear()
     m_fill = nullptr;
     m_outline = nullptr;
     m_moreLater.clear();
+    for (const QPointer<KisStudioOptionRows> &rows : qAsConst(m_rows)) {
+        if (rows) rows->retire();
+    }
+    m_rows.clear();
     while (QLayoutItem *item = m_layout->takeAt(0)) {
         if (QWidget *widget = item->widget()) {
             // hide it so it doesn't cover the new buttons until it is deleted
@@ -1326,6 +1390,9 @@ void KisStudioToolStrip::setOptionWidgets(const QList<QPointer<QWidget>> &widget
             tuck(path->findChild<QLabel *>(QString(), Qt::FindDirectChildrenOnly));
             tuckOption(withId<QWidget>(path, QStringLiteral("buttonCompleteSelection")));
             tuckOption(withId<QWidget>(path, QStringLiteral("buttonDiscardSelection")));
+            leaveOut(withId<QDoubleSpinBox>(path, QStringLiteral("sliderRadius")), 3);
+            leaveOut(withId<QSpinBox>(path, QStringLiteral("sliderAnchorGap")), 20);
+            nameRow(withId<QSpinBox>(path, QStringLiteral("sliderSearchRadius")), i18nc("magnetic selection: how far from the pen it looks for an edge", "Reach"), 30);
         }
 
         // the color sampler: from the whole image or the layer, and how wide a patch it averages
@@ -1349,6 +1416,18 @@ void KisStudioToolStrip::setOptionWidgets(const QList<QPointer<QWidget>> &widget
             addMoreSwitch(widget->findChild<QAbstractButton *>(QStringLiteral("cbUpdateCurrentColor")));
             tuck(widget->findChild<QWidget *>(QStringLiteral("cbNormaliseValues")));
             tuck(widget->findChild<QWidget *>(QStringLiteral("listViewChannels")));
+            nameRow(widget->findChild<QWidget *>(QStringLiteral("blend")), i18nc("color sampler: how much of the color it takes", "Blend"), 100);
+            QComboBox *preview = widget->findChild<QComboBox *>(QStringLiteral("cmbPreviewStyle"));
+            if (preview && preview->currentIndex() == int(KisConfig(true).colorSamplerPreviewStyle(true))) tuckRow(preview);
+            // which palette, once colors go to one
+            QPointer<QCheckBox> keeps = widget->findChild<QCheckBox *>(QStringLiteral("cbPalette"));
+            QWidget *palettes = widget->findChild<QWidget *>(QStringLiteral("cmbPalette"));
+            if (keeps && palettes && !palettes->property("studioTuckedWhileOff").toBool()) {
+                palettes->setProperty("studioTuckedWhileOff", true);
+                nameRow(palettes, i18nc("color sampler: the palette colors are added to", "Palette"));
+                auto *part = new TuckedWhile(palettes, [keeps]() { return keeps && !keeps->isChecked(); });
+                connect(keeps, &QCheckBox::toggled, part, [part]() { part->apply(); });
+            }
             // they set apart what is on the bar now
             for (const char *line : {"line1", "line2"}) tuck(widget->findChild<QWidget *>(QLatin1String(line)));
         }
@@ -1368,6 +1447,14 @@ void KisStudioToolStrip::setOptionWidgets(const QList<QPointer<QWidget>> &widget
             }
             addGap();
             mirror(widget->findChild<QAbstractButton *>(QStringLiteral("bnCrop")), checkIcon(ink));
+            // its handles place it and its shapes hold a ratio; an exact size is typed on the card
+            for (const char *name : {"intX", "intY", "doubleRatio", "cmbType"}) tuckRow(widget->findChild<QWidget *>(QLatin1String(name)));
+            for (const char *name : {"boolCenter", "boolGrow", "lockWidthButton", "lockHeightButton", "lockRatioButton", "bnCrop"}) {
+                tuck(widget->findChild<QWidget *>(QLatin1String(name)));
+            }
+            // the form lists the height first
+            if (QWidget *first = widget->findChild<QWidget *>(QStringLiteral("intWidth"))) first->lower();
+            nameRow(widget->findChild<QWidget *>(QStringLiteral("cmbDecor")), i18nc("crop: lines over it to compose by", "Lines"));
         }
 
         // a shape's fill and outline, each a picture with the rest in its menu
@@ -1443,6 +1530,17 @@ void KisStudioToolStrip::setOptionWidgets(const QList<QPointer<QWidget>> &widget
                 for (const char *name : {"chkAutoUpdates", "chkShowKeyStrokes", "chkShowOutput", "chkLimitToDevice"}) {
                     addMoreSwitch(widget->findChild<QAbstractButton *>(QLatin1String(name)));
                 }
+                nameRow(widget->findChild<QWidget *>(QStringLiteral("chkUseEdgeDetection")), i18nc("colorize mask: colors keep to edges in the picture", "Follow edges"));
+                nameRow(widget->findChild<QWidget *>(QStringLiteral("intEdgeDetectionSize")), i18nc("colorize mask: how wide the edges it follows are", "Edge width"), 4);
+                nameRow(widget->findChild<QWidget *>(QStringLiteral("intRadius")), i18nc("colorize mask: openings in the lines this wide are closed", "Gap"), 30);
+                QPointer<QWidget> edges = widget->findChild<QWidget *>(QStringLiteral("chkUseEdgeDetection"));
+                auto *colors = widget->findChild<QGroupBox *>(QStringLiteral("groupBox"));
+                if (edges && colors && !colors->property("studioTuckedWhileOff").toBool()) {
+                    // no colors without a mask to have them
+                    colors->setProperty("studioTuckedWhileOff", true);
+                    colors->setTitle(QString());
+                    edges->installEventFilter(new TuckedWhile(colors, [edges]() { return edges && !edges->isEnabled(); }));
+                }
             }
         }
 
@@ -1464,11 +1562,19 @@ void KisStudioToolStrip::setOptionWidgets(const QList<QPointer<QWidget>> &widget
                 mirror(reverse, reverseIcon(ink));
                 tuckRow(reverse);
             }
+            QComboBox *dither = widget->findChild<QComboBox *>(QStringLiteral("dither"));
+            if (dither && dither->currentIndex() == 0) tuckRow(dither);
+            leaveOut(widget->findChild<QDoubleSpinBox *>(QStringLiteral("threshold_slider")), 0);
             addGap();
             addGradientStrip();
         }
 
         if (withId<QWidget>(widget, QStringLiteral("sectionEnclosingMethod"))) addEncloseAndFill(widget);
+        if (stripInSection(widget, QStringLiteral("sectionReference")) && withId<QSpinBox>(widget, QStringLiteral("sliderFeather"))
+            && withId<QSpinBox>(widget, QStringLiteral("sliderSpread"))) {
+            tidyFill(widget);
+        }
+        if (widget->inherits("KisToolMeasureOptionsWidget")) addMeasure(widget);
 
         // fill: with what, in the same place as on the gradient's bar, and what gets filled
         for (const QString &section : {QStringLiteral("sectionFillWith"), QStringLiteral("sectionWhatToFill")}) {
@@ -1520,7 +1626,113 @@ void KisStudioToolStrip::setOptionWidgets(const QList<QPointer<QWidget>> &widget
     updateGeometry();
     if (shapeChanged) shapeChanged();
     // the card may be laid out after the bar
-    QTimer::singleShot(0, this, [widgets]() { tidySections(widgets); });
+    QTimer::singleShot(0, this, [this, widgets]() {
+        if (widgets != m_options) return;
+        tidyCard();
+        showRows();
+    });
+}
+
+void KisStudioToolStrip::tidyCard()
+{
+    tidySections(m_options);
+    // KoToolDocker makes its titles and lines anew each time its dock is placed, as opening the card does
+    for (const QPointer<QWidget> &section : qAsConst(m_options)) {
+        QWidget *parent = section ? section->parentWidget() : nullptr;
+        while (parent && !qobject_cast<QDockWidget *>(parent)) parent = parent->parentWidget();
+        if (!parent) continue;
+        if (m_cardDock != parent) {
+            m_cardDock = parent;
+            connect(static_cast<QDockWidget *>(parent), &QDockWidget::dockLocationChanged, this, [this]() {
+                QTimer::singleShot(0, this, &KisStudioToolStrip::tidyCard);
+            });
+        }
+        break;
+    }
+}
+
+void KisStudioToolStrip::showRows()
+{
+    for (const QPointer<QWidget> &section : qAsConst(m_options)) {
+        if (!section) continue;
+        // the shape tool's own card holds the pattern's form
+        QWidget *form = section;
+        const bool shape = section->objectName() == QLatin1String("superellipseOptions");
+        if (shape) {
+            for (form = section->findChild<QComboBox *>(QStringLiteral("cmbFill")); form && form->parentWidget() != section;) form = form->parentWidget();
+        }
+        if (!form || !KisStudioOptionRows::canShow(form)) continue;
+        const bool holdsColors = form->findChild<QWidget *>(QStringLiteral("colorView"));
+        if (holdsColors ? form->findChild<QWidget *>(QStringLiteral("studioOptionRows")) != nullptr : !rowsCover(form)) continue;
+
+        auto *rows = new KisStudioOptionRows(form, holdsColors, [](QWidget *field) {
+            const QLabel *caption = captionOf(field);
+            return caption ? caption->text() : QString();
+        }, tuckOption);
+        if (holdsColors) {
+            // the colors stay, under the rows
+            if (auto *box = qobject_cast<QBoxLayout *>(form->layout())) box->insertWidget(0, rows);
+            else rows->deleteLater();
+            continue;
+        }
+        m_rows << rows;
+        tuck(form);
+        if (shape) {
+            section->layout()->addWidget(rows);
+            continue;
+        }
+        // in the form's place on the card
+        const QList<QGridLayout *> grids = section->parentWidget() ? section->parentWidget()->findChildren<QGridLayout *>() : QList<QGridLayout *>();
+        for (QGridLayout *grid : grids) {
+            const int at = grid->indexOf(section);
+            if (at < 0) continue;
+            int row = 0, column = 0, height = 0, width = 0;
+            grid->getItemPosition(at, &row, &column, &height, &width);
+            grid->addWidget(rows, row, column, height, width);
+            break;
+        }
+    }
+}
+
+void KisStudioToolStrip::addMeasure(QWidget *options)
+{
+    // the length in its unit, a press on it opening the others, and the angle
+    const QList<QLabel *> values = options->findChildren<QLabel *>(QString(), Qt::FindDirectChildrenOnly);
+    QPointer<QComboBox> units = options->findChild<QComboBox *>();
+    if (values.size() < 2 || !units) return;
+    addGap();
+    QToolButton *length = addButton(QIcon(), values[0]->toolTip());
+    length->setToolButtonStyle(Qt::ToolButtonTextOnly);
+    length->setCheckable(false);
+    length->setPopupMode(QToolButton::InstantPopup);
+    auto *menu = new QMenu(length);
+    auto *set = new QActionGroup(menu);
+    for (int i = 0; i < units->count(); i++) {
+        QAction *action = menu->addAction(KisSentenceCase::of(units->itemText(i)));
+        action->setCheckable(true);
+        action->setChecked(i == units->currentIndex());
+        set->addAction(action);
+        connect(action, &QAction::triggered, units, [units, i]() { if (units) units->setCurrentIndex(i); });
+    }
+    length->setMenu(menu);
+    auto *angle = new QLabel(this);
+    angle->setToolTip(values[1]->toolTip());
+    angle->setContentsMargins(KisModernStyle::space1, 0, KisModernStyle::space1, 0);
+    m_layout->addWidget(angle);
+    auto show = [length, angle, options = QPointer<QWidget>(options), distance = QPointer<QLabel>(values[0]), turn = QPointer<QLabel>(values[1])]() {
+        if (!options || !distance || !turn) return;
+        length->setText(distance->text() + QLatin1Char(' ') + options->property("unitSymbol").toString());
+        angle->setText(turn->text());
+    };
+    show();
+    // the length and the angle change together: shown once
+    auto *later = new QTimer(length);
+    later->setSingleShot(true);
+    later->setInterval(0);
+    connect(options, SIGNAL(sigValuesChanged()), later, SLOT(start()));
+    connect(later, &QTimer::timeout, length, show);
+    for (QLabel *value : values) tuck(value);
+    tuck(units);
 }
 
 void KisStudioToolStrip::addFillWith(KisOptionButtonStrip *fills)

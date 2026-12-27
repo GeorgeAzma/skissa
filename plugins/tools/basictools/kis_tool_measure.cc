@@ -63,6 +63,8 @@ KisToolMeasureOptionsWidget::KisToolMeasureOptionsWidget(QWidget* parent, KisIma
     optionLayout->addWidget(m_angleLabel);
     optionLayout->addStretch();
 
+    updateDistance();
+
     connect(image, SIGNAL(sigResolutionChanged(double, double)), this, SLOT(slotResolutionChanged(double, double)));
 }
 
@@ -75,6 +77,7 @@ void KisToolMeasureOptionsWidget::slotSetDistance(double distance)
 void KisToolMeasureOptionsWidget::slotSetAngle(double angle)
 {
     m_angleLabel->setText(i18nc("angle value in degrees", "%1°", KritaUtils::prettyFormatReal(angle)));
+    Q_EMIT sigValuesChanged();
 }
 
 void KisToolMeasureOptionsWidget::slotUnitChanged(int index)
@@ -93,6 +96,9 @@ void KisToolMeasureOptionsWidget::updateDistance()
 {
     double distance = m_distance / m_resolution;
     m_distanceLabel->setText(KritaUtils::prettyFormatReal(m_unit.toUserValue(distance)));
+    // the Studio's bar writes it after the length
+    setProperty("unitSymbol", m_unit.symbol());
+    Q_EMIT sigValuesChanged();
 }
 
 

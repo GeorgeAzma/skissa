@@ -19,6 +19,7 @@ class QToolButton;
 class QSpinBox;
 class QMenu;
 class KisOptionButtonStrip;
+class KisStudioOptionRows;
 class KisStudioSelectionAdjust;
 
 /**
@@ -93,10 +94,18 @@ private:
     void addReferenceImages(QWidget *options);
     /// The comic panel tool's gutter width
     void addGutter(QWidget *options);
+    /// The measured length in its unit, and the angle
+    void addMeasure(QWidget *options);
+    /// Puts the Studio's rows on the tool's card in place of what the bar left of Krita's forms
+    void showRows();
+    /// Hides the titles and lines of the card's sections that tell nothing
+    void tidyCard();
     /// The text tool's commands behind ⋯, on the object Krita's text options page uses
     void addTextCommands(QObject *manager);
 
     QList<QPointer<QWidget>> m_options;
+    QList<QPointer<KisStudioOptionRows>> m_rows;
+    QPointer<QWidget> m_cardDock;
     QPointer<QToolButton> m_more;
     QPointer<QComboBox> m_fill;
     QPointer<QComboBox> m_outline;

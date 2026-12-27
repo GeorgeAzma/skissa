@@ -51,10 +51,6 @@ private Q_SLOTS:
 
     void slotUpdateNodeProperties();
 
-protected:
-    void showEvent(QShowEvent *event) override;
-    void hideEvent(QHideEvent *event) override;
-
 private /* methods */:
     static bool sortSwatchInfo(const KisSwatchGroup::SwatchInfo &first, const KisSwatchGroup::SwatchInfo &second);
 

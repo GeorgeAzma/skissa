@@ -145,18 +145,8 @@ KisToolLazyBrushOptionsWidget::KisToolLazyBrushOptionsWidget(KisCanvasResourcePr
     m_d->colorModel->addSwatch(KisSwatch(KoColor(Qt::red, cs), "color1"));
     m_d->colorModel->addSwatch(KisSwatch(KoColor(Qt::green, cs), "color2"));
     m_d->colorModel->addSwatch(KisSwatch(KoColor(Qt::blue, cs), "color3"));
-}
 
-KisToolLazyBrushOptionsWidget::~KisToolLazyBrushOptionsWidget()
-{
-    delete m_d->ui;
-    m_d->ui = nullptr;
-}
-
-void KisToolLazyBrushOptionsWidget::showEvent(QShowEvent *event)
-{
-    QWidget::showEvent(event);
-
+    // also while out of sight: the Studio's bar shows what this offers
     m_d->providerSignals.addConnection(
         m_d->provider, SIGNAL(sigNodeChanged(KisNodeSP)),
         this, SLOT(slotCurrentNodeChanged(KisNodeSP)));
@@ -169,11 +159,10 @@ void KisToolLazyBrushOptionsWidget::showEvent(QShowEvent *event)
     slotCurrentFgColorChanged(m_d->provider->fgColor());
 }
 
-void KisToolLazyBrushOptionsWidget::hideEvent(QHideEvent *event)
+KisToolLazyBrushOptionsWidget::~KisToolLazyBrushOptionsWidget()
 {
-    QWidget::hideEvent(event);
-
-    m_d->providerSignals.clear();
+    delete m_d->ui;
+    m_d->ui = nullptr;
 }
 
 void KisToolLazyBrushOptionsWidget::entrySelected(QModelIndex index)
