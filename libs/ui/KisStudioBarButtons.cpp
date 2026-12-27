@@ -687,7 +687,7 @@ void KisStudioBarButtons::mouseMoveEvent(QMouseEvent *event)
         clearGap();
     } else if (gap != d->hoverGap) {
         d->hoverGap = gap;
-        d->indicator->setGeometry(d->grid->markBefore(d->layoutIndex(gap), 1));
+        KisStudioGlide::of(d->indicator)->goTo(d->grid->markBefore(d->layoutIndex(gap), 1), true);
         d->indicator->show();
         d->indicator->raise();
         setToolTip(i18nc("@info:tooltip a press held between two tools", "Hold: add gap"));
@@ -1100,8 +1100,10 @@ void KisStudioBarButtons::dragMoveEvent(QDragMoveEvent *event)
 
 void KisStudioBarButtons::showDropMark(const QPoint &pos)
 {
+    // from place to place it glides
+    auto mark = [this](const QRect &at) { KisStudioGlide::of(d->indicator)->goTo(at, !d->indicator->isVisible()); };
     if (d->grid) {
-        d->indicator->setGeometry(d->grid->markBefore(d->grid->indexAt(pos), KisModernStyle::hairline));
+        mark(d->grid->markBefore(d->grid->indexAt(pos), KisModernStyle::hairline));
         d->indicator->show();
         d->indicator->raise();
         return;
@@ -1114,7 +1116,7 @@ void KisStudioBarButtons::showDropMark(const QPoint &pos)
             break;
         }
     }
-    d->indicator->setGeometry(x - 1, 4, 2, height() - 8);
+    mark(QRect(x - 1, 4, 2, height() - 8));
     d->indicator->show();
     d->indicator->raise();
 }

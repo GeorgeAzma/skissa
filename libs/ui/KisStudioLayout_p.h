@@ -74,6 +74,7 @@ struct KisStudioLayout::Private
     QPointer<QFrame> dropIndicator;
     /// Shows where a dragged panel would land beside the canvas
     QPointer<DropMark> panelIndicator;
+    QPointer<PanelPicture> panelPicture;
 
     /// Looked up once: canvas-only mode asks at every pointer move
     QPointer<QAction> canvasOnlyAction;
@@ -298,12 +299,12 @@ struct KisStudioLayout::Private
         }
         // anywhere else on the canvas: a floating group of its own, there
         if (canvas.contains(pos)) {
-            // its top middle under the pointer, as tall as it is now
+            // held where it was taken, or its top middle under the pointer, as tall as it is now
             const QWidget *over = panelColumn ? panelColumn->parentWidget() : canvasArea;
             const QDockWidget *dock = mainWindow->dockWidget(moving);
             const int width = widthOf(moving);
             const int height = qBound(120, dock && dock->isVisible() ? dock->height() : 320, qMax(120, canvas.height() / 2));
-            const QRect box(over->mapFrom(mainWindow, pos) - QPoint(width / 2, 12), QSize(width, height));
+            const QRect box(over->mapFrom(mainWindow, pos) - (panelPicture ? panelPicture->hold() : QPoint(width / 2, 12)), QSize(width, height));
             const KisStudioPanelColumn *leaving = nullptr;
             const int from = pinned.contains(moving) ? groupOf(moving) : -1;
             if (from > 0 && column(moving, from).isEmpty()) leaving = groupColumns.value(from).data();

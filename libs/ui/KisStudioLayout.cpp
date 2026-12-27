@@ -584,10 +584,20 @@ void KisStudioLayout::enter()
 
         auto *grip = new PanelGrip(dock);
         const QString id = dock->objectName();
-        grip->dragged = [this, id](const QPoint &pos) { d->showPanelDrop(pos, id); };
+        grip->dragged = [this, id, dock](const QPoint &pos) {
+            if (!d->panelPicture) d->panelPicture = new PanelPicture(d->mainWindow, dock, pos);
+            d->panelPicture->moveTo(pos);
+            d->showPanelDrop(pos, id);
+        };
         // deferred until the release is delivered, since the drop may rearrange the panel and its grip
         grip->dropped = [this, id](const QPoint &pos) {
-            QTimer::singleShot(0, this, [this, id, pos]() { dropPanel(id, pos, false); });
+            QTimer::singleShot(0, this, [this, id, pos]() {
+                const PanelDrop drop = d->panelDropAt(pos, id);
+                dropPanel(id, pos, false);
+                if (!d->panelPicture) return;
+                d->panelPicture->land(drop.fresh ? drop.indicator : QRect());
+                d->panelPicture.clear();
+            });
         };
         grip->closeRequested = [this, id]() {
             if (QDockWidget *panel = d->mainWindow->dockWidget(id)) togglePanel(panel, false);

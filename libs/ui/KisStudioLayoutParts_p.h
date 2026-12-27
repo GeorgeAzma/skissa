@@ -743,7 +743,8 @@ public:
 
     void showAt(const QRect &rect)
     {
-        setGeometry(rect);
+        // from place to place it glides; one that follows the pointer stays with it
+        KisStudioGlide::of(this)->goTo(rect, !isVisible() || rect.size() == KisStudioGlide::of(this)->targetRect().size());
         show();
         KisStudioLayout::keepAbove(this, KisStudioLayout::Level::Held);
     }
@@ -769,6 +770,57 @@ protected:
         painter.setBrush(ink);
         painter.drawPath(KisModernStyle::squircle(QRectF(rect()).adjusted(1, 1, -1, -1), KisModernStyle::panelRadius));
     }
+};
+
+/// A panel dragged by its title bar, as it looks, held where it was taken
+class PanelPicture : public QWidget
+{
+public:
+    PanelPicture(QWidget *window, QDockWidget *panel, const QPoint &global)
+        : QWidget(window)
+        , m_panel(panel)
+        , m_picture(panel->grab())
+        , m_hold(panel->mapFromGlobal(global))
+    {
+        setAttribute(Qt::WA_TransparentForMouseEvents);
+        resize(panel->size());
+        moveTo(global);
+        show();
+        KisStudioLayout::keepAbove(this, KisStudioLayout::Level::Held);
+        KisStudioMotion::makeClear(panel);
+    }
+    ~PanelPicture() override { KisStudioMotion::makeWhole(m_panel); }
+
+    /// Where in the panel it is held
+    QPoint hold() const { return m_hold; }
+    void moveTo(const QPoint &global) { move(parentWidget()->mapFromGlobal(global) - m_hold); }
+
+    /// Let go: goes where the panel lands, making way for it (\p at in the window's coordinates; none: where it is)
+    void land(const QRect &at)
+    {
+        if (at.isValid()) KisStudioGlide::of(this)->goTo(at);
+        KisStudioMotion::makeWhole(m_panel);
+        KisStudioMotion::hideFaded(this, [this]() {
+            hide();
+            deleteLater();
+        });
+    }
+
+protected:
+    void paintEvent(QPaintEvent *) override
+    {
+        QPainter painter(this);
+        painter.setRenderHint(QPainter::Antialiasing);
+        painter.setOpacity(0.85);
+        painter.setClipPath(KisModernStyle::squircle(QRectF(rect()), KisModernStyle::cardRadius));
+        painter.fillRect(rect(), palette().color(QPalette::Window));
+        painter.drawPixmap(0, 0, m_picture);
+    }
+
+private:
+    QPointer<QDockWidget> m_panel;
+    QPixmap m_picture;
+    QPoint m_hold;
 };
 
 /// The share of the room at \p offset, measured from the nearer edge in a room \p grown larger (see roomGrowth())
