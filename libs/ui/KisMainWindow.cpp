@@ -227,6 +227,7 @@ public:
         if (id.isNull()) this->id = QUuid::createUuid();
 
         welcomeScroller = new QScrollArea();
+        welcomeScroller->setObjectName(QStringLiteral("studioStartScroller"));
         KisStudioStartPage::floatScrollBars(welcomeScroller);
         welcomeScroller->setWidget(welcomePage);
         welcomeScroller->setWidgetResizable(true);
@@ -1697,6 +1698,8 @@ void KisMainWindow::closeEvent(QCloseEvent *e)
     QList<QMdiSubWindow*> childrenList = d->mdiArea->subWindowList();
 
     if (childrenList.isEmpty()) {
+        // the next start shows its first picture where the window was
+        d->windowStateConfig.writeEntry("ko_geometry", saveGeometry().toBase64());
         // TODO: that assignment looks really suspicious, because `e`
         // is destroyed right after the exit of this function
         d->deferredClosingEvent = e;

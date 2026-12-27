@@ -8,6 +8,7 @@
 #include "KisStudioCommandPreview.h"
 #include "KisStudioLayout_p.h"
 #include "KisStudioStayInside.h"
+#include "KisStartWindow.h"
 #include "KisStudioTimelineHolder.h"
 #include "KisStudioUndoPlace.h"
 
@@ -1354,6 +1355,7 @@ bool KisStudioLayout::eventFilter(QObject *watched, QEvent *event)
     }
     // dock panels before the window state is saved, since restoring a floating panel crashes Qt
     if (watched == d->mainWindow && event->type() == QEvent::Close) {
+        if (QMdiArea *mdi = mdiArea(); mdi && !d->mainWindow->isWelcomeScreenShown()) KisStartWindow::rememberRoom(mdi->parentWidget());
         if (d->flyout) closeFlyout();
         Q_FOREACH (QDockWidget *dock, d->mainWindow->dockWidgets()) {
             if (dock->isFloating() && dock->isHidden()) dockAway(dock);

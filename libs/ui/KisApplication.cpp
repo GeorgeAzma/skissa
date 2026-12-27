@@ -43,7 +43,9 @@
 #include <QWidget>
 #include <QImageReader>
 #include <QImageWriter>
+#include <QFutureWatcher>
 #include <QThread>
+#include <QtConcurrent>
 
 #include <klocalizedstring.h>
 #include <kdesktopfile.h>
@@ -64,6 +66,9 @@
 #include "KisMainWindow.h"
 #include "KisAutoSaveRecoveryDialog.h"
 #include "KisPart.h"
+#include "KisNewerAutosave.h"
+#include "KisStartWindow.h"
+#include "KisStudioLayout.h"
 #include "KisRecentFilesManager.h"
 #include <kis_icon.h>
 #include "kis_splash_screen.h"
@@ -236,8 +241,8 @@ class KisApplication::Private
 {
 public:
     Private() {}
-    /// The main window's place, empty, from the start on until the main window is there
-    QPointer<QWidget> startWindow;
+    /// Over the main window's place from the start on until that is ready
+    QPointer<KisStartWindow> startWindow;
     /// Only over a start that takes long, as the first one does (it reads all resources)
     QPointer<KisSplashScreen> splashScreen;
     QElapsedTimer starting;
@@ -267,7 +272,7 @@ public:
     {
         m_app->hideSplashScreen();
         delete m_app->d->splashScreen;
-        delete m_app->d->startWindow;
+        if (m_app->d->startWindow) m_app->d->startWindow->finish();
     }
 
 private:
@@ -276,29 +281,57 @@ private:
 
 namespace {
 
-/// An empty window where the main window will be, in its color
-QWidget *makeStartWindow()
+/// The first of \p files there is, asked off the window's thread: one on a network drive can take long to answer
+QString firstThere(const QStringList &files)
 {
-    auto *window = new QWidget(nullptr, Qt::SplashScreen | Qt::FramelessWindowHint);
-    window->setWindowTitle(KisProfile::name());
-    window->setAttribute(Qt::WA_ShowWithoutActivating);
-    window->setCursor(Qt::BusyCursor);
-    const KConfigGroup place = KSharedConfig::openConfig()->group("MainWindow");
-    if (!window->restoreGeometry(QByteArray::fromBase64(place.readEntry("ko_geometry", QByteArray())))) {
-        // as KisMainWindow::initializeGeometry()
-        const QRect desk = QApplication::primaryScreen()->availableGeometry();
-        QRect r = desk;
-        if (desk.width() > 1024) r.setSize(QSize(desk.width() / 3 * 2, desk.height() / 3 * 2));
-        r.moveCenter(desk.center());
-        window->setGeometry(r);
-    } else if (window->windowState() & (Qt::WindowMaximized | Qt::WindowFullScreen)) {
-        const bool full = window->windowState() & Qt::WindowFullScreen;
-        const QScreen *screen = QGuiApplication::screenAt(window->geometry().center());
-        if (!screen) screen = QApplication::primaryScreen();
-        window->setWindowState(Qt::WindowNoState);
-        window->setGeometry(full ? screen->geometry() : screen->availableGeometry());
+    auto *found = new QFutureWatcher<QString>(qApp);
+    QObject::connect(found, &QFutureWatcher<QString>::finished, found, &QObject::deleteLater);
+    const QFuture<QString> asked = QtConcurrent::run([files]() {
+        for (const QString &file : files) {
+            if (QFileInfo(file).isFile()) return file;
+        }
+        return QString();
+    });
+    found->setFuture(asked);
+    QElapsedTimer waited;
+    waited.start();
+    while (!asked.isFinished() && waited.elapsed() < 100) QThread::msleep(1);
+    return asked.isFinished() ? asked.result() : QString();
+}
+
+/// Whether the image worked on last opens when no other is asked for, and the start page only when there is none
+bool opensLastImage()
+{
+    return KSharedConfig::openConfig()->group(QString()).readEntry("sessionOnStartup", 3) == 3;
+}
+
+/// What the main window will show first, while it is being made; without \p args, at the next start
+KisStartWindow *makeStartWindow(const KisApplicationArguments *args)
+{
+    const KConfigGroup general = KSharedConfig::openConfig()->group(QString());
+    const int session = general.readEntry("sessionOnStartup", 3);
+    // images that were never saved come back first
+    const QDir unsaved = KisAutoSaveRecoveryDialog::autoSaveLocation();
+    const bool recovers = !unsaved.entryList({QStringLiteral(".krita-*-*-autosave.kra"), QStringLiteral("krita-*-*-autosave.kra")},
+                                             QDir::Files | QDir::Hidden).isEmpty();
+    if (!KisStudioLayout::isEnabledInConfig() || recovers
+        || (args && (args->doNewImage() || args->doTemplate() || !args->session().isEmpty() || !args->fileLayer().isEmpty())) || session == KisConfig::SOS_PreviousSession || session == KisConfig::SOS_ShowSessionManager) {
+        return new KisStartWindow(KisStartWindow::Nothing, QString());
     }
-    return window;
+    QStringList files = args ? args->filenames() : QStringList();
+    const bool asked = !files.isEmpty();
+    if (!asked && opensLastImage() && (!args || general.readEntry("StudioOpeningLastImage", QString()).isEmpty())) {
+        Q_FOREACH (const QUrl &url, KisRecentFilesManager::instance()->recentUrlsLatestFirst()) {
+            if (url.isLocalFile()) files << url.toLocalFile();
+        }
+    }
+    const QString path = files.isEmpty() ? QString() : firstThere(files);
+    if (!path.isEmpty() && !path.endsWith(QLatin1String(".bundle"), Qt::CaseInsensitive)) {
+        const QString newer = KisNewerAutosave::of(path);
+        return new KisStartWindow(KisStartWindow::Picture, newer.isEmpty() ? path : newer);
+    }
+    // a file that is still being looked for isn't the start page's turn
+    return new KisStartWindow(asked ? KisStartWindow::Nothing : KisStartWindow::Page, QString());
 }
 
 }
@@ -637,10 +670,17 @@ bool KisApplication::start(const KisApplicationArguments &args)
     Q_UNUSED(resetStarting);
 #ifndef Q_OS_ANDROID
     if (!d->batchRun && !args.noSplash() && qEnvironmentVariableIsEmpty("NOSPLASH")) {
-        d->startWindow = makeStartWindow();
-        d->startWindow->show();
-        d->startWindow->repaint();
         d->starting.start();
+        d->startWindow = makeStartWindow(&args);
+        d->startWindow->open();
+        // the next start's first frame, once the window is gone
+        connect(this, &QGuiApplication::lastWindowClosed, this, []() {
+            static bool kept = false;
+            if (kept) return;
+            kept = true;
+            QScopedPointer<KisStartWindow> next(makeStartWindow(nullptr));
+            next->keepFrame();
+        });
     }
 #endif
 
@@ -944,7 +984,7 @@ bool KisApplication::start(const KisApplicationArguments &args)
 
     // nothing opened, nothing to recover: the image worked on last, the start page only when there is none
     KConfigGroup general = KSharedConfig::openConfig()->group(QString());
-    const bool openLast = general.readEntry("sessionOnStartup", 3) == 3;
+    const bool openLast = opensLastImage();
     // the last time it was opened this way, Krita didn't come back from it (a crash or a hang): not again
     const QString unfinished = general.readEntry("StudioOpeningLastImage", QString());
     if (!unfinished.isEmpty()) {
@@ -972,6 +1012,9 @@ bool KisApplication::start(const KisApplicationArguments &args)
         }
     }
 
+    // its window was closed while it was still starting: a quit asked for before the event loop runs is lost
+    if (needsMainWindow && !d->batchRun && !d->mainWindow) QTimer::singleShot(0, this, &QCoreApplication::quit);
+
     verifyMetatypeRegistration();
 
     // not calling this before since the program will quit there.
@@ -988,7 +1031,17 @@ KisApplication::~KisApplication()
 
 void KisApplication::setSplashScreenLoadingText(const QString &textToLoad)
 {
-    if (d->startWindow && !d->splashScreen && d->starting.isValid() && d->starting.elapsed() > 4000) {
+    if (d->startWindow && d->startWindow->isTelling()) {
+        if (d->starting.isValid() && d->starting.elapsed() > 2000 && !textToLoad.isEmpty()) {
+            d->startWindow->setNote(i18nc("@info a start that takes long, as the first one does", "Getting ready…"));
+        }
+        // the page is used while the first start reads its resources, a file at a time
+        static QElapsedTimer looked;
+        if (!looked.isValid() || looked.elapsed() > 30) {
+            looked.start();
+            processEvents();
+        }
+    } else if (d->startWindow && !d->splashScreen && d->starting.isValid() && d->starting.elapsed() > 4000) {
         d->splashScreen = new KisSplashScreen(480);
         d->splashScreen->show();
     }
@@ -1009,7 +1062,6 @@ void KisApplication::hideSplashScreen()
     // past here none is shown again
     d->starting.invalidate();
     if (d->splashScreen) d->splashScreen->hide();
-    if (d->startWindow) d->startWindow->hide();
 }
 
 

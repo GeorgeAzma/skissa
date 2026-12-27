@@ -6,6 +6,7 @@
 #ifndef KISRESOURCEORDER_H
 #define KISRESOURCEORDER_H
 
+#include <QHash>
 #include <QObject>
 #include <QStringList>
 
@@ -50,6 +51,8 @@ public:
     static void setFoldedTags(const QString &type, const QStringList &urls);
     /// A resource renamed was saved under another file name: it keeps its places in every order
     static void followRename(const QString &type, const QString &before, const QString &after);
+    /// Many at once, by the name before: each tag is written once
+    static void followRenames(const QString &type, const QHash<QString, QString> &renamed);
 
     /// What the tag of all resources is called; renaming it to nothing gives back the default
     static QString allName();

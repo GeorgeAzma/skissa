@@ -61,6 +61,7 @@
 #include "KisDevHooks.h"
 #include "KisDevTour.h"
 #include "KisHangWatch.h"
+#include "KisQtSmallScale.h"
 #include "KisWinTab.h"
 #endif
 #include "config-qt-patches-present.h"
@@ -441,7 +442,10 @@ extern "C" MAIN_EXPORT int MAIN_FN(int argc, char **argv)
 #endif
         // Skissa's interface size: everything around the canvas scaled as a whole (the canvas keeps showing the
         // image's own pixels); a QT_SCALE_FACTOR set by hand wins
-        const int interfaceSize = kritarc.value("StudioInterfaceSize", 100).toInt();
+        int interfaceSize = kritarc.value("StudioInterfaceSize", 100).toInt();
+#ifdef Q_OS_WIN
+        if (interfaceSize < 100 && !KisQtSmallScale::allow()) interfaceSize = 100;
+#endif
         if (interfaceSize != 100 && interfaceSize >= 50 && interfaceSize <= 300 && !qEnvironmentVariableIsSet("QT_SCALE_FACTOR")) {
             qputenv("QT_SCALE_FACTOR", QByteArray::number(interfaceSize / 100.0));
 #if defined(Q_OS_WIN) && defined(HAVE_HIGH_DPI_SCALE_FACTOR_ROUNDING_POLICY)

@@ -166,15 +166,24 @@ void KisResourceOrder::setFoldedTags(const QString &type, const QStringList &url
 
 void KisResourceOrder::followRename(const QString &type, const QString &before, const QString &after)
 {
-    if (before == after) return;
+    if (before != after) followRenames(type, {{before, after}});
+}
+
+void KisResourceOrder::followRenames(const QString &type, const QHash<QString, QString> &renamed)
+{
+    if (renamed.isEmpty()) return;
     QStringList urls = tags(type);
     urls << KisAllTagsModel::urlAll() << putAwayUrl;
     Q_FOREACH (const QString &url, urls) {
         QStringList files = inTag(type, url);
-        const int at = files.indexOf(before);
-        if (at < 0) continue;
-        files[at] = after;
-        setInTag(type, url, files);
+        bool changed = false;
+        for (QString &file : files) {
+            const auto after = renamed.constFind(file);
+            if (after == renamed.constEnd()) continue;
+            file = after.value();
+            changed = true;
+        }
+        if (changed) setInTag(type, url, files);
     }
 }
 

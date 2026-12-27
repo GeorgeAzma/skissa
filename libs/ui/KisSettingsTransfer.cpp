@@ -815,12 +815,14 @@ void curateBrushes()
     Q_FOREACH (const QPersistentModelIndex &index, hide) {
         if (index.isValid()) model.setResourceInactive(index);
     }
+    QHash<QString, QString> files;
     for (const auto &item : rename) {
         KoResourceSP resource = model.resourceForId(item.first);
         if (!resource) continue;
         const QString before = resource->filename();
-        if (model.renameResource(resource, item.second)) KisResourceOrder::followRename(type, before, resource->filename());
+        if (model.renameResource(resource, item.second) && before != resource->filename()) files.insert(before, resource->filename());
     }
+    KisResourceOrder::followRenames(type, files);
     group.writeEntry("StudioBrushCuration", 2);
     KisSettingsRegistry::instance()->scheduleSync();
 }

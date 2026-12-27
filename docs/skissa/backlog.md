@@ -25,6 +25,7 @@ New requests go under the first heading, the owner's words kept; what is done is
 - **Ideas weighed and left:** handles to nudge a snapped shape, time-lapse trimming, a theme taken from the image, a canvas flip gesture, lasso fill (Krita's Freehand Path brush does it).
 
 ## Backlog
+- **The very first start takes about 24 s** (a new user's; the page is there after 1.4 s and says Getting ready…): 11 s reading resources (making font and brush pictures, `KisResourceCacheDb::addResources`), 10 s in the main window, much of it `curateBrushes`, where each of 45 renames makes every resource model ask its query again (`KisAllResourcesModel::renameResource`). Turning off SQLite's waits for the disk gains nothing.
 Proposed and not built yet; build from the top when there is nothing else, remove what is done or declined.
 
 - **Approved by the owner (November 2026), in this order** (and later all the items below but Fewer settings, Vector and the small ones; the selection outline is wanted visible but easy to hide, now a zoom pill switch):

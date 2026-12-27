@@ -33,7 +33,7 @@ HOMEPAGE = 'https://github.com/GeorgeAzma/skissa'
 
 # programs the app runs or that run it (krita.exe only starts skissa.exe, for what still points there)
 PROGRAMS = ['skissa.exe', 'krita.exe', 'krita_version.exe', 'ffmpeg.exe', 'ffprobe.exe']
-LOADED = ['WebView2Loader.dll', 'libEGL.dll', 'libGLESv2.dll', 'exchndl.dll', 'mgwhelp.dll', 'dbghelp.dll', 'symsrv.dll', 'symsrv.yes']
+LOADED = ['krita.dll', 'WebView2Loader.dll', 'libEGL.dll', 'libGLESv2.dll', 'exchndl.dll', 'mgwhelp.dll', 'dbghelp.dll', 'symsrv.dll', 'symsrv.yes']
 # the release's version and files, read by the app's updater (KisSkissaUpdater)
 LIST = 'skissa-files.txt'
 # folders that only matter for building
@@ -121,7 +121,7 @@ def main():
     folders = [os.path.join(install, 'bin'), os.path.join(install, 'lib'), runtime]
     seen, missing = set(), set()
     queue = [os.path.join(install, 'bin', p) for p in PROGRAMS]
-    # loaded by name at run time, so no import names them: ANGLE (OpenGL over Direct3D) and the crash handler
+    # loaded by name at run time, so no import names them: the app itself (skissa_main.cpp), ANGLE (OpenGL over Direct3D) and the crash handler
     for loaded in LOADED:
         path = os.path.join(install, 'bin', loaded)
         if os.path.exists(path):

@@ -82,6 +82,7 @@ set(skissa_ui_SRCS
     KisStudioPenPreview.cpp
     KisStudioSmoothing.cpp
     KisStudioStartPage.cpp
+    KisStartWindow.cpp
     KisStudioTimelineHolder.cpp
     KisStudioTips.cpp
     KisStudioSymmetry.cpp

@@ -10,6 +10,7 @@
  */
 
 #include "KisPart.h"
+#include "KisStartWindow.h"
 #include <KisProfile.h>
 
 #include <config-mlt.h>
@@ -672,6 +673,7 @@ void KisPart::startBlankSession()
 {
     KisMainWindow *window = createMainWindow();
     window->initializeGeometry();
+    KisStartWindow::stayOver(window);
     window->show();
 
 }

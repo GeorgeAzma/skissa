@@ -12,6 +12,7 @@
 
 #include "kritaui_export.h"
 
+class QScreen;
 class QScrollArea;
 class KisMainWindow;
 
@@ -25,12 +26,27 @@ class KRITAUI_EXPORT KisStudioStartPage : public QWidget
 {
     Q_OBJECT
 public:
-    explicit KisStudioStartPage(KisMainWindow *mainWindow);
+    /// Without a \p mainWindow yet (while starting), \p screen is the one it is on
+    explicit KisStudioStartPage(KisMainWindow *mainWindow, QScreen *screen = nullptr);
     ~KisStudioStartPage() override;
+
+    void setMainWindow(KisMainWindow *mainWindow);
+
+    /// While Skissa starts, the page is there and what it needs to act isn't: the last click waits, shown pressed,
+    /// and runs as this is set false
+    static void setStarting(bool starting);
+
+    /// The recent images are known and their pictures read
+    bool isReady() const;
+
+    /// The picture the page shows large for \p path, null while it is read; \p loaded is called, while \p viewer
+    /// lives, as pictures come in
+    static QImage pictureOf(const QString &path, QObject *viewer, std::function<void()> loaded);
 
     /// The new image tiles: a size makes the image at once, Custom opens its sheet under them; \p picked runs
     /// first. \p after is a tile of the caller's, placed after Custom.
-    static QWidget *createNewTiles(KisMainWindow *mainWindow, QWidget *parent, std::function<void()> picked = {}, QWidget *after = nullptr);
+    static QWidget *createNewTiles(KisMainWindow *mainWindow, QWidget *parent, std::function<void()> picked = {}, QWidget *after = nullptr,
+                                   QScreen *screen = nullptr);
 
     /// Lays \p area's scroll bars over its page, there only while the page is larger than the view
     static void floatScrollBars(QScrollArea *area);

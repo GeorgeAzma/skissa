@@ -137,8 +137,31 @@ QImage blurred(const QImage &image, int radius)
     return result;
 }
 
-/// The picture in \p path, at most \p longest pixels along its longer side; null if it can't be read
-QImage readPicture(const QString &path, int longest)
+/**
+ * Whether Skissa is still starting: the page is up already (KisStartWindow), what it needs to act isn't. Clicks wait,
+ * and pictures only Krita itself can read are left for later.
+ */
+bool s_starting = false;
+/// What was clicked last while starting, and its button, held down until it runs
+std::function<void()> s_waiting;
+QPointer<QAbstractButton> s_waitingButton;
+
+/// Runs \p act now, or once Skissa has started, showing \p button pressed until then
+void runStarted(QAbstractButton *button, std::function<void()> act)
+{
+    if (!s_starting) {
+        act();
+        return;
+    }
+    if (s_waitingButton && s_waitingButton != button) s_waitingButton->setDown(false);
+    s_waitingButton = button;
+    if (button) button->setDown(true);
+    s_waiting = std::move(act);
+}
+
+/// The picture in \p path, at most \p longest pixels along its longer side; null if it can't be read. \p throughKrita
+/// reads also what Qt can't, which needs a started Krita.
+QImage readPicture(const QString &path, int longest, bool throughKrita = true)
 {
     QImage image;
     const QString mime = KisMimeDatabase::mimeTypeForFile(path);
@@ -165,7 +188,7 @@ QImage readPicture(const QString &path, int longest)
         // a file larger than a 16 MP picture held whole (64 MB) holds layers: opening it all for a picture takes
         // seconds and gigabytes
         constexpr qint64 wholeDocumentAtMost = qint64(64) << 20;
-        if (image.isNull() && QFileInfo(path).size() <= wholeDocumentAtMost) {
+        if (throughKrita && image.isNull() && QFileInfo(path).size() <= wholeDocumentAtMost) {
             // what Qt can't read (TIFF, PSD, JPEG XL...), through Krita
             QScopedPointer<KisDocument> doc(KisPart::instance()->createTemporaryDocument());
             doc->setFileBatchMode(true);
@@ -192,7 +215,7 @@ constexpr int keptOnDisk = 40;
  * changed file is read again. A large .kra's merged image takes a second and hundreds of MB to decode; the kept
  * picture a few milliseconds.
  */
-QImage cachedPicture(const QString &path, int longest)
+QImage cachedPicture(const QString &path, int longest, bool throughKrita)
 {
     const QString folder = KisProfile::configFolder() + QStringLiteral("/start-pictures");
     const QFileInfo source(path);
@@ -208,7 +231,7 @@ QImage cachedPicture(const QString &path, int longest)
         if (file.open(QIODevice::ReadWrite)) file.setFileTime(QDateTime::currentDateTime(), QFileDevice::FileModificationTime);
         return image;
     }
-    const QImage image = readPicture(path, longest);
+    const QImage image = readPicture(path, longest, throughKrita);
     if (image.isNull() || !QDir().mkpath(folder)) return image;
     // opaque pictures as JPEG, a tenth of the PNG
     bool opaque = !image.hasAlphaChannel();
@@ -251,11 +274,11 @@ struct ReadPicture {
     QDateTime time;
 };
 
-ReadPicture readCachedPicture(const QString &path, int longest)
+ReadPicture readCachedPicture(const QString &path, int longest, bool throughKrita)
 {
     ReadPicture read;
     read.time = QFileInfo(path).lastModified();
-    read.image = cachedPicture(path, longest);
+    read.image = cachedPicture(path, longest, throughKrita);
     return read;
 }
 
@@ -280,12 +303,19 @@ public:
         const auto found = m_pictures.constFind(key);
         // a time not known yet doesn't make a picture stale
         const bool stale = found != m_pictures.constEnd() && time.isValid() && found->time != time;
-        if ((found == m_pictures.constEnd() || stale) && !m_reading.contains(key)) {
+        if ((found == m_pictures.constEnd() || stale) && !m_reading.contains(key) && !m_later.contains(key)) {
             m_reading.insert(key);
+            const bool throughKrita = !s_starting;
             auto *watcher = new QFutureWatcher<ReadPicture>(this);
-            connect(watcher, &QFutureWatcher<ReadPicture>::finished, this, [this, watcher, key, path]() {
+            connect(watcher, &QFutureWatcher<ReadPicture>::finished, this, [this, watcher, key, path, throughKrita]() {
                 m_reading.remove(key);
                 const ReadPicture read = watcher->result();
+                if (read.image.isNull() && !throughKrita) {
+                    if (s_starting) m_later.insert(key);
+                    watcher->deleteLater();
+                    tellViewers();
+                    return;
+                }
                 m_pictures.insert(key, {read.image, read.time});
                 m_modified.insert(path, {read.time, m_clock.elapsed()});
                 // the pictures asked for longest ago go: files dropped from the recent list aren't asked for again
@@ -295,7 +325,7 @@ public:
                 watcher->deleteLater();
                 tellViewers();
             });
-            watcher->setFuture(QtConcurrent::run(&m_pool, readCachedPicture, path, longest));
+            watcher->setFuture(QtConcurrent::run(&m_pool, readCachedPicture, path, longest, throughKrita));
         }
         // a changed file shows its old picture until the new one is read
         if (found == m_pictures.constEnd()) return QImage();
@@ -304,6 +334,16 @@ public:
             m_used.append(key);
         }
         return found->image;
+    }
+
+    bool isReading() const { return !m_reading.isEmpty(); }
+
+    /// Skissa has started: the pictures only Krita can read are read now
+    void started()
+    {
+        if (m_later.isEmpty()) return;
+        m_later.clear();
+        tellViewers();
     }
 
 private:
@@ -361,6 +401,8 @@ private:
     QSet<QString> m_asking;
     QElapsedTimer m_clock;
     QSet<QString> m_reading;
+    /// Those that wait for Skissa to have started
+    QSet<QString> m_later;
     QThreadPool m_pool;
     QList<QPair<QPointer<QObject>, std::function<void()>>> m_viewers;
 };
@@ -1448,6 +1490,8 @@ public:
         reload();
     }
 
+    bool isLoaded() const { return m_loaded; }
+
     /// The image last worked on, if any
     QString latest() const { return m_items.isEmpty() ? QString() : m_items.first().path; }
 
@@ -1565,9 +1609,10 @@ protected:
                 painter.setPen(QPen(withAlpha(ink, hovered ? 0.45 : 0.1), 1));
                 painter.drawPath(KisModernStyle::squircle(placed.rect.adjusted(0.5, 0.5, -0.5, -0.5), radius));
             }
-            if (placed.hero && (hovered || selected)) {
+            const bool opening = !m_opening.isEmpty() && item.path == m_opening;
+            if (opening || (placed.hero && (hovered || selected))) {
                 // what a click does, on the picture
-                const QString label = i18nc("@action open the image last worked on again", "Continue");
+                const QString label = opening ? i18nc("@info an image being opened", "Opening…") : i18nc("@action open the image last worked on again", "Continue");
                 const QFont strong = KisModernStyle::textFont(font(), 1.1, QFont::DemiBold);
                 const QFontMetrics metrics(strong);
                 const QSizeF chip(metrics.horizontalAdvance(label) + 2 * KisModernStyle::space4, metrics.height() + 2 * KisModernStyle::space2);
@@ -1643,7 +1688,7 @@ protected:
             return;
         case Qt::Key_Return:
         case Qt::Key_Enter:
-            if (m_selected >= 0 && m_selected < count && opened) opened(m_items[arranged.placed[m_selected].item].path);
+            if (m_selected >= 0 && m_selected < count) open(m_items[arranged.placed[m_selected].item].path);
             return;
         case Qt::Key_Escape:
             if (m_filter.isEmpty() && canLeave && canLeave() && left) left();
@@ -1725,7 +1770,7 @@ protected:
             if (onClose(at, event->pos()) && forgotten) forgotten(m_items[arrangement().placed[at].item].path);
             return;
         }
-        if (at >= 0 && at == m_pressed && opened) opened(m_items[arrangement().placed[at].item].path);
+        if (at >= 0 && at == m_pressed) open(m_items[arrangement().placed[at].item].path);
         m_pressed = -1;
     }
 
@@ -1746,7 +1791,7 @@ protected:
         if (chosen && chosen == saved && opened) {
             const QString autosave = KisNewerAutosave::of(path);
             if (!autosave.isEmpty() && !KisNewerAutosave::putAway(autosave)) return;
-            opened(path);
+            open(path);
         }
     }
 
@@ -1816,6 +1861,9 @@ private:
             if (generation != m_generation) return;
             m_items = watcher->result();
             m_loaded = true;
+            // asked for now, not when first laid out: the first frame waits for them
+            for (int i = 0; s_starting && i < m_items.size(); i++) Pictures::instance()->get(m_items[i].shown, i ? pictureLength : heroLength);
+            if (s_starting && !m_items.isEmpty()) Pictures::instance()->get(m_items.first().shown, pictureLength);
             m_hovered = -1;
             m_pressed = -1;
             relayout();
@@ -1834,6 +1882,25 @@ private:
             }
             return items;
         }));
+    }
+
+    /// The image is opened as soon as Skissa has started, and says so until then
+    void open(const QString &path)
+    {
+        if (!opened) return;
+        if (!s_starting) {
+            opened(path);
+            return;
+        }
+        m_opening = path;
+        update();
+        QPointer<Gallery> self = this;
+        runStarted(nullptr, [self, path]() {
+            if (!self) return;
+            self->m_opening.clear();
+            self->update();
+            self->opened(path);
+        });
     }
 
     void relayout()
@@ -2080,6 +2147,8 @@ private:
     bool m_overClose {false};
     bool m_pressedClose {false};
     bool m_pressedEmpty {false};
+    /// The image that opens once Skissa has started
+    QString m_opening;
     int m_pressed {-1};
     QPoint m_pressAt;
 
@@ -2087,6 +2156,7 @@ private:
     /// what is open now
     void dragOut(const QString &path)
     {
+        if (s_starting) return;
         KisDocument *open = nullptr;
         Q_FOREACH (QPointer<KisDocument> doc, KisPart::instance()->documents()) {
             if (doc && doc->localFilePath() == path) open = doc;
@@ -2392,6 +2462,8 @@ struct KisStudioStartPage::Private
     QRect pressedGeometry;
     QPoint edges;
     QPointer<KisMainWindow> mainWindow;
+    /// Where the update's bar goes, first on the page
+    QVBoxLayout *head {nullptr};
     Gallery *gallery {nullptr};
     QPointer<QScrollArea> scroller;
     bool dropping {false};
@@ -2412,11 +2484,10 @@ struct KisStudioStartPage::Private
     QHash<KisDocument *, OpenPicture> openPictures;
 };
 
-KisStudioStartPage::KisStudioStartPage(KisMainWindow *mainWindow)
+KisStudioStartPage::KisStudioStartPage(KisMainWindow *mainWindow, QScreen *screen)
     : QWidget(nullptr)
     , d(new Private)
 {
-    d->mainWindow = mainWindow;
     setObjectName(QStringLiteral("studioStartPage"));
     setAcceptDrops(true);
     setAutoFillBackground(false);
@@ -2428,22 +2499,10 @@ KisStudioStartPage::KisStudioStartPage(KisMainWindow *mainWindow)
     // the update's bar sits close over what follows it; the rest keeps the page's spacing
     auto *head = new QVBoxLayout();
     head->setSpacing(KisModernStyle::space3);
+    d->head = head;
     outer->addLayout(head);
     auto *body = new QVBoxLayout();
     body->setSpacing(KisModernStyle::space4 * 2);
-
-    // an update on its way, and then ready to restart into: first, centered, while there is one
-    if (KisMainWindow *window = d->mainWindow) {
-        QAction *check = window->actionCollection()->action(QStringLiteral("skissa_check_updates"));
-        QAction *ready = window->actionCollection()->action(QStringLiteral("skissa_restart_to_update"));
-        if (check && ready) {
-            auto *updateRow = new QHBoxLayout();
-            updateRow->addStretch(1);
-            updateRow->addWidget(new UpdateBar(check, ready, this));
-            updateRow->addStretch(1);
-            head->addLayout(updateRow);
-        }
-    }
 
     // the images open now: an unsaved one is in no list of files
     d->openPill = new Pill(this);
@@ -2464,10 +2523,12 @@ KisStudioStartPage::KisStudioStartPage(KisMainWindow *mainWindow)
     pillLayout->setSpacing(KisModernStyle::space3);
     auto *open = new NewTile(i18nc("@action:button open an image", "Open"), QSize(), pill);
     open->setGlyph(KisIconUtils::loadIcon(QStringLiteral("document-open")));
-    connect(open, &QAbstractButton::clicked, this, [this]() {
-        if (d->mainWindow) d->mainWindow->slotFileOpen();
+    connect(open, &QAbstractButton::clicked, this, [this, open]() {
+        runStarted(open, [this]() {
+            if (d->mainWindow) d->mainWindow->slotFileOpen();
+        });
     });
-    QWidget *newTiles = createNewTiles(mainWindow, pill, {}, open);
+    QWidget *newTiles = createNewTiles(mainWindow, pill, {}, open, screen);
     // the pill is glass to what is in it, so Custom's sheet looks as it does in the New popup
     if (QWidget *custom = newTiles->findChild<QWidget *>(QStringLiteral("studioCustomImage"))) KisStudioGlass::setSeeThrough(custom, true);
     pillLayout->addWidget(newTiles);
@@ -2482,6 +2543,7 @@ KisStudioStartPage::KisStudioStartPage(KisMainWindow *mainWindow)
     d->gallery = new Gallery(this);
     d->gallery->setMaximumWidth(1480);
     d->gallery->isOpen = [this](const QString &path) {
+        if (s_starting) return false;
         Q_FOREACH (QPointer<KisView> view, KisPart::instance()->views()) {
             if (view && view->document() && !view->document()->localFilePath().isEmpty()
                 && QFileInfo(view->document()->localFilePath()) == QFileInfo(path)) {
@@ -2510,8 +2572,10 @@ KisStudioStartPage::KisStudioStartPage(KisMainWindow *mainWindow)
     d->gallery->left = [this]() {
         if (d->mainWindow) d->mainWindow->showWelcomeScreen(false);
     };
-    d->gallery->forgotten = [this](const QString &path) {
-        if (d->mainWindow) d->mainWindow->removeRecentFile(path);
+    d->gallery->forgotten = [this](const QString path) {
+        runStarted(nullptr, [this, path]() {
+            if (d->mainWindow) d->mainWindow->removeRecentFile(path);
+        });
     };
     // the last image is known: the backdrop, and the open images but that one
     d->gallery->loaded = [this]() {
@@ -2536,8 +2600,10 @@ KisStudioStartPage::KisStudioStartPage(KisMainWindow *mainWindow)
     foot->addWidget(home);
     // what no button shows: drags, holds, right clicks
     foot->addWidget(new FootLink(i18nc("@action:button on the start page: drawings of the drags, holds and right clicks", "Gestures"), FootLink::Gesture, []() {
-        KisMainWindow *window = KisPart::instance()->currentMainwindow();
-        if (QAction *gestures = window ? window->actionCollection()->action(QStringLiteral("studio_gestures")) : nullptr) gestures->trigger();
+        runStarted(nullptr, []() {
+            KisMainWindow *window = KisPart::instance()->currentMainwindow();
+            if (QAction *gestures = window ? window->actionCollection()->action(QStringLiteral("studio_gestures")) : nullptr) gestures->trigger();
+        });
     }, this));
     foot->addWidget(new FootLink(i18nc("@action:button on the start page", "Report a problem"), FootLink::Issue,
                                  QUrl(KisProfile::homepage() + QStringLiteral("/issues")), this));
@@ -2546,9 +2612,50 @@ KisStudioStartPage::KisStudioStartPage(KisMainWindow *mainWindow)
 
     Pictures::instance()->watch(this, [this]() { update(); });
     setFocusProxy(d->gallery);
+    setMainWindow(mainWindow);
 }
 
-QWidget *KisStudioStartPage::createNewTiles(KisMainWindow *mainWindow, QWidget *parent, std::function<void()> picked, QWidget *after)
+void KisStudioStartPage::setMainWindow(KisMainWindow *mainWindow)
+{
+    d->mainWindow = mainWindow;
+    if (!mainWindow) return;
+    // an update on its way, and then ready to restart into: first, centered, while there is one
+    QAction *check = mainWindow->actionCollection()->action(QStringLiteral("skissa_check_updates"));
+    QAction *ready = mainWindow->actionCollection()->action(QStringLiteral("skissa_restart_to_update"));
+    if (!check || !ready) return;
+    auto *updateRow = new QHBoxLayout();
+    updateRow->addStretch(1);
+    updateRow->addWidget(new UpdateBar(check, ready, this));
+    updateRow->addStretch(1);
+    d->head->insertLayout(0, updateRow);
+}
+
+void KisStudioStartPage::setStarting(bool starting)
+{
+    if (s_starting == starting) return;
+    s_starting = starting;
+    if (starting) return;
+    Pictures::instance()->started();
+    const std::function<void()> act = std::move(s_waiting);
+    s_waiting = {};
+    if (s_waitingButton) s_waitingButton->setDown(false);
+    s_waitingButton.clear();
+    if (act) act();
+}
+
+bool KisStudioStartPage::isReady() const
+{
+    return d->gallery->isLoaded() && !Pictures::instance()->isReading();
+}
+
+QImage KisStudioStartPage::pictureOf(const QString &path, QObject *viewer, std::function<void()> loaded)
+{
+    if (loaded) Pictures::instance()->watch(viewer, loaded);
+    return Pictures::instance()->get(path, Gallery::heroLength);
+}
+
+QWidget *KisStudioStartPage::createNewTiles(KisMainWindow *mainWindow, QWidget *parent, std::function<void()> picked, QWidget *after,
+                                            QScreen *screen)
 {
     auto *row = new QWidget(parent);
     auto *column = new QVBoxLayout(row);
@@ -2560,7 +2667,8 @@ QWidget *KisStudioStartPage::createNewTiles(KisMainWindow *mainWindow, QWidget *
     column->addLayout(tiles);
     KisConfig cfg(true);
     const qreal pixelsPerPoint = cfg.defImageResolution();
-    QScreen *screen = mainWindow && mainWindow->screen() ? mainWindow->screen() : QGuiApplication::primaryScreen();
+    if (mainWindow && mainWindow->screen()) screen = mainWindow->screen();
+    if (!screen) screen = QGuiApplication::primaryScreen();
     const QSize screenPixels = screen ? screen->size() * screen->devicePixelRatio() : QSize(1920, 1080);
     struct Preset {
         QString name;
@@ -2590,19 +2698,22 @@ QWidget *KisStudioStartPage::createNewTiles(KisMainWindow *mainWindow, QWidget *
         tile->setScale(scale);
         const QSize pixels = preset.pixels;
         const qreal ppp = preset.pixelsPerPoint;
-        QObject::connect(tile, &QAbstractButton::clicked, row, [pixels, ppp, picked]() {
+        QObject::connect(tile, &QAbstractButton::clicked, row, [tile, pixels, ppp, picked]() {
             if (picked) picked();
-            createImage(pixels, ppp);
+            runStarted(tile, [pixels, ppp]() { createImage(pixels, ppp); });
         });
         tiles->addWidget(tile);
     }
     QPointer<KisMainWindow> window = mainWindow;
     QPointer<NewTile> clipboard = new NewTile(i18nc("a new image: from the image on the clipboard", "Clipboard"), QSize(), row);
     clipboard->setScale(scale);
-    QObject::connect(clipboard, &QAbstractButton::clicked, row, [window, picked]() {
+    QObject::connect(clipboard, &QAbstractButton::clicked, row, [window, clipboard, picked]() {
         if (picked) picked();
-        QAction *paste = window ? window->actionCollection()->action(QStringLiteral("paste_new")) : nullptr;
-        if (paste) paste->trigger();
+        runStarted(clipboard, [window]() {
+            KisMainWindow *in = window ? window.data() : KisPart::instance()->currentMainwindow();
+            QAction *paste = in ? in->actionCollection()->action(QStringLiteral("paste_new")) : nullptr;
+            if (paste) paste->trigger();
+        });
     });
     auto updateClipboard = [clipboard]() {
         if (!clipboard) return;
@@ -2641,9 +2752,9 @@ QWidget *KisStudioStartPage::createNewTiles(KisMainWindow *mainWindow, QWidget *
     panel->hide();
     column->addWidget(panel);
     // a popup holding the tiles grows and shrinks with them
-    auto refit = [row, window]() {
+    auto refit = [row]() {
         QWidget *top = row->window();
-        if (top && top != window) top->adjustSize();
+        if (top && !s_starting && !qobject_cast<KisMainWindow *>(top)) top->adjustSize();
     };
     QObject::connect(custom, &QAbstractButton::toggled, row, [panel, refit](bool open) {
         panel->setVisible(open);
@@ -2665,7 +2776,9 @@ QWidget *KisStudioStartPage::createNewTiles(KisMainWindow *mainWindow, QWidget *
         opaque.setAlpha(255);
         cfg.setDefaultBackgroundColor(newImageSection, opaque);
         cfg.setDefaultBackgroundOpacity(newImageSection, quint8(image.paper.alpha()));
-        createImage(image.size, image.dpi / 72.0);
+        const QSize size = image.size;
+        const qreal ppp = image.dpi / 72.0;
+        runStarted(nullptr, [size, ppp]() { createImage(size, ppp); });
     };
     return row;
 }
@@ -2743,6 +2856,7 @@ void KisStudioStartPage::paintEvent(QPaintEvent *)
 
 void KisStudioStartPage::showOpenImages()
 {
+    if (s_starting) return;
     for (auto it = d->openPictures.begin(); it != d->openPictures.end();) {
         if (!it->document) {
             disconnect(it->updates);
@@ -2834,6 +2948,8 @@ void KisStudioStartPage::showEvent(QShowEvent *event)
 void KisStudioStartPage::mousePressEvent(QMouseEvent *event)
 {
     endHold();
+    // the window it is in while starting isn't the one to move
+    if (s_starting) return;
     if (event->buttons() != event->button() || (event->button() != Qt::LeftButton && event->button() != Qt::RightButton)) return;
     d->held = event->button();
     d->pressedAt = event->globalPos();

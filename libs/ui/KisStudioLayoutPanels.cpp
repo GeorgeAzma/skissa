@@ -5,6 +5,7 @@
  */
 #include "KisStudioLayout.h"
 #include "KisStudioLayout_p.h"
+#include "KisStartWindow.h"
 
 // Panels: showing and folding them, flyouts, pinning, groups and lanes, where they sit on the canvas
 
@@ -783,8 +784,12 @@ void KisStudioLayout::showStartPage(bool show)
         // kept as the window's own, for what still looks it up
         d->classicWelcome->setParent(d->mainWindow);
         d->classicWelcome->hide();
-        d->startPage = new KisStudioStartPage(d->mainWindow);
-        scroller->setWidget(d->startPage);
+        // the one on screen since the start, moved in here as that ends
+        d->startPage = KisStartWindow::pageFor(d->mainWindow);
+        if (!d->startPage) {
+            d->startPage = new KisStudioStartPage(d->mainWindow);
+            scroller->setWidget(d->startPage);
+        }
         // the window shows it after laying out for it, and raises it over the pills: lay out again once it shows
         d->startPage->installEventFilter(this);
     } else if (!show && d->startPage) {

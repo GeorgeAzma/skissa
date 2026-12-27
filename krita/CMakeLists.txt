@@ -19,6 +19,8 @@ if (WIN32)
     list(APPEND krita_SRCS KisHangWatch.cpp)
     # the dev build's test hooks, and the check for a tablet driver that refuses WinTab
     list(APPEND krita_SRCS KisDevHooks.cpp KisWinTab.cpp)
+    # interface sizes below 100%
+    list(APPEND krita_SRCS KisQtSmallScale.cpp)
 endif()
 
 # Set the application icon on the application
