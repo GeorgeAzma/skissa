@@ -1,6 +1,6 @@
 # One tool system: brushes, selection, fill
 
-The owner's ask (requests.md, "One tool system"): brushes, eraser, selection, fill and Push as one system of engines, each with its own parameters, sharing gestures, smoothing and "stay inside the lines", with one list of items in place of the brush-preset-only list. Minimal, nothing new to learn.
+The owner's ask ("One tool system"): brushes, eraser, selection, fill and Push as one system of engines, each with its own parameters, sharing gestures, smoothing and "stay inside the lines", with one list of items in place of the brush-preset-only list. Minimal, nothing new to learn.
 
 ## What the artist is doing
 

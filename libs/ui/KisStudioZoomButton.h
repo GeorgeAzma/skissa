@@ -14,7 +14,7 @@ class KisMainWindow;
 class KisView;
 
 /**
- * The view's zoom as a number, an item for any strip: a click goes to 100% and from there to fit, the wheel zooms. On a
+ * The view's zoom as a number, an item for any strip: a click has the ways to look at the picture and the guides, the wheel zooms. On a
  * turned canvas the angle stands under it: a click straightens, the wheel turns.
  */
 class KisStudioZoomButton : public KisStudioItemButton
@@ -35,6 +35,8 @@ protected:
     void paintEvent(QPaintEvent *event) override;
 
 private:
+    /// The card of a click: mirrored, gray, squinting, the guides, fit and 100%
+    void showView();
     void follow();
     bool isTurned() const;
     /// Whether \p pos is on the angle, not the zoom

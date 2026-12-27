@@ -1,6 +1,6 @@
 # Ideas from first principles (Dec 23)
 
-The owner asked for a look at everything with full freedom. The large shapes (groups, one tool system, effects on the canvas) are designed and mostly built, so this looks at what is between them: the second before and after each action, where an artist asks "where was I?", "what just happened?", "where did this start?". Not repeated here: what `requests.md`, `groups-plan.md` and `ratings.md` already hold. Strike an idea when it is built (its area doc then has it) or declined.
+The owner asked for a look at everything with full freedom. The large shapes (groups, one tool system, effects on the canvas) are designed and mostly built, so this looks at what is between them: the second before and after each action, where an artist asks "where was I?", "what just happened?", "where did this start?". Not repeated here: what `backlog.md`, `groups-plan.md` and `ratings.md` already hold. Strike an idea when it is built (its area doc then has it) or declined.
 
 ## The questions behind them
 

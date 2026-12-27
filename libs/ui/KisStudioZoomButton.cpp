@@ -8,6 +8,8 @@
 #include <QAction>
 #include <QMouseEvent>
 #include <QPainter>
+#include <QPointer>
+#include <QTimer>
 #include <QWheelEvent>
 
 #include <cmath>
@@ -19,6 +21,8 @@
 #include <klocalizedstring.h>
 
 #include "KisMainWindow.h"
+#include "KisStudioFind.h"
+#include "KisStudioGuides.h"
 #include "KisStudioItems.h"
 #include "KisStudioItemCard.h"
 #include "KisStudioViewGlide.h"
@@ -61,7 +65,7 @@ KisStudioZoomButton::KisStudioZoomButton(KisMainWindow *mainWindow, QWidget *par
     showsKey = false;
     connect(this, &QToolButton::clicked, this, [this]() {
         if (m_pressedAngle) KisStudioViewGlide::glide(m_view, [this]() { trigger(m_mainWindow, "reset_canvas_rotation"); });
-        else trigger(m_mainWindow, "studio_zoom");
+        else showView();
     });
     connect(mainWindow, &KisMainWindow::activeViewChanged, this, &KisStudioZoomButton::follow);
     // when the last document closes no view becomes active; only the view manager reports it
@@ -87,6 +91,51 @@ void KisStudioZoomButton::addAction(KisMainWindow *mainWindow)
     });
 }
 
+void KisStudioZoomButton::showView()
+{
+    if (!m_view || !m_view->canvasBase()) return;
+    auto *card = new KisStudioItemCard(m_mainWindow, KisIconUtils::loadIcon(QStringLiteral("studio_zoom")), i18nc("@title how the canvas is looked at", "View"), nullptr);
+    // ways to look at it, each also an item to drag out where it is wanted
+    QVector<KisStudioItemCard::Choice> looks;
+    for (const char *name : {"mirror_canvas", "studio_value_view", "studio_squint"}) {
+        QAction *action = m_mainWindow->actionCollection()->action(QLatin1String(name));
+        if (!action) continue;
+        KisStudioItemCard::Choice look;
+        look.key = QStringLiteral("action:") + QLatin1String(name);
+        look.icon = action->icon();
+        look.title = look.key == QLatin1String("action:mirror_canvas") ? i18nc("@option the view flipped, short", "Mirror")
+            : look.key == QLatin1String("action:studio_value_view")    ? i18nc("@option the picture in grays, short", "Gray")
+                                                                      : i18nc("@option the picture blurred, short", "Squint");
+        look.named = true;
+        look.action = action;
+        look.current = action->isChecked();
+        look.pick = [action = QPointer<QAction>(action)]() {
+            if (action) action->trigger();
+        };
+        looks << look;
+    }
+    KisStudioFind::Item guides;
+    if (KisStudioItems::find(m_mainWindow, KisStudioItems::symmetryKey(), &guides)) {
+        KisStudioItemCard::Choice choice;
+        choice.key = KisStudioItems::symmetryKey();
+        choice.icon = guides.icon;
+        choice.title = guides.title;
+        choice.named = true;
+        choice.pick = [this, self = QPointer<KisStudioZoomButton>(this)]() {
+            // once the card is gone
+            if (self) QTimer::singleShot(0, this, [this]() { KisStudioGuides::open(m_mainWindow, this); });
+        };
+        looks << choice;
+    }
+    card->setChoices(looks);
+    auto zoomTo = [this](const char *name) {
+        return [this, name]() { KisStudioViewGlide::glide(m_view, [this, name]() { trigger(m_mainWindow, name); }); };
+    };
+    card->addCommand({KisIconUtils::loadIcon(QStringLiteral("zoom-fit")), i18nc("@action the whole image in the view", "Fit"), zoomTo("zoom_to_fit")});
+    card->addCommand({KisIconUtils::loadIcon(QStringLiteral("zoom-original")), i18nc("@action a zoom", "100%"), zoomTo("zoom_to_100pct")});
+    card->popupBeside(this);
+}
+
 void KisStudioZoomButton::follow()
 {
     for (const QMetaObject::Connection &connection : qAsConst(m_connections)) disconnect(connection);
@@ -109,11 +158,11 @@ void KisStudioZoomButton::follow()
         if (qAbs(angle) < 0.5) angle = 0;
         if (qRound(angle) == qRound(m_angle)) return;
         m_angle = angle;
-        setToolTip(isTurned() ? i18nc("@info:tooltip", "Zoom and rotation\nClick: 100% ↔ fit, or straighten\nScroll: zoom, or turn")
-                              : i18nc("@info:tooltip", "Zoom\nClick: 100% ↔ fit\nScroll: zoom"));
+        setToolTip(isTurned() ? i18nc("@info:tooltip", "View\nClick: more, or straighten\nScroll: zoom, or turn")
+                              : i18nc("@info:tooltip", "View\nScroll: zoom"));
         update();
     };
-    setToolTip(i18nc("@info:tooltip", "Zoom\nClick: 100% ↔ fit\nScroll: zoom"));
+    setToolTip(i18nc("@info:tooltip", "View\nScroll: zoom"));
     KoCanvasControllerProxyObject *proxy = m_view->canvasController()->proxyObject;
     m_connections << connect(proxy, &KoCanvasControllerProxyObject::effectiveZoomChanged, this, showZoom)
                   << connect(proxy, &KoCanvasControllerProxyObject::documentRotationChanged, this, showAngle);

@@ -1086,7 +1086,8 @@ void KisStudioLayout::leave()
     d->classicDocks.clear();
     QObject::disconnect(d->firstKey);
     d->timeline.clear();
-    for (const auto &undo : d->pageUndos) undo();
+    // the last first: a page built on another needs it to be there still
+    for (auto undo = d->pageUndos.crbegin(); undo != d->pageUndos.crend(); ++undo) (*undo)();
     d->pageUndos.clear();
     d->panels.clear();
     d->grips.clear();
@@ -1203,8 +1204,10 @@ void KisStudioLayout::normalize()
     placeWindowButtons();
     // also on the start page, where the window pill acts as the title bar
     const bool windowShown = !canvasOnly || d->peeking.contains(QPointer<QWidget>(d->windowPill.data()));
-    for (QAction *action : {d->documentButtonAction.data(), d->settingsButtonAction.data(), d->findFieldAction.data()}) {
-        if (action) action->setVisible(windowShown);
+    if (d->documentButtonAction) d->documentButtonAction->setVisible(windowShown);
+    // beside the start page's images; over the canvas they are in the image name's page
+    for (QAction *action : {d->settingsButtonAction.data(), d->findFieldAction.data()}) {
+        if (action) action->setVisible(windowShown && mainWindow->isWelcomeScreenShown());
     }
     if (d->windowButtonsAction) {
         d->windowButtonsAction->setVisible(d->frame && d->frame->isEnabled() && windowShown);

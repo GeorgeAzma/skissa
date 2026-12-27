@@ -19,6 +19,7 @@ class KisPaintOpOption;
 class KisPaintOpSettingsWidget;
 class KisStudioPenPopup;
 class KisStudioValueRow;
+class QHBoxLayout;
 
 /**
  * The brush editor: a test stroke, the brush's parts as tabs (Tip, Mask, Texture, Color with the blend mode
@@ -63,7 +64,9 @@ public:
                                         const std::function<void(KisStudioPenPopup *, KisStudioValueRow *)> &place, bool removable,
                                         QWidget *parent);
     /// The brush's blend mode, as the top bar has it, with a picture of it and the eraser mode; null without a view
-    static QWidget *blendRow(KisMainWindow *mainWindow, QWidget *parent);
+    /// How the brush's paint goes onto the layer: its blend mode if it has one, what it stays inside of, erasing
+    static QWidget *ontoRow(KisMainWindow *mainWindow, bool blends, QWidget *parent);
+    static void addBlend(KisMainWindow *mainWindow, QWidget *row, QHBoxLayout *layout);
 
     ~KisStudioBrushEditor() override;
 

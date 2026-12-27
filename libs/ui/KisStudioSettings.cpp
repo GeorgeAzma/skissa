@@ -598,6 +598,47 @@ private:
     std::function<void()> m_changed;
 };
 
+/// Lets a row be carried by its name onto the bar, a group or the canvas, as any item
+class CarriedByName : public QObject
+{
+public:
+    CarriedByName(QWidget *row, const QString &key)
+        : QObject(row)
+        , m_row(row)
+        , m_key(key)
+    {
+        row->installEventFilter(this);
+    }
+
+protected:
+    bool eventFilter(QObject *, QEvent *event) override
+    {
+        if (event->type() == QEvent::MouseButtonPress) {
+            auto *mouse = static_cast<QMouseEvent *>(event);
+            m_held = mouse->button() == Qt::LeftButton;
+            m_press = mouse->pos();
+            // the moves after it come only to who took the press
+            if (m_held) mouse->accept();
+            return m_held;
+        }
+        if (event->type() == QEvent::MouseButtonRelease) m_held = false;
+        if (event->type() == QEvent::MouseMove && m_held) {
+            auto *mouse = static_cast<QMouseEvent *>(event);
+            if ((mouse->pos() - m_press).manhattanLength() <= KisModernStyle::dragDistance(mouse)) return false;
+            m_held = false;
+            KisStudioBarButtons::dragItem(m_key, m_row);
+            return true;
+        }
+        return false;
+    }
+
+private:
+    QWidget *m_row;
+    QString m_key;
+    QPoint m_press;
+    bool m_held {false};
+};
+
 /// Builds a card's rows, each kept in sync with its setting in both directions
 struct Builder {
     QWidget *card {nullptr};
@@ -723,7 +764,10 @@ struct Builder {
             if (!notes.isEmpty()) row->setToolTip(notes);
             if (s->flags & R::Restart) line->insertWidget(1, restartMark(id, row));
             if (changedOnly && !registry()->isDefault(id)) line->addWidget(resetButton(id, row));
-            if (KisStudioControls::canPinSetting(id) && !controlBelow) line->addWidget(pinButton(id, row));
+            if (KisStudioControls::canPinSetting(id) && !controlBelow) {
+                line->addWidget(pinButton(id, row));
+                new CarriedByName(row, KisStudioControls::settingKey(id));
+            }
         }
         rows << qMakePair(row, id);
         if (controlBelow) box->addWidget(control);
@@ -878,6 +922,7 @@ struct Builder {
                 QObject::connect(bar, &KisStudioBarButtons::sigItemsChanged, control, show);
             }
             QObject::connect(control, &KisStudioValueRow::pinClicked, control, [mainWindow, key]() { KisStudioBarButtons::toggle(mainWindow, key); });
+            QObject::connect(control, &KisStudioValueRow::pulledOut, control, [control, key]() { KisStudioBarButtons::dragItem(key, control); });
         }
         rows << qMakePair(row, id);
         layout->addWidget(row);

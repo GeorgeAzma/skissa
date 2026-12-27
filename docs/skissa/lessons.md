@@ -96,3 +96,4 @@ Append newest last. Skim before debugging something odd: most entries are traps 
 - A tool window sent posted moves gets a leave at once when the real pointer is elsewhere.
 - Never install, remove or reorder event filters on a widget while an event of its is under way: Qt walks the list by index and passes over whoever moved. A press that gave the canvas focus did, and the stroke was lost.
 - A lambda that returns `a + b` of QStrings needs `-> QString`: with QStringBuilder it otherwise returns references to dead temporaries, which showed as heap corruption (0xC0000374) far from its cause.
+- A capture of a QML panel (Text properties) shows noise: grabbing doesn't draw a QQuickWidget. Look at it with `PrintWindow` and flag 2. The tour's black dialogs with white fields are the same kind of thing, not a bug. An empty QML panel means its modules weren't found: they are in `<app>/qml`, which `KisQQuickWidget` adds.

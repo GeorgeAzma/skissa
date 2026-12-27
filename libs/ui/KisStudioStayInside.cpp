@@ -133,3 +133,24 @@ QWidget *KisStudioStayInside::makeChoices(KisMainWindow *mainWindow, QWidget *pa
     }
     return row;
 }
+
+void KisStudioStayInside::addSwitches(KisMainWindow *mainWindow, QHBoxLayout *layout)
+{
+    for (Choice choice : {Lines, Painted}) {
+        QAction *action = actionOf(mainWindow, choice);
+        if (!action) continue;
+        auto *button = new QToolButton(layout->parentWidget());
+        button->setCheckable(true);
+        button->setAutoRaise(true);
+        button->setFocusPolicy(Qt::NoFocus);
+        button->setIcon(iconOf(choice));
+        button->setToolTip(choice == Lines ? i18nc("@info:tooltip", "Stay inside the lines") : i18nc("@info:tooltip", "Stay inside what's painted"));
+        button->setChecked(action->isChecked());
+        QObject::connect(button, &QToolButton::clicked, action, [mainWindow, action](bool on) {
+            action->setChecked(on);
+            remember(inUse(mainWindow));
+        });
+        QObject::connect(action, &QAction::toggled, button, &QToolButton::setChecked);
+        layout->addWidget(button);
+    }
+}

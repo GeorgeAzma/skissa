@@ -9,6 +9,7 @@
 #include <QString>
 
 class KisMainWindow;
+class QHBoxLayout;
 class QWidget;
 
 /**
@@ -23,6 +24,8 @@ QString itemKey();
 void watch(KisMainWindow *mainWindow);
 /// The two choices, for the button's card
 QWidget *makeChoices(KisMainWindow *mainWindow, QWidget *parent);
+/// The two as switches with icons alone, at the end of \p layout
+void addSwitches(KisMainWindow *mainWindow, QHBoxLayout *layout);
 }
 
 #endif // KISSTUDIOSTAYINSIDE_H

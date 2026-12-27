@@ -6,6 +6,7 @@
 
 #include "kis_canvas_controller.h"
 
+#include <QApplication>
 #include <QElapsedTimer>
 #include <QMouseEvent>
 #include <QScrollBar>
@@ -241,8 +242,12 @@ void KisCanvasController::mirrorCanvasAroundCursor(bool enable)
 
     std::optional<KoViewTransformStillPoint> stillPoint;
 
-    if (canvasWidget->rect().contains(cursorPosWidget.toPoint())) {
+    // from a button over the canvas, about the middle of the view: about the button the picture would leave the view
+    const bool onCanvas = customPos.isValid() || QApplication::widgetAt(pos) == canvasWidget;
+    if (onCanvas && canvasWidget->rect().contains(cursorPosWidget.toPoint())) {
         stillPoint = m_d->coordinatesConverter->makeWidgetStillPoint(cursorPosWidget);
+    } else {
+        stillPoint = m_d->coordinatesConverter->makeWidgetStillPoint(m_d->coordinatesConverter->widgetCenterPoint());
     }
 
     mirrorCanvasImpl(stillPoint, enable);

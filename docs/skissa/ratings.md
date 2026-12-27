@@ -1,6 +1,6 @@
 # Ratings (December 2026)
 
-Every system rated 1–5 on five questions, worked backward from what the artist is trying to do. Read from the docs and the code, not from painting with it: where a score depends on feel, the owner's eye wins. Mark what to rework, retire or build; the picked ones go to `requests.md`.
+Every system rated 1–5 on five questions, worked backward from what the artist is trying to do. Read from the docs and the code, not from painting with it: where a score depends on feel, the owner's eye wins. Mark what to rework, retire or build; the picked ones go to `backlog.md`.
 
 **F** fundamental (a building block others stand on, not a special case) · **P** principled (follows the design principles, one law not exceptions) · **U** useful (how often it helps real painting) · **I** intuitive (found and understood without being told) · **M** minimal (no more parts, names or options than it needs)
 

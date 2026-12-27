@@ -116,6 +116,11 @@ struct KisStudioCanvasHud::Private
     Badge wrapAround;
     Badge softProof;
     Badge grid;
+    Badge insideLines;
+    /// Looks at the view, there unless a strip shows them already
+    Badge mirrorView;
+    Badge gray;
+    Badge squint;
     /// The pixel grid shown or not, while zoomed in far enough to see it
     QToolButton *pixelGrid {nullptr};
     /// Onion skins turned on or off, while the image is animated
@@ -223,14 +228,7 @@ KisStudioCanvasHud::KisStudioCanvasHud(KisMainWindow *mainWindow)
     d->progressBox->hide();
     layout->addWidget(d->progressBox);
 
-    for (auto [badge, name, tip] : {std::make_tuple(&d->alphaLock, "preserve_alpha", i18nc("@info:tooltip", "Alpha lock: paints only on what's already painted")),
-                                    std::make_tuple(&d->mirrorX, "hmirror_action", i18nc("@info:tooltip", "Mirrored painting, across")),
-                                    std::make_tuple(&d->mirrorY, "vmirror_action", i18nc("@info:tooltip", "Mirrored painting, up and down")),
-                                    std::make_tuple(&d->isolateLayer, "isolate_active_layer", i18nc("@info:tooltip", "Only this layer shows")),
-                                    std::make_tuple(&d->isolateGroup, "isolate_active_group", i18nc("@info:tooltip", "Only this group shows")),
-                                    std::make_tuple(&d->wrapAround, "wrap_around_mode", i18nc("@info:tooltip", "Wrap around: the image tiles")),
-                                    std::make_tuple(&d->softProof, "softProof", i18nc("@info:tooltip", "Soft proofing: colors as printed")),
-                                    std::make_tuple(&d->grid, "view_grid", i18nc("@info:tooltip", "Grid"))}) {
+    auto addBadge = [this, layout](Private::Badge *badge, const char *name, const QString &tip) {
         badge->action = d->action(name);
         badge->button = hudButton(this);
         badge->button->setToolButtonStyle(Qt::ToolButtonIconOnly);
@@ -244,7 +242,19 @@ KisStudioCanvasHud::KisStudioCanvasHud(KisMainWindow *mainWindow)
             connect(action, &QAction::toggled, this, &KisStudioCanvasHud::updateBadges);
         }
         layout->addWidget(badge->button);
+    };
+    for (auto [badge, name, tip] : {std::make_tuple(&d->alphaLock, "preserve_alpha", i18nc("@info:tooltip", "Alpha lock: paints only on what's already painted")),
+                                    std::make_tuple(&d->mirrorX, "hmirror_action", i18nc("@info:tooltip", "Mirrored painting, across")),
+                                    std::make_tuple(&d->mirrorY, "vmirror_action", i18nc("@info:tooltip", "Mirrored painting, up and down")),
+                                    std::make_tuple(&d->isolateLayer, "isolate_active_layer", i18nc("@info:tooltip", "Only this layer shows")),
+                                    std::make_tuple(&d->isolateGroup, "isolate_active_group", i18nc("@info:tooltip", "Only this group shows")),
+                                    std::make_tuple(&d->wrapAround, "wrap_around_mode", i18nc("@info:tooltip", "Wrap around: the image tiles")),
+                                    std::make_tuple(&d->softProof, "softProof", i18nc("@info:tooltip", "Soft proofing: colors as printed")),
+                                    std::make_tuple(&d->grid, "view_grid", i18nc("@info:tooltip", "Grid")),
+                                    std::make_tuple(&d->insideLines, "stroke_inside_lines", i18nc("@info:tooltip", "Stay inside the lines"))}) {
+        addBadge(badge, name, tip);
     }
+    d->insideLines.button->setIcon(KisIconUtils::loadIcon(QStringLiteral("studio_stay_lines")));
     d->grid.button->setContextMenuPolicy(Qt::CustomContextMenu);
     connect(d->grid.button, &QWidget::customContextMenuRequested, this, [this]() {
         KisStudioGridCard::show(d->mainWindow ? d->mainWindow->viewManager() : nullptr, d->grid.button);
@@ -335,6 +345,9 @@ KisStudioCanvasHud::KisStudioCanvasHud(KisMainWindow *mainWindow)
         KisStudioPeek::setSquint(view ? view->canvasBase() : nullptr, on);
     });
     KisStudioPeek::springBack(squint);
+    addBadge(&d->mirrorView, "mirror_canvas", i18nc("@info:tooltip", "Mirrored view"));
+    addBadge(&d->gray, "studio_value_view", i18nc("@info:tooltip the value view button", "Grayscale"));
+    addBadge(&d->squint, "studio_squint", i18nc("@info:tooltip", "Squint"));
     // what of the image upstream Krita shows otherwise; only when asked
     auto *kritaCheck = new QAction(i18nc("@action how the image opens in upstream Krita", "Opens in Krita"), mainWindow);
     kritaCheck->setObjectName(QStringLiteral("studio_krita_check"));
@@ -357,7 +370,8 @@ KisStudioCanvasHud::KisStudioCanvasHud(KisMainWindow *mainWindow)
     d->valueView = valueView;
     // a drag on any of its own buttons moves the pill
     for (QToolButton *button : {d->alphaLock.button, d->mirrorX.button, d->mirrorY.button, d->isolateLayer.button, d->isolateGroup.button,
-                                d->wrapAround.button, d->softProof.button, d->grid.button, d->pixelGrid, d->onionSkins, d->selectionOutline,
+                                d->wrapAround.button, d->softProof.button, d->grid.button, d->insideLines.button, d->mirrorView.button, d->gray.button,
+                                d->squint.button, d->pixelGrid, d->onionSkins, d->selectionOutline,
                                 d->guides}) {
         button->installEventFilter(this);
     }
@@ -483,6 +497,14 @@ void KisStudioCanvasHud::updateBadges()
     };
     for (const Private::Badge *badge : {&d->alphaLock, &d->mirrorX, &d->mirrorY, &d->isolateLayer, &d->isolateGroup, &d->wrapAround, &d->softProof, &d->grid}) {
         showIf(badge->button, badge->action && badge->action->isChecked());
+    }
+    // a button of it in a strip is lit itself
+    const QStringList inStrips = KisStudioBarButtons::shown(d->mainWindow);
+    showIf(d->insideLines.button, d->insideLines.action && d->insideLines.action->isChecked()
+               && !inStrips.contains(QStringLiteral("action:studio_stay_inside")) && !inStrips.contains(QStringLiteral("action:stroke_inside_lines")));
+    for (const auto &look : {std::make_pair(&d->mirrorView, QStringLiteral("action:mirror_canvas")), std::make_pair(&d->gray, QStringLiteral("action:studio_value_view")),
+                             std::make_pair(&d->squint, QStringLiteral("action:studio_squint"))}) {
+        if (look.first->button) showIf(look.first->button, look.first->action && look.first->action->isChecked() && !inStrips.contains(look.second));
     }
     QAction *pixelGrid = d->action("view_pixel_grid");
     showIf(d->pixelGrid, pixelGrid && d->zoomLevel >= KisConfig(true).getPixelGridDrawingThreshold());

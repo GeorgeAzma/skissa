@@ -1,6 +1,17 @@
 # Backlog, open questions and known issues
 
-The owner's December list is in `requests.md` (work it first). Below: older approved items and known issues.
+New requests go under the first heading, the owner's words kept; what is done is taken out (its area's doc has it).
+
+## Asked for, not done yet
+
+- **34 bugs found by reading the code** (Dec 27), in `skissa-bugs-unchecked.md`, which is in the owner's main Claude chat and not here: "They can wait." The 11 worst are fixed. Ask for the file when its turn comes.
+- **Everything a widget group** (after 0.4.28): the top bar and the top right corner become ordinary groups whose items come from the tool in hand ("I may want to have it pinned to the top right"; the window can always be closed and minimized; a tool's bar the owner changed stays changed for that tool, right click resets). An item's look comes from its size, with no style option: 1x1 a value over its name, wider a slider, taller upright, sized by pulling its edge by whole tiles. No widgets that control other widgets. Before it, a table of every tool's bar: what is on it, what an artist changes while working, what goes.
+- **Panel edges and depth:** "it is a little hard to differentiate panels and their boundaries"; "make sure nothing and no UI anywhere feels flat". Glass has a shadow and docked panels a ground; if it still reads flat, one shared rule: a soft shadow only where panel and picture are alike, a quiet ground under each stacked panel.
+- **Krita's forms left:** Select shapes (its handles do the geometry; a fill and an outline as chips on the bar, as the shape tool has) and the key strokes under Colorize mask's rows. Krita's dialogs keep its spin boxes and check boxes in Studio's style.
+- **Docking, to check by hand:** a real pen and touch, a full-height layout saved by an older version, a wide top bar pushing into a docked group.
+- **Motion that keeps its speed** when caught, lists that coast after a flick. Only if clean: never slower, finicky or buggy.
+- **The owner decides:** the shape card's sliders replaced by handles on the shape ("not entirely sure"; not to be built before a yes); chain brushes, Smooth shade and Form from the brush lab; whether Crop stays a tool; deleting old local releases (58 folders, 19 GB; keep the newest three).
+- **Decided, no need to ask again:** a theme's sliders apply as they are let go (putting a theme into every widget takes 150 ms); text on glass stays grayscale (ClearType needs to know what is behind each letter); Line stays beside Shape (curves placed one after another and adjusted on the fly are a job of their own, as in animation); Select already moves what it selected.
 
 ## Open questions and known issues
 - **The app is named Skissa** everywhere it names itself. The program is `skissa.exe` (`skissa.com` in a console; `krita/skissa.cmake`), and a tiny `krita.exe` beside it only starts it (`krita/skissa_bridge.cpp`) for old pins and pre-rename updates. Internal ids stay (`krita` application name, `.kra`): `main.cc` sets the application name before anything reads it. The splash art is Kiki (credited); art of the fork's own would separate it further.
@@ -17,7 +28,7 @@ The owner's December list is in `requests.md` (work it first). Below: older appr
 Proposed and not built yet; build from the top when there is nothing else, remove what is done or declined.
 
 - **Approved by the owner (November 2026), in this order** (and later all the items below but Fewer settings, Vector and the small ones; the selection outline is wanted visible but easy to hide, now a zoom pill switch):
-  7. Retire Krita dialogs: Image size, Color space, Layer properties and Export are done; left: requests.md second list, A.
+  7. Retire Krita dialogs: Image size, Color space, Layer properties and Export are done; the rest only have Studio's style.
   9. Cut text nobody needs: "… options" group titles are cut (`groupTitle`); left: a sweep of a fresh UI tour for headers in small popups and labels repeated in tooltips.
 - **Transform's turning point catches the middle:** a drag from the very middle of the box moves the point it turns about, not the picture. It shows under a hovering pointer, but the middle is where a small paste is grabbed first. To weigh: a smaller reach, or only with a key held.
 - **Selections:** the one lasso, rough shapes snapping clean, following edges, the edge flash and a still soft edge (`StudioSelectionSoft`, a shadow fading outside; the owner is trying it against the ants and may want it more visible) are done; left: "Snap to edges" on any selection. A tap can't pick similar color: a click starts the lasso's corners.

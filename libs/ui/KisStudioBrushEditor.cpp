@@ -61,6 +61,7 @@
 #include "KisViewManager.h"
 #include "kis_canvas_resource_provider.h"
 #include <QPainterPath>
+#include "KisStudioStayInside.h"
 #include "widgets/KisBlendModePicker.h"
 #include "widgets/kis_cmb_composite.h"
 #include "kis_node.h"
@@ -606,6 +607,8 @@ struct KisStudioBrushEditor::Private
     KisStudioChips *tabs {nullptr};
     QWidget *page {nullptr};
     QVBoxLayout *pageLayout {nullptr};
+    /// The blend mode and what a stroke stays inside of
+    QPointer<QWidget> onto;
     /// The page scrolls when a brush has more rows than the screen is tall (MyPaint brushes have dozens)
     QScrollArea *pageScroll {nullptr};
 
@@ -854,7 +857,7 @@ bool KisStudioBrushEditor::blends(KisMainWindow *mainWindow, const QList<KisPain
     return false;
 }
 
-QWidget *KisStudioBrushEditor::blendRow(KisMainWindow *mainWindow, QWidget *parent)
+QWidget *KisStudioBrushEditor::ontoRow(KisMainWindow *mainWindow, bool blends, QWidget *parent)
 {
     KisViewManager *view = mainWindow ? mainWindow->viewManager() : nullptr;
     KisCanvasResourceProvider *resources = view ? view->canvasResourceProvider() : nullptr;
@@ -863,9 +866,26 @@ QWidget *KisStudioBrushEditor::blendRow(KisMainWindow *mainWindow, QWidget *pare
     auto *layout = new QHBoxLayout(row);
     layout->setContentsMargins(KisModernStyle::space2, 0, 0, 0);
     layout->setSpacing(KisModernStyle::hairline);
-    row->setToolTip(i18nc("brush setting", "Blend mode"));
+    if (blends) addBlend(mainWindow, row, layout);
+    layout->addStretch(1);
+    KisStudioStayInside::addSwitches(mainWindow, layout);
+    if (QAction *eraser = mainWindow->actionCollection()->action(QStringLiteral("erase_action"))) {
+        auto *button = new QToolButton(row);
+        button->setAutoRaise(true);
+        button->setDefaultAction(eraser);
+        button->setToolButtonStyle(Qt::ToolButtonIconOnly);
+        layout->addWidget(button);
+    }
+    return row;
+}
+
+void KisStudioBrushEditor::addBlend(KisMainWindow *mainWindow, QWidget *row, QHBoxLayout *layout)
+{
+    KisViewManager *view = mainWindow->viewManager();
+    KisCanvasResourceProvider *resources = view->canvasResourceProvider();
     // the mode at a glance: a stroke of the color in it, over the image
     auto *glance = new QLabel(row);
+    glance->setToolTip(i18nc("brush setting", "Blend mode"));
     const qreal ratio = row->devicePixelRatioF();
     const QSize glanceSize(36, 22);
     glance->setFixedSize(glanceSize);
@@ -888,6 +908,7 @@ QWidget *KisStudioBrushEditor::blendRow(KisMainWindow *mainWindow, QWidget *pare
     layout->addWidget(glance);
     auto *mode = new KisCompositeOpComboBox(row);
     mode->setForBrush(true);
+    mode->setToolTip(i18nc("brush setting", "Blend mode"));
     mode->setFrame(false);
     mode->setMaximumWidth(150);
     if (KisNodeSP node = view->activeNode()) mode->validate(node->colorSpace());
@@ -907,15 +928,6 @@ QWidget *KisStudioBrushEditor::blendRow(KisMainWindow *mainWindow, QWidget *pare
         showGlance(value.toString());
     });
     layout->addWidget(mode);
-    layout->addStretch(1);
-    if (QAction *eraser = mainWindow->actionCollection()->action(QStringLiteral("erase_action"))) {
-        auto *button = new QToolButton(row);
-        button->setAutoRaise(true);
-        button->setDefaultAction(eraser);
-        button->setToolButtonStyle(Qt::ToolButtonIconOnly);
-        layout->addWidget(button);
-    }
-    return row;
 }
 
 void KisStudioBrushEditor::toggle(KisMainWindow *mainWindow, QWidget *anchor, Qt::Edge edge)
@@ -1147,6 +1159,14 @@ void KisStudioBrushEditor::rebuild()
         }
     }
 
+    // how its paint goes onto the layer, whatever part is shown
+    if (d->onto) {
+        d->onto->hide();
+        d->onto->deleteLater();
+    }
+    d->onto = ontoRow(d->mainWindow, blends(d->mainWindow, d->options()), this);
+    if (d->onto) static_cast<QVBoxLayout *>(layout())->insertWidget(layout()->indexOf(d->tabs), d->onto);
+
     // the parts this brush has, in the order a brush is made
     d->parts.clear();
     const QList<KisPaintOpOption *> options = d->options();
@@ -1159,7 +1179,7 @@ void KisStudioBrushEditor::rebuild()
                 break;
             }
         }
-        // the blend mode and the mixing are the Color part's, with or without other color settings
+        // the mixing is the Color part's, with or without other color settings
         if (part == KisPaintOpOption::COLOR && blends(d->mainWindow, options)) has = true;
         if (has) d->parts << part;
     }
@@ -1265,9 +1285,8 @@ void KisStudioBrushEditor::showPart(int part)
     const QList<KisPaintOpOption *> options = d->options();
     const auto category = KisPaintOpOption::PaintopCategory(part);
 
-    // how its paint goes onto the layer and mixes with paint: the blend mode, then the mixing
+    // how its paint mixes with paint
     if (category == KisPaintOpOption::COLOR) {
-        if (QWidget *blend = blends(d->mainWindow, options) ? blendRow(d->mainWindow, d->page) : nullptr) d->pageLayout->addWidget(blend);
         if (QWidget *mixing = KisStudioMixing::chooser(d->mainWindow, d->page)) d->pageLayout->addWidget(mixing);
     }
 

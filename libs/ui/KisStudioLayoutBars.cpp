@@ -599,6 +599,11 @@ void KisStudioLayout::createTopBar()
                 });
             }
         }
+        if (KisCanvasResourceProvider *resources = mainWindow->viewManager()->canvasResourceProvider()) {
+            connect(resources->resourceManager(), &KoCanvasResourceProvider::canvasResourceChanged, this, [this](int key) {
+                if (key == KoCanvasResource::CurrentCompositeOp) updateContextBar();
+            });
+        }
         d->brushValuesAction = bar->addWidget(values);
         d->brushValuesAction->setVisible(false);
     }
@@ -912,11 +917,13 @@ void KisStudioLayout::updateContextBar()
     const bool sizeOnly = any({"KritaShape/KisToolSmartPatch"});
     const bool fills = any({"KritaFill/KisToolFill", "KisToolEncloseAndFill", "KritaShape/KisToolLazyBrush"});
     const bool gradient = any({"KritaFill/KisToolGradient"});
+    KisCanvasResourceProvider *resources = d->mainWindow->viewManager() ? d->mainWindow->viewManager()->canvasResourceProvider() : nullptr;
 
     const QVector<QPair<const char *, bool>> rules = {
         {"paintops", paints},
         {"paintop_options", paints},
-        {"composite_actions", paints},
+        // in the brush's settings; here while it changes how the brush paints
+        {"composite_actions", paints && resources && resources->currentCompositeOp() != COMPOSITE_OVER && resources->currentCompositeOp() != COMPOSITE_ERASE},
         // moved into Symmetry on the tool strip
         {"mirror_actions", false},
         {"gradients", gradient},
@@ -1091,9 +1098,7 @@ void KisStudioLayout::peek(const QPoint &global)
                 d->topPill->place();
             } else if (widget == d->windowPill) {
                 // canvas-only mode hides its buttons and its bar
-                for (QAction *action : {d->documentButtonAction.data(), d->settingsButtonAction.data(), d->findFieldAction.data()}) {
-                    if (action) action->setVisible(true);
-                }
+                if (d->documentButtonAction) d->documentButtonAction->setVisible(true);
                 if (d->windowButtonsAction) d->windowButtonsAction->setVisible(d->frame && d->frame->isEnabled());
                 if (d->windowBar) d->windowBar->show();
                 d->windowPill->place();

@@ -133,7 +133,12 @@ public:
         : QAbstractButton(parent), m_choice(choice)
     {
         setFixedSize(40, 40);
-        setToolTip(choice.title);
+        if (choice.named) {
+            setFont(KisModernStyle::textFont(font(), 0.85));
+            setFixedSize(qMax(56, fontMetrics().horizontalAdvance(choice.title) + 2 * KisModernStyle::space1), 40 + fontMetrics().height());
+        } else {
+            setToolTip(choice.title);
+        }
         setFocusPolicy(Qt::NoFocus);
         setAttribute(Qt::WA_Hover);
     }
@@ -153,8 +158,12 @@ protected:
                                               : KisModernStyle::mix(pal.color(QPalette::Window), pal.color(QPalette::ButtonText), 0.1));
             painter.drawPath(KisModernStyle::squircle(QRectF(rect()).adjusted(1, 1, -1, -1), KisModernStyle::tileRadius));
         }
-        m_choice.icon.paint(&painter, QRect(9, 9, 22, 22));
-        if (m_choice.action && !m_choice.action->shortcut().isEmpty()) {
+        m_choice.icon.paint(&painter, QRect((width() - 22) / 2, 9, 22, 22));
+        if (m_choice.named) {
+            painter.setPen(pal.color(QPalette::WindowText));
+            painter.drawText(rect().adjusted(0, 0, 0, -KisModernStyle::space1), Qt::AlignHCenter | Qt::AlignBottom, m_choice.title);
+        }
+        if (!m_choice.named && m_choice.action && !m_choice.action->shortcut().isEmpty()) {
             KisStudioShortcuts::paintBadge(painter, rect(), KisStudioShortcuts::cornerBadgeText(m_choice.action->shortcut()), pal);
         }
     }

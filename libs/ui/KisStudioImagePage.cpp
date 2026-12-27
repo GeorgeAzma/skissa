@@ -117,6 +117,43 @@ QToolButton *word(QWidget *parent, const QString &text)
     return button;
 }
 
+/// Looks like the field Find opens with, its key at the end
+class FindField : public QAbstractButton
+{
+public:
+    static constexpr int tall = 32;
+
+    FindField(const QString &key, QWidget *parent)
+        : QAbstractButton(parent)
+        , m_key(key)
+    {
+        setText(i18nc("@info:placeholder", "Find anything"));
+        setFocusPolicy(Qt::NoFocus);
+        setAttribute(Qt::WA_Hover);
+        setFixedHeight(tall);
+    }
+
+protected:
+    void paintEvent(QPaintEvent *) override
+    {
+        QPainter painter(this);
+        painter.setRenderHint(QPainter::Antialiasing, true);
+        const QColor ink = palette().color(QPalette::WindowText);
+        QColor ground = ink;
+        ground.setAlphaF(isDown() ? 0.18 : underMouse() ? 0.12 : 0.07);
+        painter.fillPath(KisModernStyle::squircle(QRectF(rect()), KisModernStyle::tileRadius), ground);
+        const QRect in = rect().adjusted(KisModernStyle::space2, 0, -KisModernStyle::space3, 0);
+        const QRect glass(in.x(), (height() - 16) / 2, 16, 16);
+        KisIconUtils::loadIcon(QStringLiteral("studio_find")).paint(&painter, glass);
+        painter.setPen(KisModernStyle::secondaryInk(ink));
+        painter.drawText(in.adjusted(16 + KisModernStyle::space2, 0, 0, 0), Qt::AlignVCenter | Qt::AlignLeft, text());
+        painter.drawText(in, Qt::AlignVCenter | Qt::AlignRight, m_key);
+    }
+
+private:
+    QString m_key;
+};
+
 QString nameOf(KisDocument *document)
 {
     const QString path = document->path();
@@ -180,6 +217,29 @@ void KisStudioImagePage::open(KisMainWindow *window, QMdiArea *area, QWidget *an
         QObject::connect(button, &QAbstractButton::clicked, popup, [trigger, name]() { trigger(QLatin1String(name)); });
         line->addWidget(button);
     };
+
+    // anything at all by its name, and the settings
+    QHBoxLayout *all = row(column, KisModernStyle::space1);
+    if (QAction *find = actions->action(QStringLiteral("find_anything"))) {
+        auto *field = new FindField(find->shortcut().toString(QKeySequence::NativeText), popup);
+        QObject::connect(field, &QAbstractButton::clicked, popup, [trigger]() { trigger(QStringLiteral("find_anything")); });
+        all->addWidget(field, 1);
+    }
+    if (QAction *settings = actions->action(QStringLiteral("options_configure"))) {
+        auto *button = new QToolButton(popup);
+        button->setAutoRaise(true);
+        button->setFocusPolicy(Qt::NoFocus);
+        button->setIcon(KisIconUtils::loadIcon(QStringLiteral("studio_settings")));
+        button->setIconSize(QSize(20, 20));
+        button->setFixedSize(FindField::tall, FindField::tall);
+        button->setToolTip(i18nc("@info:tooltip", "Settings"));
+        QObject::connect(button, &QAbstractButton::clicked, popup, [later, settings = QPointer<QAction>(settings)]() {
+            later([settings]() {
+                if (settings) settings->trigger();
+            });
+        });
+        all->addWidget(button);
+    }
 
     // images: New, Open, the open ones, then the recent ones
     QHBoxLayout *images = row(column, KisModernStyle::space1);

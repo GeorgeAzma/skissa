@@ -90,6 +90,7 @@ public:
         QString title;
         QAction *action {nullptr}; ///< shown as a shortcut badge
         bool current {false};
+        bool named {false};    ///< its title shows under it
         std::function<void()> pick;
         std::function<void()> hide; ///< run on right click, if set
     };

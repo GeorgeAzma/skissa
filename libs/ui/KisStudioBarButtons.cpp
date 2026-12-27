@@ -66,9 +66,9 @@ const QString reloadItem = QStringLiteral("action:reload_preset_action");
 
 QStringList defaultItems()
 {
-    // what is turned on and off between strokes; the rest of the brush is in its editor (its chip, before these), and
-    // what belongs to a layer in the layers panel
-    return {symmetryItem, KisStudioStayInside::itemKey(), reloadItem};
+    // only what comes up by itself: what the brush does is in its editor (its chip, before these), the guides and the
+    // view's looks under the zoom, what belongs to a layer in the layers panel; anything can be added
+    return {reloadItem};
 }
 
 /// A look at the picture (flipped, in grays, blurred) shows as its \p button is pressed: let go quickly it stays, held it
@@ -292,6 +292,15 @@ KisStudioBarButtons::KisStudioBarButtons(KisMainWindow *mainWindow, QWidget *par
             d->items.removeAll(QStringLiteral("action:erase_action"));
             const int lock = d->items.indexOf(QStringLiteral("action:preserve_alpha"));
             if (lock >= 0) d->items[lock] = KisStudioStayInside::itemKey();
+            cfg.writeEntry(itemsKey, d->items);
+        }
+    }
+    // the bar as it came before it was made quieter, untouched, becomes the one it comes with now
+    if (place == TopBar && !KisConfig(true).readEntry("StudioBarQuiet", false)) {
+        KisConfig cfg(false);
+        cfg.writeEntry("StudioBarQuiet", true);
+        if (d->items == QStringList{symmetryItem, KisStudioStayInside::itemKey(), reloadItem} && cfg.readEntry(itemsKey, QString()).size()) {
+            d->items = d->defaults();
             cfg.writeEntry(itemsKey, d->items);
         }
     }
@@ -913,8 +922,10 @@ Qt::DropAction KisStudioBarButtons::dragItem(const QString &key, QWidget *source
     auto *mime = new QMimeData();
     mime->setData(KisStudioShortcuts::itemMimeType(), key.toUtf8());
     drag->setMimeData(mime);
-    drag->setPixmap(source->grab());
-    drag->setHotSpot(QPoint(source->width() / 2, source->height() / 2));
+    drag->setPixmap(KisStudioItems::lifted(source));
+    // held where it was taken
+    const QPoint at = source->mapFromGlobal(QCursor::pos());
+    drag->setHotSpot(QPoint(qBound(0, at.x(), source->width()), qBound(0, at.y(), source->height())));
     const Qt::DropAction done = drag->exec(Qt::CopyAction);
     drag->deleteLater();
     return done;

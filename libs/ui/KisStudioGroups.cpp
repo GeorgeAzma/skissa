@@ -58,6 +58,8 @@ const QString floatingGroupsKey = QStringLiteral("StudioGroups");
 const QString leanKey = QStringLiteral("lean");
 /// Line has a button of its own
 const QString lineKey = QStringLiteral("line");
+/// Its looks at the view are under the zoom unless put here (see Group::view())
+const QString quietKey = QStringLiteral("quiet");
 const QString panelItemsKey = QStringLiteral("StudioPanelItems");
 constexpr int mostColumns = 12;
 constexpr int margin = tileMargin;
@@ -83,7 +85,8 @@ struct Group {
                 {QStringLiteral("y"), spot.y()},
                 {QStringLiteral("folded"), folded},
                 {leanKey, true},
-                {lineKey, true}};
+                {lineKey, true},
+                {quietKey, true}};
     }
 
     static Group from(const QJsonObject &json)
@@ -98,6 +101,11 @@ struct Group {
         if (!json[leanKey].toBool()) group.items = KisStudioToolRail::untouchedNow(group.items);
         if (!json[lineKey].toBool()) group.items = KisStudioToolRail::withLine(group.items);
         group.columns = qBound(1, json[QStringLiteral("columns")].toInt(1), mostColumns);
+        if (!json[quietKey].toBool() && group.items == QStringList{QStringLiteral("action:mirror_canvas"), QStringLiteral("action:studio_value_view"),
+                                                                  QStringLiteral("action:studio_squint"), KisStudioItems::zoomKey()}) {
+            group.items = view().items;
+            group.columns = 1;
+        }
         group.side = qBound(leastSide, json[QStringLiteral("side")].toInt(KisStudioToolRail::side), mostSide);
         group.spot = QPointF(qBound(0.0, json[QStringLiteral("x")].toDouble(), 1.0), qBound(0.0, json[QStringLiteral("y")].toDouble(), 1.0));
         group.folded = json[QStringLiteral("folded")].toBool();
@@ -122,8 +130,8 @@ struct Group {
     static Group view()
     {
         Group group;
-        group.items = QStringList{QStringLiteral("action:mirror_canvas"), QStringLiteral("action:studio_value_view"), QStringLiteral("action:studio_squint"),
-                                  KisStudioItems::zoomKey()};
+        // a click on it has the view's looks and the guides
+        group.items = QStringList{KisStudioItems::zoomKey()};
         group.columns = group.items.size();
         group.spot = QPointF(1, 1);
         return group;

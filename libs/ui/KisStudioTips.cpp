@@ -27,6 +27,7 @@
 #include <QTabletEvent>
 #include <QTextDocument>
 #include <QTimer>
+#include <QToolButton>
 #include <QToolTip>
 #include <QUrl>
 #include <QtMath>
@@ -474,7 +475,9 @@ private:
         // a tip that says what the button says ("Reset" on Reset, Close's stock "Close the current window or document")
         // is no tip
         auto bare = [](QString text) { return text.remove(QLatin1Char('&')).remove(QChar(0x2026)).remove(QStringLiteral("...")).trimmed().toLower(); };
-        if (button && !button->text().isEmpty() && keyText.isEmpty() && !keyOnly) {
+        const auto *toolButton = qobject_cast<QToolButton *>(button);
+        const bool saysText = button && !button->text().isEmpty() && !(toolButton && toolButton->toolButtonStyle() == Qt::ToolButtonIconOnly && !button->icon().isNull());
+        if (saysText && keyText.isEmpty() && !keyOnly) {
             static const QString stockClose = KStandardGuiItem::close().toolTip();
             if (bare(plain) == bare(button->text()) || plain == stockClose) return true;
         }
