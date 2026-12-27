@@ -9,6 +9,21 @@ His words: "I think brush and drawing is bugged after latest changes/release? dr
 - [x] A stroke begun within about 0.3 s of the pen reaching the canvas from a panel was lost whole, in 0.4.26 and 0.4.27: the press gives the canvas the keys, which moved the input manager within the list of event filters Qt was going through. Fixed (`CanvasSwitcher::takeEventsFirst`). Whether that is what he saw is asked.
 - [x] A drawing check that every release must pass: `devtools\drawcheck.ps1`, 12 s (`devtools.md`, `release.md`). Left: the eraser end, other zooms, big brushes, and a picture compared with the last release's.
 
+## Bugs found by reading v0.4.27's code (owner, Dec 27, afternoon; not double-checked, check each first)
+
+- [ ] 1 (critical) A recovered PNG/JPEG/PSD saves as .kra data under the picture's own name: `KisDocument.cpp` openPath puts the path back after the autosave, not the mime type.
+- [ ] 2 A recovered unnamed image gets Pictures/document_N.kra, so Ctrl+S can overwrite another file: `KisMainWindow.cpp:1249`.
+- [ ] 3 An autosave that crashes on opening crashes every start: `KisApplication.cpp:1292`, guard it as `StudioOpeningLastImage` does.
+- [ ] 4 "Don't save" can leave a new autosave: `KisView.cpp:1278`.
+- [ ] 5 Scratchpad painting crashes, no image: `kis_tool_freehand_helper.cpp:452`.
+- [ ] 6 A brush change after a hold-to-sample replaces the last stroke with a dot: same file, cancelPaint() should forget().
+- [ ] 7 Undoing a swatch swap deletes both: `KoColorSet.cpp:137`.
+- [ ] 8 Reopening the selection menu can crash: `kis_selection_tool_helper.cpp:360`, `KisPopupWidgetAction.cpp:75`.
+- [ ] 9 The classic layout deletes Overview's contents: `KisStudioLayout.cpp` leave(), run pageUndos in reverse.
+- [ ] 10 Dragging a .kra slightly on Home opens a flat PNG copy: `KisStudioStartPage.cpp:2763`.
+- [ ] 11 Push strokes lose their end: `kis_liquify_transform_strategy.cpp:190`.
+- [ ] 34 more serious ones, in `skissa-bugs-unchecked.md` in the owner's main Claude chat (not on this computer's repo): "They can wait."
+
 ## Before the release: Settings, themes, looks (owner, Dec 27, morning; the owner's words kept)
 
 "whenever it comes back make sure to finish ALL possible tasks in requests, then make sure to test application make sure UI and everything looks and functions correctly, then wait for sessions to finish, archive them and release the app."
