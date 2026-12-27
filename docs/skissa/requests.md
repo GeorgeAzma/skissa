@@ -15,6 +15,8 @@ His words: "I think brush and drawing is bugged after latest changes/release? dr
 
 - [x] First: "themes do not seem to be working right now. all should be fixed completely." Done: Light and Dark had their lightness mixed up on a profile that never set it (repaired at start); test copies looked for the theme where it was not saved. The tour checks every theme.
 - [ ] "improve UI look for all themes." "fix visual UI bugs."
+  - Settings session, from the dark tour of Dec 27 (`krita-deps/tour/run/dark`, `05 panels`): On-canvas brush editor stays white after a change of theme; Advanced color selector has a white ground; LUT management is a greyed-out form while off (only its switch should show).
+  - Bars session (`06 tool options`): still Krita's forms for Rectangle, Ellipse, Guides (perspective helpers), Calligraphy, Zoom, Edit shapes and Pan ("No options"); two sizes of rows among the cards (Dynamic brush, Crop, Gradient, Comic panel larger than the rest); the Text card is noise in the picture: see if it is so in the app.
 - [ ] "I don't think we need cursor settings as long as we have amazing defaults, which is just Outline: Brush probably, maybe something extra if desired but yeah."
 - [ ] "fix settings Help page look. keep making settings more intuitive and nice looking while eliminating textual or unneeded settings."
 - [ ] "we won't have many pen pressure presets so make sure they don't waste space and have empty space, they should look nice, also by default we should have linear, S shaped, Curved up and Curved down presets."
