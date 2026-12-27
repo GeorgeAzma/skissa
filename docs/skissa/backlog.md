@@ -7,13 +7,10 @@ New requests go under the first heading, the owner's words kept; what is done is
 Screenshots 01–20 in `C:\code\krita-deps\owner-shots\2026-12-27`. The owner's words in quotes; **Idea** is the agent's proposal, not yet agreed. "It just takes 3000 prompts to get anything actually nice, since you have no perspective": so look at a whole surface in a capture, on a light, a dark and a tinted theme, and judge it as an artist would before calling it done; for the looks (first group) show the owner one picture of the whole before coding it everywhere.
 
 **Broken (first)**
-- "I can't drag brush order without tags getting in the way" (01). The tag bar (`DropBar`) covers the rows being ordered. **Idea:** tags show only when the brush is carried to the tag name on top.
 - "When selecting a text box and deselecting it, it gives this weird artifact with black bars" (13: the size's value).
 - "Sometimes when using plus thing for widget groups and for rings, the find thing does not appear, or is invisible."
-- "Classic editor for brush settings, and perhaps classic UI in general does not work, either ditch the classic UI support, or if easy make them work." The classic layout started and showed its welcome page on Dec 27; nothing further was tried. **Idea:** ditch both.
-- "Why does fill with Color thing show patterns?" (17): with Color chosen the pattern grid is still shown.
+- "Classic editor for brush settings, and perhaps classic UI in general does not work, either ditch the classic UI support, or if easy make them work." The classic layout started and showed its welcome page on Dec 27; nothing further was tried. The menu entry for the classic brush editor is gone; its code and the classic layout are still there. **Idea:** ditch both.
 - "Switching themes can feel a little laggy, like the theme color selector circles move laggy."
-- "Hidden tags should not be shown" when adding a brush to a tag, nor in the brush's right-click menu (08): "hidden tags are called hidden for a reason".
 
 **One look for everything lit, chosen or hovered** (one job, one shared set of drawing functions)
 - "The highlights on the widgets and stuff do not look nice, they can look much nicer"; "not a fan of how highlighted tools and widgets look" (10–12).
@@ -25,27 +22,22 @@ Screenshots 01–20 in `C:\code\krita-deps\owner-shots\2026-12-27`. The owner's 
 **Settings**
 - "Settings layout and just visual pleasure is off" (02, 03).
 - "The section selector in settings is wasting too much space, considering we only have 4 sections, maybe they should be tabs on top instead?" **Idea:** yes.
-- "I don't like Undo button, either remove it completely since everyone knows Ctrl+Z or place it at the top as arrow." **Idea:** remove it.
-- "Glass selector should never be like this (it is for white sketch paper), ideally it should be very obvious what it does all the time" (04): its picture is taken from the image, so a white one shows only a gradient. **Idea:** always the same colorful picture.
 - Keys (09): "improve key shortcut settings menu visually, especially lower part, feels overloaded and hard."
 - "Reset layout should reset to a great consistent intuitive minimal default layout for illustrating."
 
 **Menus and panels**
 - The image page (05): "confusing or just not immediately intuitive and obvious, feels overloaded … maybe we could change way it works completely if desired."
-- Brush right click (08): "overloaded"; "Keys... is stupid it should have same nice Key shortcut selection UI as any other Skissa tool. Back to saved brush is also stupid, remove it."
+- Brush right click (08): "overloaded"; "Keys... is stupid it should have same nice Key shortcut selection UI as any other Skissa tool." (hidden tags and Back to the saved brush are out of it)
 - Reference (07): no strip on top, "just a rounded rectangle of a reference image, no paddings, also lower side should also be rounded when reference image is filling the container."
-- Panel selector (14): "no point on having sections", and icons clear in all themes.
 - History (15): "not perfectly laid out. also do you think something should happen if I right click on undo history item? or if I hover it?"
 - "Make palette menu much more intuitive and nice to use and minimal and cool, and make deleting palettes and stuff like that much more intuitive and easy."
 - Rings: "not a fan of rings, might have to remove them or redesign them to make them much more useful and nice to use."
-- "Do you think Maximize button should be brought back? more of a muscle memory and expectation thing."
 
 **Tools and layers**
 - "Check out three dots menus for different tools and stuff and try to redesign it in such an intuitive way that they become unnecessary, or just keep them if that is preferable, don't overload UI."
 - Fill (17, 18): the color, pattern and gradient menu "needs a rework? does it make sense from first principles?"; "not sure if Grow/Soft edge thing like this is optimal"; tool names such as "Fill" on the bar may be unnecessary, but there must be some way to tell the tool in use.
 - Timeline (16): "minimal and most intuitive and principled? do we even need the 3 dots menu"?
 - "If I use an animation timeline thing on a layer, and it turns into an animated layer, how do I turn it back to regular layer?" No command for it was found: only removing the keys one by one.
-- The pill that "popped up with two icons" with an animation (19; `KisStudioCanvasHud`): one is the onion skins switch, there as long as the image has any animation, with no way to put it away. **Idea:** move it to the timeline.
 - "What do you think about layer styles? how do they differ from effect masks? if you see too much overlapping functionality remove them in favor of filter masks." They already show among the effects (`KisStudioLayerStyles`). **Idea:** keep how they work (they are what .psd files carry, and follow the layer as it is painted), but drop "layer style" as a thing of its own to learn.
 
 **Keys**
@@ -56,7 +48,7 @@ Screenshots 01–20 in `C:\code\krita-deps\owner-shots\2026-12-27`. The owner's 
 ## Asked for, not done yet
 
 - **34 bugs found by reading the code** (Dec 27), in `skissa-bugs-unchecked.md`, which is in the owner's main Claude chat and not here: "They can wait." The 11 worst are fixed. Ask for the file when its turn comes.
-- **Everything a widget group** (after 0.4.28): the top bar and the top right corner become ordinary groups whose items come from the tool in hand ("I may want to have it pinned to the top right"; the window can always be closed and minimized; a tool's bar the owner changed stays changed for that tool, right click resets). An item's look comes from its size, with no style option: 1x1 a value over its name, wider a slider, taller upright, sized by pulling its edge by whole tiles. No widgets that control other widgets. Before it, a table of every tool's bar: what is on it, what an artist changes while working, what goes.
+- **Everything a widget group, panels too** ("what do you think about having tools and widgets inside the panels?", Dec 27; answered: yes, as one system: a panel is a bigger item in a group, tools, brushes and sliders drop beside or inside it with the same drag, panels empty of them until the user puts some there) (after 0.4.28): the top bar and the top right corner become ordinary groups whose items come from the tool in hand ("I may want to have it pinned to the top right"; the window can always be closed and minimized; a tool's bar the owner changed stays changed for that tool, right click resets). An item's look comes from its size, with no style option: 1x1 a value over its name, wider a slider, taller upright, sized by pulling its edge by whole tiles. No widgets that control other widgets. Before it, a table of every tool's bar: what is on it, what an artist changes while working, what goes.
 - **A smaller download:** Rakurri's set is trimmed to the 22 brushes shown (`release.md`). Left: ICU's data (12 MB), LZMA for the program files (about 45 MB, the updater must learn it first). The templates' `.source` files are the templates themselves: they stay.
 - **Panel edges and depth:** "it is a little hard to differentiate panels and their boundaries"; "make sure nothing and no UI anywhere feels flat". Glass has a shadow and docked panels a ground; if it still reads flat, one shared rule: a soft shadow only where panel and picture are alike, a quiet ground under each stacked panel.
 - **Krita's forms left:** Select shapes (its handles do the geometry; a fill and an outline as chips on the bar, as the shape tool has) and the key strokes under Colorize mask's rows. Krita's dialogs keep its spin boxes and check boxes in Studio's style.

@@ -290,6 +290,8 @@ KisResourceTagMenu::KisResourceTagMenu(KoResourceSP resource, KisTagChooserWidge
         if (!isSpecial(tag)) in << tag->id();
     }
 
+    // tags folded away only where the resource is in them
+    const QStringList folded = KisResourceOrder::foldedTags(type);
     KisTagModel tags(type);
     tags.sort(KisAllTagsModel::Name);
     QList<KisTagSP> first;
@@ -297,7 +299,8 @@ KisResourceTagMenu::KisResourceTagMenu(KoResourceSP resource, KisTagChooserWidge
     for (int i = 0; i < tags.rowCount(); i++) {
         const KisTagSP tag = tags.tagForIndex(tags.index(i, 0));
         if (isSpecial(tag)) continue;
-        (in.contains(tag->id()) ? first : rest) << tag;
+        if (in.contains(tag->id())) first << tag;
+        else if (!folded.contains(tag->url())) rest << tag;
     }
     Q_FOREACH (const KisTagSP &tag, first + rest) {
         auto *row = new QWidgetAction(this);

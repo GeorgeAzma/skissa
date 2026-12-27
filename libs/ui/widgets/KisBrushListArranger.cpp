@@ -387,12 +387,13 @@ void KisBrushListArranger::showDropTags(bool shown)
         m_dropBar = new DropBar(m_chooser->itemView());
         m_dropTags = new KisStudioChips(m_dropBar);
     }
-    // the user's tags in their order, folded ones too, then Hidden
+    // the user's tags in their order, but not those folded away, then Hidden
+    const QStringList folded = KisResourceOrder::foldedTags(ResourceType::PaintOpPresets);
     KisTagModel tags(ResourceType::PaintOpPresets);
     QVector<KisTagSP> theirs;
     for (int row = 0; row < tags.rowCount(); row++) {
         const KisTagSP tag = tags.tagForIndex(tags.index(row, 0));
-        if (tag && tag->id() >= 0 && tag->active()) theirs.append(tag);
+        if (tag && tag->id() >= 0 && tag->active() && !folded.contains(tag->url())) theirs.append(tag);
     }
     const QStringList order = KisResourceOrder::tags(ResourceType::PaintOpPresets);
     std::stable_sort(theirs.begin(), theirs.end(), [&order](const KisTagSP &a, const KisTagSP &b) {
@@ -415,7 +416,10 @@ void KisBrushListArranger::showDropTags(bool shown)
     const int pad = KisModernStyle::space1;
     const int width = m_chooser->itemView()->width() - 2 * side;
     const int height = m_dropTags->heightForWidth(width - 2 * pad);
-    m_dropBar->setGeometry(side, side, width, height + 2 * pad);
+    // away from the brush carried, whose neighbors are where it is ordered
+    const int listHeight = m_chooser->itemView()->height();
+    const int top = m_pressPos.y() < listHeight / 2 ? listHeight - side - height - 2 * pad : side;
+    m_dropBar->setGeometry(side, top, width, height + 2 * pad);
     m_dropTags->setGeometry(pad, pad, width - 2 * pad, height);
     m_dropTags->show();
     m_dropBar->show();
@@ -824,12 +828,6 @@ bool KisBrushListArranger::eventFilter(QObject *watched, QEvent *event)
             const QKeySequence own = KisStudioBrushKeys::keyOf(name);
             QAction *keyRow = brushMenu.addAction(own.isEmpty() ? i18nc("@action:inmenu give a brush its own key", "Key…")
                                                                 : i18nc("@action:inmenu a brush's own key", "Key: %1", own.toString(QKeySequence::NativeText)));
-            if (KisPaintOpPresetSP brush = resource.dynamicCast<KisPaintOpPreset>(); KisStudioBrushMemory::isChanged(brush)) {
-                QAction *resetRow = brushMenu.addAction(i18nc("@action drop the brush's unsaved changes", "Back to the saved brush"));
-                connect(resetRow, &QAction::triggered, this, [brush]() {
-                    KisStudioBrushMemory::reset(KisPart::instance()->currentMainwindow(), brush);
-                });
-            }
             const QPoint at = menu->globalPos();
             QPointer<QWidget> owner(view);
             connect(keyRow, &QAction::triggered, this, [name, at, owner]() {

@@ -1397,7 +1397,7 @@ KisStudioPicker::KisStudioPicker(const Source &source, const QString &current, c
             }
             const int yoursTop = y;
             if (!d->pinned.isEmpty()) {
-                y = header(d->yoursTitle, 0, y, width, d->source.groupsKey.isEmpty() ? -1 : 0);
+                y = header(d->source.plain ? QString() : d->yoursTitle, 0, y, width, d->source.groupsKey.isEmpty() ? -1 : 0);
                 y = tiles ? placeAcross(d->pinned, y, 0) : placeDown(d->pinned, y, 0);
             }
             d->listAreas << QRect(0, yoursTop, width, y - yoursTop);
@@ -1426,7 +1426,7 @@ KisStudioPicker::KisStudioPicker(const Source &source, const QString &current, c
             if (tiles) {
                 if (y > 0) y += 8;
                 Q_FOREACH (const Group &group, groups) {
-                    y = placeAcross(group.ids, header(group.title, 0, y, width), -1) + 4;
+                    y = placeAcross(group.ids, header(d->source.plain ? QString() : group.title, 0, y, width), -1) + 4;
                 }
                 height = y;
             } else {

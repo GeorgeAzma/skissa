@@ -1026,13 +1026,6 @@ KisStudioBrushEditor::KisStudioBrushEditor(KisMainWindow *mainWindow)
         });
     }
     moreMenu->addAction(i18nc("@action", "Copy as picture"), this, &KisStudioBrushEditor::copyPicture);
-    moreMenu->addSeparator();
-    // Krita's own editor, for what only it has (the scratchpad, renaming, Instant Preview)
-    moreMenu->addAction(i18nc("@action Krita's own brush editor", "Classic editor"), this, [this]() {
-        QPointer<KisPaintopBox> box = d->box;
-        close();
-        if (box) box->showFullEditor();
-    });
     more->setMenu(moreMenu);
     header->addWidget(more);
     d->actions = {d->reload, d->follow, d->pin, more};

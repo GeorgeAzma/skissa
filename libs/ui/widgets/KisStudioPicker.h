@@ -67,6 +67,8 @@ public:
         std::function<QStringList()> recent;
         /// Tiles with large previews instead of rows with swatches
         bool tiles {false};
+        /// Everything in one run, with no headings
+        bool plain {false};
         /// A right click puts an item in the user's list and tags, or takes it out; without it the list is changed where it shows
         bool tags {true};
         /// What is in the user's list is left out of its group until it leaves the list

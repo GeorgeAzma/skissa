@@ -203,6 +203,7 @@ KisStudioPicker::Source panelsSource(KisMainWindow *mainWindow, const KisStudioP
         return dock && icon ? icon(dock) : QIcon();
     };
     source.tiles = true;
+    source.plain = true;
     // the strip is the list: a panel picked joins it, one dragged off it leaves
     source.tags = false;
     source.tileSize = tileSize;

@@ -1646,7 +1646,7 @@ QVector<CardDef> makeCards()
          QStringLiteral("StudioGlassVibrancy"), QStringLiteral("StudioGlassGrain")},
         QStringLiteral("transparency blur frosted opacity tint refraction see-through panels edge bends the canvas vibrancy saturation "
                        "vivid colorful grain noise texture"), [](Builder &b) {
-            PictureField *field = glassField(canvasPicture(b.window, QSize(480, 480)), b.card);
+            PictureField *field = glassField(KisStudioPicker::samplePicture(QSize(480, 480)), b.card);
             b.follow([field]() { field->refresh(); });
             b.picture(field);
             const auto on = b.isOn(QStringLiteral("StudioGlass"));
@@ -2819,7 +2819,6 @@ struct KisStudioSettings::Private
     bool resourcesTaken {false};
     /// An imported arrangement waits for the next start
     bool arrangementTaken {false};
-    QPushButton *undo {nullptr};
     QLabel *status {nullptr};
     QTimer statusTimer;
 
@@ -2829,8 +2828,6 @@ struct KisStudioSettings::Private
     bool showChanged {false};
     /// A card with rare rows that Find or a link opened: shown by itself, with all of them
     QString alone;
-    /// The values when the panel opened, which Undo restores
-    QHash<QString, QVariant> opened;
     QTimer refreshFooter;
 
     QString shownSection() const
@@ -2891,12 +2888,6 @@ struct KisStudioSettings::Private
         if (arrangementTaken) waiting << i18nc("what a restart applies", "the imported panels, buttons and shortcuts");
         footer->setToolTip(i18nc("@info:tooltip what a restart applies", "Applies %1", waiting.join(QStringLiteral(", "))));
         footer->setVisible(!waiting.isEmpty());
-        bool differs = false;
-        for (auto it = opened.constBegin(); it != opened.constEnd() && !differs; ++it) {
-            const Setting *s = R::instance()->setting(it.key());
-            differs = s && !R::instance()->sameValue(*s, R::instance()->value(it.key()), it.value());
-        }
-        undo->setVisible(differs);
         updateChangedCount();
     }
 
@@ -3141,7 +3132,6 @@ struct KisStudioSettings::Private
         rail->setCurrent(QString());
         // Hide the footer buttons so a click meant for Apply can't land on them
         footer->hide();
-        undo->hide();
     }
 
     void applyHere(const QVector<KisSettingsTransfer::Change> &changes, const QByteArray &arrangement = QByteArray())
@@ -3375,9 +3365,6 @@ KisStudioSettings::KisStudioSettings(KisMainWindow *mainWindow, QWidget *canvasA
     connect(d->footer, &QPushButton::clicked, this, []() { KisSkissaUpdater::restart(); });
     footer->addWidget(d->footer, 0, Qt::AlignLeft);
     footer->addStretch(1);
-    d->undo = new QPushButton(i18nc("@action:button undo the changes made since Settings opened", "Undo"), this);
-    d->undo->setToolTip(i18nc("@info:tooltip", "Undo all changes since Settings opened"));
-    footer->addWidget(d->undo, 0, Qt::AlignRight);
     body->addLayout(footer);
     layout->addLayout(body, 1);
 
@@ -3402,11 +3389,6 @@ KisStudioSettings::KisStudioSettings(KisMainWindow *mainWindow, QWidget *canvasA
     });
     connect(more, &QToolButton::clicked, this, [this, more]() { d->moreMenu(more); });
     connect(close, &QToolButton::clicked, this, &QWidget::hide);
-    connect(d->undo, &QPushButton::clicked, this, [this]() {
-        R::instance()->restore(d->opened);
-        R::instance()->flush();
-        d->updateFooter();
-    });
 
     // Update the footer once changes settle, not at every step of a drag
     d->refreshFooter.setSingleShot(true);
@@ -3453,7 +3435,6 @@ void KisStudioSettings::open(const QString &cardId)
     if (!isVisible()) {
         QWidget *focus = QApplication::focusWidget();
         d->focusBefore = focus && !isAncestorOf(focus) ? focus : nullptr;
-        d->opened = R::instance()->snapshot();
         d->updateRail();
         d->rebuild();
         reposition();

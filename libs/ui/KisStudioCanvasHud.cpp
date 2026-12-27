@@ -123,8 +123,6 @@ struct KisStudioCanvasHud::Private
     Badge squint;
     /// The pixel grid shown or not, while zoomed in far enough to see it
     QToolButton *pixelGrid {nullptr};
-    /// Onion skins turned on or off, while the image is animated
-    QToolButton *onionSkins {nullptr};
     /// The selection's outline shown or not, while there is a selection
     QToolButton *selectionOutline {nullptr};
     /// The image's guides shown or not, while it has some
@@ -271,14 +269,6 @@ KisStudioCanvasHud::KisStudioCanvasHud(KisMainWindow *mainWindow)
         connect(show, &QAction::toggled, this, &KisStudioCanvasHud::updateBadges);
     }
     layout->addWidget(d->pixelGrid);
-    d->onionSkins = hudButton(this);
-    d->onionSkins->setToolButtonStyle(Qt::ToolButtonIconOnly);
-    d->onionSkins->setToolTip(i18nc("@info:tooltip", "Onion skins on or off"));
-    d->onionSkins->hide();
-    connect(d->onionSkins, &QToolButton::clicked, this, [this]() {
-        if (QAction *toggle = d->action("toggle_onion_skin")) toggle->trigger();
-    });
-    layout->addWidget(d->onionSkins);
     d->selectionOutline = hudButton(this);
     d->selectionOutline->setToolButtonStyle(Qt::ToolButtonIconOnly);
     d->selectionOutline->setCheckable(true);
@@ -371,7 +361,7 @@ KisStudioCanvasHud::KisStudioCanvasHud(KisMainWindow *mainWindow)
     // a drag on any of its own buttons moves the pill
     for (QToolButton *button : {d->alphaLock.button, d->mirrorX.button, d->mirrorY.button, d->isolateLayer.button, d->isolateGroup.button,
                                 d->wrapAround.button, d->softProof.button, d->grid.button, d->insideLines.button, d->mirrorView.button, d->gray.button,
-                                d->squint.button, d->pixelGrid, d->onionSkins, d->selectionOutline,
+                                d->squint.button, d->pixelGrid, d->selectionOutline,
                                 d->guides}) {
         button->installEventFilter(this);
     }
@@ -509,10 +499,6 @@ void KisStudioCanvasHud::updateBadges()
     QAction *pixelGrid = d->action("view_pixel_grid");
     showIf(d->pixelGrid, pixelGrid && d->zoomLevel >= KisConfig(true).getPixelGridDrawingThreshold());
     if (pixelGrid) d->pixelGrid->setChecked(pixelGrid->isChecked());
-    QAction *onion = d->action("toggle_onion_skin");
-    KisImageSP image = d->mainWindow->viewManager() ? d->mainWindow->viewManager()->image() : nullptr;
-    showIf(d->onionSkins, onion && image && image->animationInterface()->hasAnimation());
-    if (onion && d->onionSkins->icon().isNull()) d->onionSkins->setIcon(onion->icon());
     KisSelectionManager *selections = d->mainWindow->viewManager() ? d->mainWindow->viewManager()->selectionManager() : nullptr;
     // like the guides: there while there is a selection, lit while its outline shows
     const bool hasSelection = selections && selections->haveAnySelectionWithPixels();

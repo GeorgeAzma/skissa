@@ -387,15 +387,18 @@ void KisStudioPaint::openPicker(QWidget *anchor, KisCanvasResourceProvider *prov
         pattern.on = shown == Pattern;
         gradient.on = shown == Gradient;
         kinds->setChips({color, pattern, gradient});
-        grid->show(shown == Color ? Pattern : shown);
+        grid->show(shown);
         grid->setCurrent(shown == KisStudioPaint::kind(resources->resourceManager()) ? KisStudioPaint::current(resources->resourceManager()) : KoResourceSP());
     };
     const Kind now = KisStudioPaint::kind(provider->resourceManager());
     show(now);
-    QObject::connect(kinds, &KisStudioChips::clicked, popup, [popup, resources, show, chosen](int index) {
+    QObject::connect(kinds, &KisStudioChips::clicked, popup, [popup, resources, show, chosen, at = QPointer<QWidget>(anchor)](int index) {
         if (!resources) return;
         if (index != Color) {
             show(Kind(index));
+            // it grows from the kinds alone to their pictures
+            popup->adjustSize();
+            if (at) popup->popupBeside(at, Qt::BottomEdge);
             return;
         }
         KisStudioPaint::setKind(resources->resourceManager(), Color);

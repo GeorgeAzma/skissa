@@ -31,6 +31,7 @@ namespace {
 
 enum class WindowButtonKind {
     Minimize,
+    Maximize,
     Close,
 };
 
@@ -47,6 +48,7 @@ public:
         // no tooltip, as their glyphs are what every window has; named for screen readers and scripts
         switch (kind) {
         case WindowButtonKind::Minimize: setObjectName(QStringLiteral("studio_window_minimize")); setAccessibleName(i18nc("@action:button", "Minimize")); break;
+        case WindowButtonKind::Maximize: setObjectName(QStringLiteral("studio_window_maximize")); setAccessibleName(i18nc("@action:button", "Maximize")); break;
         case WindowButtonKind::Close: setObjectName(QStringLiteral("studio_window_close")); setAccessibleName(i18nc("@action:button", "Close")); break;
         }
     }
@@ -74,6 +76,15 @@ protected:
         switch (m_kind) {
         case WindowButtonKind::Minimize:
             painter.drawLine(QPointF(c.x() - s, c.y()), QPointF(c.x() + s, c.y()));
+            break;
+        case WindowButtonKind::Maximize:
+            if (window()->isMaximized()) {
+                // two windows, the front one whole
+                painter.drawRoundedRect(QRectF(c.x() - s, c.y() - s + 2, 2 * s - 2, 2 * s - 2), 1.5, 1.5);
+                painter.drawPolyline(QPolygonF({QPointF(c.x() - s + 2, c.y() - s), QPointF(c.x() + s, c.y() - s), QPointF(c.x() + s, c.y() + s - 2)}));
+            } else {
+                painter.drawRoundedRect(QRectF(c.x() - s, c.y() - s, 2 * s, 2 * s), 1.5, 1.5);
+            }
             break;
         case WindowButtonKind::Close:
             painter.drawLine(QPointF(c.x() - s, c.y() - s), QPointF(c.x() + s, c.y() + s));
@@ -351,7 +362,10 @@ QWidget *KisStudioWindowFrame::createButtons(QWidget *parent)
     connect(minimize, &QAbstractButton::clicked, m_window, &QWidget::showMinimized);
     auto *close = new WindowButton(WindowButtonKind::Close, buttons);
     connect(close, &QAbstractButton::clicked, m_window, &QWidget::close);
+    auto *maximize = new WindowButton(WindowButtonKind::Maximize, buttons);
+    connect(maximize, &QAbstractButton::clicked, m_window, [window = m_window]() { window->isMaximized() ? window->showNormal() : window->showMaximized(); });
     layout->addWidget(minimize);
+    layout->addWidget(maximize);
     layout->addWidget(close);
     return buttons;
 }
