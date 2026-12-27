@@ -314,7 +314,6 @@ QHash<QString, QString> explanations()
         {QStringLiteral("memoryHardLimitPercent"), i18nc("@info:tooltip", "Past this, Skissa swaps to disk and slows down")},
         {QStringLiteral("StudioEffectsEditable"), i18nc("@info:tooltip", "An effect you apply stays on the layer as a mask you can change or remove later")},
         {QStringLiteral("frameRenderingClones"), i18nc("@info:tooltip", "More renders animation faster and takes more memory")},
-        {QStringLiteral("colorSamplerPreviewCircleExtraCirclesEnabled"), i18nc("@info:tooltip", "The ring shows the color you had beside the one you sample")},
         {QStringLiteral("autoPinLayers"), i18nc("@info:tooltip", "New layers show in the timeline right away")},
         {QStringLiteral("adaptivePlaybackRange"), i18nc("@info:tooltip", "The playback range grows to take in new keyframes")},
         {QStringLiteral("pasteBehaviour"), i18nc("@info:tooltip", "How colors copied from apps that don't say their color profile are read")},
@@ -529,31 +528,6 @@ QVector<Setting> describeAll()
         const QVector<Choice> outlines = {{0, i18nc("brush outline", "None")}, {1, i18nc("brush outline", "Circle")},
                                           {2, i18nc("brush outline", "Brush")}, {3, i18nc("brush outline", "With tilt")}};
         all << choice(QStringLiteral("newOutlineStyle"), 2, outlines, i18nc("setting", "Brush outline"));
-        all << toggle(QStringLiteral("ShowOutlineWhilePainting"), true, i18nc("setting", "Outline while painting"));
-        all << color(QStringLiteral("cursorMaincColor"), QColor(255, 0, 255), i18nc("setting", "Outline color"));
-        all << toggle(QStringLiteral("separateEraserCursor"), false, i18nc("setting", "Eraser has its own cursor"));
-        all << choice(QStringLiteral("eraserCursorStyle"), 9,
-                      {{0, i18nc("cursor", "None")}, {1, i18nc("cursor", "Tool icon")}, {2, i18nc("cursor", "Arrow")},
-                       {3, i18nc("cursor", "Small circle")}, {4, i18nc("cursor", "Crosshair")}, {5, i18nc("cursor", "Triangle, right-handed")},
-                       {6, i18nc("cursor", "Triangle, left-handed")}, {7, i18nc("cursor", "Black pixel")}, {8, i18nc("cursor", "White pixel")},
-                       {9, i18nc("cursor", "Eraser")}},
-                      i18nc("setting", "Eraser cursor"));
-        all << choice(QStringLiteral("eraserOutlineStyle"), 2, outlines, i18nc("setting", "Eraser outline"));
-        all << toggle(QStringLiteral("ShowEraserOutlineWhilePainting"), true, i18nc("setting", "Eraser outline while painting"));
-        all << color(QStringLiteral("eraserCursorMaincColor"), QColor(128, 255, 128), i18nc("setting", "Eraser outline color"));
-
-        Setting sampler = choice(QStringLiteral("colorSamplerPreviewStyle"), 1,
-                                 {{0, i18nc("color sampler preview", "None")}, {1, i18nc("color sampler preview", "Ring")},
-                                  {2, i18nc("color sampler preview", "Left")}, {3, i18nc("color sampler preview", "Right")},
-                                  {4, i18nc("color sampler preview", "Above")}},
-                                 i18nc("setting", "Color sampler preview"));
-        sampler.written = [](const QVariant &) { KisConfigNotifier::instance()->notifyColorSamplerPreviewStyleChanged(); };
-        all << sampler;
-        all << number(QStringLiteral("colorSamplerPreviewCircleDiameter"), 180, 1, 400, i18nc("setting", "Sampler ring size"));
-        all << toggle(QStringLiteral("colorSamplerPreviewCircleExtraCirclesEnabled"), true, i18nc("setting", "Sampler ring comparison"));
-        all << toggle(QStringLiteral("colorSamplerZoomPreviewEnabled"), true, i18nc("setting", "Sampler magnifier"));
-        all << number(QStringLiteral("colorSamplerZoomPreviewScale"), 10.0, 1, 50, i18nc("setting", "Sampler magnification"));
-
         all << color(QStringLiteral("checkerscolor"), QColor(220, 220, 220), i18nc("setting", "Checkerboard squares"));
         all << color(QStringLiteral("checkerscolor2"), QColor(255, 255, 255), i18nc("setting", "Checkerboard other squares"));
         all << number(QStringLiteral("checksize"), 32, 1, 256, i18nc("setting", "Checkerboard size"));
@@ -997,7 +971,7 @@ QVector<Setting> describeAll()
  */
 void forgetRetired()
 {
-    constexpr int version = 12;
+    constexpr int version = 13;
     KConfigGroup top = KSharedConfig::openConfig()->group(QString());
     if (top.readEntry("StudioRetiredSettings", 0) >= version) return;
     const char *const keys[] = {
@@ -1020,6 +994,10 @@ void forgetRetired()
         "StudioGlassRefraction", "StudioGlassEdge", "StudioGlassClarity",
         // the glass's bumps and its text contrast, tried and left out
         "StudioGlassDistortion", "StudioGlassDistortionSize", "StudioGlassTextContrast",
+        // the cursor is the brush's outline, for the eraser too, and the color sampler's ring is as it comes
+        "separateEraserCursor", "eraserCursorStyle", "eraserOutlineStyle", "ShowEraserOutlineWhilePainting", "eraserCursorMaincColor",
+        "ShowOutlineWhilePainting", "cursorMaincColor", "colorSamplerPreviewStyle", "colorSamplerPreviewCircleDiameter",
+        "colorSamplerPreviewCircleExtraCirclesEnabled", "colorSamplerZoomPreviewEnabled", "colorSamplerZoomPreviewScale",
     };
     // Krita's "don't rename copied/pasted/merged layers" options become empty name affixes
     const struct { const char *old; KisImageConfig::LayerNaming kind; } renames[] = {

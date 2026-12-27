@@ -1784,17 +1784,27 @@ qreal KisStudioGlass::blurSigma()
     return 18 * blur();
 }
 
+namespace {
+/// Opacity as it is felt: a light panel needs more of it, as a dark picture showing through one reads as dirt on it
+qreal feltOpacity()
+{
+    const qreal lightness = qGray(qApp->palette().color(QPalette::Window).rgb()) / 255.0;
+    const qreal light = qBound(0.0, (lightness - 0.45) / 0.4, 1.0);
+    return 1 - std::pow(1 - KisStudioGlass::opacity(), 1 + 0.8 * light);
+}
+}
+
 qreal KisStudioGlass::tintOverDark()
 {
     // Clear at 0 and solid at 1, along one smooth curve each: less over a dark canvas, more over a bright one
     // (0.80 and 0.90 at the default 0.85).
-    const qreal o = opacity();
+    const qreal o = feltOpacity();
     return o * (0.8 + 0.2 * o * o);
 }
 
 qreal KisStudioGlass::tintOverBright()
 {
-    const qreal o = opacity();
+    const qreal o = feltOpacity();
     return o * (1.2 - 0.2 * o * o);
 }
 

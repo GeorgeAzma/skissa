@@ -18,6 +18,7 @@
 
 #include <QContextMenuEvent>
 #include <QElapsedTimer>
+#include <QGuiApplication>
 #include <QHelpEvent>
 #include <QImage>
 #include <QKeyEvent>
@@ -27,9 +28,11 @@
 #include <QPainter>
 #include <QPainterPath>
 #include <QPointer>
+#include <QScreen>
 #include <QToolTip>
 #include <QVariantAnimation>
 #include <QWidget>
+#include <qpa/qplatformscreen.h>
 
 #include <KisLanczos.h>
 #include <klocalizedstring.h>
@@ -874,6 +877,204 @@ PictureField *glassField(const QImage &behind, QWidget *parent)
     };
     return field;
 }
+
+#ifdef Q_OS_WIN
+/**
+ * The screens as they stand, and on them the area the tablet covers: a click on a screen gives the tablet that screen,
+ * its edges and corners are dragged, the area itself moves, a right click leaves it to the tablet again.
+ */
+class TabletAreaPicture : public QWidget
+{
+public:
+    explicit TabletAreaPicture(QWidget *parent)
+        : QWidget(parent)
+    {
+        setFixedHeight(largePicture + 2 * KisModernStyle::space2);
+        setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+        setMouseTracking(true);
+        setProperty("studioSetting", modeId());
+        if (qGuiApp->primaryScreen()) {
+            Q_FOREACH (QPlatformScreen *screen, qGuiApp->primaryScreen()->handle()->virtualSiblings()) m_screens << screen->geometry();
+        }
+        Q_FOREACH (const QRect &screen, m_screens) m_all |= screen;
+        refresh();
+    }
+
+    void refresh()
+    {
+        if (m_drag) return;
+        m_mode = KisSettingsRegistry::instance()->value(modeId()).toString();
+        m_area = m_mode == QLatin1String("custom") ? QRect(read("X"), read("Y"), read("Width"), read("Height")) & m_all : m_all;
+        if (m_area.isEmpty()) m_area = m_all;
+        update();
+    }
+
+protected:
+    static QString modeId() { return QStringLiteral("kritadisplayrc wintabResolutionMode"); }
+    static QString edgeId(const char *edge) { return QStringLiteral("kritadisplayrc wintabCustomResolution") + QLatin1String(edge); }
+    static int read(const char *edge) { return KisSettingsRegistry::instance()->value(edgeId(edge)).toInt(); }
+
+    qreal scale() const
+    {
+        const qreal room = 2 * KisModernStyle::space2;
+        return qMin((width() - room) / qMax(1, m_all.width()), (height() - room) / qMax(1, m_all.height()));
+    }
+
+    QRectF shown(const QRect &r) const
+    {
+        const qreal s = scale();
+        const QPointF origin((width() - m_all.width() * s) / 2, (height() - m_all.height() * s) / 2);
+        return QRectF(origin + QPointF(r.topLeft() - m_all.topLeft()) * s, QSizeF(r.size()) * s);
+    }
+
+    void paintEvent(QPaintEvent *) override
+    {
+        QPainter painter(this);
+        painter.setRenderHint(QPainter::Antialiasing, true);
+        painter.fillPath(KisModernStyle::squircle(QRectF(rect()), KisModernStyle::tileRadius), ink(this, 0.05));
+        for (int i = 0; i < m_screens.size(); i++) {
+            const QRectF screen = shown(m_screens[i]).adjusted(1, 1, -1, -1);
+            painter.fillPath(KisModernStyle::squircle(screen, KisModernStyle::cornerRadius), ink(this, i == m_hovered && !m_drag ? 0.2 : 0.12));
+        }
+        // the tablet knows its own area, which can't be read
+        if (m_mode == QLatin1String("wintab") && !m_drag) return;
+        const QRectF area = shown(m_area).adjusted(1, 1, -1, -1);
+        const QPainterPath shape = KisModernStyle::squircle(area, KisModernStyle::cornerRadius);
+        QColor accent = palette().color(QPalette::Link);
+        painter.setPen(QPen(accent, 2));
+        accent.setAlphaF(0.18);
+        painter.setBrush(accent);
+        painter.drawPath(shape);
+    }
+
+    /// The edges of the area under \p pos
+    Qt::Edges edgesAt(const QPoint &pos) const
+    {
+        const QRectF area = shown(m_area);
+        const qreal reach = 6;
+        if (!area.adjusted(-reach, -reach, reach, reach).contains(pos)) return Qt::Edges();
+        Qt::Edges edges;
+        if (qAbs(pos.x() - area.left()) <= reach) edges |= Qt::LeftEdge;
+        else if (qAbs(pos.x() - area.right()) <= reach) edges |= Qt::RightEdge;
+        if (qAbs(pos.y() - area.top()) <= reach) edges |= Qt::TopEdge;
+        else if (qAbs(pos.y() - area.bottom()) <= reach) edges |= Qt::BottomEdge;
+        return edges;
+    }
+
+    int screenAt(const QPoint &pos) const
+    {
+        for (int i = 0; i < m_screens.size(); i++) {
+            if (shown(m_screens[i]).contains(pos)) return i;
+        }
+        return -1;
+    }
+
+    void showCursor(const QPoint &pos)
+    {
+        const Qt::Edges edges = edgesAt(pos);
+        const bool across = edges & (Qt::LeftEdge | Qt::RightEdge), along = edges & (Qt::TopEdge | Qt::BottomEdge);
+        if (across && along) {
+            const bool falling = (edges & Qt::LeftEdge && edges & Qt::TopEdge) || (edges & Qt::RightEdge && edges & Qt::BottomEdge);
+            setCursor(falling ? Qt::SizeFDiagCursor : Qt::SizeBDiagCursor);
+        } else {
+            setCursor(across ? Qt::SizeHorCursor : along ? Qt::SizeVerCursor : Qt::PointingHandCursor);
+        }
+    }
+
+    void mousePressEvent(QMouseEvent *event) override
+    {
+        if (event->button() != Qt::LeftButton) return;
+        m_pressed = true;
+        m_pressPos = event->pos();
+        m_edges = edgesAt(event->pos());
+        m_from = m_area;
+    }
+
+    void mouseMoveEvent(QMouseEvent *event) override
+    {
+        if (!m_pressed) {
+            const int hovered = screenAt(event->pos());
+            if (hovered != m_hovered) {
+                m_hovered = hovered;
+                update();
+            }
+            showCursor(event->pos());
+            return;
+        }
+        const QPointF moved = QPointF(event->pos() - m_pressPos) / qMax(1e-6, scale());
+        if (!m_drag) {
+            if ((event->pos() - m_pressPos).manhattanLength() < 4) return;
+            m_drag = true;
+            m_busy.reset(new Busy);
+        }
+        // no smaller than a tenth of the screens
+        const QSize least = m_all.size() / 10;
+        QRect area = m_from;
+        if (!m_edges) {
+            area.translate(moved.toPoint());
+            area.moveLeft(qBound(m_all.left(), area.left(), m_all.right() + 1 - area.width()));
+            area.moveTop(qBound(m_all.top(), area.top(), m_all.bottom() + 1 - area.height()));
+        }
+        if (m_edges & Qt::LeftEdge) area.setLeft(edge(m_from.left() + moved.x(), m_all.left(), m_from.right() - least.width(), true));
+        if (m_edges & Qt::RightEdge) area.setRight(edge(m_from.right() + moved.x(), m_from.left() + least.width(), m_all.right(), true));
+        if (m_edges & Qt::TopEdge) area.setTop(edge(m_from.top() + moved.y(), m_all.top(), m_from.bottom() - least.height(), false));
+        if (m_edges & Qt::BottomEdge) area.setBottom(edge(m_from.bottom() + moved.y(), m_from.top() + least.height(), m_all.bottom(), false));
+        m_area = area;
+        update();
+    }
+
+    /// An edge within its limits, on a screen's edge when that near it
+    int edge(qreal at, int low, int high, bool across) const
+    {
+        const qreal near = 4 / qMax(1e-6, scale());
+        int best = qRound(at);
+        Q_FOREACH (const QRect &screen, m_screens) {
+            const bool first = m_edges & (across ? Qt::LeftEdge : Qt::TopEdge);
+            const int own = across ? (first ? screen.left() : screen.right()) : (first ? screen.top() : screen.bottom());
+            if (qAbs(own - at) < near) best = own;
+        }
+        return qBound(low, best, high);
+    }
+
+    void mouseReleaseEvent(QMouseEvent *event) override
+    {
+        if (event->button() != Qt::LeftButton || !m_pressed) return;
+        const bool dragged = m_drag;
+        m_pressed = false;
+        m_drag = false;
+        m_busy.reset();
+        if (!dragged) {
+            const int screen = screenAt(event->pos());
+            if (screen < 0) return;
+            m_area = m_screens[screen];
+        }
+        KisSettingsRegistry::instance()->setValues({{edgeId("X"), m_area.x()}, {edgeId("Y"), m_area.y()}, {edgeId("Width"), m_area.width()},
+                                                    {edgeId("Height"), m_area.height()}, {modeId(), QStringLiteral("custom")}});
+        showCursor(event->pos());
+    }
+
+    void contextMenuEvent(QContextMenuEvent *) override { KisSettingsRegistry::instance()->reset(modeId()); }
+
+    void leaveEvent(QEvent *) override
+    {
+        m_hovered = -1;
+        update();
+    }
+
+private:
+    QVector<QRect> m_screens; ///< in the screens' own pixels, as the tablet's area is kept
+    QRect m_all;
+    QRect m_area;
+    QRect m_from;
+    QString m_mode;
+    int m_hovered {-1};
+    bool m_pressed {false};
+    bool m_drag {false};
+    QPoint m_pressPos;
+    Qt::Edges m_edges;
+    std::unique_ptr<Busy> m_busy;
+};
+#endif
 
 } // namespace
 

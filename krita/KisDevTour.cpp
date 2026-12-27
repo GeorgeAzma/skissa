@@ -337,6 +337,9 @@ public:
         connect(poll, &QTimer::timeout, this, [this, poll]() { tick(poll); });
         poll->start();
 
+        // Windows' own file dialog is not ours to look at, and one that opens late would stay open
+        QCoreApplication::setAttribute(Qt::AA_DontUseNativeDialogs);
+
         // internal errors (a safe assert) show a modal box: answered "Ignore"
         auto *errors = new QTimer(this);
         errors->setInterval(500);
@@ -1045,6 +1048,7 @@ private:
         if (phase("themes")) themes();
         if (phase("menus")) menus();
         if (phase("chrome")) chrome();
+        if (phase("settings")) settings();
         if (phase("panels")) panels();
         if (phase("tools")) tools();
         if (phase("canvas")) canvas();
@@ -1182,6 +1186,37 @@ private:
     }
 
     /// The popups, context menus and tooltips of the window's own controls (outside the panels)
+    /// Every page of Settings at its whole height
+    void settings()
+    {
+        note(QStringLiteral("settings"));
+        if (!m_studio || begin(QStringLiteral("settings")) != Step::Full) return;
+        const QStringList pages {QStringLiteral("appearance"), QStringLiteral("pen"), QStringLiteral("keys"), QStringLiteral("system"),
+                                 QStringLiteral("canvas.cursor"), QStringLiteral("pen.tablet"), QStringLiteral("files.autosave"), QStringLiteral("system.speed")};
+        Q_FOREACH (const QString &page, pages) {
+            m_studio->openSettings(page);
+            wait(500);
+            QWidget *panel = m_win->findChild<QWidget *>(QStringLiteral("studioSettings"));
+            if (!panel || !panel->isVisible()) {
+                note(QStringLiteral("  no settings panel"));
+                break;
+            }
+            save(QStringLiteral("14 settings"), page, windowShot().copy(QRect(panel->mapTo(m_win, QPoint()), panel->size())), QString(), panel);
+            Q_FOREACH (QScrollArea *area, panel->findChildren<QScrollArea *>()) {
+                if (!area->isVisible() || !area->widget() || area->widget()->height() <= area->viewport()->height()) continue;
+                QImage whole(area->widget()->size(), QImage::Format_ARGB32_Premultiplied);
+                whole.fill(m_win->palette().color(QPalette::Window));
+                QPainter painter(&whole);
+                area->widget()->render(&painter, QPoint(), QRegion(), QWidget::DrawChildren);
+                painter.end();
+                save(QStringLiteral("14 settings"), page + QStringLiteral(" (whole)"), whole);
+            }
+        }
+        m_studio->openSettings(QString(), true);
+        wait(300);
+        end(QStringLiteral("settings"));
+    }
+
     void chrome()
     {
         note(QStringLiteral("chrome"));
@@ -1260,6 +1295,14 @@ private:
             if (step == Step::Skip) return true;
             const QString name = fileName(f->toolTip().isEmpty() ? f->id() : f->toolTip());
             note(QStringLiteral(" tool %1").arg(name));
+            // what can't be used isn't shown: a button greyed out on the bar is a fault
+            if (QWidget *strip = m_win->findChild<QWidget *>(QStringLiteral("studioToolStrip"))) {
+                QStringList gray;
+                Q_FOREACH (QAbstractButton *b, strip->findChildren<QAbstractButton *>()) {
+                    if (b->isVisible() && !b->isEnabled()) gray << plain(b->toolTip());
+                }
+                if (!gray.isEmpty()) note(QStringLiteral("  GREYED OUT on the bar: %1 (the bar itself: %2)").arg(gray.join(QStringLiteral(", ")), strip->isEnabled() ? QStringLiteral("on") : QStringLiteral("off")));
+            }
             save(QStringLiteral("07 top bar"), name, composite(QRect(m_win->mapToGlobal(QPoint()), QSize(m_win->width(), 60))));
             if (options) {
                 if (m_studio) m_studio->showPanel(options);

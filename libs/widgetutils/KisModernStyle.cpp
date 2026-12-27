@@ -237,7 +237,6 @@ void drawButtonPanel(QPainter *painter, const QStyleOption *option, bool flat)
 {
     const Interaction s(option);
     const QPalette &pal = option->palette;
-    const QColor bg = pal.color(QPalette::Button);
     const QColor fg = pal.color(QPalette::ButtonText);
 
     QColor fill;
@@ -248,12 +247,10 @@ void drawButtonPanel(QPainter *painter, const QStyleOption *option, bool flat)
             fill = fg;
             fill.setAlphaF(s.pressed || s.checked ? 0.16 : 0.08);
         }
-    } else if (s.pressed || s.checked) {
-        fill = KisModernStyle::mix(bg, fg, 0.16);
-    } else if (s.hovered) {
-        fill = KisModernStyle::mix(bg, fg, 0.08);
     } else {
-        fill = bg;
+        // a wash of the ink as fields are: an opaque button color was a white box on light glass
+        fill = fg;
+        fill.setAlphaF(!s.enabled ? 0.03 : s.pressed || s.checked ? 0.2 : s.hovered ? 0.13 : 0.08);
     }
 
     // Only keyboard focus gets an outline.
@@ -1434,6 +1431,14 @@ QSize KisModernStyle::sizeFromContents(ContentsType type, const QStyleOption *op
     case CT_MenuBarItem:
     case CT_PushButton:
         size.rheight() += 2;
+        if (const auto *button = qstyleoption_cast<const QStyleOptionButton *>(option)) {
+            // room beside the words, however long they are
+            const int icon = button->icon.isNull() ? 0 : button->iconSize.width() + space1;
+            if (!button->text.isEmpty()) {
+                const int words = button->fontMetrics.size(Qt::TextShowMnemonic, button->text).width();
+                size.setWidth(qMax(size.width(), words + icon + 2 * space3));
+            }
+        }
         break;
     case CT_ComboBox:
         // Room for the check mark of Fusion's menu-like popup, which SH_ComboBox_Popup turns off.
