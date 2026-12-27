@@ -243,6 +243,7 @@ public:
     Private() {}
     /// Only over a start that takes long, as the first one does (it reads all resources)
     QPointer<KisSplashScreen> splashScreen;
+    bool firstStart {false};
     QElapsedTimer starting;
     KisLongPressEventFilter *longPressEventFilter {nullptr};
     QPointer<KisMainWindow> mainWindow; // The first mainwindow we create on startup
@@ -575,8 +576,10 @@ bool KisApplication::registerResources()
         QMessageBox::critical(qApp->activeWindow(), i18nc("@title:window", "Skissa: Fatal error"), i18n("%1\n\nSkissa will quit now.", KisResourceCacheDb::lastError()));
     }
 
-    KisResourceLocator::LocatorError r = KisResourceLocator::instance()->initialize(KoResourcePaths::getApplicationRoot() + "/share/krita");
+    // before the resources are read, which is what the messages tell of
     connect(KisResourceLocator::instance(), SIGNAL(progressMessage(const QString&)), this, SLOT(setSplashScreenLoadingText(const QString&)));
+    d->firstStart = !QFile::exists(KoResourcePaths::getAppDataLocation() + QStringLiteral("/KRITA_RESOURCE_VERSION"));
+    KisResourceLocator::LocatorError r = KisResourceLocator::instance()->initialize(KoResourcePaths::getApplicationRoot() + "/share/krita");
     if (r != KisResourceLocator::LocatorError::Ok && qApp->inherits("KisApplication")) {
         QMessageBox::critical(qApp->activeWindow(), i18nc("@title:window", "Skissa: Fatal error"), KisResourceLocator::instance()->errorMessages().join('\n') + i18n("\n\nSkissa will quit now."));
         return false;
@@ -1028,8 +1031,8 @@ KisApplication::~KisApplication()
 
 void KisApplication::setSplashScreenLoadingText(const QString &textToLoad)
 {
-    // only a start that takes long, as the first one does
-    if (!d->splashScreen && d->starting.isValid() && d->starting.elapsed() > 4000) {
+    // only a start that takes long: the first one, which reads all resources, or one that has taken 4 s
+    if (!d->splashScreen && d->starting.isValid() && (d->firstStart || d->starting.elapsed() > 4000)) {
         d->splashScreen = new KisSplashScreen(480);
         d->splashScreen->show();
     }

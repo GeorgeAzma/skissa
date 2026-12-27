@@ -148,7 +148,19 @@ struct KisFreeTransformStrategy::Private
         for (int i = 0; i < 5; i++) {
             if (QLineF(imageToFlake.map(points[i]), at).length() < reach) mask |= 1 << i;
         }
+        if (centerReach(KisTransformUtils::effectiveHandleGrabRadius(converter)) <= 0) mask &= ~(1 << 4);
         return mask;
+    }
+
+    /// How near the pointer takes the turning point, in grab radii. Moved, it is a handle like the others; still in the
+    /// middle, where a picture is grabbed to be moved, only its ring takes it, and in a small box nothing does.
+    qreal centerReach(qreal handleRadius) const
+    {
+        if (!currentArgs.rotationCenterOffset().isNull()) return 1.0;
+        const QPolygonF box = boxQuad();
+        qreal side = kisDistance(box[0], box[3]);
+        for (int i = 0; i < 3; i++) side = qMin(side, kisDistance(box[i], box[i + 1]));
+        return side < 12.0 * handleRadius ? 0.0 : 0.75;
     }
 
     QRectF bounds;
@@ -438,8 +450,10 @@ void KisFreeTransformStrategy::setTransformFunction(const QPointF &mousePos, boo
                               handleRadius, LEFTSCALE);
     handleChooser.addFunction(m_d->transformedHandles.topLeft,
                               handleRadius, TOPLEFTSCALE);
-    handleChooser.addFunction(m_d->transformedHandles.rotationCenter,
-                              rotationHandleRadius, MOVECENTER);
+    const qreal centerReach = m_d->centerReach(rotationHandleRadius);
+    if (centerReach > 0) {
+        handleChooser.addFunction(m_d->transformedHandles.rotationCenter, centerReach * rotationHandleRadius, MOVECENTER);
+    }
 
     m_d->function = handleChooser.function();
 

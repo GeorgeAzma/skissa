@@ -1265,6 +1265,8 @@ bool KisResourceLocator::synchronizeDb()
                 }
             }
         }
+        // the first start spends most of its time here
+        Q_EMIT progressMessage(i18nc("@info while starting; %1 is a set of brushes, patterns...", "Reading %1", storage->name()));
         if (!KisResourceCacheDb::synchronizeStorage(storage)) {
             d->errorMessages.append(i18n("Could not synchronize %1 with the database", storage->location()));
         } else {
