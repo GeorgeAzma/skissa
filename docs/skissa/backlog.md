@@ -49,6 +49,7 @@ Screenshots 01–20 in `C:\code\krita-deps\owner-shots\2026-12-27`. The owner's 
 - "What do you think about layer styles? how do they differ from effect masks? if you see too much overlapping functionality remove them in favor of filter masks." They already show among the effects (`KisStudioLayerStyles`). **Idea:** keep how they work (they are what .psd files carry, and follow the layer as it is painted), but drop "layer style" as a thing of its own to learn.
 
 **Keys**
+- Find: "there are some commands and stuff that are practically useless or do close to nothing, so make sure finder only contains useful Skissa stuff." **Idea:** list everything Find offers, run each once, and keep only what does something an artist would look for; what only works in some state shows only then.
 - Find's "Ctrl+K" (20) "should be an assignable shortcut similar as tools shortcut buttons."
 - "How do I set eraser shortcut? or the switch foreground/background shortcut? right clicking on the transparent/foreground/background swatches on color selector does not show anything." **Idea:** right click on a swatch (and the eraser) sets its key where it is.
 
