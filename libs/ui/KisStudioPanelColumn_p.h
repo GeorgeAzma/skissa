@@ -135,6 +135,22 @@ public:
     }
 
     /**
+     * Something is about to join it: of the height given to it, what its open panels have no use for is let go, or
+     * the group would spring to a height nobody sees it has. Folded ones may want theirs back.
+     */
+    void letSpareGo()
+    {
+        if (!hasHeight() || !panelsShown() || !isVisible()) return;
+        int most = 0;
+        for (const PanelStack *stack : qAsConst(m_stacks)) {
+            if (stack->hasFolded()) return;
+            most = qMax(most, stack->mostHeight());
+        }
+        const int height = outsideStacks() + most;
+        if (height <= m_placed.height() && (isFilling() || height < m_refHeight)) giveHeight(m_placed.height());
+    }
+
+    /**
      * Its panels were added or taken away: placed so that those \p edges of \p box stay where they are, at the size it
      * now has, \p docked at its side or over the canvas. What it grows over makes way for it, unless it is it that
      * \p makesWay

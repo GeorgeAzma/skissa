@@ -514,6 +514,7 @@ void KisStudioLayout::joinGroups(KisStudioPanelColumn *from, KisStudioPanelColum
     QPointer<KisStudioPanelColumn> stays = kept;
     // joined to a docked group, it stays docked, at its height
     const bool docked = to->isDocked();
+    to->letSpareGo();
     if (docked && stays != to) stays->takeDockingOf(to);
     d->arrangement.clear();
     setRailPanels(panels, true);
@@ -962,7 +963,8 @@ void KisStudioLayout::gripClicked(const QString &id)
         if (dock == d->flyout) closeFlyout();
         return;
     }
-    // finish a fold still running from a quick previous click
+    // a fold still running from a quick previous click ends, and this one goes on from where it was
+    const int from = dock->height();
     const QString foldName = QStringLiteral("studioFold_") + id;
     if (auto *running = findChild<QVariantAnimation *>(foldName, Qt::FindDirectChildrenOnly)) {
         running->setObjectName(QString());
@@ -976,7 +978,6 @@ void KisStudioLayout::gripClicked(const QString &id)
     }
     KisSettingsRegistry::writeLater(foldedKey, QStringList(d->folded.values()));
     PanelGrip *grip = d->grips.value(id);
-    const int from = dock->height();
     QWidget *content = dock->widget();
     if (!grip || !content || dock->isHidden()) {
         applyFold(dock, fold);
@@ -1004,7 +1005,7 @@ void KisStudioLayout::gripClicked(const QString &id)
     animation->setObjectName(foldName);
     animation->setStartValue(from);
     animation->setEndValue(to);
-    animation->setDuration(KisModernStyle::enterDuration + 40);
+    animation->setDuration(KisModernStyle::enterDuration);
     animation->setEasingCurve(KisModernStyle::motionCurve());
     QPointer<QDockWidget> target = dock;
     connect(animation, &QVariantAnimation::valueChanged, this, [this, target, fold](const QVariant &value) {
@@ -1124,6 +1125,7 @@ bool KisStudioLayout::dropPanel(const QString &id, const QPoint &globalPos, bool
         keep(from, lane, d->column(id, source, lane).isEmpty(), first);
     }
     if (!drop.fresh && !sameGroup) {
+        if (KisStudioPanelColumn *joined = groupColumn(drop.group)) joined->letSpareGo();
         const QList<QDockWidget *> there = d->column(id, drop.group, drop.lane);
         if (!d->column(id, drop.group).isEmpty()) {
             keep(groupColumn(drop.group), drop.lane, drop.newLane, !there.isEmpty() && there.first()->objectName() == drop.before);

@@ -168,7 +168,7 @@ public:
             LineShare share;
             share.size = dock->height();
             share.minimum = folded ? share.size : qMin(m.minimum, share.size);
-            share.maximum = folded ? share.size : qMax(share.size, dock->maximumHeight());
+            share.maximum = folded ? share.size : qMax(share.size, mostOf(dock));
             m_shares << share;
             m_start << Start{dock, share.size < m.want, false};
             total += share.size + itemsHeight(dock) + gap();
@@ -262,7 +262,7 @@ public:
         int total = 0;
         for (QDockWidget *dock : panels()) {
             if (dock->isHidden()) continue;
-            total += (isFolded(dock) ? titleHeightOf(dock) : dock->maximumHeight()) + itemsHeight(dock) + gap();
+            total += (isFolded(dock) ? titleHeightOf(dock) : mostOf(dock)) + itemsHeight(dock) + gap();
         }
         return total;
     }
@@ -279,6 +279,12 @@ public:
             after = after || other == dock;
         }
         return height;
+    }
+
+    bool hasFolded() const
+    {
+        const QList<QDockWidget *> docks = panels();
+        return std::any_of(docks.cbegin(), docks.cend(), [](const QDockWidget *dock) { return !dock->isHidden() && isFolded(dock); });
     }
 
     /// Its panels shown and not folded
@@ -430,6 +436,14 @@ private:
         return found.area;
     }
 
+    /// The tallest \p dock has a use for: what it holds sets it (the color picker is no taller than it is wide)
+    static int mostOf(const QDockWidget *dock)
+    {
+        const QLayout *held = dock->widget() ? dock->widget()->layout() : nullptr;
+        const int contents = held ? held->totalMaximumSize().height() : QWIDGETSIZE_MAX;
+        return qMin(dock->maximumHeight(), contents >= QWIDGETSIZE_MAX ? QWIDGETSIZE_MAX : titleHeightOf(dock) + qMax(contents, dock->minimumSizeHint().height()));
+    }
+
     Measure measure(QDockWidget *dock)
     {
         Measure m;
@@ -468,8 +482,9 @@ private:
         m.want = m.byHand ? byHand : natural;
         // never below what its own layout needs (Qt wouldn't make it smaller); a fold animating caps it, below that too
         m.minimum = qMax(m.minimum, qMax(titleHeight, qMax(dock->minimumSizeHint().height(), dock->minimumHeight())));
-        m.minimum = qMin(m.minimum, dock->maximumHeight());
-        m.want = qBound(m.minimum, m.want, dock->maximumHeight());
+        const int most = mostOf(dock);
+        m.minimum = qMin(m.minimum, most);
+        m.want = qBound(m.minimum, m.want, most);
         return m;
     }
 
@@ -528,9 +543,16 @@ private:
             const int taker = shown.indexOf(firstTaker());
             if (taker >= 0 && !sizes[taker].byHand) last = taker;
             for (int i = 0; i < shown.size() && (taker < 0 || last != taker); i++) {
-                if (!isFolded(shown[i]) && (last < 0 || shown[i]->maximumHeight() >= sizes[i].want - deficit)) last = i;
+                if (!isFolded(shown[i]) && (last < 0 || mostOf(shown[i]) >= sizes[i].want - deficit)) last = i;
             }
-            if (last >= 0) sizes[last].want -= deficit;
+            // what it has no use for goes to the others, from the bottom
+            auto give = [&](int i) {
+                const int more = isFolded(shown[i]) ? 0 : qBound(0, mostOf(shown[i]) - sizes[i].want, -deficit);
+                sizes[i].want += more;
+                deficit += more;
+            };
+            if (last >= 0) give(last);
+            for (int i = shown.size() - 1; i >= 0 && deficit < 0; i--) give(i);
         }
 
         while (m_handles.size() < shown.size()) {

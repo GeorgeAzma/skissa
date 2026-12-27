@@ -394,7 +394,7 @@ public:
         setProperty("ownLongPress", true);
     }
 
-    /// Asks for the height that makes its shape as tall as it is wide
+    /// Asks for the height that makes its shape as tall as it is wide, and takes no more
     bool squared {false};
     /// How far the knobs reach past the edges
     static constexpr int knobRoom = KisModernStyle::space1;
@@ -408,6 +408,14 @@ public:
         return width;
     }
 
+    void fitHeight()
+    {
+        if (!squared) return;
+        // stretched, it looks broken: a taller panel leaves the rest to what stands beside it
+        setMaximumHeight(qMax(minimumHeight(), heightFor(width())));
+        updateGeometry();
+    }
+
     void setStyle(HueLayout layout, PickerShape shape)
     {
         if (layout == m_layout && shape == m_shape) return;
@@ -415,7 +423,7 @@ public:
         m_shape = shape;
         m_hues = QImage();
         m_plane = QImage();
-        if (squared) updateGeometry();
+        fitHeight();
         update();
     }
 
@@ -474,7 +482,7 @@ protected:
     void resizeEvent(QResizeEvent *event) override
     {
         QWidget::resizeEvent(event);
-        if (squared && event->oldSize().width() != width()) updateGeometry();
+        if (event->oldSize().width() != width()) fitHeight();
         m_hues = QImage();
         m_plane = QImage();
     }
