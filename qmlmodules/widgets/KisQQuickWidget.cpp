@@ -58,7 +58,11 @@ KisQQuickWidget::KisQQuickWidget(QWidget *parent): QQuickWidget(parent)
     engine()->addImportPath(KoResourcePaths::getApplicationRoot() + "/lib/qml/");
     engine()->addImportPath(KoResourcePaths::getApplicationRoot() + "/lib64/qml/");
 
+    // where the Windows builds have them, which Qt itself looks for beside the program
+    engine()->addImportPath(KoResourcePaths::getApplicationRoot() + "/qml/");
+
     engine()->addPluginPath(KoResourcePaths::getApplicationRoot() + "/lib/qml/");
+    engine()->addPluginPath(KoResourcePaths::getApplicationRoot() + "/qml/");
     engine()->addPluginPath(KoResourcePaths::getApplicationRoot() + "/lib64/qml/");
 
     QQmlFileSelector* selector = new QQmlFileSelector(engine());
