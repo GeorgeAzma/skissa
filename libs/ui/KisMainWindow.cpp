@@ -1256,11 +1256,8 @@ bool KisMainWindow::openDocumentInternal(const QString &path, OpenFlags flags)
                    )
             )
     {
-        QString path = QStandardPaths::writableLocation(QStandardPaths::PicturesLocation);
-        if (!QFileInfo(path).exists()) {
-            path = QStandardPaths::writableLocation(QStandardPaths::HomeLocation);
-        }
-        newdoc->setPath(path + "/" + newdoc->objectName() + ".kra");
+        // never saved: the first save asks where, or it could land on another file of that name
+        newdoc->setPath(QString());
     }
 
     return true;

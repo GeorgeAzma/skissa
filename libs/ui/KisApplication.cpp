@@ -1287,10 +1287,36 @@ void KisApplication::checkAutosaveFiles()
 
     // images never saved, left open: they open again, unsaved, as a browser brings back its tabs; no question
     // first. Closed with Don't save, an autosave goes to the Recycle Bin and doesn't come back (KisDocument)
-    if (!d->mainWindow) return;
-    Q_FOREACH (const QString &autosaveFile, autosaveFiles) {
-        d->mainWindow->openDocument(dir.absolutePath() + QLatin1Char('/') + autosaveFile, KisMainWindow::RecoveryFile);
+    if (!d->mainWindow || autosaveFiles.isEmpty()) return;
+    // one that crashed or hung Krita as it opened is left where it is, not tried at every start
+    KConfigGroup general = KSharedConfig::openConfig()->group(QString());
+    const QString opening = QStringLiteral("StudioOpeningAutosave");
+    QStringList bad = general.readEntry("StudioAutosavesLeft", QStringList());
+    const QString unfinished = general.readEntry(opening, QString());
+    if (!unfinished.isEmpty()) {
+        if (!bad.contains(unfinished)) bad << unfinished;
+        general.writeEntry("StudioAutosavesLeft", bad);
+        general.deleteEntry(opening);
+        general.sync();
     }
+    bool opened = false;
+    Q_FOREACH (const QString &autosaveFile, autosaveFiles) {
+        if (bad.contains(autosaveFile)) continue;
+        general.writeEntry(opening, autosaveFile);
+        general.sync();
+        d->mainWindow->openDocument(dir.absolutePath() + QLatin1Char('/') + autosaveFile, KisMainWindow::RecoveryFile);
+        opened = true;
+    }
+    if (!opened) return;
+    // past its first frames on screen, or closed before then: it came back
+    auto cameBack = [opening]() {
+        KConfigGroup general = KSharedConfig::openConfig()->group(QString());
+        if (!general.hasKey(opening)) return;
+        general.deleteEntry(opening);
+        general.sync();
+    };
+    QTimer::singleShot(5000, this, cameBack);
+    connect(this, &QCoreApplication::aboutToQuit, this, cameBack);
 }
 
 bool KisApplication::createNewDocFromTemplate(const QString &fileName, KisMainWindow *mainWindow)

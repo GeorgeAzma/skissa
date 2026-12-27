@@ -126,6 +126,8 @@ struct AddSwatchCommand : public KUndo2Command
             m_y = pos.second;
         }
         else {
+            m_replaces = modifiedGroup->checkSwatchExists(m_x, m_y);
+            if (m_replaces) m_replaced = modifiedGroup->getSwatch(m_x, m_y);
             modifiedGroup->setSwatch(m_swatch, m_x, m_y);
         }
         m_colorSet->notifySwatchChanged(m_groupName, m_x, m_y);
@@ -135,13 +137,17 @@ struct AddSwatchCommand : public KUndo2Command
     void undo() override
     {
         KisSwatchGroupSP modifiedGroup = m_colorSet->getGroup(m_groupName);
-        modifiedGroup->removeSwatch(m_x, m_y);
+        if (m_replaces) modifiedGroup->setSwatch(m_replaced, m_x, m_y);
+        else modifiedGroup->removeSwatch(m_x, m_y);
         m_colorSet->notifySwatchChanged(m_groupName, m_x, m_y);
     }
 
 private:
     KoColorSet *m_colorSet;
     KisSwatch m_swatch;
+    /// What stood in its place before
+    KisSwatch m_replaced;
+    bool m_replaces {false};
     QString m_groupName;
     int m_x;
     int m_y;

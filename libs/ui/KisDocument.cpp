@@ -2125,6 +2125,9 @@ bool KisDocument::openPath(const QString &_path, OpenFlags flags)
 
         setPath(original); // since it was an autosave, it will be a local file
         setLocalFilePath(original);
+        // and is saved as what it is, not as the autosave's format
+        const QString type = original.isEmpty() ? QString() : KisMimeDatabase::mimeTypeForFile(original, false);
+        if (ret && !type.isEmpty() && type != QLatin1String("application/octet-stream")) setMimeTypeAfterLoading(type);
     }
     else {
         if (ret) {

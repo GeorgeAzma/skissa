@@ -2907,7 +2907,8 @@ void KisStudioStartPage::dragEnterEvent(QDragEnterEvent *event)
     // files it can open, or a picture (from a browser) with no file of its own
     bool files = event->mimeData()->hasImage();
     Q_FOREACH (const QUrl &url, event->mimeData()->urls()) files = files || url.isLocalFile();
-    if (!files) {
+    // one of its own pictures on its way out isn't a file to open
+    if (!files || event->source()) {
         event->ignore();
         return;
     }

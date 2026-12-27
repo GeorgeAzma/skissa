@@ -178,10 +178,10 @@ void KisLiquifyTransformStrategy::continuePrimaryAction(KoPointerEvent *event)
 bool KisLiquifyTransformStrategy::endPrimaryAction(KoPointerEvent *event)
 {
     m_d->lastDocPos = event->point;
-    if (m_d->helper.endPaint(event)) {
-        m_d->recalculateTransformations();
-        Q_EMIT requestCanvasUpdate();
-    }
+    m_d->helper.endPaint(event);
+    // the smoothed line's end is painted only now
+    m_d->recalculateTransformations();
+    Q_EMIT requestCanvasUpdate();
 
     return true;
 }

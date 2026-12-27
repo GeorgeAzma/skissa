@@ -355,9 +355,9 @@ bool KisSelectionToolHelper::tryDeselectCurrentSelection(const QRectF selectionV
 
 QMenu* KisSelectionToolHelper::getSelectionContextMenu(KisCanvas2* canvas)
 {
-    // one menu at a time: the one shown before goes (the caller only empties it)
+    // one menu at a time: the one shown before goes (the caller only empties it), once it is done with if still open
     static QPointer<QMenu> menu;
-    delete menu;
+    if (menu) menu->deleteLater();
     menu = new QMenu();
 
     KisKActionCollection *actionCollection = canvas->viewManager()->actionCollection();

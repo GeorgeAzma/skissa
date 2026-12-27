@@ -449,7 +449,8 @@ void KisToolFreehandHelper::initPaintImpl(qreal startAngle,
         m_d->piecesStartAngle = startAngle;
         m_d->piecesStart = pi;
         m_d->piecesImage = image;
-        m_d->piecesTime = image->animationInterface()->currentUITime();
+        // the scratchpad has no image
+        m_d->piecesTime = image ? image->animationInterface()->currentUITime() : 0;
         m_d->piecesNode = overrideNode ? overrideNode : currentNode;
         m_d->piecesBounds = bounds;
         m_d->piecesColor = m_d->resources->currentFgColor();
@@ -1250,6 +1251,8 @@ void KisToolFreehandHelper::cancelPaint()
 {
     if (!m_d->strokeId) return;
     KisPenRecorder::end();
+    // nothing of it to paint again with the next brush
+    m_d->forget();
 
     m_d->strokeTimeoutTimer.stop();
     m_d->steadyTimer.stop();

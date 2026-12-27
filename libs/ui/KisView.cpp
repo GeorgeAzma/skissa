@@ -1301,8 +1301,10 @@ bool KisView::queryClose()
             image->requestStrokeCancellation();
             viewManager()->blockUntilOperationsFinishedForced(image);
 
-            document()->removeAutoSaveFiles(document()->localFilePath(), document()->isRecovered(), true);
+            // an autosave under way would leave a new file behind the one removed; unmodified, no other begins
+            document()->waitForSavingToComplete();
             document()->setModified(false);   // Now when queryClose() is called by closeEvent it won't do anything.
+            document()->removeAutoSaveFiles(document()->localFilePath(), document()->isRecovered(), true);
             break;
         }
         default : // case QMessageBox::Cancel :

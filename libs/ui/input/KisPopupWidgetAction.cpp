@@ -10,6 +10,7 @@
 
 #include <QCursor>
 #include <QMenu>
+#include <QPointer>
 #include <QTouchEvent>
 
 #include <klocalizedstring.h>
@@ -72,7 +73,7 @@ void KisPopupWidgetAction::end(QEvent *event)
          * Opening a menu changes the focus of the windows, so we should not open it
          * inside the filtering loop. Just raise it using the timer.
          */
-        QTimer::singleShot(0, this, [popupMenu, requestingEventType, basePopupPos](){
+        QTimer::singleShot(0, this, [popupMenu = QPointer<QMenu>(popupMenu), requestingEventType, basePopupPos](){
             if (popupMenu) {
                 QPoint popupPos;
                 QScopedPointer<SinglePressEventEater> eventEater;
@@ -88,7 +89,7 @@ void KisPopupWidgetAction::end(QEvent *event)
                 }
 
                 popupMenu->exec(popupPos);
-                popupMenu->clear();
+                if (popupMenu) popupMenu->clear();
             }
         });
     } else if (KisPopupWidgetInterface *popupWidget = inputManager()->toolProxy()->popupWidget()) { // Handle other popup widgets...
