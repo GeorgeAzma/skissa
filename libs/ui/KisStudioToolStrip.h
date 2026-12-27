@@ -117,6 +117,8 @@ private:
     };
     QList<MoreEntry> m_moreLater;
     QHBoxLayout *m_layout {nullptr};
+    /// Holds the buttons of the tool before until they are deleted, never shown
+    QWidget *m_leaving {nullptr};
     KisStudioSelectionAdjust *m_adjust {nullptr};
     bool m_hasOptions {false};
 };

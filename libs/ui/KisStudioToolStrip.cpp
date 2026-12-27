@@ -641,6 +641,8 @@ KisStudioToolStrip::KisStudioToolStrip(QWidget *parent)
     m_layout->setContentsMargins(0, 0, 0, 0);
     m_layout->setSpacing(tiledSpacing);
     setProperty(tiledProperty, true);
+    m_leaving = new QWidget(this);
+    m_leaving->hide();
 }
 
 void KisStudioToolStrip::clear()
@@ -655,8 +657,10 @@ void KisStudioToolStrip::clear()
     m_rows.clear();
     while (QLayoutItem *item = m_layout->takeAt(0)) {
         if (QWidget *widget = item->widget()) {
-            // hide it so it doesn't cover the new buttons until it is deleted
+            // out of sight until it is deleted, which waits for an open menu or dialog: one that is told to show
+            // itself meanwhile would lie over the new buttons
             widget->hide();
+            widget->setParent(m_leaving);
             widget->deleteLater();
         }
         delete item;
