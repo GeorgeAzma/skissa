@@ -334,21 +334,21 @@ KisMainWindow *windowOf(const QWidget *widget)
     return KisPart::instance()->currentMainwindow();
 }
 
-/// Follows a widget's enabled state onto its mirror on the strip
-class FollowEnabled : public QObject
+/// Keeps a widget's mirror on the strip away while the widget can't be used
+class ShownWhileEnabled : public QObject
 {
 public:
-    FollowEnabled(QWidget *source, QWidget *mirror)
+    ShownWhileEnabled(QWidget *source, QWidget *mirror)
         : QObject(mirror)
         , m_mirror(mirror)
     {
         source->installEventFilter(this);
-        mirror->setEnabled(source->isEnabled());
+        mirror->setVisible(source->isEnabled());
     }
 
     bool eventFilter(QObject *watched, QEvent *event) override
     {
-        if (event->type() == QEvent::EnabledChange) m_mirror->setEnabled(static_cast<QWidget *>(watched)->isEnabled());
+        if (event->type() == QEvent::EnabledChange) m_mirror->setVisible(static_cast<QWidget *>(watched)->isEnabled());
         return QObject::eventFilter(watched, event);
     }
 
@@ -1209,6 +1209,7 @@ void KisStudioToolStrip::addSelectionCommands()
     KisMainWindow *window = windowOf(this);
     if (!window) return;
     QVector<QWidget *> shown;
+    QVector<QPointer<QAction>> usable;
     for (const auto &command : {qMakePair(QStringLiteral("deselect"), QStringLiteral("studio_deselect")),
                                 qMakePair(QStringLiteral("invert_selection"), QStringLiteral("studio_select_invert"))}) {
         QAction *action = window->actionCollection()->action(command.first);
@@ -1225,17 +1226,17 @@ void KisStudioToolStrip::addSelectionCommands()
         connect(button, &QToolButton::clicked, this, [target]() {
             if (target) target->trigger();
         });
-        // usable while there is a selection
-        auto follow = [button, target]() { button->setEnabled(target && target->isEnabled()); };
-        follow();
-        connect(action, &QAction::changed, button, follow);
+        usable << target;
     }
-    if (shown.isEmpty()) return;
-    auto place = [shown]() {
+    if (usable.isEmpty()) return;
+    // there while there is a selection, unless the selection's own bar has them
+    auto place = [shown, usable]() {
         const bool bar = KisConfig(true).selectionActionBar();
-        for (QWidget *widget : shown) widget->setVisible(!bar);
+        const bool any = std::any_of(usable.cbegin(), usable.cend(), [](const QPointer<QAction> &action) { return action && action->isEnabled(); });
+        for (QWidget *widget : shown) widget->setVisible(!bar && any);
     };
     place();
+    for (const QPointer<QAction> &action : qAsConst(usable)) connect(action, &QAction::changed, shown.last(), place);
     connect(KisConfigNotifier::instance(), &KisConfigNotifier::configChanged, shown.last(), place);
 }
 
@@ -2042,9 +2043,9 @@ void KisStudioToolStrip::finishMore()
             // one of a set (a mode) stays chosen when clicked again
             if (action->isCheckable()) action->setChecked(target->isChecked());
         });
-        // what the tool can't do now is greyed, as it was in its options
+        // what the tool can't do now isn't there
         connect(menu, &QMenu::aboutToShow, action, [target, action]() {
-            if (target) action->setEnabled(target->isEnabled());
+            if (target) action->setVisible(target->isEnabled());
         });
     }
     m_moreLater.clear();
@@ -2101,7 +2102,7 @@ void KisStudioToolStrip::addReferenceImages(QWidget *options)
         if (QToolButton *button = mirror(source)) {
             button->setCheckable(false);
             button->setToolTip(add.second);
-            new FollowEnabled(source, button);
+            new ShownWhileEnabled(source, button);
         }
         tuck(source);
     }

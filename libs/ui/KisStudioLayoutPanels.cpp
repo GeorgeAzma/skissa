@@ -420,10 +420,11 @@ bool KisStudioLayout::joinAt(KisStudioPanelColumn *column, bool dropped)
         if (!bare && single) {
             // into the lane it is over
             const int x = over ? pointer.x() : held.center().x();
-            int into = 0;
+            int into = -1;
             for (int i = 0; i < other->stacks().size(); i++) {
+                // one with all its panels closed isn't there to be dropped on
                 const QRect laneAt = other->laneRect(i).translated(them.topLeft() - other->geometry().topLeft());
-                if (x >= laneAt.left()) into = i;
+                if (!laneAt.isEmpty() && (into < 0 || x >= laneAt.left())) into = i;
             }
             const QRect laneAt = other->laneRect(into).translated(them.topLeft() - other->geometry().topLeft());
             consider(Qt::BottomEdge, over ? them.bottom() - pointer.y() : held.top() - them.bottom() - 1, across, into,

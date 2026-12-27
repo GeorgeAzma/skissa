@@ -314,12 +314,12 @@ public:
     /// The canvas area's part a lane covers
     QRect laneRect(int lane) const
     {
-        if (lane < 0 || lane >= m_stacks.size()) return QRect();
+        if (lane < 0 || lane >= m_stacks.size() || isShut(lane)) return QRect();
         // the first and the last reach the column's edges
         const QRect stack = KisStudioGlide::of(m_stacks[lane])->targetRect();
         const QSize size = targetGeometry().size();
-        const int left = lane == 0 ? 0 : stack.x();
-        const int right = lane == m_stacks.size() - 1 ? size.width() : stack.right() + 1;
+        const int left = lane == firstOpen() ? 0 : stack.x();
+        const int right = lane == lastOpen() ? size.width() : stack.right() + 1;
         return QRect(mapToParent(QPoint(left, 0)), QSize(right - left, size.height()));
     }
 
@@ -549,13 +549,51 @@ private:
 
     int mostWidth(int lane) const { return qMax(leastWidth(lane), parentWidget()->width() / 2); }
 
+    bool hasShown(int lane) const
+    {
+        const QList<QDockWidget *> panels = m_stacks[lane]->panels();
+        return std::any_of(panels.cbegin(), panels.cend(), [](const QDockWidget *dock) { return !dock->isHidden(); });
+    }
+    /// All its panels closed while another lane has some open: it takes no room, and keeps its width for when one opens
+    bool isShut(int lane) const
+    {
+        if (lane >= m_stacks.size() || hasShown(lane)) return false;
+        for (int i = 0; i < m_stacks.size(); i++) {
+            if (hasShown(i)) return true;
+        }
+        return false;
+    }
+    int firstOpen() const
+    {
+        int lane = 0;
+        while (lane + 1 < m_stacks.size() && isShut(lane)) lane++;
+        return lane;
+    }
+    int lastOpen() const
+    {
+        int lane = m_stacks.size() - 1;
+        while (lane > 0 && isShut(lane)) lane--;
+        return lane;
+    }
+    /// The lines between the lanes that are open
+    int lineCount() const
+    {
+        int open = 0;
+        for (int i = 0; i < m_widths.size(); i++) open += !isShut(i);
+        return qMax(0, open - 1);
+    }
+
     /// The lanes' widths as shown: those set, less what the canvas area has no room for
     QVector<int> lanesNow() const
     {
         QVector<int> widths;
-        int total = (m_widths.size() - 1) * LaneDivider::thickness;
+        int total = lineCount() * LaneDivider::thickness;
         int spare = 0;
         for (int i = 0; i < m_widths.size(); i++) {
+            if (isShut(i)) {
+                widths << 0;
+                continue;
+            }
             const int least = leastWidth(i);
             widths << qBound(least, m_widths[i], qMax(least, parentWidget()->width() / 2));
             total += widths.last();
@@ -563,6 +601,7 @@ private:
         }
         const int excess = qMin(spare, total - (parentWidget()->width() - 2 * margin));
         for (int i = 0, left = excess; i < widths.size() && left > 0; i++) {
+            if (isShut(i)) continue;
             const int own = widths[i] - leastWidth(i);
             const int part = qMin(left, spare > 0 ? (excess * own + spare - 1) / spare : 0);
             widths[i] -= part;
@@ -575,7 +614,7 @@ private:
     int totalWidth() const
     {
         const QVector<int> widths = lanesNow();
-        return std::accumulate(widths.cbegin(), widths.cend(), int(widths.size() - 1) * LaneDivider::thickness);
+        return std::accumulate(widths.cbegin(), widths.cend(), lineCount() * LaneDivider::thickness);
     }
 
     /// Each stack as wide as its lane, less what is outside the stacks at the column's edges
@@ -584,8 +623,8 @@ private:
         const QVector<int> widths = lanesNow();
         for (int i = 0; i < m_stacks.size(); i++) {
             int width = widths.value(i);
-            if (i == 0) width -= edge;
-            if (i == m_stacks.size() - 1) width -= edge;
+            if (i == firstOpen()) width -= edge;
+            if (i == lastOpen()) width -= edge;
             m_stacks[i]->setLaidWidth(qMax(0, width));
         }
     }
@@ -690,7 +729,7 @@ private:
         hold(edges);
         if (edges & (Qt::LeftEdge | Qt::RightEdge)) {
             startLanes();
-            const int lane = edges & Qt::LeftEdge ? 0 : m_widths.size() - 1;
+            const int lane = edges & Qt::LeftEdge ? firstOpen() : lastOpen();
             const int by = defaultColumnWidth - m_laneStart[lane].size;
             moveLine(edges & Qt::LeftEdge ? -1 : lane, edges & Qt::LeftEdge ? -by : by);
         }
@@ -780,7 +819,7 @@ private:
         return changed;
     }
 
-    PanelStack *stackAt(Qt::Edges edges) const { return m_stacks.value(edges & Qt::LeftEdge ? 0 : m_stacks.size() - 1); }
+    PanelStack *stackAt(Qt::Edges edges) const { return m_stacks.value(edges & Qt::LeftEdge ? firstOpen() : lastOpen()); }
 
     static QVector<int> widthsOf(const QVector<LineShare> &lanes)
     {
@@ -794,7 +833,9 @@ private:
         m_laneStart.clear();
         m_widthsStart = m_widths;
         const QVector<int> widths = lanesNow();
-        for (int i = 0; i < widths.size(); i++) m_laneStart << LineShare{widths[i], leastWidth(i), qMax(widths[i], mostWidth(i))};
+        for (int i = 0; i < widths.size(); i++) {
+            m_laneStart << (isShut(i) ? LineShare() : LineShare{widths[i], leastWidth(i), qMax(widths[i], mostWidth(i))});
+        }
     }
 
     /// The line after \p lane (-1: the left edge) moved \p dx since startLanes()
@@ -805,7 +846,12 @@ private:
                                               m_heldEdges & Qt::LeftEdge);
         for (PanelStack *stack : qAsConst(m_stacks)) stack->keepHeights(dx != 0);
         // back where it began, those the window had no room for keep the width set for them
-        m_widths = widths == widthsOf(m_laneStart) ? m_widthsStart : widths;
+        m_widths = m_widthsStart;
+        if (widths != widthsOf(m_laneStart)) {
+            for (int i = 0; i < widths.size(); i++) {
+                if (!isShut(i)) m_widths[i] = widths[i];
+            }
+        }
         place();
     }
 
@@ -833,7 +879,9 @@ private:
                     const QScopedValueRollback<bool> glides(m_resetting, true);
                     hold(m_left ? Qt::RightEdge : Qt::LeftEdge);
                     startLanes();
-                    moveLine(i - 1, (m_laneStart[i].size - m_laneStart[i - 1].size) / 2);
+                    int before = i - 1;
+                    while (before > 0 && isShut(before)) before--;
+                    moveLine(i - 1, (m_laneStart[i].size - m_laneStart[before].size) / 2);
                     letGo();
                     if (resized) resized(true);
                 };
@@ -844,10 +892,10 @@ private:
                         if (separated) separated(i);
                     });
                 };
-                divider->setVisible(m_shownPanels);
                 m_dividers << divider;
             }
         }
+        placeDividers();
         for (SizeHandle *handle : qAsConst(m_edges)) handle->raise();
         placeEdges();
     }
@@ -855,7 +903,7 @@ private:
     void showStacks(bool shown)
     {
         for (PanelStack *stack : qAsConst(m_stacks)) stack->setVisible(shown);
-        for (LaneDivider *divider : qAsConst(m_dividers)) divider->setVisible(shown);
+        placeDividers();
     }
 
     /// Whether what moves now glides: not with an edge in the hand, a panel folding, the window changing size, nor
@@ -897,14 +945,19 @@ private:
         const QPoint away = target.topLeft() - pos();
         const int top = 1 + stripHeight();
         int x = edge;
-        for (PanelStack *stack : qAsConst(m_stacks)) {
+        QVector<PanelStack *> laid;
+        for (int i = 0; i < m_stacks.size(); i++) {
+            PanelStack *stack = m_stacks[i];
+            const bool shut = isShut(i);
             const QRect at(x, top, stack->laidWidth(), qMax(0, target.height() - top - 1));
-            // a new one is where it will be from the start, and the glass opens over it
-            if (!m_laid.contains(stack)) stack->setGeometry(at.translated(away));
-            KisStudioGlide::of(stack)->goTo(at, !eases());
+            // a new one, or one opened again, is where it will be from the start, and the glass opens over it
+            if (!shut && !m_laid.contains(stack)) stack->setGeometry(at.translated(away));
+            KisStudioGlide::of(stack)->goTo(at, shut || !eases());
+            if (shut) continue;
+            laid << stack;
             x += at.width() + LaneDivider::thickness;
         }
-        m_laid = m_stacks;
+        m_laid = laid;
         for (PanelStack *stack : qAsConst(m_stacks)) stack->layFor(qMax(0, target.height() - top - 1));
         placeDividers();
     }
@@ -914,6 +967,7 @@ private:
         for (int i = 0; i < m_dividers.size() && i + 1 < m_stacks.size(); i++) {
             const QRect next = m_stacks[i + 1]->geometry();
             m_dividers[i]->setGeometry(next.x() - LaneDivider::thickness, next.y(), LaneDivider::thickness, next.height());
+            m_dividers[i]->setVisible(!m_stacks[i + 1]->isHidden() && !isShut(i + 1) && i + 1 > firstOpen());
         }
     }
 
