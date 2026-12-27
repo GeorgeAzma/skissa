@@ -9,6 +9,18 @@ His words: "I think brush and drawing is bugged after latest changes/release? dr
 - [x] A stroke begun within about 0.3 s of the pen reaching the canvas from a panel was lost whole, in 0.4.26 and 0.4.27: the press gives the canvas the keys, which moved the input manager within the list of event filters Qt was going through. Fixed (`CanvasSwitcher::takeEventsFirst`). Whether that is what he saw is asked.
 - [x] A drawing check that every release must pass: `devtools\drawcheck.ps1`, 12 s (`devtools.md`, `release.md`). Left: the eraser end, other zooms, big brushes, and a picture compared with the last release's.
 
+## Before the release: Settings, themes, looks (owner, Dec 27, morning; the owner's words kept)
+
+"whenever it comes back make sure to finish ALL possible tasks in requests, then make sure to test application make sure UI and everything looks and functions correctly, then wait for sessions to finish, archive them and release the app."
+
+- [ ] First: "themes do not seem to be working right now. all should be fixed completely." Seen too in the tour of Dec 27: the dark run has light tiles. Every theme, picked in Settings and at start.
+- [ ] "improve UI look for all themes." "fix visual UI bugs."
+- [ ] "I don't think we need cursor settings as long as we have amazing defaults, which is just Outline: Brush probably, maybe something extra if desired but yeah."
+- [ ] "fix settings Help page look. keep making settings more intuitive and nice looking while eliminating textual or unneeded settings."
+- [ ] "we won't have many pen pressure presets so make sure they don't waste space and have empty space, they should look nice, also by default we should have linear, S shaped, Curved up and Curved down presets."
+- [ ] "also improve the whole settings including tablet area section. and everything that can be made visual without trying too hard."
+- [ ] "is there no way to make interface resize live? if not that is fine. also I am not liking the interface size widget UI stuff, it can be improved."
+
 ## Release when the Dec 26 lists are done (owner, Dec 26: "after you are done with all requested features release")
 
 - [ ] The session that gave out the work (not the ones doing it) releases once every open item of the Dec 26 sections below is done or its gap is written down, all sessions have committed, and the app was built from that commit and checked. Questions still with the owner don't hold it up. It is the first release with small updates (`docs/skissa/release.md`): try the full build, a changes update and the fall back to the full zip before publishing.
