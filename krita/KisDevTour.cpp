@@ -321,7 +321,7 @@ public:
         m_manifest.setFileName(m_root + QStringLiteral("/manifest.jsonl"));
         m_manifest.open(QIODevice::Append | QIODevice::Text);
         const QString phases = qEnvironmentVariable("KRITA_DEV_TOUR_PHASES");
-        const QString all = QStringLiteral("splash,inventory,window,menus,chrome,panels,tools,canvas,dialogs,layers,pages,brusheditor,effects,welcome,tooltips");
+        const QString all = QStringLiteral("splash,inventory,window,themes,menus,chrome,panels,tools,canvas,dialogs,layers,pages,brusheditor,effects,welcome,tooltips");
         Q_FOREACH (const QString &p, (phases.isEmpty() ? all : phases).split(QLatin1Char(','))) m_phases.insert(p.trimmed());
         readProgress();
 
@@ -1042,6 +1042,7 @@ private:
         total.start();
         if (phase("inventory")) inventory();
         if (phase("window")) windowStates();
+        if (phase("themes")) themes();
         if (phase("menus")) menus();
         if (phase("chrome")) chrome();
         if (phase("panels")) panels();
@@ -1135,6 +1136,24 @@ private:
             dockers->trigger();
             wait(700);
         }
+    }
+
+    /// The window in each theme, picked one after another; the log says when a theme's colors didn't arrive
+    void themes()
+    {
+        note(QStringLiteral("themes"));
+        const QString before = KisStudioTheme::currentTheme();
+        Q_FOREACH (const KisStudioTheme::Theme &theme, KisStudioTheme::themes()) {
+            KisStudioTheme::pick(theme.id);
+            wait(900);
+            const QColor wanted = KisStudioTheme::look(KisStudioTheme::paramsOf(theme)).window;
+            const QColor got = qApp->palette().color(QPalette::Window);
+            const bool same = qAbs(wanted.red() - got.red()) + qAbs(wanted.green() - got.green()) + qAbs(wanted.blue() - got.blue()) < 6;
+            note(QStringLiteral("  theme %1: %2, wanted %3%4").arg(theme.id, got.name(), wanted.name(), same ? QString() : QStringLiteral(" NOT APPLIED")));
+            save(QStringLiteral("12 themes"), KisStudioTheme::nameOf(theme), windowShot());
+        }
+        if (!before.isEmpty()) KisStudioTheme::pick(before);
+        wait(900);
     }
 
     void menus()

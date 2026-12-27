@@ -654,7 +654,19 @@ void remake()
         }
         themes.writeEntry("List", serialized(list));
     }
-    themes.writeEntry("Defaults", 1);
+    // Light as profiles started for a while: kept with Dark's lightness
+    if (themes.readEntry("Defaults", 0) < 2 && themes.hasKey("List")) {
+        QVector<Theme> list = parse(themes.readEntry("List", QString()));
+        const QString lightness = QStringLiteral("[StudioTheme] Lightness");
+        const int light = indexOf(list, QStringLiteral("light"));
+        if (light >= 0 && qFuzzyCompare(list[light].values.value(lightness).toDouble(), 0.252)) {
+            list[light].values.insert(lightness, 0.97);
+            themes.writeEntry("List", serialized(list));
+            KConfigGroup studioTheme = KSharedConfig::openConfig()->group("StudioTheme");
+            if (themes.readEntry("Current", QString()) == QLatin1String("light")) studioTheme.writeEntry("Lightness", 0.97);
+        }
+    }
+    themes.writeEntry("Defaults", 2);
     KConfigGroup theme = KSharedConfig::openConfig()->group("theme");
     // themes from builds named Krita Studio
     const QString stored = theme.readEntry("Theme", QString());

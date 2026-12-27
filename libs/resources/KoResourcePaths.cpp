@@ -688,8 +688,12 @@ QString KoResourcePaths::saveLocationInternal(const QString &type, const QString
     const QStandardPaths::StandardLocation location = d->mapTypeToQStandardPaths(type);
 
     if (location == QStandardPaths::AppDataLocation) {
-        KConfigGroup cfg(KSharedConfig::openConfig(), "");
-        path = cfg.readEntry(KisResourceLocator::resourceLocationKey, "");
+        // --resource-location: what is saved elsewhere is left out when looking for it (cleanup())
+        path = s_overrideAppDataLocation;
+        if (path.isEmpty()) {
+            KConfigGroup cfg(KSharedConfig::openConfig(), "");
+            path = cfg.readEntry(KisResourceLocator::resourceLocationKey, "");
+        }
     }
 
     if (path.isEmpty()) {

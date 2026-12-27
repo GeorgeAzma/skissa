@@ -398,7 +398,8 @@ QVector<Setting> describeAll()
                 s.written = [](const QVariant &) { KisStudioTheme::apply(KisStudioTheme::current()); };
                 return s;
             };
-            all << made(grouped(number(QStringLiteral("Lightness"), 0.252, 0.05, 1.0, i18nc("setting", "Theme lightness"), R::Fork), themeGroup));
+            // the same defaults as KisStudioTheme::Params: another one here is taken for the value in use, and not written
+            all << made(grouped(number(QStringLiteral("Lightness"), KisStudioTheme::Params().lightness, 0.05, 1.0, i18nc("setting", "Theme lightness"), R::Fork), themeGroup));
             all << made(grouped(color(QStringLiteral("Tint"), QColor(Qt::gray), i18nc("setting", "Theme tint"), R::Fork), themeGroup));
             all << made(grouped(number(QStringLiteral("TintAmount"), 0.0, 0, 1, i18nc("setting", "Theme tint strength"), R::Fork), themeGroup));
             all << made(grouped(toggle(QStringLiteral("UseAccent"), false, i18nc("setting", "Theme accent"), R::Fork), themeGroup));

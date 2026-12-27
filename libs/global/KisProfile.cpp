@@ -27,10 +27,18 @@ bool isApart()
     return !qEnvironmentVariableIsSet("KRITA_DEV_PROFILE") || qEnvironmentVariableIsSet("KRITA_DEV_APART");
 }
 
-// the dev build's apart twin keeps a folder of its own: the installed app may be running on the plain one
+// the dev build's apart twins keep folders of their own, one for each name: the installed app may be running on the
+// plain one, and two twins on one profile overwrite each other's theme and settings
+static QString apartName()
+{
+    const QString twin = qEnvironmentVariable("KRITA_DEV_APART");
+    const QString folder = name() + QStringLiteral(" dev apart");
+    return twin.isEmpty() || twin == QLatin1String("1") ? folder : folder + QLatin1Char(' ') + twin;
+}
+
 static QString folderName()
 {
-    return qEnvironmentVariableIsSet("KRITA_DEV_PROFILE") ? name() + QStringLiteral(" dev apart") : name();
+    return qEnvironmentVariableIsSet("KRITA_DEV_PROFILE") ? apartName() : name();
 }
 
 QString configFolder()
@@ -57,8 +65,8 @@ QString tempFolder()
 {
     // the dev build and its apart twin run side by side: each offers and removes only its own autosaves
     const bool dev = qEnvironmentVariableIsSet("KRITA_DEV_PROFILE");
-    const QString folder = QDir::tempPath() + QLatin1Char('/') + name()
-        + (dev ? (qEnvironmentVariableIsSet("KRITA_DEV_APART") ? QStringLiteral(" dev apart") : QStringLiteral(" dev")) : QString());
+    const QString folder = QDir::tempPath() + QLatin1Char('/')
+        + (!dev ? name() : qEnvironmentVariableIsSet("KRITA_DEV_APART") ? apartName() : name() + QStringLiteral(" dev"));
     QDir().mkpath(folder);
     return folder;
 }
